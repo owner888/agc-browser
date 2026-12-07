@@ -1,6 +1,6 @@
 # AGENTS.md — AGC Browser
 
-Read [ROADMAP.md](ROADMAP.md) before making implementation changes. This project owns the browser application; the reusable Chromium integration lives in [MyPHP](https://github.com/owner888/myphp).
+Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and [docs/architecture.md](docs/architecture.md) before making implementation changes. Follow the [MyPHP project workflow](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md). Choose a testable task in the current milestone, verify it, record actual evidence and blockers in the roadmap, and record material decisions in the architecture log before moving on. This project owns the browser application; the reusable Chromium integration lives in [MyPHP](https://github.com/owner888/myphp).
 
 ## Rules
 

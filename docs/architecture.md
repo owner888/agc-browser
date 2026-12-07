@@ -1,0 +1,37 @@
+# AGC Browser — Architecture and decision log
+
+## Product and framework boundary
+
+AGC Browser is the product repository: PHP application state, native views,
+workspaces, profiles, persistence, product branding and releases. The reusable
+CEF runtime, platform host, FFI and packaging belong to MyPHP. This avoids
+coupling product workflows to platform-specific browser engine glue.
+
+## Technology decisions
+
+- PHP 8.4+/8.5, MyPHP SwiftUI-style native UI and Automatic Observation.
+- MyPHP Data/SQLite for persistent product models; native engine handles are
+  not persisted. Use stable identities for tabs and workspaces.
+- Chromium via optional CEF integration on desktop, not system-WebView fallback.
+  Start with macOS arm64, then Windows and Linux. Mobile companions are later
+  and use their platform WebViews. Arc and Nook are interaction/architecture
+  references, not code or branding to copy.
+- No external web content gains access to PHP IPC, filesystem or FFI. Keep
+  renderer sandbox, site permission decisions and profile separation intact.
+- Depend on a verified MyPHP release for product builds. No Chromium backend
+  or browser product implementation exists yet.
+
+## M0 observations
+
+The pinned CEF 158.0.7 SDK and stable C API 15800 have been verified via PHP FFI.
+The native sandbox-first helper and Cocoa/CEF test host compile, and an ad-hoc
+signed development bundle passes signature checks. Actual GUI launching is
+blocked at AppKit/TCC initialization on the remote session; an unbundled
+attempt failed CEF sandbox setup. This does not establish a working browser.
+No product application or user interface should be built on a presumed engine
+API before the M0/M1 verification gates pass. See the
+[MyPHP integration roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)
+for the detailed build commands and evidence.
+
+Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
+this document records the reasons for architecture choices and solved lessons.

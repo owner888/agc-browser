@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** project initialized. M0 (CEF feasibility) is next. No runnable browser or Chromium backend exists yet.
+**Status:** M0 (CEF feasibility) in progress. MyPHP's SDK, native host and signed development bundle build are verified. The GUI smoke is blocked during macOS startup; no runnable browser or public Chromium backend yet.
 
 ## Deliverables
 
@@ -11,7 +11,9 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 
 ## M0 — Technology gate (MyPHP)
 
-- [ ] Approve and pin an official supported CEF build for macOS arm64, checksum and license inventory.
+- [x] Approve and pin official CEF `158.0.7` / Chromium `158.0.8127.108` for macOS arm64, checksum and license inventory.
+- [x] Verify actual CEF API `15800` and ABI hash via PHP FFI; compile a native helper that initializes the sandbox before loading CEF (launch and sandbox verification pending).
+- [x] Build the test-only Cocoa host and ad-hoc signed CEF development bundle. `scripts/cef-sdk.php smoke` in MyPHP is currently blocked at AppKit/TCC launch in the remote session; it times out without a page. See framework roadmap M0.2 for evidence and next gate.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
