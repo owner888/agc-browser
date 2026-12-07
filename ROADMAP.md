@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. Interactive three-cycle create/load/close callbacks passed, but final CEF teardown watchdog exited with status 2. Shutdown diagnosis, UI interaction and composition remain pending. No product application or public Chromium backend yet.
+**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. Overlay composition, controlled resize, sandbox and production credentials remain pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -18,8 +18,10 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 - [x] Interactive Mac reports CEF initialization and browser creation with the earlier smoke host. Process exited before title/load; corrected extra ref releases and assigned a separate test-only OSCrypt keychain identity in MyPHP.
 - [x] Corrected static bundle at `7063e0bc` passed the first interactive page title/load and shutdown smoke. See MyPHP M0.5.
 - [x] Observed all three browser create/load/close callbacks at `fa1869ff`.
-- [ ] Final CEF shutdown after repeated cycles (`Teardown watchdog` exit 2); separate test keychain prompt observed, causality unverified. Use `smoke-diagnostic` for handler counts and stalled-process sample; see MyPHP M0.6.
-- [ ] `smoke-ui` manual input/resize check.
+- [x] Final CEF shutdown after three cycles passed at `1207f8e1` after prompt denial; own handlers zero, shutdown ~78 ms. Preserve earlier watchdog failure. See MyPHP M0.6/M0.7.
+- [ ] Production credential/encryption lifecycle (test denial logged encryption unavailable; no real credentials were used).
+- [x] `smoke-ui` screenshot shows real native sidebar and CEF page with committed Chinese/English input; manual shutdown passed.
+- [ ] `smoke-composition`: native sheet over CEF under Metal, resize and focus routing; prototype compiled, interactive verification pending.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.

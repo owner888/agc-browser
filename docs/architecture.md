@@ -38,8 +38,15 @@ interactive CEF init, local title/load and clean shutdown. Three sequential
 browser lifetimes reached their close callbacks at `fa1869ff`, but final
 CEF teardown exited 2 after the Chromium watchdog. The test's isolated
 keychain prompt also appeared; causality is unverified. `smoke-diagnostic`
-now records own handler counts and samples stalled shutdown. Actual UI,
-renderer isolation and clean repeated shutdown remain to be verified. The interactive smoke-build
+records own handler counts and samples stalled shutdown. M0.7 on
+`1207f8e1` passed all three lifetimes and final shutdown with own handlers
+zero after the test keychain was denied. Password storage encryption was
+unavailable in that fixture; not a production credential acceptance.
+The earlier watchdog failure remains recorded. M0.8 shows the actual
+MyPHP sidebar and CEF page with committed Chinese/English input, and clean
+manual shutdown. An explicit under-Metal composition experiment with a
+native sheet is the next test. Renderer isolation and stable signed
+credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
 API before the M0/M1 verification gates pass. See the
