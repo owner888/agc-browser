@@ -58,8 +58,11 @@ adds a 15 s automatic idle and observed helper cleanup test, passed at
 `8f378b9f`: zero loaded PHP polls, main CPU ~2.03% of one core, sampled
 RSS sum 647.4 MiB mean, seven observed helpers gone, renderer sandbox
 initializer marker captured. M0.12 adds local navigation/back/forward/reload
-prototype; runtime pending. CSS viewport live visual confirmation remains
-separate; full sandbox policy and production credentials are M1 gates.
+prototype; the developer confirmed live CSS viewport and navigation
+back/forward/reload/shutdown passed at `37e88a23`. M0 measured feasibility
+passes. M1.1 replaces native singleton state with per-page handle ownership;
+the two-page smoke compiles and signs, runtime retest pending. The public
+adapter, sandbox policy and production credentials remain M1 gates.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine

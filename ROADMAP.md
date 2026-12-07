@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. External native pump and idle/helper observation passed, zero loaded PHP polls; navigation and live CSS viewport confirmation pending. Sandbox and production credentials remain pending. No product application or public Chromium backend yet.
+**Status:** M0 feasibility passed on measured macOS arm64 scope; M1 native multi-page handle prototype built, interactive retest pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -25,16 +25,17 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 - [x] Corrected frame-synchronized native resize and sheet interaction reported normal at `931e80a2`.
 - [x] External native message pump interactive smoke at `cd9fd630` passed, 28.78 s loaded with 0 PHP polls and clean shutdown; native resize matched.
 - [x] `smoke-idle` at `8f378b9f`: 15 s, zero PHP polls, ~2.03% one-core main CPU; sampled RSS sum mean 647.4 MiB; renderer sandbox initializer and seven observed helper cleanup pass. See M0.12 (not full sandbox audit).
-- [ ] Confirm CSS viewport during drag; `smoke-navigation` two local pages, back/forward/reload (prototype built; runtime pending).
+- [x] Developer confirmed live CSS viewport during drag and `smoke-navigation` at `37e88a23` passed local A/B, back/forward/reload and shutdown.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
 - [ ] Measure idle CPU, memory and navigation; select actual surface/API based on results.
 
-Gate: reproducible and sandboxed native proof of concept; no WebKit stand-in.
+Gate: measured native feasibility passed on interactive macOS arm64; sandbox initializer/observed cleanup passed, no WebKit stand-in. Full production permissions, persistent credentials, accessibility/menus/clipboard and clean release-machine deployment are M1 qualification, not completed.
 
-## M1 — Optional Chromium integration (MyPHP)
+## M1 — Optional Chromium integration (MyPHP, in progress)
 
+- [ ] M1.1 native per-page handles; two simultaneous pages, independent navigation, close one without affecting the other, zero remaining handles after final close. `smoke-multi` built, interactive test pending.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
