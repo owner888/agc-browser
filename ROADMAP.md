@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 and M1.1–M1.3 interactive regression passed. M1.4 native-to-PHP event-driven dispatch built, interactive verification pending. No product application or public Chromium backend yet.
+**Status:** M0 and M1.1–M1.3 passed. M1.4 listener delivery passed, multi-page shutdown passed, navigation final teardown watchdog recurred. Targeted shutdown diagnosis pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -38,7 +38,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] M1.1 `smoke-multi` passed at `d7222b2e`: distinct pages/independent history, surviving page navigates after closing sibling, zero handles and handler objects.
 - [x] M1.2 typed PHP wrappers: `a08f3d43` multi/navigation regression passed.
 - [x] M1.3 native ordered events per page: `e9d08ec6` multi/navigation event smoke passed.
-- [ ] M1.4 coalesced native wakeup after CEF pump and `App::later` PHP listener dispatch; built, interactive regression pending, then Page/WebView adapter.
+- [x] M1.4 `12719f1c` event-driven listener delivery and multi-page clean shutdown passed.
+- [ ] Navigation final CEF teardown watchdog exit 2; run the same workload `smoke-navigation --diagnostic` to capture stalled stack before public adapter.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.

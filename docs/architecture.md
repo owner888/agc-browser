@@ -67,8 +67,10 @@ interactive regression tests passed at `a08f3d43`. M1.3 adds ordered native
 per-page event queues and typed copied PHP events; both interactive tests
 passed at `e9d08ec6`. M1.4 coalesces native post-pump wakeups into later PHP
 page listeners rather than polling events; built, interactive regression
-pending. The public adapter, sandbox policy and production credentials
-remain M1 gates.
+pending at that stage. `12719f1c` multi-page event dispatch/shutdown passed,
+navigation events and page close passed but final teardown watchdog exit 2.
+Targeted shutdown sampling via `smoke-navigation --diagnostic` is next;
+public adapter, sandbox policy and production credentials remain M1 gates.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
