@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. Native sheet overlay and input observed; live resize failed, frame-synchronized correction built. Sandbox and production credentials remain pending. No product application or public Chromium backend yet.
+**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. Native sheet overlay and corrected native resize reported normal; CSS viewport delayed until resize ended, external pump correction built. Sandbox and production credentials remain pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -22,7 +22,8 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 - [ ] Production credential/encryption lifecycle (test denial logged encryption unavailable; no real credentials were used).
 - [x] `smoke-ui` screenshot shows real native sidebar and CEF page with committed Chinese/English input; manual shutdown passed.
 - [x] `smoke-composition` screenshot shows native sheet and typed native input over actual CEF under Metal.
-- [ ] Live resize failed (webpage moves/shrinks to lower-right); frame-synchronized parent/child placement correction compiled. Repeat resize/focus/close checks.
+- [x] Corrected frame-synchronized native resize and sheet interaction reported normal at `931e80a2`.
+- [ ] CSS viewport during live drag; CEF external native message pump correction compiled, verify runtime and idle PHP poll count; see M0.10.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
