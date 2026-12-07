@@ -51,7 +51,11 @@ on the same presentation turn rather than a timer. The developer confirmed
 native placement and sheet interaction, but CSS viewport updated only
 when the drag ended. MyPHP M0.10 replaces its PHP CEF polling with the
 native external message pump and stops PHP polling after page load.
-Interactive renderer and idle retest pending.
+The external pump interactive smoke at `cd9fd630` passed with zero PHP
+loaded-state polling, matched native resize and clean shutdown. The 28.78 s
+interval included resize interaction, not an idle CPU benchmark. MyPHP M0.11
+adds a 15 s automatic idle and observed helper cleanup test; runtime pending.
+CSS viewport live visual confirmation remains separate.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine

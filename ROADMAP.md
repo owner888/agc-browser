@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. Native sheet overlay and corrected native resize reported normal; CSS viewport delayed until resize ended, external pump correction built. Sandbox and production credentials remain pending. No product application or public Chromium backend yet.
+**Status:** M0 (CEF feasibility) in progress. Interactive browser lifecycle, visual native/CEF side-by-side and basic English/Chinese input passed. External native pump interactive smoke passed, zero loaded PHP polls; native resize matched, live CSS viewport confirmation and idle/helper observation pending. Sandbox and production credentials remain pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -23,7 +23,8 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 - [x] `smoke-ui` screenshot shows real native sidebar and CEF page with committed Chinese/English input; manual shutdown passed.
 - [x] `smoke-composition` screenshot shows native sheet and typed native input over actual CEF under Metal.
 - [x] Corrected frame-synchronized native resize and sheet interaction reported normal at `931e80a2`.
-- [ ] CSS viewport during live drag; CEF external native message pump correction compiled, verify runtime and idle PHP poll count; see M0.10.
+- [x] External native message pump interactive smoke at `cd9fd630` passed, 28.78 s loaded with 0 PHP polls and clean shutdown; native resize matched.
+- [ ] Confirm CSS viewport during drag. Run `smoke-idle` for loaded CPU, process-tree RSS and observed helper sandbox-init/cleanup evidence; see M0.11.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
