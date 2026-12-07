@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. The corrected static MyPHP bundle passed the first interactive CEF page title/load and clean shutdown smoke. Repeated lifecycle, actual UI interaction and composition remain pending. No product application or public Chromium backend yet.
+**Status:** M0 (CEF feasibility) in progress. Interactive three-cycle create/load/close callbacks passed, but final CEF teardown watchdog exited with status 2. Shutdown diagnosis, UI interaction and composition remain pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -17,7 +17,9 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 - [x] Build with the real MyPHP static launcher, verify system-only launcher dependencies, observe GPU/utility children. `scripts/cef-sdk.php smoke` now reaches CEF initialization but blocks on the system AuthenticationServices passkey query in the remote session; no page yet. `smoke-build` provides an interactive test app; `smoke-package` produces a signed-round-trip-verified 156.4 MiB ZIP for transfer. See framework roadmap M0.3 for evidence and next gate.
 - [x] Interactive Mac reports CEF initialization and browser creation with the earlier smoke host. Process exited before title/load; corrected extra ref releases and assigned a separate test-only OSCrypt keychain identity in MyPHP.
 - [x] Corrected static bundle at `7063e0bc` passed the first interactive page title/load and shutdown smoke. See MyPHP M0.5.
-- [ ] Three-cycle repeated create/load/close smoke and `smoke-ui` manual input/resize check (test code built; runtime retest pending).
+- [x] Observed all three browser create/load/close callbacks at `fa1869ff`.
+- [ ] Final CEF shutdown after repeated cycles (`Teardown watchdog` exit 2); separate test keychain prompt observed, causality unverified. Use `smoke-diagnostic` for handler counts and stalled-process sample; see MyPHP M0.6.
+- [ ] `smoke-ui` manual input/resize check.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
