@@ -2,7 +2,7 @@
 
 A planned Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The browser chrome follows a sidebar-first, workspace-oriented design; web content will use Chromium via CEF rather than an HTML application shell.
 
-**Status:** M0 in progress. The CEF SDK, native host and local development bundle build are verified in MyPHP; GUI smoke is blocked during macOS startup. There is no runnable browser or downloadable release.
+**Status:** M0 in progress. An interactive Mac reported successful CEF initialization and browser creation, but exited before page callbacks. A C API lifetime correction compiles; interactive retest pending. There is no runnable browser release.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile c
 
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。当前在 MyPHP 中进行 CEF 技术验证，已确认 SDK 与 PHP FFI ABI 并编译宿主及 helper，本地测试包签名通过，但 GUI 启动阻塞，尚无可运行浏览器。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。当前在 MyPHP 中进行 CEF 技术验证，自包含测试包签名通过，交互式 Mac 已报告初始化与浏览器创建成功，但网页回调前退出；已修正 C API 引用生命周期，待复测，尚无可运行浏览器。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)

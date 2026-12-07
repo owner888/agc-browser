@@ -25,9 +25,16 @@ coupling product workflows to platform-specific browser engine glue.
 
 The pinned CEF 158.0.7 SDK and stable C API 15800 have been verified via PHP FFI.
 The native sandbox-first helper and Cocoa/CEF test host compile, and an ad-hoc
-signed development bundle passes signature checks. Actual GUI launching is
-blocked at AppKit/TCC initialization on the remote session; an unbundled
-attempt failed CEF sandbox setup. This does not establish a working browser.
+signed development bundle passes signature checks. The old copied-PHP test bundle stalled at AppKit/TCC and an unbundled
+attempt failed CEF sandbox setup. M0.3 uses MyPHP's real static launcher in
+an ordinary temporary directory; GPU and utility children launch, but the
+remote session stalls during CEF's AuthenticationServices passkey query.
+A normal packaged MyPHP control reaches App::whenReady and quits. This
+does not establish a working browser. In M0.4 an interactive Mac reported
+CEF initialization and browser creation, then exit before page callbacks.
+MyPHP corrected extra releases of transferred C API references; compilation
+and signature pass, actual runtime retest pending. The interactive smoke-build
+artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
 API before the M0/M1 verification gates pass. See the
 [MyPHP integration roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)

@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 (CEF feasibility) in progress. MyPHP's SDK, native host and signed development bundle build are verified. The GUI smoke is blocked during macOS startup; no runnable browser or public Chromium backend yet.
+**Status:** M0 (CEF feasibility) in progress. An interactive Mac reported CEF initialization and browser creation; the process exited before page callbacks. The C API ownership correction builds; interactive retest pending. No runnable browser or public Chromium backend yet.
 
 ## Deliverables
 
@@ -13,7 +13,9 @@ The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit f
 
 - [x] Approve and pin official CEF `158.0.7` / Chromium `158.0.8127.108` for macOS arm64, checksum and license inventory.
 - [x] Verify actual CEF API `15800` and ABI hash via PHP FFI; compile a native helper that initializes the sandbox before loading CEF (launch and sandbox verification pending).
-- [x] Build the test-only Cocoa host and ad-hoc signed CEF development bundle. `scripts/cef-sdk.php smoke` in MyPHP is currently blocked at AppKit/TCC launch in the remote session; it times out without a page. See framework roadmap M0.2 for evidence and next gate.
+- [x] Build the test-only Cocoa host and ad-hoc signed CEF development bundle.
+- [x] Build with the real MyPHP static launcher, verify system-only launcher dependencies, observe GPU/utility children. `scripts/cef-sdk.php smoke` now reaches CEF initialization but blocks on the system AuthenticationServices passkey query in the remote session; no page yet. `smoke-build` provides an interactive test app; `smoke-package` produces a signed-round-trip-verified 156.4 MiB ZIP for transfer. See framework roadmap M0.3 for evidence and next gate.
+- [x] Interactive Mac reports CEF initialization and browser creation with the earlier smoke host. Process exited before title/load; corrected extra ref releases and assigned a separate test-only OSCrypt keychain identity in MyPHP; static bundle rebuild passed. See M0.4.
 - [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
 - [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
 - [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
@@ -45,6 +47,8 @@ Gate: usable basic browser that restores its workspace after restart and isolate
 - [ ] Profile separation and private windows; background tab eviction, protect active media/downloads/forms when detectable.
 - [ ] Content blocking, site settings, find, print, capture and accessibility.
 - [ ] Measure startup, switching, idle CPU, process-tree RSS, UI frame times and sustained usage with 1/10/50/100 tabs; compare same workloads with reference browsers.
+- [ ] Package and update budget: after runtime validation, measure installed and download bytes by architecture; evaluate locale/optional resources, compressed distribution and differential updates with regression tests. Preserve mandatory engine components and security updates.
+- M0 test baseline: 364.1 MiB installed, 156.4 MiB compressed ZIP; roughly 50 MiB locale data. Not a final product budget. Keep full CEF through M0/M1.
 
 Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus and overlays.
 
