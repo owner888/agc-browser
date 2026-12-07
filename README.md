@@ -2,7 +2,7 @@
 
 A planned Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The browser chrome follows a sidebar-first, workspace-oriented design; web content will use Chromium via CEF rather than an HTML application shell.
 
-**Status:** M0 feasibility passed on measured macOS arm64 scope, including real local navigation and live CSS viewport. M1 native multi-page handle prototype built; interactive retest and public adapter pending. There is no runnable browser release.
+**Status:** M0 feasibility passed on measured macOS arm64 scope, including real local navigation and live CSS viewport. M1 native multi-page lifecycle passed; typed PHP runtime/handle wrapper built, interactive regression and public adapter pending. There is no runnable browser release.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile c
 
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。MyPHP 的 macOS arm64 M0 已实测可行性通过，包括真实导航、实时 CSS viewport、原生 UI、基础中英文输入及生命周期；进入 M1 多页面句柄与公开适配器开发，生产沙箱与凭据仍待验证，尚无浏览器产品发行版。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。MyPHP 的 macOS arm64 M0 已实测可行性通过，包括真实导航、实时 CSS viewport、原生 UI、基础中英文输入及生命周期；M1 多页面句柄实测通过，PHP 类型化封装待回归，随后接入公开适配器，生产沙箱与凭据仍待验证，尚无浏览器产品发行版。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)

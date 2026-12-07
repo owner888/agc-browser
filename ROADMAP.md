@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 feasibility passed on measured macOS arm64 scope; M1 native multi-page handle prototype built, interactive retest pending. No product application or public Chromium backend yet.
+**Status:** M0 feasibility and M1.1 native multi-page lifecycle passed; M1.2 typed PHP runtime/handle wrapper built, interactive regression pending. No product application or public Chromium backend yet.
 
 ## Deliverables
 
@@ -35,7 +35,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 
 ## M1 — Optional Chromium integration (MyPHP, in progress)
 
-- [ ] M1.1 native per-page handles; two simultaneous pages, independent navigation, close one without affecting the other, zero remaining handles after final close. `smoke-multi` built, interactive test pending.
+- [x] M1.1 `smoke-multi` passed at `d7222b2e`: distinct pages/independent history, surviving page navigates after closing sibling, zero handles and handler objects.
+- [ ] M1.2 `Plugins/Chromium/Runtime.php` and `PageHandle.php` typed PHP wrappers; build passes, multi/navigation runtime regression pending, then Page/WebView adapter.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
