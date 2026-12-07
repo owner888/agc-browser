@@ -73,7 +73,11 @@ Targeted `646e226e` diagnostic passed after prompt denial; developer
 confirmed missed prompt on the adverse run. M1.5 adds an explicit fresh
 local fixture-keychain test double (smoke-only build, real keychain remains
 default), not production credential storage. Public adapter, sandbox policy
-and real production credentials remain M1 gates.
+and real production credentials remain M1 gates. M1.5 `524d0130`
+prompt-free local fixture passed. M1.6 builds a restricted `WebEngine::Chromium`
+preview via the public `Window::newWebView`/Page API and real clip placement;
+only untrusted local fixture documents, no bridge/external requests/popups.
+Interactive `smoke-api` pending; general browser and packaging not ready.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
