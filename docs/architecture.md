@@ -32,8 +32,11 @@ remote session stalls during CEF's AuthenticationServices passkey query.
 A normal packaged MyPHP control reaches App::whenReady and quits. This
 does not establish a working browser. In M0.4 an interactive Mac reported
 CEF initialization and browser creation, then exit before page callbacks.
-MyPHP corrected extra releases of transferred C API references; compilation
-and signature pass, actual runtime retest pending. The interactive smoke-build
+MyPHP corrected extra releases of transferred C API references and isolated
+the OSCrypt keychain identity. In M0.5 the corrected static bundle passed
+interactive CEF init, local title/load and clean shutdown. Three sequential
+browser lifetimes and a manual resize/IME mode are the next tests; actual
+UI, renderer isolation and long-running behavior remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
 API before the M0/M1 verification gates pass. See the
