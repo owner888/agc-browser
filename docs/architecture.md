@@ -62,8 +62,10 @@ prototype; the developer confirmed live CSS viewport and navigation
 back/forward/reload/shutdown passed at `37e88a23`. M0 measured feasibility
 passes. M1.1 replaces native singleton state with per-page handle ownership;
 the two-page smoke passed on `d7222b2e`. M1.2 adds typed PHP runtime and
-PageHandle wrappers for the verified native ABI; build passes, interactive
-regression pending. The public adapter, sandbox policy and production
+PageHandle wrappers for the verified native ABI; both multi/navigation
+interactive regression tests passed at `a08f3d43`. M1.3 adds ordered native
+per-page event queues and typed copied PHP events, build passes, interactive
+event regression pending. The public adapter, sandbox policy and production
 credentials remain M1 gates.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
