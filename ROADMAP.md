@@ -1,0 +1,69 @@
+# AGC Browser — Roadmap
+
+**Status:** project initialized. M0 (CEF feasibility) is next. No runnable browser or Chromium backend exists yet.
+
+## Deliverables
+
+- [MyPHP](https://github.com/owner888/myphp): optional `src/Plugins/Chromium/`, FFI/native lifecycle, page/surface hosting, request contexts, integration tests and platform packaging. The [framework roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md) specifies the integration details.
+- **AGC Browser** (`owner888/agc-browser`): PHP application, native browser chrome, state and persistence, user workflows, branding and product releases. Use Composer to depend on verified MyPHP versions; side-by-side source checkouts are for development only.
+
+The browser will use Chromium on macOS, Windows and Linux, not a silent WebKit fallback. Reference Arc's workflows and Nook's product architecture without copying their code or names. CEF is not a complete Chrome product; extensions and other browser-specific capabilities require independent verification.
+
+## M0 — Technology gate (MyPHP)
+
+- [ ] Approve and pin an official supported CEF build for macOS arm64, checksum and license inventory.
+- [ ] A real Chromium page alongside MyPHP's native GPU sidebar, navigation and title/load events.
+- [ ] Safe UI-thread handoff, renderer/GPU/helper processes, reference ownership, shutdown, sandboxing.
+- [ ] Resize/Retina, IME, native overlays and context menus; signed packaged test host, verified on a clean system. Normal MyPHP apps remain unchanged.
+- [ ] Measure idle CPU, memory and navigation; select actual surface/API based on results.
+
+Gate: reproducible and sandboxed native proof of concept; no WebKit stand-in.
+
+## M1 — Optional Chromium integration (MyPHP)
+
+- [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
+- [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
+- [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
+
+Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium package works without a development SDK. Lock the product dependency to a verified MyPHP build.
+
+## M2 — macOS alpha (AGC Browser)
+
+- [ ] Create MyPHP app entry, `myphp.json`, native views and headless tests once the engine API is proven.
+- [ ] Sidebar and toolbar, vertical tabs, address/search field, command palette, keyboard navigation, create/close/reorder tabs.
+- [ ] Spaces, favorites, pinned tabs, folders, history, downloads, settings, search engine and restart restoration using MyPHP Data.
+- [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
+- [ ] Signed macOS package, real GUI interaction and browser integration checks.
+
+Gate: usable basic browser that restores its workspace after restart and isolates external content from native application privileges.
+
+## M3 — macOS beta
+
+- [ ] Split View, Peek, small external-link window, workspace themes, archive/restore and drag/reorder.
+- [ ] Profile separation and private windows; background tab eviction, protect active media/downloads/forms when detectable.
+- [ ] Content blocking, site settings, find, print, capture and accessibility.
+- [ ] Measure startup, switching, idle CPU, process-tree RSS, UI frame times and sustained usage with 1/10/50/100 tabs; compare same workloads with reference browsers.
+
+Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus and overlays.
+
+## M4 — Desktop parity
+
+- [ ] Windows amd64 and Linux amd64 CEF support in MyPHP, packaging and real systems testing.
+- [ ] Shared PHP browser core and native UI with platform-specific HIG, DPI/IME, menus, accessibility, shortcuts and permissions.
+- [ ] Evaluate default browser registration, import, URL associations, updater and rollback.
+
+Gate: supported targets each pass browser, platform and package tests; no unverified parity claims.
+
+## M5 — Optional advanced features and mobile
+
+- [ ] Assess extension compatibility and permission model; selected extension testing before store/install workflow.
+- [ ] Audited credential management/autofill; privacy model and opt-in sync; evaluate codec/DRM licensing and support.
+- [ ] iOS/iPadOS and Android companion using platform system WebViews, explicit capability limits and shared non-secret data.
+
+Gate: individual review and validation for each advanced feature.
+
+## Security and releases
+
+All third-party webpages are untrusted. No native application bridge or filesystem privileges are exposed to them. Chromium sandboxing, security updates, verified distribution artifacts and license compliance are release requirements. No unsupported Chromium build is shipped for daily use. Product releases are independent of framework releases and depend on tested versions.
+
+No estimated dates or speed claims before measurements. Update this document with concrete results as each gate is completed.

@@ -1,0 +1,6 @@
+/vendor/
+/.myphp/
+/dist/
+/dist-*/
+.DS_Store
+*.log

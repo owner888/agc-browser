@@ -1,0 +1,14 @@
+{
+    "name": "owner888/agc-browser",
+    "description": "Native PHP browser application planned for MyPHP and Chromium.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.4",
+        "ext-ffi": "*",
+        "owner888/myphp": "^1.212.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
