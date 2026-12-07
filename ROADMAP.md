@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 and M1.1–M1.5 measured tests passed, including prompt-free fixture. M1.6 restricted public Page/WebView local preview built, interactive verification pending. No general browser backend or product application yet.
+**Status:** M0 and M1.1–M1.6 measured tests passed, including public WebView local preview. M1.7 restricted HTTP(S) mode built, real HTTPS verification pending. No general browser backend or product application yet.
 
 ## Deliverables
 
@@ -41,7 +41,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] M1.4 `12719f1c` event-driven listener delivery and multi-page clean shutdown passed.
 - [x] Navigation diagnostic at `646e226e` passed after prompt denial, historical exit 2 retained.
 - [x] M1.5 `524d0130` fixture-keychain navigation passed without prompt; production credentials remain normal OS-backed.
-- [ ] M1.6 `WebEngine::Chromium` restricted local untrusted preview via existing Page/WebView layout and events, external requests/popups blocked; smoke-api built, interactive regression pending. General HTTP(S) and production packaging separate.
+- [x] M1.6 `647d4c55` public WebView local preview `smoke-api` passed events, independent pages and shutdown.
+- [ ] M1.7 explicitly enabled restricted HTTP(S), native URL/permission/file/popup policy and real keychain (not fixture); `smoke-http` built, interactive real HTTPS pending. Production packaging separate.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.

@@ -77,7 +77,10 @@ and real production credentials remain M1 gates. M1.5 `524d0130`
 prompt-free local fixture passed. M1.6 builds a restricted `WebEngine::Chromium`
 preview via the public `Window::newWebView`/Page API and real clip placement;
 only untrusted local fixture documents, no bridge/external requests/popups.
-Interactive `smoke-api` pending; general browser and packaging not ready.
+Interactive `647d4c55 smoke-api` passed. M1.7 adds explicit restricted
+HTTP(S) with real keychain, native scheme/file/permission/popup guards and
+real HTTPS public API smoke; runtime pending. General browser and automatic
+packaging not ready.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
