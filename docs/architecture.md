@@ -54,8 +54,12 @@ native external message pump and stops PHP polling after page load.
 The external pump interactive smoke at `cd9fd630` passed with zero PHP
 loaded-state polling, matched native resize and clean shutdown. The 28.78 s
 interval included resize interaction, not an idle CPU benchmark. MyPHP M0.11
-adds a 15 s automatic idle and observed helper cleanup test; runtime pending.
-CSS viewport live visual confirmation remains separate.
+adds a 15 s automatic idle and observed helper cleanup test, passed at
+`8f378b9f`: zero loaded PHP polls, main CPU ~2.03% of one core, sampled
+RSS sum 647.4 MiB mean, seven observed helpers gone, renderer sandbox
+initializer marker captured. M0.12 adds local navigation/back/forward/reload
+prototype; runtime pending. CSS viewport live visual confirmation remains
+separate; full sandbox policy and production credentials are M1 gates.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
