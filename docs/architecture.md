@@ -45,8 +45,10 @@ unavailable in that fixture; not a production credential acceptance.
 The earlier watchdog failure remains recorded. M0.8 shows the actual
 MyPHP sidebar and CEF page with committed Chinese/English input, and clean
 manual shutdown. An explicit under-Metal composition experiment with a
-native sheet is the next test. Renderer isolation and stable signed
-credential storage remain to be verified. The interactive smoke-build
+native sheet was observed over CEF in M0.9 and accepted native input.
+Live resize failed; MyPHP's revised prototype places both native frames
+on the same presentation turn rather than a timer. Retest pending.
+Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine
 API before the M0/M1 verification gates pass. See the
