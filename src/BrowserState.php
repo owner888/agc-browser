@@ -55,7 +55,9 @@ final class BrowserState
             $view = $this->activeView();
             if ($view === null) { $this->openTab($url); return; }
             $view->page()->loadURL($url);
-            $this->tabs->update($this->tabs->selection, ['loading' => $url !== 'about:blank']);
+            $id = $this->tabs->selection;
+            $this->tabs->beginNavigation($id, $url);
+            Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
             $this->addressFocused = false;
             $view->focus();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -138,13 +140,15 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
-        $this->tabs->update($id, $url === 'about:blank' ? ['url' => $url, 'title' => 'New Tab', 'loading' => false] : ['url' => $url]);
+        $this->tabs->commit($id, $url);
+        Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
         $this->tabs->update($id, ['loading' => $loading, 'back' => $back, 'forward' => $forward]);
+        Logger::debug("Browser $id loading " . ($loading ? 'started' : 'ended'), 'browser');
     }
 
     private function finished(string $id): void
@@ -155,6 +159,7 @@ final class BrowserState
         // Only a commit changes the document used by the view. In particular,
         // a canceled load may still deliver a finish callback.
         $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
+        Logger::debug("Browser $id main frame finished", 'browser');
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 

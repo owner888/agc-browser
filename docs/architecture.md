@@ -142,8 +142,15 @@ shown at click time and the tab id, never replaces Stop with a reload based
 on a later loading query; only document commits update the displayed URL,
 so canceled loads retain the existing view. Actual factor and stop state are
 logged without URLs. MyPHP provides `smoke-stop` for a slow committed local
-fixture; native and product retests remain pending. Update both repos, not the
-old released SDK.
+fixture; native and product retests remain pending. The developer then confirmed rapid
+zoom stepping and unchanged URL on Stop, but reported delayed whole-page
+appearance. `showWeb` denotes presentation intent; mount the selected
+WebView when navigation is requested, independent of committed URL and
+loading. A late blank commit/cancellation no longer hides it. Privacy-safe
+logs distinguish native surface placement from commit/finish. The green
+then delayed blue loopback fixture and `smoke-progressive` check rendering
+opportunity before EOF; actual visible progressive paint remains pending.
+Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
