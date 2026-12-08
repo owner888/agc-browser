@@ -210,8 +210,12 @@ popup adoption differs. AGC URL-only route now uses full destination URL
 before native creation/load, `titleIsFallback` distinguishes actual title,
 late blank/empty title cannot erase it, address update changes fallback only,
 cancellation retains real title, native failure restores previous state.
-73 checks/signed build pass; actual title transition and broader regression
-pending. No changes to engine or permissions.
+73 checks/signed build pass; developer confirms actual title transition,
+broader regression pending. Developer next reported disabled Back/Forward
+had hover face. Root cause shared MyPHP icon-only Button omitted disabled
+environment; fixed hover/press/action at framework, existing tip guard
+retained. 417 framework checks and benchmark pass; real hover retest.
+No changes to engine or permissions.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
