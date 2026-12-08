@@ -4,11 +4,12 @@ declare(strict_types=1);
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test')) . '/tests/Headless.php';
 require __DIR__ . '/../src/BrowserTabs.php';
 require __DIR__ . '/../src/FindState.php';
+require __DIR__ . '/../src/DownloadStore.php';
 require __DIR__ . '/../src/NavigationInput.php';
 require __DIR__ . '/../src/BrowserState.php';
 
-use AgcBrowser\{BrowserState, BrowserTabs, FindState, NavigationInput};
-use MyPHP\FindResult;
+use AgcBrowser\{BrowserState, BrowserTabs, DownloadStore, FindState, NavigationInput};
+use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
@@ -124,6 +125,37 @@ $case = $find->begin('tab-b');
 check(!$find->accept('tab-a', $advance, new FindResult(2, 1)), 'switched tab cannot receive previous result');
 $find->close();
 check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible && $find->query === '' && $find->matches === 0, 'close invalidates all pending results');
+
+// Downloads have terminal monotonic state, independent from navigation.
+$downloadState = new BrowserState();
+$downloadState->openTab();
+$source = $downloadState->tabs->selection;
+$store = $downloadState->downloads;
+$store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096));
+same(1, $store->active($source), 'pending save is an active source download');
+check(!$downloadState->mayCloseDownloads($source), 'pending destination blocks source close');
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', '/fixture/fixture.txt', received: 1024, total: 4096));
+same([1024, 4096], [$store->items[1]['received'], $store->items[1]['total']], 'download progress records native bytes');
+$store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https://example.com/file', received: 1024, total: 4096));
+same(DownloadStatus::Paused, $store->items[1]['status'], 'paused remains active');
+$downloadState->closeTab($source);
+check(isset($downloadState->tabs->items[$source]), 'active download cannot close source tab');
+$store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true));
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048));
+same(DownloadStatus::Completed, $store->items[1]['status'], 'late progress cannot resurrect completed download');
+check($store->items[1]['quarantined'], 'completed row retains quarantine evidence');
+check($downloadState->mayCloseDownloads($source), 'terminal download allows source close');
+$downloadState->closeTab($source);
+same(0, count($downloadState->tabs->items), 'completed download row survives source tab close');
+same('Unknown', DownloadStore::bytes(-1), 'unknown total is not zero');
+$store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'));
+$store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10));
+check(!$store->items[2]['quarantined'], 'completion without quarantine remains explicitly unverified');
+$downloadState->showDownloads();
+$downloadUI = new Headless(Content::file(__DIR__ . '/../view.php', $downloadState)->view, 1120, 760);
+$downloadUI->frame(2);
+check($downloadUI->byText('fixture.txt') !== null && $downloadUI->byText('Show in Finder') !== null, 'native downloads sheet displays completed file and reveal action');
+check(str_contains(implode(' ', $downloadUI->texts()), 'quarantine unverified'), 'unverified download is labeled in the sheet');
 
 // Native New Tab is a real product action independent of the native window.
 $blank = new BrowserState();

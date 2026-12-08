@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, FindOptions, FindResult, LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use Throwable;
 use WeakReference;
 
@@ -11,6 +11,7 @@ final class BrowserState
 {
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
+    public readonly DownloadStore $downloads;
     /** @var array<string, WebView> */
     private array $views = [];
     public ?Window $window = null;
@@ -18,7 +19,7 @@ final class BrowserState
     public bool $showError = false, $addressFocused = false;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
-    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); }
+    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); }
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
@@ -62,6 +63,12 @@ final class BrowserState
         $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+        $view->page()->on('willDownload', static function (DownloadEvent $e) use ($weak, $id): void {
+            $state = $weak->get();
+            if ($state === null) { $e->preventDefault(); return; }
+            $state->chooseDownload($id, $e);
+        });
+        $view->page()->on('downloadProgress', static function (DownloadProgress $e) use ($weak, $id): void { $weak->get()?->downloads->update($id, $e); });
         Logger::debug("Browser $id Chromium page created on first navigation", 'browser');
         return $view;
     }
@@ -93,6 +100,50 @@ final class BrowserState
         if ($source !== $this->tabs->selection || !isset($this->views[$source])) { return; }
         Logger::debug('Browser user tab request accepted (' . ($background ? 'background' : 'foreground') . ')', 'browser');
         $this->openTab($url, $background);
+    }
+
+    private function chooseDownload(string $tab, DownloadEvent $event): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || !isset($this->views[$tab])) { $event->preventDefault(); return; }
+        $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Download',
+            defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $event->suggestedName));
+        if ($path === '') { $event->preventDefault(); }
+        else { $event->path = $path; }
+    }
+
+    public function showDownloads(): void { $this->downloads->visible = true; }
+
+    /** This preview keeps downloads with their source page; do not tear it down while active. */
+    public function mayCloseDownloads(?string $tab = null): bool
+    {
+        if ($this->downloads->active($tab) === 0) { return true; }
+        foreach ($this->downloads->items as $row) {
+            if ($row['status'] === DownloadStatus::AwaitingDestination) { return false; } // the save panel is already visible
+        }
+        $this->showDownloads();
+        Logger::warn('Browser close deferred until downloads finish or are canceled', 'browser');
+        return false;
+    }
+
+    public function downloadControl(int $id, string $action): void
+    {
+        $row = $this->downloads->items[$id] ?? null;
+        if ($row === null || !$row['status']->active()) { return; }
+        $view = $this->views[$row['tab']] ?? null;
+        if ($view === null || $view->isDestroyed()) { return; }
+        try {
+            $page = $view->page();
+            $ok = match ($action) { 'cancel' => $page->cancelDownload($id), 'pause' => $page->pauseDownload($id), 'resume' => $page->resumeDownload($id) };
+            if (!$ok) { Logger::warn('Browser download control not available yet', 'browser'); }
+        } catch (Throwable $e) { Logger::warn('Browser download control failed', 'browser'); }
+    }
+
+    public function revealDownload(int $id): void
+    {
+        $row = $this->downloads->items[$id] ?? null;
+        if ($row !== null && $row['status'] === DownloadStatus::Completed && $row['quarantined'] && is_file($row['path'])) {
+            Shell::showItemInFolder($row['path']); // explicit reveal, never open/execute
+        }
     }
 
     public function selectionChanged(): void
@@ -267,7 +318,7 @@ final class BrowserState
 
     public function closeTab(string $id): void
     {
-        if (!isset($this->tabs->items[$id])) { return; }
+        if (!isset($this->tabs->items[$id]) || !$this->mayCloseDownloads($id)) { return; }
         try {
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();

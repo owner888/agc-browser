@@ -2,15 +2,16 @@
 declare(strict_types=1);
 
 use AgcBrowser\BrowserState;
-use MyPHP\{App, Logger, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
+use MyPHP\{App, CloseEvent, Logger, Menu, MenuItem, Page, QuitEvent, WebEngine, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync')) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find controls; update the SDK before running.');
+if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true)) {
+    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download controls; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
 require __DIR__ . '/src/FindState.php';
+require __DIR__ . '/src/DownloadStore.php';
 require __DIR__ . '/src/NavigationInput.php';
 require __DIR__ . '/src/BrowserState.php';
 
@@ -32,6 +33,7 @@ App::setMenu(new Menu([
         new MenuItem('Reload', fn() => App::later(fn() => $state->reload()), 'CmdOrCtrl+R'),
         new MenuItem('Reload Ignoring Cache', fn() => App::later(fn() => $state->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
         new MenuItem('Stop Loading', fn() => App::later(fn() => $state->stop())),
+        new MenuItem('Downloads', fn() => $state->showDownloads(), 'CmdOrCtrl+Shift+J'),
         MenuItem::separator(),
         new MenuItem('Find in Page…', fn() => App::later(fn() => $state->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
         new MenuItem('Find Next', fn() => App::later(fn() => $state->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
@@ -45,6 +47,7 @@ App::setMenu(new Menu([
     ]),
     new MenuItem(role: 'windowMenu'),
 ]));
+App::onBeforeQuit(static function (QuitEvent $event) use ($state): void { if (!$state->mayCloseDownloads()) { $event->cancel(); } });
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
 App::onDidResignActive(static fn() => Logger::debug('Browser application resigned active', 'browser'));
 App::whenReady(function () use ($state): void {
@@ -53,6 +56,7 @@ App::whenReady(function () use ($state): void {
     $state->openTab();
     $state->window = new Window(new WindowOptions(title: 'AGC Browser', width: 1120, height: 760, minWidth: 640, minHeight: 420,
         content: Content::file(__DIR__ . '/view.php', $state)));
+    $state->window->on('close', static function (CloseEvent $event) use ($state): void { if (!$state->mayCloseDownloads()) { $event->cancel(); } });
     $state->window->on('focus', static fn() => Logger::debug('Browser window became key', 'browser'));
     $state->window->on('readyToShow', static function (Window $window): void {
         Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');

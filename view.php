@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
 
-use MyPHP\App;
+use AgcBrowser\DownloadStore;
+use MyPHP\{App, DownloadStatus};
 
 return function () {
     $tab = $this->tabs->active();
@@ -52,6 +53,30 @@ return function () {
             )
             ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error),
     )->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
-        ->bottomAccessory(fn() => Button(action: fn() => App::later(fn() => $this->openTab()), label: Label('New Tab', systemImage: 'plus'))
-            ->buttonStyle(ButtonStyle::borderless)->help('New Tab'));
+        ->bottomAccessory(fn() => HStack(spacing: 8)(
+            Button(action: fn() => App::later(fn() => $this->openTab()), label: Label('New Tab', systemImage: 'plus'))->help('New Tab'),
+            Spacer(),
+            $this->downloads->active() > 0 ? Text(verbatim: (string)$this->downloads->active())->foregroundStyle(Color::secondary)->id('download-count') : null,
+            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))->labelStyle(LabelStyle::iconOnly)->help('Downloads'),
+        )->buttonStyle(ButtonStyle::borderless))
+        ->sheet(isPresented: $this->downloads->visible, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+            Text('Downloads')->font(Font::title2)->bold(),
+            $this->downloads->items === [] ? ContentUnavailableView('No Downloads', systemImage: 'arrow.down.circle', description: 'Saved files appear here.')
+                : ListView(array_values(array_reverse($this->downloads->items, true)), id: 'id')(fn(array $row) => HStack(spacing: 12)(
+                    VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                        Text(verbatim: $row['name'])->lineLimit(1),
+                        Text(verbatim: match ($row['status']) {
+                            DownloadStatus::AwaitingDestination => 'Choose destination', DownloadStatus::Downloading => 'Downloading', DownloadStatus::Paused => 'Paused',
+                            DownloadStatus::Completed => $row['quarantined'] ? 'Completed' : 'Completed — quarantine unverified', DownloadStatus::Canceled => 'Canceled', DownloadStatus::Interrupted => 'Interrupted (' . $row['reason'] . ')',
+                        } . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''))->foregroundStyle(Color::secondary),
+                        $row['status']->active() && $row['status'] !== DownloadStatus::AwaitingDestination
+                            ? ProgressView(value: $row['total'] > 0 ? min(1, $row['received'] / $row['total']) : null)->id('progress') : null,
+                    )->frame(maxWidth: INF, alignment: Alignment::leading),
+                    $row['status'] === DownloadStatus::Downloading ? Button('Pause', action: fn() => App::later(fn() => $this->downloadControl($row['id'], 'pause')))->id('pause') : null,
+                    $row['status'] === DownloadStatus::Paused ? Button('Resume', action: fn() => App::later(fn() => $this->downloadControl($row['id'], 'resume')))->id('resume') : null,
+                    $row['status']->active() ? Button('Cancel', action: fn() => App::later(fn() => $this->downloadControl($row['id'], 'cancel')))->id('cancel') : null,
+                    $row['status'] === DownloadStatus::Completed ? Button('Show in Finder', action: fn() => App::later(fn() => $this->revealDownload($row['id'])))->disabled(!$row['quarantined'])->id('reveal') : null,
+                )->padding(Edge::vertical, 6)),
+            HStack()(Spacer(), Button('Done', action: fn() => $this->downloads->visible = false)),
+        )->padding(16)->frame(width: 560, height: 360));
 };

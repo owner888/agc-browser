@@ -242,7 +242,19 @@ save/inspect/print. Product's existing newTabRequested listener enables
 open-in-tab; first/last listener sets native opt-in, callback creates tab
 on later App turn with existing source guard. Explicit native clipboard
 copy only, no URLs logged. 556 framework/82 product checks and signed build,
-fixture HTTP pass; actual menu visual/actions/clipboard and teardown pending.
+fixture HTTP pass; developer confirms actual menu normal, detailed teardown pending.
+
+M1.18: reference Nook DownloadManager lifecycle, sanitize filename before
+system Save As. CEF willDownload opts in, requires approved HTTP(S) user GET
+or native Save Link As, explicit path (empty default). Progress snapshots
+update independent session DownloadStore by native ID/source, terminal
+cannot regress. Sidebar Downloads sheet/Cmd+Shift+J, pause/resume/cancel,
+completed reveal only when quarantine verified; no execute. Keep source
+and app open while active/pending; framework forced close cancels native
+callbacks. Future independent downloads/history/media saves and production
+security gates not claimed. 95 product/803 framework checks, compile,
+signature/slow 8 MiB text fixture pass; actual Save As, file/quarantine,
+progress/control/quit and handler cleanup pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
