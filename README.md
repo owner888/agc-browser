@@ -2,7 +2,7 @@
 
 A developing Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The initial browser chrome follows a sidebar-first design, with Chromium web content rather than an HTML application shell.
 
-**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; actual interactive product testing is pending. This is not a production browser release.
+**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; first interactive real Google page screenshot/startup observed; native sidebar/keyboard polish regression pending. This is not a production browser release.
 
 ## Architecture
 
@@ -35,7 +35,7 @@ The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP
 
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的产品交互，独立实现。当前首个实际应用已完成构建，地址栏、独立标签、前后退、刷新、关闭及无头 UI 测试已具备，待真实桌面测试。使用已验证的 MyPHP 源码 checkout（至少 `5b32a5a5`），通过其 `bin/myphp run -d macos .` 打包运行；不要使用较早的全局 SDK 或 `myphp dev`。当前仅 macOS arm64、ad-hoc 静态开发包，标签不持久化，未开放搜索、凭据、下载及完整权限，**不要输入真实账号密码或敏感数据**。详见路线图。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的产品交互，独立实现。当前首个实际应用已完成构建，地址栏、独立标签、前后退、刷新、关闭及无头 UI 测试已具备，首次真实桌面 Google 网页截图及启动已通过，侧栏选中样式/原生快捷键待回归。使用已验证的 MyPHP 源码 checkout（至少 `5b32a5a5`），通过其 `bin/myphp run -d macos .` 打包运行；不要使用较早的全局 SDK 或 `myphp dev`。当前仅 macOS arm64、ad-hoc 静态开发包，标签不持久化，未开放搜索、凭据、下载及完整权限，**不要输入真实账号密码或敏感数据**。详见路线图。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)

@@ -51,4 +51,7 @@ check($h->byText('First Page') !== null && $h->byText('Second Page') !== null, '
 $h->clickText('First Page'); $h->frame();
 same($left, $state->tabs->selection, 'sidebar selects correct tab');
 same('https://example.com/', $state->address, 'address follows selection');
+$state->focusAddress(); $h->frame();
+$h->type('ZZZ'); $h->frame();
+check(str_contains($state->address, 'ZZZ'), 'explicit address focus reaches native text field');
 exit(empty($GLOBALS['failures']) ? 0 : 1);

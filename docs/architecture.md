@@ -107,8 +107,18 @@ accepts only HTTP(S) (or blank), no search or credential URLs. Views do not
 perform I/O during build; native create/destroy/navigation actions are deferred
 to App::later. No persisted browsing data or credentials; use stable IDs now
 and add Data models only with the M2 storage task. Model/UI checks passed and
-normal static ad-hoc build/signature passed at 364.1 MiB; interactive product
-run remains pending. Use the verified source CLI, not an older Composer SDK.
+normal static ad-hoc build/signature passed at 364.1 MiB; interactive product run initially showed real Google and native toolbar/sidebar;
+startup logs passed, final shutdown not yet observed. Google language follows
+site localization; optional on-device-model adapter warnings were nonfatal
+in the observed visual run. Use the verified source CLI, not an older SDK.
+
+M1.10: screenshot's data-list selection was a full-width accent. Use tagged
+source-list rows with `Each` and root `onChange` (sidebar modifiers would
+switch to data-list layout), native bottom accessory and standard sidebar
+visibility. Native menu accelerators replace toolbar-only shortcuts so page
+focus does not hide app commands. Cmd+L uses FocusState; MyPHP now explicitly
+resigns false bindings and returns AppKit focus on a native true request.
+Headless UI/model/focus pass, actual tabs/menu/keyboard/quit retest pending.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

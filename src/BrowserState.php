@@ -14,7 +14,8 @@ final class BrowserState
     private array $views = [];
     public ?Window $window = null;
     public string $address = '', $error = '';
-    public bool $showError = false;
+    public bool $showError = false, $addressFocused = false;
+    public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
     public function __construct() { $this->tabs = new BrowserTabs(); }
 
@@ -29,6 +30,7 @@ final class BrowserState
             $id = $this->tabs->add($url);
             $this->views[$id] = $view;
             $this->selectionChanged();
+            if ($url === 'about:blank') { $this->focusAddress(); }
             $weak = WeakReference::create($this);
             $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
             $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
@@ -43,6 +45,8 @@ final class BrowserState
         $this->address = $url === 'about:blank' ? '' : $url;
     }
 
+    public function focusAddress(): void { $this->addressFocused = true; }
+
     public function navigate(): void
     {
         try {
@@ -51,6 +55,8 @@ final class BrowserState
             if ($view === null) { $this->openTab($url); return; }
             $view->page()->loadURL($url);
             $this->tabs->update($this->tabs->selection, ['loading' => $url !== 'about:blank']);
+            $this->addressFocused = false;
+            $view->focus();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
