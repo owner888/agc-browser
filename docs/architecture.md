@@ -149,7 +149,11 @@ WebView when navigation is requested, independent of committed URL and
 loading. A late blank commit/cancellation no longer hides it. Privacy-safe
 logs distinguish native surface placement from commit/finish. The green
 then delayed blue loopback fixture and `smoke-progressive` check rendering
-opportunity before EOF; actual visible progressive paint remains pending.
+opportunity before EOF. The developer's MyPHP macOS `smoke-progressive`
+actually passed: surface visible before navigation, early animation frames
+while loading, completion about five seconds later and zero handles/live
+handlers. Actual AGC versus Chrome visible paint and Stop retention still
+need verification; animation-frame markers are not pixel evidence.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
