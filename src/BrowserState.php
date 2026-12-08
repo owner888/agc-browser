@@ -23,30 +23,57 @@ final class BrowserState
 
     public function openTab(string $url = 'about:blank', bool $background = false): void
     {
-        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->window?->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
-            // Chromium already creates about:blank; avoid requesting it twice.
-            $view = $this->window->newWebView(new WebViewOptions(url: $url === 'about:blank' ? '' : $url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+            if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
             $id = $this->tabs->add('about:blank', !$background);
-            if ($url !== 'about:blank') { $this->tabs->beginNavigation($id, $url); }
-            $this->views[$id] = $view;
-            if ($this->tabs->selection === $id) {
-                $this->selectionChanged();
-                if ($url === 'about:blank') { $this->focusAddress(); }
-                else { $this->addressFocused = false; }
+            if ($this->tabs->selection === $id) { $this->selectionChanged(); }
+            if ($url === 'about:blank') {
+                // New Tab is native UI, not a hidden renderer. It can exist
+                // before the first window and never touches a browser profile.
+                Logger::debug("Browser $id native new tab (no Chromium page)", 'browser');
+                if ($this->tabs->selection === $id) { $this->focusAddress(); }
+                return;
             }
-            $weak = WeakReference::create($this);
-            $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
-            $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
-            $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
-            $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
-                App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
-            });
-            $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
-            $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
-            $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+            $this->navigateTab($id, $url);
+            if ($this->tabs->selection === $id) {
+                $this->addressFocused = false;
+                $this->selectionChanged();
+            }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    private function createView(string $id): WebView
+    {
+        $window = $this->window ?? throw new \LogicException('Browser window is not ready.');
+        // CEF creates its own blank page. Attach listeners before requesting
+        // the first real URL; there is no extra about:blank navigation.
+        $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $this->views[$id] = $view;
+        $weak = WeakReference::create($this);
+        $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
+        $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
+        $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
+        $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
+            App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
+        });
+        $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
+        $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
+        $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+        Logger::debug("Browser $id Chromium page created on first navigation", 'browser');
+        return $view;
+    }
+
+    private function navigateTab(string $id, string $url): ?WebView
+    {
+        $view = $this->views[$id] ?? null;
+        if ($view === null && $url === 'about:blank') { return null; }
+        $view ??= $this->createView($id);
+        $view->page()->loadURL($url);
+        $this->tabs->beginNavigation($id, $url);
+        Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
+        return $view;
     }
 
     private function newTabRequested(string $source, string $url, bool $background): void
@@ -75,15 +102,14 @@ final class BrowserState
     {
         try {
             $url = NavigationInput::resolve($this->address);
-            $view = $this->activeView();
-            if ($view === null) { $this->openTab($url); return; }
-            $view->page()->loadURL($url);
             $id = $this->tabs->selection;
-            $this->tabs->beginNavigation($id, $url);
-            Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
-            $this->addressFocused = false;
-            $this->syncAddress($id);
-            $view->focus();
+            if ($id === '') { $this->openTab($url); return; }
+            $view = $this->navigateTab($id, $url);
+            if ($view !== null) {
+                $this->addressFocused = false;
+                $this->syncAddress($id);
+                $view->focus();
+            }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -148,11 +174,10 @@ final class BrowserState
 
     public function closeTab(string $id): void
     {
-        $view = $this->views[$id] ?? null;
-        if ($view === null) { return; }
+        if (!isset($this->tabs->items[$id])) { return; }
         try {
             $wasSelected = $this->tabs->selection === $id;
-            $view->destroy();
+            ($this->views[$id] ?? null)?->destroy();
             unset($this->views[$id]);
             $this->tabs->remove($id);
             if ($wasSelected) { $this->selectionChanged(); }

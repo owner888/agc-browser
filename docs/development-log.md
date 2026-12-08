@@ -20,11 +20,12 @@
 | AGC-06 加载控制与页面缩放 | 偶尔放大/缩小不生效 | 自定义菜单漏掉 Cmd+=，重复计算并设置因子而非原生步进 | `c959f81` 原生 zoom role，MyPHP `0181c621` CEF zoomIn/zoomOut/reset；实际缩放日志 | **已验证（缩放）：** 连续 100→110→125→110→100 及 66.7–100% 步进正常；忽略缓存刷新专项待测。 |
 | AGC-07 Stop 保留网页 | 点击停止后网页消失，有时触发重新加载 | Stop/Reload 点击后重新读取 loading，可能变成 Reload；已提交页面与加载状态耦合 | `c959f81` 捕获按钮操作与标签 ID，Stop 只取消加载，保留已提交 URL 和 WebView | **已验证（实际 UI）：** 慢速 fixture 显示部分内容后 Stop 保留绿色区块，URL 不变；独立 `smoke-stop` 待跑。 |
 | AGC-08 渐进式加载 | 等待很久、整页一次性显示，而不是逐步呈现 | 新标签的 WebView 依赖已提交 URL；首导航前仍是 about:blank，原生视图隐藏 | `bebcb53` `showWeb` 展示状态与 commit/loading 分离，导航请求时挂载；MyPHP `3ed5adf5` surface 日志及流式 fixture | **已验证（实际 UI）：** `smoke-progressive` 通过；实际 AGC 绿色先显示、约 5 秒后蓝色出现；surface 在请求约 27ms 后、commit 前显示，Stop 保留内容。 |
-| AGC-09 冷启动前台 | 启动时窗口在后面，必须点 Dock | 经终端直接执行 Mach-O，macOS 未接受自激活；首帧后激活仍 `active=no, key=no` | `f9537ce` 首帧后 show（首次方案未通过）；MyPHP `8f0f1305` 使用 LaunchServices `open -W -n`、跟随日志、正常退出 | **已验证（实际 macOS）：** 无需 Dock 点击，`Browser window became key`、`Browser application became active`，退出后零 handles/handlers，终端正常返回。Ctrl+C 专项待测。 |
+| AGC-09 冷启动前台 | 启动时窗口在后面，必须点 Dock | 经终端直接执行 Mach-O，macOS 未接受自激活；首帧后激活仍 `active=no, key=no` | `f9537ce` 首帧后 show（首次方案未通过）；MyPHP `8f0f1305` 使用 LaunchServices `open -W -n`、跟随日志、正常退出 | **部分验证/重新开放：** 此前无需 Dock、key/active、退出归零；后续 LaunchServices 仍首帧 inactive，见 AGC-14；Ctrl+C 专项待测。 |
 | AGC-10 Profile 与生产权限 | 开发包钥匙串反复提示，拒绝后密码存储加密不可用 | ad-hoc 测试签名、尚未建立生产身份与持久加密验证 | 独立 app-specific keychain，真实 OS 授权，不禁用沙箱或加密；计划稳定签名与 Profile 持久化 | **待验证（生产）：** `userCanceledErr` / `Encryption is not available` 已记录。不能据此声称密码存储或生产安全通过；预览不要输入真实敏感数据。 |
 | AGC-11 地址栏搜索（M1.14） | 只能输入网址，普通词/中文无法搜索，带端口裸域名误判 scheme | 严格 URL 用于所有地址栏输入；PHP C locale 下 parse_url 可能破坏 Unicode host | 独立 resolve 分类：裸 host/IP/端口直达；Google 单编码参数搜索；非法 scheme/凭据本地拒绝；原始 authority 分类 | **已验证（搜索/直达）：** 53 无头检查含 Unicode 失败回归，打包/验签，真实 GitHub、中文及英文 Google 结果截图。 |
 | AGC-12 地址同步（M1.14） | SPA/fragment 地址不更新，迟到 blank/网页事件可能覆盖正在编辑的地址 | CEF Address 未映射、pending 与当前 URL 混用 | MyPHP `addressChanged` 区分 commit；每标签 pending URL，忽略焦点内覆盖，取消恢复地址；redirect/SPA fixture | **部分验证：** 53 产品、828 框架检查及 fixture HTTP 通过，最终 HTTPS 地址截图确认；实际 `smoke-api`/本地 redirect/SPA/焦点待测。 |
 | AGC-13 用户主动链接新标签（M1.15） | target-blank/Cmd-click 被原生拒绝，无法打开新标签 | CEF popup 策略未通知产品 | 订阅 `newTabRequested`，只处理仍活动/存活 source 的 URL-only 请求；前台选中/后台保留草稿；native popup 始终取消，无 opener/POST replay | **部分验证：** 58 产品、682 框架检查，编译/签名通过；真实链接、拦截、历史与退出回归待测。 |
+| AGC-14 前台启动复发/延迟空白标签 | LaunchServices 已 active，首帧又 inactive，钥匙串拒绝后仍需 Dock | 启动逻辑未变；原生空白页提前创建隐藏 CEF，可能与授权竞争（非唯一根因已证实） | 参考 Nook 正常窗口生命周期独立实现；空白纯 PHP、正常首窗、首次真实 URL 在同 ID 创建 CEF；空白可直接关闭，不强制抢焦点 | **部分验证：** 64 产品检查/签名构建；多次冷启动、首次导航及 blank/real close 实测待复测。 |
 
 ## 后续任务
 

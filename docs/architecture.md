@@ -190,6 +190,19 @@ Foreground selects the new tab; background preserves source selection and
 address draft. No automatic popup, unsupported URLs, iframe or resize popup.
 58 model/headless checks and compile/signature pass; actual fixture link
 routing/denials and clean shutdown remain pending.
+
+M1.13 reopened: developer's later LaunchServices run initially active, then
+no/no at first frame, keychain denial and Dock click needed again. Launch
+code unchanged from earlier success. Reference Nook normal WindowGroup and
+window-registration lifecycle (WKWebView, not CEF); no copied GPL code.
+AGC eagerly created a hidden CEF page for the native blank tab before first
+window show: plausible authorization/activation race, not proven sole cause.
+Untouched New Tab is now logical PHP only; initial model before normal window,
+first actual navigation creates the view in the same ID and attaches listeners
+before loading. Close blank without native handle; background/real tabs retain
+behavior. First-frame/active/resign/key logs, LaunchServices unchanged.
+64 headless checks and signed build pass; repeat cold launch, first navigation
+and close regression pending. No security/authorization shortcuts.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

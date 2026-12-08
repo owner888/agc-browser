@@ -29,7 +29,7 @@ return function () {
                 ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
                 abs(($tab['zoom'] ?? 1.0) - 1.0) > 0.001 ? Text(verbatim: round($tab['zoom'] * 100) . '%')->foregroundStyle(Color::secondary)->id('zoom') : null,
                 Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))
-                    ->disabled($web === null)->help('Close Tab'),
+                    ->disabled($tab === null)->help('Close Tab'),
             )
             ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error),
     )->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())

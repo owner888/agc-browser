@@ -2,7 +2,7 @@
 
 A developing Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The initial browser chrome follows a sidebar-first design, with Chromium web content rather than an HTML application shell.
 
-**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; interactive real Google page, multi-tab clean quit, continuous zoom, progressive loading/Stop and foreground launch verified on macOS; broader permission/profile and UI regressions remain pending. This is not a production browser release.
+**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; interactive real Google page, multi-tab clean quit, continuous zoom, progressive loading/Stop verified on macOS; foreground LaunchServices passed once but recurred, lazy New Tab correction awaiting interactive retest; broader permission/profile and UI regressions remain pending. This is not a production browser release.
 
 ## Architecture
 

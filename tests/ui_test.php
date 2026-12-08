@@ -86,6 +86,24 @@ same('https://example.org/', $tabs->displayAddress(), 'selected background tab s
 $foreground = $tabs->add('about:blank');
 same($foreground, $tabs->selection, 'foreground tab request changes selection');
 
+// Native New Tab is a real product action independent of the native window.
+$blank = new BrowserState();
+$blank->openTab();
+$firstBlank = $blank->tabs->selection;
+check($firstBlank !== '' && $blank->activeView() === null && $blank->addressFocused, 'startup logical tab needs no native Chromium page');
+$blank->navigate();
+same([$firstBlank], array_keys($blank->tabs->items), 'empty submit does not create another tab or WebView');
+$blank->openTab();
+$secondBlank = $blank->tabs->selection;
+check($secondBlank !== $firstBlank && $blank->activeView() === null, 'additional native blank tab needs no WebView');
+$blank->address = 'unsent draft';
+$blank->openTab(background: true);
+same([$secondBlank, 'unsent draft'], [$blank->tabs->selection, $blank->address], 'background blank tab preserves selection and draft');
+$blank->closeTab($secondBlank);
+check(!isset($blank->tabs->items[$secondBlank]) && $blank->activeView() === null, 'unloaded tab closes without a native page');
+foreach (array_keys($blank->tabs->items) as $id) { $blank->closeTab($id); }
+same([], $blank->tabs->items, 'all unallocated tabs can close');
+
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState();
 $left = $state->tabs->add('https://example.com/');
