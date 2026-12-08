@@ -233,6 +233,16 @@ in that position. No app callback/keyboard fix can correct the binary;
 keep native search, no emulation/downgrade. Framework `smoke-find-scroll`
 requires ordinal plus real synthetic scrollY changes down/up. Block scroll
 acceptance until fixed SDK or approved source build, not count-only pass.
+
+M1.17: reference Nook context-specific groups and owner routing, use CEF's
+native hit-test/edit flags and AppKit menu instead of JS payload. Framework
+clears unsupported defaults, provides page/history, link/image URL copy and
+background open, selection/edit commands; no native popup or unqualified
+save/inspect/print. Product's existing newTabRequested listener enables
+open-in-tab; first/last listener sets native opt-in, callback creates tab
+on later App turn with existing source guard. Explicit native clipboard
+copy only, no URLs logged. 556 framework/82 product checks and signed build,
+fixture HTTP pass; actual menu visual/actions/clipboard and teardown pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
