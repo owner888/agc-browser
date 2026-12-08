@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 and M1.1–M1.6 measured tests passed, including public WebView local preview. M1.7 restricted HTTP(S) mode built, real HTTPS verification pending. No general browser backend or product application yet.
+**Status:** M0 and M1.1–M1.7 measured tests passed including real HTTPS. M1.8 normal CLI opt-in static package/bootstrap built, interactive bundled app verification pending. No product application yet.
 
 ## Deliverables
 
@@ -42,7 +42,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] Navigation diagnostic at `646e226e` passed after prompt denial, historical exit 2 retained.
 - [x] M1.5 `524d0130` fixture-keychain navigation passed without prompt; production credentials remain normal OS-backed.
 - [x] M1.6 `647d4c55` public WebView local preview `smoke-api` passed events, independent pages and shutdown.
-- [ ] M1.7 explicitly enabled restricted HTTP(S), native URL/permission/file/popup policy and real keychain (not fixture); `smoke-http` built, interactive real HTTPS pending. Production packaging separate.
+- [x] M1.7 `33c58b2c` real HTTPS, forbidden URL rejection, history and shutdown passed.
+- [ ] M1.8 `chromium:true` normal CLI static/ad-hoc package and automatic bootstrap, built/signature passed; `myphp run -d macos examples/chromium-preview --smoke` interactive pending. Stable signing and production permissions/profiles separate.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.

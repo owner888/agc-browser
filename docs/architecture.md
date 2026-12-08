@@ -79,8 +79,10 @@ preview via the public `Window::newWebView`/Page API and real clip placement;
 only untrusted local fixture documents, no bridge/external requests/popups.
 Interactive `647d4c55 smoke-api` passed. M1.7 adds explicit restricted
 HTTP(S) with real keychain, native scheme/file/permission/popup guards and
-real HTTPS public API smoke; runtime pending. General browser and automatic
-packaging not ready.
+real HTTPS public API smoke; passed at `33c58b2c`. M1.8 normal opt-in
+`chromium:true` static/ad-hoc CLI packaging and app bootstrap built and
+signed; interactive bundled app regression pending. Stable signing,
+persistent profiles and full production permissions remain unqualified.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
 No product application or user interface should be built on a presumed engine

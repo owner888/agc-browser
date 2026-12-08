@@ -2,7 +2,7 @@
 
 A planned Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The browser chrome follows a sidebar-first, workspace-oriented design; web content will use Chromium via CEF rather than an HTML application shell.
 
-**Status:** M0 feasibility passed on measured macOS arm64 scope, including real local navigation and live CSS viewport. M1 native multi-page and typed PHP runtime regression passed; ordered page events passed; event-driven PHP dispatch and prompt-free fixture passed; restricted public WebView local preview passed; explicit HTTP(S) mode built, real HTTPS regression pending; general browser API not ready. There is no runnable browser release.
+**Status:** M0 feasibility passed on measured macOS arm64 scope, including real local navigation and live CSS viewport. M1 native multi-page and typed PHP runtime regression passed; ordered page events passed; event-driven PHP dispatch and prompt-free fixture passed; restricted public WebView local preview passed; real HTTPS passed; normal CLI opt-in static packaging/bootstrap built, interactive bundled app regression pending; production API not ready. There is no runnable browser release.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile c
 
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。MyPHP 的 macOS arm64 M0 已实测可行性通过，包括真实导航、实时 CSS viewport、原生 UI、基础中英文输入及生命周期；M1 多页面与 PHP 封装实测通过，有序页面事件实测通过，事件驱动 PHP dispatch 及免提示 fixture 通过，受限公开 WebView 本地预览实测通过，显式 HTTP(S) 模式待真实 HTTPS 回归，通用浏览器 API 尚未就绪，生产沙箱与凭据仍待验证，尚无浏览器产品发行版。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。MyPHP 的 macOS arm64 M0 已实测可行性通过，包括真实导航、实时 CSS viewport、原生 UI、基础中英文输入及生命周期；M1 多页面与 PHP 封装实测通过，有序页面事件实测通过，事件驱动 PHP dispatch 及免提示 fixture 通过，受限公开 WebView 本地预览实测通过，真实 HTTPS 通过，正常 CLI 显式静态打包/初始化待交互回归，生产 API 尚未就绪，生产沙箱与凭据仍待验证，尚无浏览器产品发行版。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)
