@@ -11,12 +11,12 @@ final class BrowserTabs
     public string $selection = '';
     private int $nextId = 1;
 
-    public function add(string $url): string
+    public function add(string $url, bool $select = true): string
     {
         $id = 'tab-' . $this->nextId++;
         $title = $url === 'about:blank' ? 'New Tab' : (string)(parse_url($url, PHP_URL_HOST) ?? 'New Tab');
         $this->items[$id] = ['id' => $id, 'title' => $title, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0];
-        $this->selection = $id;
+        if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }
 

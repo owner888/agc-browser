@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use Throwable;
 use WeakReference;
 
@@ -21,27 +21,41 @@ final class BrowserState
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
-    public function openTab(string $url = 'about:blank'): void
+    public function openTab(string $url = 'about:blank', bool $background = false): void
     {
         if ($this->window === null || $this->window->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
             // Chromium already creates about:blank; avoid requesting it twice.
             $view = $this->window->newWebView(new WebViewOptions(url: $url === 'about:blank' ? '' : $url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
-            $id = $this->tabs->add('about:blank');
+            $id = $this->tabs->add('about:blank', !$background);
             if ($url !== 'about:blank') { $this->tabs->beginNavigation($id, $url); }
             $this->views[$id] = $view;
-            $this->selectionChanged();
-            if ($url === 'about:blank') { $this->focusAddress(); }
-            else { $this->addressFocused = false; }
+            if ($this->tabs->selection === $id) {
+                $this->selectionChanged();
+                if ($url === 'about:blank') { $this->focusAddress(); }
+                else { $this->addressFocused = false; }
+            }
             $weak = WeakReference::create($this);
             $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
             $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
             $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
+            $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
+                App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
+            });
             $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
             $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
             $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    private function newTabRequested(string $source, string $url, bool $background): void
+    {
+        // Renderer requests from a tab closed or hidden in the meantime are
+        // not allowed to steal selection or create unexpected tabs.
+        if ($source !== $this->tabs->selection || !isset($this->views[$source])) { return; }
+        Logger::debug('Browser user tab request accepted (' . ($background ? 'background' : 'foreground') . ')', 'browser');
+        $this->openTab($url, $background);
     }
 
     public function selectionChanged(): void

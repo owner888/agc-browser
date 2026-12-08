@@ -74,6 +74,17 @@ same($a, $tabs->selection, 'closing last sibling chooses preceding tab');
 $tabs->remove($a);
 same('', $tabs->selection, 'no tabs leaves empty selection');
 check($tabs->add('about:blank') !== $a, 'tab identity is never reused');
+$selected = $tabs->selection;
+$background = $tabs->add('about:blank', select: false);
+$tabs->beginNavigation($background, 'https://example.org/?from=background');
+same($selected, $tabs->selection, 'background tab creation preserves source selection');
+same('', $tabs->displayAddress(), 'background navigation cannot replace source address');
+$tabs->commit($background, 'https://example.org/');
+same($selected, $tabs->selection, 'background commit preserves foreground selection');
+$tabs->selection = $background;
+same('https://example.org/', $tabs->displayAddress(), 'selected background tab shows its own committed address');
+$foreground = $tabs->add('about:blank');
+same($foreground, $tabs->selection, 'foreground tab request changes selection');
 
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState();

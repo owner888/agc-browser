@@ -178,7 +178,18 @@ late initial blank events do not erase it, active address edits are not
 overwritten, Stop/failure clears pending. CEF Address is separate from commit,
 updates SPA/fragment/history without document reset; initial blank load is
 not requested twice. Headless 53 checks, build and local fixture HTTP pass;
-real GUI/search/redirect/SPA/fragment and focus regression pending.
+real GUI/search/redirect/SPA/fragment and focus regression pending. The
+developer's screenshot then confirmed direct navigation, Chinese/English
+Google search and final HTTPS address; local SPA/fragment checks remain.
+
+M1.15 routes MyPHP `newTabRequested` on a later turn only if the source is
+still selected/live. Native CEF never allows actual popup creation, only
+remote main-frame user-gesture HTTP(S) URL requests for tab/new-window
+dispositions. New independent WebView has no opener or form/POST replay.
+Foreground selects the new tab; background preserves source selection and
+address draft. No automatic popup, unsupported URLs, iframe or resize popup.
+58 model/headless checks and compile/signature pass; actual fixture link
+routing/denials and clean shutdown remain pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

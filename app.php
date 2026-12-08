@@ -6,8 +6,8 @@ use MyPHP\{App, Logger, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn')) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading events; update the SDK before running.');
+if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn')) {
+    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab events; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
 require __DIR__ . '/src/NavigationInput.php';
