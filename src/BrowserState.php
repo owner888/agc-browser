@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{LoadError, Logger, Menu, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use Throwable;
 use WeakReference;
 
@@ -63,21 +63,23 @@ final class BrowserState
 
     public function back(): void { $this->navigateHistory('back'); }
     public function forward(): void { $this->navigateHistory('forward'); }
-    public function reload(): void { $this->navigateHistory('reload'); }
+    public function reload(?string $id = null): void { $this->navigateHistory('reload', $id); }
     public function reloadIgnoringCache(): void { $this->navigateHistory('forceReload'); }
-    public function reloadOrStop(): void
-    {
-        if ($this->activeView()?->page()->isLoading()) { $this->stop(); }
-        else { $this->reload(); }
-    }
 
-    public function stop(): void
+    public function stop(?string $id = null): void
     {
-        $view = $this->activeView();
+        $id ??= $this->tabs->selection;
+        $view = $this->views[$id] ?? null;
         if ($view === null) { return; }
         try {
-            $view->page()->stop();
-            $this->tabs->update($this->tabs->selection, ['loading' => false]);
+            $page = $view->page();
+            $wasLoading = $page->isLoading();
+            $before = $page->url();
+            $page->stop();
+            // Stop is never a navigation or a reload. Keep the committed
+            // title/URL and the current WebView, including partial content.
+            $this->tabs->update($id, ['loading' => $page->isLoading()]);
+            Logger::debug('Browser stop: was loading ' . ($wasLoading ? 'yes' : 'no') . ', committed URL unchanged ' . ($before === $page->url() ? 'yes' : 'no'), 'browser');
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -87,14 +89,20 @@ final class BrowserState
         if ($view === null) { return; }
         try {
             $page = $view->page();
-            $page->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($page->zoomFactor(), $direction));
-            $this->tabs->update($this->tabs->selection, ['zoom' => $page->zoomFactor()]);
+            $before = $page->zoomFactor();
+            if ($direction > 0) { $page->zoomIn(); }
+            elseif ($direction < 0) { $page->zoomOut(); }
+            else { $page->resetZoom(); }
+            $after = $page->zoomFactor();
+            $this->tabs->update($this->tabs->selection, ['zoom' => $after]);
+            Logger::debug(sprintf('Browser zoom command %d: %.1f%% -> %.1f%%', $direction, $before * 100, $after * 100), 'browser');
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
-    private function navigateHistory(string $action): void
+    private function navigateHistory(string $action, ?string $id = null): void
     {
-        $view = $this->activeView();
+        $id ??= $this->tabs->selection;
+        $view = $this->views[$id] ?? null;
         if ($view === null) { return; }
         try {
             $page = $view->page();
@@ -106,7 +114,7 @@ final class BrowserState
                 $page->goForward();
             } elseif ($action === 'forceReload') { $page->reloadIgnoringCache(); }
             else { $page->reload(); }
-            $this->tabs->update($this->tabs->selection, ['loading' => $page->url() !== 'about:blank']);
+            $this->tabs->update($id, ['loading' => $page->url() !== 'about:blank']);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -144,14 +152,16 @@ final class BrowserState
         $view = $this->views[$id] ?? null;
         if ($view === null || $view->isDestroyed()) { return; }
         $page = $view->page();
-        $this->tabs->update($id, ['loading' => false, 'url' => $page->url(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
+        // Only a commit changes the document used by the view. In particular,
+        // a canceled load may still deliver a finish callback.
+        $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 
     private function failed(string $id, LoadError $e): void
     {
-        if ($e->getCode() === -3) { return; } // canceled navigation
         $this->tabs->update($id, ['loading' => false]);
+        if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
         if ($this->tabs->selection === $id) { $this->report($e->description); }
     }
 

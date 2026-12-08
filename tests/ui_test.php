@@ -32,6 +32,9 @@ same('example.org', $tabs->items[$b]['title'], 'title update does not cross tabs
 same(false, $tabs->items[$b]['back'], 'history flags independent');
 $tabs->update($a, ['zoom' => 1.25]);
 same(1.0, $tabs->items[$b]['zoom'], 'tab record zoom updates independently');
+$tabs->update($a, ['loading' => true]);
+$tabs->update($a, ['loading' => false]);
+same(['https://example.com/', 'Page A', 1.25], [$tabs->items[$a]['url'], $tabs->items[$a]['title'], $tabs->items[$a]['zoom']], 'stop loading leaves committed document and zoom record intact');
 $tabs->selection = $b;
 $tabs->remove($b);
 same($c, $tabs->selection, 'closing selected tab chooses next sibling');

@@ -135,8 +135,15 @@ zero handles/live handlers. M1.12 uses the new real CEF loadingChanged
 Page event, Stop/Reload toolbar, force refresh and zoom via existing
 Menu::nextZoom/Page factor API. Per-tab model records actual engine zoom,
 not a guarantee of per-origin isolation. Headless/build pass, public controls
-and interactive product regression pending. Update both repos, not the old
-released SDK.
+and interactive product regression pending. Subsequent feedback: zoom was
+intermittent and Stop could remove visible content. Native menu zoom roles
+supply Cmd+= and use CEF native step commands. Stop/Reload binds the action
+shown at click time and the tab id, never replaces Stop with a reload based
+on a later loading query; only document commits update the displayed URL,
+so canceled loads retain the existing view. Actual factor and stop state are
+logged without URLs. MyPHP provides `smoke-stop` for a slow committed local
+fixture; native and product retests remain pending. Update both repos, not the
+old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

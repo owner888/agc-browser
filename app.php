@@ -6,7 +6,7 @@ use MyPHP\{App, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true)) {
+if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn')) {
     throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium loading controls; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
@@ -32,9 +32,9 @@ App::setMenu(new Menu([
         new MenuItem('Reload Ignoring Cache', fn() => App::later(fn() => $state->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
         new MenuItem('Stop Loading', fn() => App::later(fn() => $state->stop())),
         MenuItem::separator(),
-        new MenuItem('Actual Size', fn() => App::later(fn() => $state->zoom(0)), 'CmdOrCtrl+0'),
-        new MenuItem('Zoom In', fn() => App::later(fn() => $state->zoom(1)), 'CmdOrCtrl+Plus'),
-        new MenuItem('Zoom Out', fn() => App::later(fn() => $state->zoom(-1)), 'CmdOrCtrl+-'),
+        new MenuItem(role: 'resetZoom', click: fn() => App::later(fn() => $state->zoom(0))),
+        new MenuItem(role: 'zoomIn', click: fn() => App::later(fn() => $state->zoom(1))), // native role also supplies Cmd+=
+        new MenuItem(role: 'zoomOut', click: fn() => App::later(fn() => $state->zoom(-1))),
         MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
     ]),
     new MenuItem(role: 'windowMenu'),

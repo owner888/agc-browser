@@ -21,7 +21,7 @@ return function () {
                     ->disabled(!($tab['back'] ?? false))->help('Back'),
                 Button(action: fn() => App::later(fn() => $this->forward()), label: Label('Forward', systemImage: 'chevron.right'))
                     ->disabled(!($tab['forward'] ?? false))->help('Forward'),
-                Button(action: fn() => App::later(fn() => $this->reloadOrStop()),
+                Button(action: fn() => $tab !== null ? App::later(fn() => ($tab['loading'] ?? false) ? $this->stop($tab['id']) : $this->reload($tab['id'])) : null,
                     label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
                     ->disabled($web === null)->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
                 TextField('Address', text: $this->address, prompt: 'Enter website address')
