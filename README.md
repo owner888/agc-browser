@@ -21,7 +21,7 @@ macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile c
 
 ## Develop the browser prototype
 
-Use the current MyPHP main source checkout with Chromium loading controls until the next qualified framework release (update both repositories together). The older released 1.213.0 SDK alone does not contain this engine bootstrap. From this project directory, for a sibling checkout named `myphp`:
+Use the current MyPHP main source checkout with Chromium address/loading events until the next qualified framework release (update both repositories together). The older released 1.213.0 SDK alone does not contain this engine bootstrap. From this project directory, for a sibling checkout named `myphp`:
 
 ```sh
 php ../myphp/bin/myphp analyze
@@ -31,11 +31,11 @@ php ../myphp/bin/myphp run -d macos .
 
 Use the actual path of the verified checkout (e.g. a separate Git worktree) if it has another name. The development CLI builds an ad-hoc signed static macOS arm64 bundle and opens it through LaunchServices, following console logs until exit; hot reload, `myphp dev`, production signing and other platforms are not supported yet. The static app uses the packaged framework. Quit the running browser with Cmd+Q before rebuilding; closing a tab is not quitting the app. The CLI refuses to overwrite its running bundle. A forwarded same-profile second launch exits normally. Do not install an older MyPHP Composer dependency for this development run.
 
-The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP), back/forward, stop/reload, reload ignoring cache and zoom controls (continuous zoom and partial-page Stop verified; broader controls regression pending). Tabs are session-only; search, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
+The prototype has a native sidebar, new/close/select tabs, URL or Google keyword search, pending/SPA address synchronization (new navigation controls await live regression), back/forward, stop/reload, reload ignoring cache and zoom controls (continuous zoom and partial-page Stop verified; broader controls regression pending). Tabs are session-only; configurable search engines, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
 
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的产品交互，独立实现。当前首个实际应用已完成构建，地址栏、独立标签、前后退、刷新、关闭及无头 UI 测试已具备，首次真实桌面 Google 网页截图及启动已通过，侧栏选中样式/原生快捷键待回归。使用当前 MyPHP main 源码 checkout（需包含 Chromium 加载/缩放控制，两个仓库一起更新），通过其 `bin/myphp run -d macos .` 打包运行；不要使用较早的全局 SDK 或 `myphp dev`。当前仅 macOS arm64、ad-hoc 静态开发包，标签不持久化，未开放搜索、凭据、下载及完整权限，**不要输入真实账号密码或敏感数据**。详见路线图。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的产品交互，独立实现。当前首个实际应用已完成构建，地址栏、独立标签、前后退、刷新、关闭及无头 UI 测试已具备，首次真实桌面 Google 网页截图及启动已通过，侧栏选中样式/原生快捷键待回归。使用当前 MyPHP main 源码 checkout（需包含 Chromium 加载/缩放控制，两个仓库一起更新），通过其 `bin/myphp run -d macos .` 打包运行；不要使用较早的全局 SDK 或 `myphp dev`。当前仅 macOS arm64、ad-hoc 静态开发包，标签不持久化，默认 Google 关键词搜索及地址同步已实现（待真实回归），尚未开放可配置搜索引擎、凭据、下载及完整权限，**不要输入真实账号密码或敏感数据**。详见路线图。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)

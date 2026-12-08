@@ -166,6 +166,19 @@ console forwarding and normal shutdown: app/window became active/key
 following the keychain prompt, zero handles/live handlers and shell return.
 Ctrl+C-specific and production keychain/security checks remain pending;
 LaunchServices status is not the app exit code.
+
+M1.14: `NavigationInput::resolve` is the omnibox policy, sends only ordinary
+search text as one encoded Google query; `url` stays strict for app-owned
+navigation, rejects unsupported schemes and credential URLs. Bare host/port,
+IPv4/IPv6 and Unicode domains use direct navigation. PHP parse_url in the C
+locale may replace Unicode host bytes, so classify the raw authority while
+checking port/structure with parse_url. `BrowserTabs` stores pending and
+current URL independently, display follows pending until commit/Address,
+late initial blank events do not erase it, active address edits are not
+overwritten, Stop/failure clears pending. CEF Address is separate from commit,
+updates SPA/fragment/history without document reset; initial blank load is
+not requested twice. Headless 53 checks, build and local fixture HTTP pass;
+real GUI/search/redirect/SPA/fragment and focus regression pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

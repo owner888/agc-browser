@@ -26,14 +26,18 @@ final class BrowserState
         if ($this->window === null || $this->window->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
-            $view = $this->window->newWebView(new WebViewOptions(url: $url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
-            $id = $this->tabs->add($url);
+            // Chromium already creates about:blank; avoid requesting it twice.
+            $view = $this->window->newWebView(new WebViewOptions(url: $url === 'about:blank' ? '' : $url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+            $id = $this->tabs->add('about:blank');
+            if ($url !== 'about:blank') { $this->tabs->beginNavigation($id, $url); }
             $this->views[$id] = $view;
             $this->selectionChanged();
             if ($url === 'about:blank') { $this->focusAddress(); }
+            else { $this->addressFocused = false; }
             $weak = WeakReference::create($this);
             $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
             $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
+            $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
             $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
             $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
             $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
@@ -42,8 +46,13 @@ final class BrowserState
 
     public function selectionChanged(): void
     {
-        $url = $this->tabs->active()['url'] ?? '';
-        $this->address = $url === 'about:blank' ? '' : $url;
+        $this->address = $this->tabs->displayAddress();
+    }
+
+    /** Native events must not replace text the user is editing. */
+    private function syncAddress(string $id): void
+    {
+        if ($this->tabs->selection === $id && !$this->addressFocused) { $this->selectionChanged(); }
     }
 
     public function focusAddress(): void { $this->addressFocused = true; }
@@ -51,7 +60,7 @@ final class BrowserState
     public function navigate(): void
     {
         try {
-            $url = NavigationInput::url($this->address);
+            $url = NavigationInput::resolve($this->address);
             $view = $this->activeView();
             if ($view === null) { $this->openTab($url); return; }
             $view->page()->loadURL($url);
@@ -59,6 +68,7 @@ final class BrowserState
             $this->tabs->beginNavigation($id, $url);
             Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
             $this->addressFocused = false;
+            $this->syncAddress($id);
             $view->focus();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -80,7 +90,9 @@ final class BrowserState
             $page->stop();
             // Stop is never a navigation or a reload. Keep the committed
             // title/URL and the current WebView, including partial content.
+            $this->tabs->cancelNavigation($id);
             $this->tabs->update($id, ['loading' => $page->isLoading()]);
+            $this->syncAddress($id);
             Logger::debug('Browser stop: was loading ' . ($wasLoading ? 'yes' : 'no') . ', committed URL unchanged ' . ($before === $page->url() ? 'yes' : 'no'), 'browser');
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -142,7 +154,18 @@ final class BrowserState
     {
         $this->tabs->commit($id, $url);
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
-        if ($this->tabs->selection === $id) { $this->selectionChanged(); }
+        $this->syncAddress($id);
+    }
+
+    private function addressChanged(string $id, string $url): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($view === null || $view->isDestroyed()) { return; }
+        $page = $view->page();
+        $this->tabs->addressChanged($id, $url);
+        $this->tabs->update($id, ['back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
+        $this->syncAddress($id);
+        Logger::debug("Browser $id main-frame address changed", 'browser');
     }
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
@@ -160,12 +183,19 @@ final class BrowserState
         // a canceled load may still deliver a finish callback.
         $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         Logger::debug("Browser $id main frame finished", 'browser');
-        if ($this->tabs->selection === $id) { $this->selectionChanged(); }
+        $this->syncAddress($id);
     }
 
     private function failed(string $id, LoadError $e): void
     {
-        $this->tabs->update($id, ['loading' => false]);
+        $page = ($this->views[$id] ?? null)?->page();
+        $loading = $page?->isLoading() ?? false;
+        // An older aborted request can arrive while its replacement is loading.
+        if (!$loading || $e->getCode() !== -3 || ($this->tabs->items[$id]['pendingUrl'] ?? null) === $e->url) {
+            $this->tabs->cancelNavigation($id);
+        }
+        $this->tabs->update($id, ['loading' => $loading]);
+        $this->syncAddress($id);
         if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
         if ($this->tabs->selection === $id) { $this->report($e->description); }
     }

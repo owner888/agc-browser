@@ -12,7 +12,7 @@ return function () {
             Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($row['title'], systemImage: 'globe')->tag($row['id'])),
         )->navigationSplitViewColumnWidth(220),
         detail: ($web === null || !($tab['showWeb'] ?? false)
-            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address.')
+            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.')
             : WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8))
             ->id($tab['id'] ?? 'empty')
             ->navigationTitle($tab['title'] ?? 'AGC Browser')
@@ -24,7 +24,7 @@ return function () {
                 Button(action: fn() => $tab !== null ? App::later(fn() => ($tab['loading'] ?? false) ? $this->stop($tab['id']) : $this->reload($tab['id'])) : null,
                     label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
                     ->disabled($web === null)->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
-                TextField('Address', text: $this->address, prompt: 'Enter website address')
+                TextField('Address', text: $this->address, prompt: 'Search or enter address')
                     ->labelsHidden()->frame(width: 300)->focused($this->addressFocused)->onSubmit(fn() => App::later(fn() => $this->navigate())),
                 ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
                 abs(($tab['zoom'] ?? 1.0) - 1.0) > 0.001 ? Text(verbatim: round($tab['zoom'] * 100) . '%')->foregroundStyle(Color::secondary)->id('zoom') : null,

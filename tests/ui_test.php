@@ -15,6 +15,20 @@ same('about:blank', NavigationInput::url(' '), 'empty address is blank');
 same('https://example.com', NavigationInput::url('example.com'), 'bare domain uses HTTPS');
 same('https://example.com/', NavigationInput::url('HTTPS://example.com/'), 'scheme is case-insensitive');
 same('http://localhost:8080/', NavigationInput::url('http://localhost:8080/'), 'explicit local HTTP URL');
+same('https://example.com:8443/path', NavigationInput::resolve('example.com:8443/path'), 'bare domain and port is an address, not a scheme');
+same('https://localhost:8443/', NavigationInput::resolve('localhost:8443/'), 'bare localhost and port');
+same('https://127.0.0.1:8443/', NavigationInput::resolve('127.0.0.1:8443/'), 'bare IPv4 and port');
+same('https://[::1]:8443/', NavigationInput::resolve('[::1]:8443/'), 'bare IPv6 and port');
+same('https://example.com/path?q=a%20b#part', NavigationInput::resolve('example.com/path?q=a%20b#part'), 'address preserves escaped query and fragment');
+same('https://www.google.com/search?q=' . rawurlencode('PHP 8.5 & 中文'), NavigationInput::resolve(' PHP 8.5 & 中文 '), 'Unicode search is encoded as one query parameter');
+same('https://www.google.com/search?q=browser', NavigationInput::resolve('browser'), 'single word searches');
+same('https://www.google.com/search?q=' . rawurlencode('日本語'), NavigationInput::resolve('日本語'), 'single Unicode word searches');
+same('https://例子.测试/', NavigationInput::resolve('例子.测试/'), 'Unicode dotted host is an address');
+foreach (['file:///fixture', 'javascript:fixture', 'https://user:pass@example.com/', 'user@example.com', 'https://', 'https://example.com/ bad', 'custom:foo', "abc\nxyz"] as $input) {
+    $rejected = false;
+    try { NavigationInput::resolve($input); } catch (InvalidArgumentException) { $rejected = true; }
+    check($rejected, 'invalid explicit or credential-shaped input is rejected, not searched');
+}
 foreach (['file:///fixture', 'javascript:fixture', 'https://user@example.invalid/', 'https://', 'search words', 'custom:foo'] as $url) {
     $rejected = false;
     try { NavigationInput::url($url); } catch (InvalidArgumentException) { $rejected = true; }
@@ -29,9 +43,17 @@ same([$a, $b, $c], array_keys($tabs->items), 'stable insertion order');
 same(['New Tab', false, false], [$tabs->items[$c]['title'], $tabs->items[$c]['loading'], $tabs->items[$c]['showWeb']], 'untouched blank tab uses native placeholder');
 $tabs->beginNavigation($c, 'https://example.com/');
 same(['about:blank', true, true], [$tabs->items[$c]['url'], $tabs->items[$c]['loading'], $tabs->items[$c]['showWeb']], 'first navigation mounts WebView before commit');
+same('https://example.com/', $tabs->displayAddress(), 'pending navigation is displayed before commit');
 $tabs->commit($c, 'about:blank');
 check($tabs->items[$c]['showWeb'], 'late initial blank commit cannot hide requested WebView');
+same('https://example.com/', $tabs->displayAddress(), 'late blank commit does not erase pending address');
 $tabs->commit($c, 'https://example.com/');
+same(null, $tabs->items[$c]['pendingUrl'], 'commit clears pending address');
+$tabs->addressChanged($c, 'https://example.com/spa#part');
+same('https://example.com/spa#part', $tabs->displayAddress(), 'SPA and fragment address update without document commit');
+$tabs->beginNavigation($c, 'https://example.org/');
+$tabs->cancelNavigation($c);
+same('https://example.com/spa#part', $tabs->displayAddress(), 'cancellation restores current page address');
 $tabs->update($c, ['loading' => false]);
 check($tabs->items[$c]['showWeb'], 'completion or stop keeps committed WebView mounted');
 $tabs->beginNavigation($c, 'about:blank');
@@ -69,4 +91,12 @@ same('https://example.com/', $state->address, 'address follows selection');
 $state->focusAddress(); $h->frame();
 $h->type('ZZZ'); $h->frame();
 check(str_contains($state->address, 'ZZZ'), 'explicit address focus reaches native text field');
+$draft = $state->address;
+// Exercise the product's commit handler without creating a mock native page.
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($state, $left, 'https://example.com/redirected');
+same($draft, $state->address, 'native commit cannot replace focused address draft');
+same('https://example.com/redirected', $state->tabs->items[$left]['url'], 'commit still updates tab state while editing');
+$state->addressFocused = false;
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($state, $left, 'https://example.com/final');
+same('https://example.com/final', $state->address, 'unfocused address follows actual commit');
 exit(empty($GLOBALS['failures']) ? 0 : 1);
