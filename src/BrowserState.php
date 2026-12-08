@@ -96,12 +96,12 @@ final class BrowserState
 
     private function titled(string $id, string $title): void
     {
-        $this->tabs->update($id, ['title' => $title !== '' ? $title : 'New Tab']);
+        $this->tabs->update($id, ['title' => $title === '' || $title === 'about:blank' ? 'New Tab' : $title]);
     }
 
     private function navigated(string $id, string $url): void
     {
-        $this->tabs->update($id, ['url' => $url]);
+        $this->tabs->update($id, $url === 'about:blank' ? ['url' => $url, 'title' => 'New Tab', 'loading' => false] : ['url' => $url]);
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 

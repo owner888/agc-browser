@@ -26,6 +26,7 @@ $a = $tabs->add('https://example.com/');
 $b = $tabs->add('https://example.org/');
 $c = $tabs->add('about:blank');
 same([$a, $b, $c], array_keys($tabs->items), 'stable insertion order');
+same(['New Tab', false], [$tabs->items[$c]['title'], $tabs->items[$c]['loading']], 'blank tab is not a loading webpage');
 $tabs->update($a, ['title' => 'Page A', 'back' => true]);
 same('example.org', $tabs->items[$b]['title'], 'title update does not cross tabs');
 same(false, $tabs->items[$b]['back'], 'history flags independent');

@@ -123,7 +123,14 @@ The next rebuild hit CEF singleton forwarding while an existing profile was
 in use and the old runtime threw a generic init error. MyPHP now handles the
 normal early exit and existing-window activation and refuses replacing a
 running app bundle. Quit normally before rebuild; no profile deletion or
-helper termination used. Actual retest pending.
+helper termination used. Actual retest pending at that stage.
+
+M1.11 screenshot shows corrected neutral rows and two tabs; Cmd+Q timed out
+because CEF close was synchronously awaited inside AppKit termination.
+Framework now defers native window/quit until async child acknowledgement,
+with strong native ownership and no nested wait or force release. Product
+maps about:blank to a New Tab title/native empty state with no phantom load.
+Headless and build pass; two-page packaged quit and app retest pending.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

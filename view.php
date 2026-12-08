@@ -11,8 +11,8 @@ return function () {
         sidebar: ListView(selection: $this->tabs->selection)(
             Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($row['title'], systemImage: 'globe')->tag($row['id'])),
         )->navigationSplitViewColumnWidth(220),
-        detail: ($web === null
-            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Open a tab or enter a website address.')
+        detail: ($web === null || ($tab['url'] ?? '') === 'about:blank'
+            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address.')
             : WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8))
             ->id($tab['id'] ?? 'empty')
             ->navigationTitle($tab['title'] ?? 'AGC Browser')
