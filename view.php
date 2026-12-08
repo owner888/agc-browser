@@ -1,0 +1,35 @@
+<?php
+declare(strict_types=1);
+
+use MyPHP\App;
+
+return function () {
+    $tab = $this->tabs->active();
+    $web = $this->activeView();
+    return NavigationSplitView(
+        sidebar: ListView(array_values($this->tabs->items), id: 'id', selection: $this->tabs->selection)(
+            fn(array $row) => Label($row['title'], systemImage: 'globe')
+        )->navigationSplitViewColumnWidth(220)
+            ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged()),
+        detail: ($web === null
+            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Open a tab or enter a website address.')
+            : WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8))
+            ->id($tab['id'] ?? 'empty')
+            ->navigationTitle($tab['title'] ?? 'AGC Browser')
+            ->toolbar(
+                Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'chevron.left'))
+                    ->disabled(!($tab['back'] ?? false))->help('Back'),
+                Button(action: fn() => App::later(fn() => $this->forward()), label: Label('Forward', systemImage: 'chevron.right'))
+                    ->disabled(!($tab['forward'] ?? false))->help('Forward'),
+                Button(action: fn() => App::later(fn() => $this->reload()), label: Label('Reload', systemImage: 'arrow.clockwise'))
+                    ->disabled($web === null)->help('Reload'),
+                TextField('Address', text: $this->address, prompt: 'Enter website address')
+                    ->labelsHidden()->frame(width: 300)->onSubmit(fn() => App::later(fn() => $this->navigate())),
+                ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
+                Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))
+                    ->disabled($web === null)->keyboardShortcut('w')->help('Close Tab'),
+            )
+            ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error),
+    )->bottomAccessory(fn() => Button(action: fn() => App::later(fn() => $this->openTab()), label: Label('New Tab', systemImage: 'plus'))
+        ->buttonStyle(ButtonStyle::borderless)->keyboardShortcut('t')->help('New Tab'));
+};

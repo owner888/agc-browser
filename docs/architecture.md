@@ -18,8 +18,8 @@ coupling product workflows to platform-specific browser engine glue.
   references, not code or branding to copy.
 - No external web content gains access to PHP IPC, filesystem or FFI. Keep
   renderer sandbox, site permission decisions and profile separation intact.
-- Depend on a verified MyPHP release for product builds. No Chromium backend
-  or browser product implementation exists yet.
+- Depend on a verified MyPHP release for product builds. Development uses the
+  measured source checkout (at least `5b32a5a5`) until the next qualified release.
 
 ## M0 observations
 
@@ -81,14 +81,34 @@ Interactive `647d4c55 smoke-api` passed. M1.7 adds explicit restricted
 HTTP(S) with real keychain, native scheme/file/permission/popup guards and
 real HTTPS public API smoke; passed at `33c58b2c`. M1.8 normal opt-in
 `chromium:true` static/ad-hoc CLI packaging and app bootstrap built and
-signed; interactive bundled app regression pending. Stable signing,
-persistent profiles and full production permissions remain unqualified.
+signed; developer's interactive `5b32a5a5` example passed automatic
+bootstrap, HTTPS and automatic shutdown with `0/0`, no keychain prompt
+observed. Stable signing, persistent profiles and full production permissions
+remain unqualified.
 Renderer isolation and stable signed credential storage remain to be verified. The interactive smoke-build
 artifact and runtime evidence are recorded in the framework roadmap.
-No product application or user interface should be built on a presumed engine
-API before the M0/M1 verification gates pass. See the
+The measured M1 engine foundation now supports a limited product integration
+prototype. No production release or full M2 gate is implied. See the
 [MyPHP integration roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md)
 for the detailed build commands and evidence.
+
+## M1.9 — First AGC Browser application
+
+The existing project gained its boot file from `myphp create`, keeping the
+project-owned roadmap and decisions. `myphp.json` opts into Chromium static
+packaging. `BrowserTabs` owns pure stable tab identities/history flags;
+`BrowserState` owns one real public MyPHP WebView per tab, updates title/URL
+and navigation flags from Page events, and destroys views before removing
+items. Native UI uses NavigationSplitView with data-bound ListView rows,
+sidebar accessory and toolbar. A first headless test exposed that mixing
+button/static children into a split sidebar did not update selection; use
+data-bound ListView and the native bottom accessory instead. Address entry
+accepts only HTTP(S) (or blank), no search or credential URLs. Views do not
+perform I/O during build; native create/destroy/navigation actions are deferred
+to App::later. No persisted browsing data or credentials; use stable IDs now
+and add Data models only with the M2 storage task. Model/UI checks passed and
+normal static ad-hoc build/signature passed at 364.1 MiB; interactive product
+run remains pending. Use the verified source CLI, not an older Composer SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -1,0 +1,8 @@
+{
+    "name": "AGC Browser",
+    "identifier": "com.agc.browser",
+    "version": "0.0.1",
+    "entry": "app.php",
+    "myphp": "1.213.0",
+    "chromium": true
+}

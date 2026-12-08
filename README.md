@@ -1,8 +1,8 @@
 # AGC Browser
 
-A planned Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The browser chrome follows a sidebar-first, workspace-oriented design; web content will use Chromium via CEF rather than an HTML application shell.
+A developing Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The initial browser chrome follows a sidebar-first design, with Chromium web content rather than an HTML application shell.
 
-**Status:** M0 feasibility passed on measured macOS arm64 scope, including real local navigation and live CSS viewport. M1 native multi-page and typed PHP runtime regression passed; ordered page events passed; event-driven PHP dispatch and prompt-free fixture passed; restricted public WebView local preview passed; real HTTPS passed; normal CLI opt-in static packaging/bootstrap built, interactive bundled app regression pending; production API not ready. There is no runnable browser release.
+**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; actual interactive product testing is pending. This is not a production browser release.
 
 ## Architecture
 
@@ -11,17 +11,31 @@ A planned Chromium-based desktop browser with a native PHP user interface, built
 | Application | PHP 8.4+ / 8.5 |
 | Native UI | MyPHP, SwiftUI-style views |
 | State | Automatic Observation |
-| Persistence | MyPHP Data / SQLite |
-| Desktop web engine (planned) | CEF / Chromium |
+| Persistence (planned) | MyPHP Data / SQLite |
+| Desktop web engine | CEF / Chromium preview |
 | Desktop graphics | Metal / Direct3D 11 / OpenGL |
 
 This repository owns the browser product. The reusable Chromium integration, platform hosts, runtime packaging and native integration tests belong to MyPHP. See the [product roadmap](ROADMAP.md) and [framework integration roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
 macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile companion apps will use their system WebViews if developed. Existing MyPHP applications will not need to bundle Chromium.
 
+## Develop the browser prototype
+
+Use a MyPHP source checkout at `5b32a5a5` or newer until the next qualified framework release. The older released 1.213.0 SDK alone does not contain this engine bootstrap. From this project directory, for a sibling checkout named `myphp`:
+
+```sh
+php ../myphp/bin/myphp analyze
+php ../myphp/bin/myphp test
+php ../myphp/bin/myphp run -d macos .
+```
+
+Use the actual path of the verified checkout (e.g. a separate Git worktree) if it has another name. The development CLI builds an ad-hoc signed static macOS arm64 bundle; hot reload, `myphp dev`, production signing and other platforms are not supported yet. The static app uses the packaged framework. Do not install an older MyPHP Composer dependency for this development run.
+
+The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP), back/forward and reload. Tabs are session-only; search, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
+
 ## 开发
 
-AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 的交互和 Nook 的产品架构，但独立实现，不使用 Electron、Node.js、Qt 或 Swift 应用 helper。MyPHP 的 macOS arm64 M0 已实测可行性通过，包括真实导航、实时 CSS viewport、原生 UI、基础中英文输入及生命周期；M1 多页面与 PHP 封装实测通过，有序页面事件实测通过，事件驱动 PHP dispatch 及免提示 fixture 通过，受限公开 WebView 本地预览实测通过，真实 HTTPS 通过，正常 CLI 显式静态打包/初始化待交互回归，生产 API 尚未就绪，生产沙箱与凭据仍待验证，尚无浏览器产品发行版。
+AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的产品交互，独立实现。当前首个实际应用已完成构建，地址栏、独立标签、前后退、刷新、关闭及无头 UI 测试已具备，待真实桌面测试。使用已验证的 MyPHP 源码 checkout（至少 `5b32a5a5`），通过其 `bin/myphp run -d macos .` 打包运行；不要使用较早的全局 SDK 或 `myphp dev`。当前仅 macOS arm64、ad-hoc 静态开发包，标签不持久化，未开放搜索、凭据、下载及完整权限，**不要输入真实账号密码或敏感数据**。详见路线图。
 
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)

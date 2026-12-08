@@ -1,6 +1,6 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 and M1.1–M1.7 measured tests passed including real HTTPS. M1.8 normal CLI opt-in static package/bootstrap built, interactive bundled app verification pending. No product application yet.
+**Status:** M0 and M1.1–M1.8 measured regression passed, including normal CLI packaged HTTPS and automatic shutdown. Initial AGC Browser M1 integration prototype builds; interactive UI pending. Production M1 qualification/M2 alpha gates remain open.
 
 ## Deliverables
 
@@ -43,7 +43,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] M1.5 `524d0130` fixture-keychain navigation passed without prompt; production credentials remain normal OS-backed.
 - [x] M1.6 `647d4c55` public WebView local preview `smoke-api` passed events, independent pages and shutdown.
 - [x] M1.7 `33c58b2c` real HTTPS, forbidden URL rejection, history and shutdown passed.
-- [ ] M1.8 `chromium:true` normal CLI static/ad-hoc package and automatic bootstrap, built/signature passed; `myphp run -d macos examples/chromium-preview --smoke` interactive pending. Stable signing and production permissions/profiles separate.
+- [x] M1.8 `5b32a5a5` normal CLI `examples/chromium-preview --smoke` packaged HTTPS/bootstrap/automatic shutdown passed on interactive MacBook; no keychain prompt observed, not persistent credential validation.
+- [ ] M1.9 AGC Browser product integration prototype (`chromium:true` normal CLI, native tabs/address/back/forward/reload/close). Model/UI headless tests and static ad-hoc build passed, interactive actual browser pending. No credentials/persistence/search/downloads or release claim; remaining M1 qualification continues.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
@@ -52,7 +53,7 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 
 ## M2 — macOS alpha (AGC Browser)
 
-- [ ] Create MyPHP app entry, `myphp.json`, native views and headless tests once the engine API is proven.
+- [x] Initial app entry, `myphp.json`, native views and model/headless tests created as M1 integration prototype; M2 feature/release gate remains open.
 - [ ] Sidebar and toolbar, vertical tabs, address/search field, command palette, keyboard navigation, create/close/reorder tabs.
 - [ ] Spaces, favorites, pinned tabs, folders, history, downloads, settings, search engine and restart restoration using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.

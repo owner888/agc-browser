@@ -1,0 +1,40 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+/** Pure tab model: stable identity, order and independent navigation state. */
+final class BrowserTabs
+{
+    /** @var array<string, array{id:string,title:string,url:string,loading:bool,back:bool,forward:bool}> */
+    public array $items = [];
+    public string $selection = '';
+    private int $nextId = 1;
+
+    public function add(string $url): string
+    {
+        $id = 'tab-' . $this->nextId++;
+        $title = $url === 'about:blank' ? 'New Tab' : (string)(parse_url($url, PHP_URL_HOST) ?? 'New Tab');
+        $this->items[$id] = ['id' => $id, 'title' => $title, 'url' => $url, 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false];
+        $this->selection = $id;
+        return $id;
+    }
+
+    public function active(): ?array { return $this->items[$this->selection] ?? null; }
+
+    public function update(string $id, array $changes): void
+    {
+        if (isset($this->items[$id])) { $this->items[$id] = array_replace($this->items[$id], $changes); }
+    }
+
+    public function remove(string $id): void
+    {
+        if (!isset($this->items[$id])) { return; }
+        $keys = array_keys($this->items);
+        $index = array_search($id, $keys, true);
+        unset($this->items[$id]);
+        if ($this->selection !== $id) { return; }
+        $remaining = array_keys($this->items);
+        $this->selection = $remaining[min($index, count($remaining) - 1)] ?? '';
+    }
+}

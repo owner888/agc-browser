@@ -1,0 +1,124 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\{LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use Throwable;
+use WeakReference;
+
+final class BrowserState
+{
+    public readonly BrowserTabs $tabs;
+    /** @var array<string, WebView> */
+    private array $views = [];
+    public ?Window $window = null;
+    public string $address = '', $error = '';
+    public bool $showError = false;
+
+    public function __construct() { $this->tabs = new BrowserTabs(); }
+
+    public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
+
+    public function openTab(string $url = 'about:blank'): void
+    {
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        try {
+            $url = NavigationInput::url($url);
+            $view = $this->window->newWebView(new WebViewOptions(url: $url, page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+            $id = $this->tabs->add($url);
+            $this->views[$id] = $view;
+            $this->selectionChanged();
+            $weak = WeakReference::create($this);
+            $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
+            $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
+            $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
+            $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function selectionChanged(): void
+    {
+        $url = $this->tabs->active()['url'] ?? '';
+        $this->address = $url === 'about:blank' ? '' : $url;
+    }
+
+    public function navigate(): void
+    {
+        try {
+            $url = NavigationInput::url($this->address);
+            $view = $this->activeView();
+            if ($view === null) { $this->openTab($url); return; }
+            $view->page()->loadURL($url);
+            $this->tabs->update($this->tabs->selection, ['loading' => $url !== 'about:blank']);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function back(): void { $this->navigateHistory('back'); }
+    public function forward(): void { $this->navigateHistory('forward'); }
+    public function reload(): void { $this->navigateHistory('reload'); }
+
+    private function navigateHistory(string $action): void
+    {
+        $view = $this->activeView();
+        if ($view === null) { return; }
+        try {
+            $page = $view->page();
+            if ($action === 'back') {
+                if (!$page->canGoBack()) { return; }
+                $page->goBack();
+            } elseif ($action === 'forward') {
+                if (!$page->canGoForward()) { return; }
+                $page->goForward();
+            } else { $page->reload(); }
+            $this->tabs->update($this->tabs->selection, ['loading' => $action !== 'reload' || $page->url() !== 'about:blank']);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function closeTab(string $id): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($view === null) { return; }
+        try {
+            $wasSelected = $this->tabs->selection === $id;
+            $view->destroy();
+            unset($this->views[$id]);
+            $this->tabs->remove($id);
+            if ($wasSelected) { $this->selectionChanged(); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    private function titled(string $id, string $title): void
+    {
+        $this->tabs->update($id, ['title' => $title !== '' ? $title : 'New Tab']);
+    }
+
+    private function navigated(string $id, string $url): void
+    {
+        $this->tabs->update($id, ['url' => $url]);
+        if ($this->tabs->selection === $id) { $this->selectionChanged(); }
+    }
+
+    private function finished(string $id): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($view === null || $view->isDestroyed()) { return; }
+        $page = $view->page();
+        $this->tabs->update($id, ['loading' => false, 'url' => $page->url(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
+        if ($this->tabs->selection === $id) { $this->selectionChanged(); }
+    }
+
+    private function failed(string $id, LoadError $e): void
+    {
+        if ($e->getCode() === -3) { return; } // canceled navigation
+        $this->tabs->update($id, ['loading' => false]);
+        if ($this->tabs->selection === $id) { $this->report($e->description); }
+    }
+
+    private function report(string $message): void
+    {
+        $this->error = $message;
+        $this->showError = true;
+        Logger::warn('Browser action failed', 'browser'); // do not log browsing URLs or user-entered text
+    }
+}
