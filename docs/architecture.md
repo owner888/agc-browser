@@ -161,7 +161,10 @@ modern macOS activation method. No always-on-top or repeated focus requests;
 actual cold-launch retest failed (`active=no, key=no`). The CLI now uses
 normal LaunchServices `open -W -n` foreground launch of the exact bundle
 with separate temporary console logs and graceful Ctrl+C (if pcntl)/Cmd+Q,
-not a direct terminal child binary. Retest foreground and clean shutdown;
+not a direct terminal child binary. Developer retest passed foreground,
+console forwarding and normal shutdown: app/window became active/key
+following the keychain prompt, zero handles/live handlers and shell return.
+Ctrl+C-specific and production keychain/security checks remain pending;
 LaunchServices status is not the app exit code.
 Update both repos, not the old released SDK.
 
