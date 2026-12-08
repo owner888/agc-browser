@@ -1,0 +1,43 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\UI\Image;
+
+/** Session-only, origin-scoped image cache; accessed on navigation, not every frame. */
+final class FaviconCache
+{
+    public const LIMIT = 200;
+    /** @var array<string, array{image:Image,digest:string}> oldest to newest */
+    private array $images = [];
+
+    public static function origin(string $url): ?string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || ($parts['host'] ?? '') === '' || isset($parts['user']) || isset($parts['pass'])) { return null; }
+        $scheme = strtolower($parts['scheme'] ?? '');
+        if (!in_array($scheme, ['http', 'https'], true)) { return null; }
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+        return $scheme . '://' . strtolower($parts['host']) . ':' . $port;
+    }
+
+    public function get(?string $origin): ?Image
+    {
+        if ($origin === null || !isset($this->images[$origin])) { return null; }
+        $entry = $this->images[$origin];
+        unset($this->images[$origin]); $this->images[$origin] = $entry;
+        return $entry['image'];
+    }
+
+    public function matching(string $origin, string $digest): ?Image
+    {
+        return ($this->images[$origin]['digest'] ?? null) === $digest ? $this->get($origin) : null;
+    }
+
+    public function put(string $origin, Image $image, string $digest): void
+    {
+        unset($this->images[$origin]); $this->images[$origin] = ['image' => $image, 'digest' => $digest];
+        if (count($this->images) > self::LIMIT) { unset($this->images[array_key_first($this->images)]); }
+    }
+}

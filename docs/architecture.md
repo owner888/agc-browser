@@ -254,7 +254,18 @@ and app open while active/pending; framework forced close cancels native
 callbacks. Future independent downloads/history/media saves and production
 security gates not claimed. 95 product/803 framework checks, compile,
 signature/slow 8 MiB text fixture pass; actual Save As, file/quarantine,
-progress/control/quit and handler cleanup pending.
+progress/control/quit and handler cleanup pending. Developer reports success
+and screenshot shows actual 7/8 MiB progress; terminal/quarantine still
+separate checks.
+
+M1.19: reference Nook live/cache/globe and bounded cache. CEF opt-in
+`faviconChanged` supplies cookie-free bounded native PNG with document URL;
+product origin session LRU 200 and digest reuse, fiber decode with tab token
+and origin guard. No disk/profile sharing. Initial HStack icon row broke
+native tagged sidebar selection in headless test; MyPHP extends `Label`
+bitmap image and native sidebarItem, so product retains existing HIG and
+selection. 703 framework/105 product checks, bench/build/PNG fixture pass;
+actual favicon/switching and native callback teardown pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

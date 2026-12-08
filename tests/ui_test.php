@@ -5,10 +5,11 @@ require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test
 require __DIR__ . '/../src/BrowserTabs.php';
 require __DIR__ . '/../src/FindState.php';
 require __DIR__ . '/../src/DownloadStore.php';
+require __DIR__ . '/../src/FaviconCache.php';
 require __DIR__ . '/../src/NavigationInput.php';
 require __DIR__ . '/../src/BrowserState.php';
 
-use AgcBrowser\{BrowserState, BrowserTabs, DownloadStore, FindState, NavigationInput};
+use AgcBrowser\{BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
 use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
@@ -157,6 +158,22 @@ $downloadUI->frame(2);
 check($downloadUI->byText('fixture.txt') !== null && $downloadUI->byText('Show in Finder') !== null, 'native downloads sheet displays completed file and reveal action');
 check(str_contains(implode(' ', $downloadUI->texts()), 'quarantine unverified'), 'unverified download is labeled in the sheet');
 
+// Favicon cache keys include scheme and port, no disk or cross-origin fallback.
+same('https://example.com:443', FaviconCache::origin('HTTPS://Example.COM/a#part'), 'favicon origin normalized');
+same('https://example.com:8443', FaviconCache::origin('https://example.com:8443/'), 'nondefault port has independent favicon');
+same('http://example.com:80', FaviconCache::origin('http://example.com/'), 'scheme separates favicon cache');
+same(null, FaviconCache::origin('about:blank'), 'blank has no favicon origin');
+same(null, FaviconCache::origin('https://user@example.com/'), 'credential URL not a favicon cache key');
+$icons = new FaviconCache();
+$pixelIcon = \MyPHP\UI\Image::fromPixels(1, 1, "\x28\x78\xd2\xff");
+$icons->put('https://example.com:443', $pixelIcon, 'same');
+same($pixelIcon, $icons->matching('https://example.com:443', 'same'), 'identical PNG reuses decoded image');
+same(null, $icons->matching('https://example.com:443', 'changed'), 'different PNG requires new image');
+same(null, $icons->get('http://example.com:80'), 'no cross-origin icon fallback');
+for ($i = 0; $i < FaviconCache::LIMIT; $i++) { $icons->put('https://fixture-' . $i . '.invalid:443', $pixelIcon, 'same'); }
+same(null, $icons->get('https://example.com:443'), 'favicon LRU bounds session cache');
+same($pixelIcon, $icons->get('https://fixture-' . (FaviconCache::LIMIT - 1) . '.invalid:443'), 'recent favicon remains');
+
 // Native New Tab is a real product action independent of the native window.
 $blank = new BrowserState();
 $blank->openTab();
@@ -180,6 +197,7 @@ $state = new BrowserState();
 $left = $state->tabs->add('https://example.com/');
 $right = $state->tabs->add('https://example.org/');
 $state->tabs->titleChanged($left, 'First Page');
+$state->tabs->update($left, ['faviconOrigin' => FaviconCache::origin('https://example.com/'), 'favicon' => $pixelIcon]);
 $state->tabs->titleChanged($right, 'Second Page');
 $state->selectionChanged();
 $h = new Headless(Content::file(__DIR__ . '/../view.php', $state)->view, 1120, 760);

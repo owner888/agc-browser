@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\{App, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
 
@@ -12,6 +13,9 @@ final class BrowserState
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
     public readonly DownloadStore $downloads;
+    private readonly FaviconCache $favicons;
+    /** @var array<string,int> latest icon decode per live tab */
+    private array $iconRequests = [];
     /** @var array<string, WebView> */
     private array $views = [];
     public ?Window $window = null;
@@ -19,7 +23,7 @@ final class BrowserState
     public bool $showError = false, $addressFocused = false;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
-    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); }
+    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); }
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
@@ -57,6 +61,7 @@ final class BrowserState
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
+        $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
@@ -82,6 +87,7 @@ final class BrowserState
         // load call. A URL-only new tab must never render a New Tab caption.
         $before = $this->tabs->items[$id];
         $this->tabs->beginNavigation($id, $url);
+        $this->syncFavicon($id);
         try {
             $view ??= $this->createView($id);
             $view->page()->loadURL($url);
@@ -91,6 +97,35 @@ final class BrowserState
         }
         Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
         return $view;
+    }
+
+    private function syncFavicon(string $id): void
+    {
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null) { return; }
+        $origin = FaviconCache::origin($tab['pendingUrl'] ?? $tab['url']);
+        if ($origin === $tab['faviconOrigin']) { return; }
+        $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
+        $this->tabs->update($id, ['faviconOrigin' => $origin, 'favicon' => $this->favicons->get($origin)]);
+    }
+
+    private function faviconChanged(string $id, string $url, string $png): void
+    {
+        $origin = FaviconCache::origin($url);
+        if ($origin === null || ($this->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin) { return; }
+        $token = $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
+        $digest = hash('xxh64', $png);
+        $cached = $this->favicons->matching($origin, $digest);
+        if ($cached !== null) { $this->tabs->update($id, ['favicon' => $cached]); return; }
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $id, $origin, $token, $png, $digest): void {
+            try { $image = Image::fromBytes($png, 128); }
+            catch (Throwable $e) { Logger::debug('Browser favicon decode failed', 'browser'); return; }
+            $state = $weak->get();
+            if ($state === null || ($state->iconRequests[$id] ?? null) !== $token || ($state->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin) { return; }
+            $state->favicons->put($origin, $image, $digest);
+            $state->tabs->update($id, ['favicon' => $image]);
+        });
     }
 
     private function newTabRequested(string $source, string $url, bool $background): void
@@ -275,6 +310,7 @@ final class BrowserState
             // Stop is never a navigation or a reload. Keep the committed
             // title/URL and the current WebView, including partial content.
             $this->tabs->cancelNavigation($id);
+            $this->syncFavicon($id);
             $this->tabs->update($id, ['loading' => $page->isLoading()]);
             $this->syncAddress($id);
             Logger::debug('Browser stop: was loading ' . ($wasLoading ? 'yes' : 'no') . ', committed URL unchanged ' . ($before === $page->url() ? 'yes' : 'no'), 'browser');
@@ -322,7 +358,7 @@ final class BrowserState
         try {
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id]);
+            unset($this->views[$id], $this->iconRequests[$id]);
             $this->tabs->remove($id);
             if ($wasSelected) { $this->selectionChanged(); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -336,6 +372,7 @@ final class BrowserState
     private function navigated(string $id, string $url): void
     {
         $this->tabs->commit($id, $url);
+        $this->syncFavicon($id);
         if ($this->find->visible && $this->find->tab === $id) {
             $this->find->invalidate();
             $this->updateFindMenu();
@@ -350,6 +387,7 @@ final class BrowserState
         if ($view === null || $view->isDestroyed()) { return; }
         $page = $view->page();
         $this->tabs->addressChanged($id, $url);
+        $this->syncFavicon($id);
         $this->tabs->update($id, ['back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
         $this->syncAddress($id);
         Logger::debug("Browser $id main-frame address changed", 'browser');
@@ -383,6 +421,7 @@ final class BrowserState
         // An older aborted request can arrive while its replacement is loading.
         if (!$loading || $e->getCode() !== -3 || ($this->tabs->items[$id]['pendingUrl'] ?? null) === $e->url) {
             $this->tabs->cancelNavigation($id);
+            $this->syncFavicon($id);
         }
         $this->tabs->update($id, ['loading' => $loading]);
         $this->syncAddress($id);

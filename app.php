@@ -6,12 +6,13 @@ use MyPHP\{App, CloseEvent, Logger, Menu, MenuItem, Page, QuitEvent, WebEngine, 
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true)) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download controls; update the SDK before running.');
+if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
+    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon controls; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
 require __DIR__ . '/src/FindState.php';
 require __DIR__ . '/src/DownloadStore.php';
+require __DIR__ . '/src/FaviconCache.php';
 require __DIR__ . '/src/NavigationInput.php';
 require __DIR__ . '/src/BrowserState.php';
 
