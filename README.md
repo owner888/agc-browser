@@ -29,7 +29,7 @@ php ../myphp/bin/myphp test
 php ../myphp/bin/myphp run -d macos .
 ```
 
-Use the actual path of the verified checkout (e.g. a separate Git worktree) if it has another name. The development CLI builds an ad-hoc signed static macOS arm64 bundle; hot reload, `myphp dev`, production signing and other platforms are not supported yet. The static app uses the packaged framework. Quit the running browser with Cmd+Q before rebuilding; closing a tab is not quitting the app. The CLI refuses to overwrite its running bundle. A forwarded same-profile second launch exits normally. Do not install an older MyPHP Composer dependency for this development run.
+Use the actual path of the verified checkout (e.g. a separate Git worktree) if it has another name. The development CLI builds an ad-hoc signed static macOS arm64 bundle and opens it through LaunchServices, following console logs until exit; hot reload, `myphp dev`, production signing and other platforms are not supported yet. The static app uses the packaged framework. Quit the running browser with Cmd+Q before rebuilding; closing a tab is not quitting the app. The CLI refuses to overwrite its running bundle. A forwarded same-profile second launch exits normally. Do not install an older MyPHP Composer dependency for this development run.
 
 The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP), back/forward, stop/reload, reload ignoring cache and zoom controls (interactive controls regression pending). Tabs are session-only; search, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
 

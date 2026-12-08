@@ -158,7 +158,11 @@ completes after the fixture's five seconds. New M1.13 report: cold launch
 window stays behind until Dock click. Start hidden, show on `App::later`
 after first `readyToShow` frame, log active/key lifecycle, use MyPHP's
 modern macOS activation method. No always-on-top or repeated focus requests;
-actual cold-launch foreground retest remains pending.
+actual cold-launch retest failed (`active=no, key=no`). The CLI now uses
+normal LaunchServices `open -W -n` foreground launch of the exact bundle
+with separate temporary console logs and graceful Ctrl+C (if pcntl)/Cmd+Q,
+not a direct terminal child binary. Retest foreground and clean shutdown;
+LaunchServices status is not the app exit code.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
