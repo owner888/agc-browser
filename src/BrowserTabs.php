@@ -6,7 +6,7 @@ namespace AgcBrowser;
 /** Pure tab model: stable identity, order and independent navigation state. */
 final class BrowserTabs
 {
-    /** @var array<string, array{id:string,title:string,url:string,loading:bool,back:bool,forward:bool}> */
+    /** @var array<string, array{id:string,title:string,url:string,loading:bool,back:bool,forward:bool,zoom:float}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
@@ -15,7 +15,7 @@ final class BrowserTabs
     {
         $id = 'tab-' . $this->nextId++;
         $title = $url === 'about:blank' ? 'New Tab' : (string)(parse_url($url, PHP_URL_HOST) ?? 'New Tab');
-        $this->items[$id] = ['id' => $id, 'title' => $title, 'url' => $url, 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false];
+        $this->items[$id] = ['id' => $id, 'title' => $title, 'url' => $url, 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0];
         $this->selection = $id;
         return $id;
     }

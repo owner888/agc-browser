@@ -21,11 +21,13 @@ return function () {
                     ->disabled(!($tab['back'] ?? false))->help('Back'),
                 Button(action: fn() => App::later(fn() => $this->forward()), label: Label('Forward', systemImage: 'chevron.right'))
                     ->disabled(!($tab['forward'] ?? false))->help('Forward'),
-                Button(action: fn() => App::later(fn() => $this->reload()), label: Label('Reload', systemImage: 'arrow.clockwise'))
-                    ->disabled($web === null)->help('Reload'),
+                Button(action: fn() => App::later(fn() => $this->reloadOrStop()),
+                    label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
+                    ->disabled($web === null)->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
                 TextField('Address', text: $this->address, prompt: 'Enter website address')
                     ->labelsHidden()->frame(width: 300)->focused($this->addressFocused)->onSubmit(fn() => App::later(fn() => $this->navigate())),
                 ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
+                abs(($tab['zoom'] ?? 1.0) - 1.0) > 0.001 ? Text(verbatim: round($tab['zoom'] * 100) . '%')->foregroundStyle(Color::secondary)->id('zoom') : null,
                 Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))
                     ->disabled($web === null)->help('Close Tab'),
             )

@@ -130,7 +130,13 @@ because CEF close was synchronously awaited inside AppKit termination.
 Framework now defers native window/quit until async child acknowledgement,
 with strong native ownership and no nested wait or force release. Product
 maps about:blank to a New Tab title/native empty state with no phantom load.
-Headless and build pass; two-page packaged quit and app retest pending.
+Headless and build pass; actual AGC multi-tab quit retest passed with
+zero handles/live handlers. M1.12 uses the new real CEF loadingChanged
+Page event, Stop/Reload toolbar, force refresh and zoom via existing
+Menu::nextZoom/Page factor API. Per-tab model records actual engine zoom,
+not a guarantee of per-origin isolation. Headless/build pass, public controls
+and interactive product regression pending. Update both repos, not the old
+released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

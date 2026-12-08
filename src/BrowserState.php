@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{LoadError, Logger, Menu, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use Throwable;
 use WeakReference;
 
@@ -34,6 +34,7 @@ final class BrowserState
             $weak = WeakReference::create($this);
             $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
             $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
+            $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
             $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
             $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -63,6 +64,33 @@ final class BrowserState
     public function back(): void { $this->navigateHistory('back'); }
     public function forward(): void { $this->navigateHistory('forward'); }
     public function reload(): void { $this->navigateHistory('reload'); }
+    public function reloadIgnoringCache(): void { $this->navigateHistory('forceReload'); }
+    public function reloadOrStop(): void
+    {
+        if ($this->activeView()?->page()->isLoading()) { $this->stop(); }
+        else { $this->reload(); }
+    }
+
+    public function stop(): void
+    {
+        $view = $this->activeView();
+        if ($view === null) { return; }
+        try {
+            $view->page()->stop();
+            $this->tabs->update($this->tabs->selection, ['loading' => false]);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function zoom(int $direction): void
+    {
+        $view = $this->activeView();
+        if ($view === null) { return; }
+        try {
+            $page = $view->page();
+            $page->setZoomFactor($direction === 0 ? 1.0 : Menu::nextZoom($page->zoomFactor(), $direction));
+            $this->tabs->update($this->tabs->selection, ['zoom' => $page->zoomFactor()]);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
 
     private function navigateHistory(string $action): void
     {
@@ -76,8 +104,9 @@ final class BrowserState
             } elseif ($action === 'forward') {
                 if (!$page->canGoForward()) { return; }
                 $page->goForward();
-            } else { $page->reload(); }
-            $this->tabs->update($this->tabs->selection, ['loading' => $action !== 'reload' || $page->url() !== 'about:blank']);
+            } elseif ($action === 'forceReload') { $page->reloadIgnoringCache(); }
+            else { $page->reload(); }
+            $this->tabs->update($this->tabs->selection, ['loading' => $page->url() !== 'about:blank']);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -105,12 +134,17 @@ final class BrowserState
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 
+    private function loading(string $id, bool $loading, bool $back, bool $forward): void
+    {
+        $this->tabs->update($id, ['loading' => $loading, 'back' => $back, 'forward' => $forward]);
+    }
+
     private function finished(string $id): void
     {
         $view = $this->views[$id] ?? null;
         if ($view === null || $view->isDestroyed()) { return; }
         $page = $view->page();
-        $this->tabs->update($id, ['loading' => false, 'url' => $page->url(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
+        $this->tabs->update($id, ['loading' => false, 'url' => $page->url(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         if ($this->tabs->selection === $id) { $this->selectionChanged(); }
     }
 
