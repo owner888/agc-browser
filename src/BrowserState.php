@@ -69,9 +69,17 @@ final class BrowserState
     {
         $view = $this->views[$id] ?? null;
         if ($view === null && $url === 'about:blank') { return null; }
-        $view ??= $this->createView($id);
-        $view->page()->loadURL($url);
+        // Record the destination/title before entering any native creation or
+        // load call. A URL-only new tab must never render a New Tab caption.
+        $before = $this->tabs->items[$id];
         $this->tabs->beginNavigation($id, $url);
+        try {
+            $view ??= $this->createView($id);
+            $view->page()->loadURL($url);
+        } catch (Throwable $e) {
+            $this->tabs->update($id, $before);
+            throw $e;
+        }
         Logger::debug("Browser $id navigation requested; WebView " . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'), 'browser');
         return $view;
     }
@@ -186,7 +194,7 @@ final class BrowserState
 
     private function titled(string $id, string $title): void
     {
-        $this->tabs->update($id, ['title' => $title === '' || $title === 'about:blank' ? 'New Tab' : $title]);
+        $this->tabs->titleChanged($id, $title);
     }
 
     private function navigated(string $id, string $url): void

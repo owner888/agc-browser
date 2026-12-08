@@ -6,7 +6,7 @@ namespace AgcBrowser;
 /** Pure tab model: stable identity, order and independent navigation state. */
 final class BrowserTabs
 {
-    /** @var array<string, array{id:string,title:string,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float}> */
+    /** @var array<string, array{id:string,title:string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
@@ -14,8 +14,7 @@ final class BrowserTabs
     public function add(string $url, bool $select = true): string
     {
         $id = 'tab-' . $this->nextId++;
-        $title = $url === 'about:blank' ? 'New Tab' : (string)(parse_url($url, PHP_URL_HOST) ?? 'New Tab');
-        $this->items[$id] = ['id' => $id, 'title' => $title, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0];
+        $this->items[$id] = ['id' => $id, 'title' => self::fallbackTitle($url), 'titleIsFallback' => true, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }
@@ -29,10 +28,31 @@ final class BrowserTabs
         return $url === 'about:blank' ? '' : $url;
     }
 
-    /** Mount the browser when navigation is requested, not when its URL commits. */
+    private static function fallbackTitle(string $url): string
+    {
+        return $url === '' || $url === 'about:blank' ? 'New Tab' : $url;
+    }
+
+    /** Mount the browser and label an unloaded tab before starting navigation. */
     public function beginNavigation(string $id, string $url): void
     {
-        $this->update($id, ['pendingUrl' => $url, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank']);
+        if (!isset($this->items[$id])) { return; }
+        $changes = ['pendingUrl' => $url, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank'];
+        if ($this->items[$id]['titleIsFallback']) { $changes['title'] = self::fallbackTitle($url); }
+        $this->update($id, $changes);
+    }
+
+    public function titleChanged(string $id, string $title): void
+    {
+        $tab = $this->items[$id] ?? null;
+        if ($tab === null) { return; }
+        // CEF first creates about:blank. Its empty/synthetic title must not
+        // erase a known destination or an already reported real title.
+        if ($title === '' || $title === 'about:blank') {
+            if ($tab['titleIsFallback']) { $this->update($id, ['title' => self::fallbackTitle($tab['pendingUrl'] ?? $tab['url'])]); }
+            return;
+        }
+        $this->update($id, ['title' => $title, 'titleIsFallback' => false]);
     }
 
     /** The initial blank commit and canceled loads must not hide a requested page. */
@@ -40,7 +60,7 @@ final class BrowserTabs
     {
         $this->addressChanged($id, $url);
         if ($url === 'about:blank' && ($this->items[$id]['pendingUrl'] ?? null) === null) {
-            $this->update($id, ['title' => 'New Tab']);
+            $this->update($id, ['title' => 'New Tab', 'titleIsFallback' => true]);
         }
     }
 
@@ -52,13 +72,20 @@ final class BrowserTabs
         // The initial blank document may report after a real URL was requested.
         $changes = ['url' => $url];
         if ($url !== 'about:blank' || $pending === 'about:blank') { $changes['pendingUrl'] = null; }
-        if ($url !== 'about:blank') { $changes['showWeb'] = true; }
+        if ($url !== 'about:blank') {
+            $changes['showWeb'] = true;
+            if ($this->items[$id]['titleIsFallback']) { $changes['title'] = self::fallbackTitle($url); }
+        }
         $this->update($id, $changes);
     }
 
     public function cancelNavigation(string $id): void
     {
-        $this->update($id, ['pendingUrl' => null]);
+        $tab = $this->items[$id] ?? null;
+        if ($tab === null) { return; }
+        $changes = ['pendingUrl' => null];
+        if ($tab['titleIsFallback']) { $changes['title'] = self::fallbackTitle($tab['url']); }
+        $this->update($id, $changes);
     }
 
     public function update(string $id, array $changes): void

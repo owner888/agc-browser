@@ -203,6 +203,15 @@ before loading. Close blank without native handle; background/real tabs retain
 behavior. First-frame/active/resign/key logs, LaunchServices unchanged.
 64 headless checks and signed build pass; repeat cold launch, first navigation
 and close regression pending. No security/authorization shortcuts.
+Developer then confirmed foreground works and `_blank` opens. Known target
+was briefly labeled New Tab because logical blank was created before URL
+state. Nook normal URL-open uses host/full URL fallback; its native WebKit
+popup adoption differs. AGC URL-only route now uses full destination URL
+before native creation/load, `titleIsFallback` distinguishes actual title,
+late blank/empty title cannot erase it, address update changes fallback only,
+cancellation retains real title, native failure restores previous state.
+73 checks/signed build pass; actual title transition and broader regression
+pending. No changes to engine or permissions.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

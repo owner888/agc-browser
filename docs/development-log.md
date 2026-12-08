@@ -24,8 +24,9 @@
 | AGC-10 Profile 与生产权限 | 开发包钥匙串反复提示，拒绝后密码存储加密不可用 | ad-hoc 测试签名、尚未建立生产身份与持久加密验证 | 独立 app-specific keychain，真实 OS 授权，不禁用沙箱或加密；计划稳定签名与 Profile 持久化 | **待验证（生产）：** `userCanceledErr` / `Encryption is not available` 已记录。不能据此声称密码存储或生产安全通过；预览不要输入真实敏感数据。 |
 | AGC-11 地址栏搜索（M1.14） | 只能输入网址，普通词/中文无法搜索，带端口裸域名误判 scheme | 严格 URL 用于所有地址栏输入；PHP C locale 下 parse_url 可能破坏 Unicode host | 独立 resolve 分类：裸 host/IP/端口直达；Google 单编码参数搜索；非法 scheme/凭据本地拒绝；原始 authority 分类 | **已验证（搜索/直达）：** 53 无头检查含 Unicode 失败回归，打包/验签，真实 GitHub、中文及英文 Google 结果截图。 |
 | AGC-12 地址同步（M1.14） | SPA/fragment 地址不更新，迟到 blank/网页事件可能覆盖正在编辑的地址 | CEF Address 未映射、pending 与当前 URL 混用 | MyPHP `addressChanged` 区分 commit；每标签 pending URL，忽略焦点内覆盖，取消恢复地址；redirect/SPA fixture | **部分验证：** 53 产品、828 框架检查及 fixture HTTP 通过，最终 HTTPS 地址截图确认；实际 `smoke-api`/本地 redirect/SPA/焦点待测。 |
-| AGC-13 用户主动链接新标签（M1.15） | target-blank/Cmd-click 被原生拒绝，无法打开新标签 | CEF popup 策略未通知产品 | 订阅 `newTabRequested`，只处理仍活动/存活 source 的 URL-only 请求；前台选中/后台保留草稿；native popup 始终取消，无 opener/POST replay | **部分验证：** 58 产品、682 框架检查，编译/签名通过；真实链接、拦截、历史与退出回归待测。 |
-| AGC-14 前台启动复发/延迟空白标签 | LaunchServices 已 active，首帧又 inactive，钥匙串拒绝后仍需 Dock | 启动逻辑未变；原生空白页提前创建隐藏 CEF，可能与授权竞争（非唯一根因已证实） | 参考 Nook 正常窗口生命周期独立实现；空白纯 PHP、正常首窗、首次真实 URL 在同 ID 创建 CEF；空白可直接关闭，不强制抢焦点 | **部分验证：** 64 产品检查/签名构建；多次冷启动、首次导航及 blank/real close 实测待复测。 |
+| AGC-13 用户主动链接新标签（M1.15） | target-blank/Cmd-click 被原生拒绝，无法打开新标签 | CEF popup 策略未通知产品 | 订阅 `newTabRequested`，只处理仍活动/存活 source 的 URL-only 请求；前台选中/后台保留草稿；native popup 始终取消，无 opener/POST replay | **部分验证：** 58 产品、682 框架检查，编译/签名通过；开发者确认 `_blank` 可打开；后台/拦截、历史与退出回归待测。 |
+| AGC-14 前台启动复发/延迟空白标签 | LaunchServices 已 active，首帧又 inactive，钥匙串拒绝后仍需 Dock | 启动逻辑未变；原生空白页提前创建隐藏 CEF，可能与授权竞争（非唯一根因已证实） | 参考 Nook 正常窗口生命周期独立实现；空白纯 PHP、正常首窗、首次真实 URL 在同 ID 创建 CEF；空白可直接关闭，不强制抢焦点 | **部分验证：** 64 产品检查/签名构建；开发者确认前台恢复，重复冷启动、首次导航及 blank/real close 仍独立回归。 |
+| AGC-15 新标签标题过渡 | `_blank` 新标签先显示 New Tab，再 URL，再 title | 逻辑空白初始化与 CEF 合成 blank title 先于真实网页；URL 已知无需 New Tab | 参考 Nook URL-open 的 host/URL 占位，按 Arc 需求先完整 URL；native 前记录 pending/fallback，redirect 更新 fallback，真实 title 替换，迟到 blank 不覆盖，取消/失败保留原状态 | **部分验证：** 73 产品检查、签名构建通过；真实标题过渡待测。 |
 
 ## 后续任务
 
