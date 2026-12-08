@@ -1,0 +1,28 @@
+# AGC Browser 功能与问题修复对照表
+
+本文件记录产品功能、遇到的问题、原因、修复和真实验收结果。用于人类开发者与 AI 快速查阅，不替代 [ROADMAP](../ROADMAP.md) 的未来任务与验收门槛，也不替代 [architecture](architecture.md) 的详细技术决策。可复用 Chromium 内核的记录在 [MyPHP development log](https://github.com/owner888/myphp/blob/main/docs/development-log.md)。
+
+- **已验证**：仅指所述范围实际通过，不能用编译或无头测试代替 GUI 实测。
+- **部分验证**：已有部分证据，明确列出仍待验证的范围。
+- **待验证**：尚无对应的通过证据。失败与多次修复过程须保留，不删除旧结论来假装一次成功。
+
+每次新增功能、发现问题、修复或回归验收后，同任务更新本表；记录平台、验证命令或实际日志摘要、提交和限制，复杂原因链接架构或路线图。不得提交真实浏览数据、账号凭据、个人设备路径和身份信息。
+
+## M0 / M1 — macOS Chromium 开发预览
+
+| ID / 功能 | 遇到的问题 / 需求 | 原因 | 修复 / 实现 | 验收状态 / 证据 |
+|---|---|---|---|---|
+| AGC-01 原生浏览器 UI | 需要真正的 Chromium 网页与 PHP 原生 GPU UI 共存 | 系统 WebView 不是桌面产品所选内核 | MyPHP 可选 CEF 后端，产品使用 NavigationSplitView、ListView、WebView 与原生 toolbar | **已验证（开发预览）：** M1.9 真实 Google 网页及原生侧栏截图；`chromium:true` macOS arm64 静态包运行。非生产发行。 |
+| AGC-02 独立标签和导航 | 标签需独立生命周期、标题及历史 | 单页原型不适用多标签 | `BrowserTabs` 稳定 ID、每标签独立 WebView、切换隐藏而非销毁，真实 CEF 事件更新状态 | **已验证（核心范围）：** 多页独立导航、关闭一页后另一页继续，实际多标签退出归零；完整快捷键与长时间使用待回归。 |
+| AGC-03 侧栏与输入焦点 | 选中行过强，地址栏焦点有时无法从网页取回 | 默认 accent 选择与浏览器侧栏不一致；Native/WebView 焦点交接不足 | 原生 neutral selection、侧栏显隐与菜单快捷键；MyPHP FocusState 显式请求焦点交还 | **部分验证：** `9b529df` 产品修改、截图确认双标签和选中样式，无头焦点测试通过；完整菜单/剪贴板/输入法/键盘遍历待验收。 |
+| AGC-04 重复启动 / 重建 | 已运行时再次执行被当作失败；替换运行中 bundle 有风险 | CEF singleton 正常转交退出未区分 | MyPHP `6c9bfd58` 识别 NORMAL_EXIT_PROCESS_NOTIFIED，拒绝覆盖运行中 bundle；文档提示先 Cmd+Q | **部分验证：** 编译、检查通过，重复启动全流程仍待专项回归。 |
+| AGC-05 多标签退出 | Cmd+Q 时 `Chromium page close timed out`，随后 FFI 崩溃 | AppKit 关闭回调里同步等待 CEF close，阻塞其后续事件循环 | MyPHP `bd338b26` 异步关闭确认，延迟窗口/应用销毁；`12cc975` 原生 New Tab 空白状态 | **已验证：** 实际多标签退出，无 FFI 崩溃，`handles 0, live handlers 0/0`。 |
+| AGC-06 加载控制与页面缩放 | 偶尔放大/缩小不生效 | 自定义菜单漏掉 Cmd+=，重复计算并设置因子而非原生步进 | `c959f81` 原生 zoom role，MyPHP `0181c621` CEF zoomIn/zoomOut/reset；实际缩放日志 | **已验证（缩放）：** 连续 100→110→125→110→100 及 66.7–100% 步进正常；忽略缓存刷新专项待测。 |
+| AGC-07 Stop 保留网页 | 点击停止后网页消失，有时触发重新加载 | Stop/Reload 点击后重新读取 loading，可能变成 Reload；已提交页面与加载状态耦合 | `c959f81` 捕获按钮操作与标签 ID，Stop 只取消加载，保留已提交 URL 和 WebView | **已验证（实际 UI）：** 慢速 fixture 显示部分内容后 Stop 保留绿色区块，URL 不变；独立 `smoke-stop` 待跑。 |
+| AGC-08 渐进式加载 | 等待很久、整页一次性显示，而不是逐步呈现 | 新标签的 WebView 依赖已提交 URL；首导航前仍是 about:blank，原生视图隐藏 | `bebcb53` `showWeb` 展示状态与 commit/loading 分离，导航请求时挂载；MyPHP `3ed5adf5` surface 日志及流式 fixture | **已验证（实际 UI）：** `smoke-progressive` 通过；实际 AGC 绿色先显示、约 5 秒后蓝色出现；surface 在请求约 27ms 后、commit 前显示，Stop 保留内容。 |
+| AGC-09 冷启动前台 | 启动时窗口在后面，必须点 Dock | 经终端直接执行 Mach-O，macOS 未接受自激活；首帧后激活仍 `active=no, key=no` | `f9537ce` 首帧后 show（首次方案未通过）；MyPHP `8f0f1305` 使用 LaunchServices `open -W -n`、跟随日志、正常退出 | **已验证（实际 macOS）：** 无需 Dock 点击，`Browser window became key`、`Browser application became active`，退出后零 handles/handlers，终端正常返回。Ctrl+C 专项待测。 |
+| AGC-10 Profile 与生产权限 | 开发包钥匙串反复提示，拒绝后密码存储加密不可用 | ad-hoc 测试签名、尚未建立生产身份与持久加密验证 | 独立 app-specific keychain，真实 OS 授权，不禁用沙箱或加密；计划稳定签名与 Profile 持久化 | **待验证（生产）：** `userCanceledErr` / `Encryption is not available` 已记录。不能据此声称密码存储或生产安全通过；预览不要输入真实敏感数据。 |
+
+## 后续任务
+
+搜索、Spaces、收藏夹、固定标签、历史、会话恢复、生产权限与 Profile 均按 [ROADMAP](../ROADMAP.md) 推进；尚未实现的功能不应作为已完成条目。每个新问题保留实际证据及验收状态，更新本表而不是只在聊天记录中说明。

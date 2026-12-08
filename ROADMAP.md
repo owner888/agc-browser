@@ -1,6 +1,8 @@
 # AGC Browser — Roadmap
 
-**Status:** M0 and M1.1–M1.8 passed. First AGC Browser interactive screenshot shows real Google page and native UI; native sidebar and keyboard menu polish built, regression pending. Production M1 qualification/M2 gates remain open.
+**Status:** M0 and M1.1–M1.8 passed. First AGC Browser interactive screenshot shows real Google page and native UI; native sidebar and keyboard menu polish built; multi-tab quit, zoom, progressive loading/Stop and foreground launch verified. Broader UI regression and production M1 qualification/M2 gates remain open.
+
+See [功能与问题修复对照表](docs/development-log.md) for the feature/problem/cause/fix/actual verification index.
 
 ## Deliverables
 

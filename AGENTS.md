@@ -1,6 +1,6 @@
 # AGENTS.md — AGC Browser
 
-Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and [docs/architecture.md](docs/architecture.md) before making implementation changes. Follow the [MyPHP project workflow](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md). Choose a testable task in the current milestone, verify it, record actual evidence and blockers in the roadmap, and record material decisions in the architecture log before moving on. This project owns the browser application; the reusable Chromium integration lives in [MyPHP](https://github.com/owner888/myphp).
+Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), [docs/architecture.md](docs/architecture.md), and [docs/development-log.md](docs/development-log.md) before making implementation changes. Follow the [MyPHP project workflow](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md). Choose a testable task in the current milestone, verify it, record actual evidence and blockers in the roadmap, and record material decisions in the architecture log before moving on. This project owns the browser application; the reusable Chromium integration lives in [MyPHP](https://github.com/owner888/myphp).
 
 ## Rules
 
@@ -13,4 +13,4 @@ Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), and [docs/architecture.md
 7. Write small, literal PHP code; no speculative abstractions or silent fallbacks. Build with MyPHP CLI; use headless tests for pure PHP state/views and actual GUI/package tests for browser behavior. Do not use local ADB/device installation on an unattached remote machine.
 8. No private paths, credentials, developer identity or real browsing data in repository files or history. Use GitHub noreply author email.
 9. Run relevant checks before submission; commit, pull --rebase, then push when requested. Tag only when a release is requested.
-10. Keep framework and product roadmaps aligned; coordinate against a verified MyPHP release. Do not claim the planned Chromium API exists before it is implemented and tested.
+10. Update `docs/development-log.md` for each feature, defect and regression: problem, cause, fix, actual verification/platform/commit and pending checks; retain failed attempts. Keep framework and product roadmaps aligned; coordinate against a verified MyPHP release. Do not claim the planned Chromium API exists before it is implemented and tested.

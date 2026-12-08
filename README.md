@@ -2,7 +2,7 @@
 
 A developing Chromium-based desktop browser with a native PHP user interface, built on [MyPHP](https://github.com/owner888/myphp). The initial browser chrome follows a sidebar-first design, with Chromium web content rather than an HTML application shell.
 
-**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; first interactive real Google page and multi-tab clean quit observed; loading controls/zoom regression pending. This is not a production browser release.
+**Status:** M0 and M1.1–M1.8 passed measured macOS arm64 tests, including normal CLI packaged HTTPS and shutdown. The first AGC Browser M1 integration prototype builds and passes model/headless UI tests; interactive real Google page, multi-tab clean quit, continuous zoom, progressive loading/Stop and foreground launch verified on macOS; broader permission/profile and UI regressions remain pending. This is not a production browser release.
 
 ## Architecture
 
@@ -31,7 +31,7 @@ php ../myphp/bin/myphp run -d macos .
 
 Use the actual path of the verified checkout (e.g. a separate Git worktree) if it has another name. The development CLI builds an ad-hoc signed static macOS arm64 bundle and opens it through LaunchServices, following console logs until exit; hot reload, `myphp dev`, production signing and other platforms are not supported yet. The static app uses the packaged framework. Quit the running browser with Cmd+Q before rebuilding; closing a tab is not quitting the app. The CLI refuses to overwrite its running bundle. A forwarded same-profile second launch exits normally. Do not install an older MyPHP Composer dependency for this development run.
 
-The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP), back/forward, stop/reload, reload ignoring cache and zoom controls (interactive controls regression pending). Tabs are session-only; search, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
+The prototype has a native sidebar, new/close/select tabs, URL entry (HTTPS/HTTP), back/forward, stop/reload, reload ignoring cache and zoom controls (continuous zoom and partial-page Stop verified; broader controls regression pending). Tabs are session-only; search, credentials, downloads, persistent profiles, Spaces and full accessibility/permissions are not implemented. **Do not enter real account passwords or sensitive data in this preview.**
 
 ## 开发
 
@@ -40,6 +40,7 @@ AGC Browser 使用 PHP + MyPHP 开发原生浏览器，参考 Arc 与 Nook 的�
 - [产品路线图](ROADMAP.md)
 - [开发规范](AGENTS.md)
 - [技术架构与决策记录](docs/architecture.md)
+- [功能与问题修复对照表](docs/development-log.md)
 - [MyPHP 标准开发流程](https://github.com/owner888/myphp/blob/main/docs/project-workflow.md)
 - [MyPHP](https://github.com/owner888/myphp)
 
