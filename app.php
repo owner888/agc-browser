@@ -6,10 +6,11 @@ use MyPHP\{App, Logger, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn')) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab events; update the SDK before running.');
+if (!enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync')) {
+    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find controls; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
+require __DIR__ . '/src/FindState.php';
 require __DIR__ . '/src/NavigationInput.php';
 require __DIR__ . '/src/BrowserState.php';
 
@@ -31,6 +32,11 @@ App::setMenu(new Menu([
         new MenuItem('Reload', fn() => App::later(fn() => $state->reload()), 'CmdOrCtrl+R'),
         new MenuItem('Reload Ignoring Cache', fn() => App::later(fn() => $state->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
         new MenuItem('Stop Loading', fn() => App::later(fn() => $state->stop())),
+        MenuItem::separator(),
+        new MenuItem('Find in Page…', fn() => App::later(fn() => $state->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
+        new MenuItem('Find Next', fn() => App::later(fn() => $state->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
+        new MenuItem('Find Previous', fn() => App::later(fn() => $state->searchFind(true, true)), 'CmdOrCtrl+Shift+G', disabled: true, id: 'find-previous'),
+        new MenuItem('Close Find Bar', fn() => App::later(fn() => $state->closeFind()), 'Escape', disabled: true, id: 'find-close'),
         MenuItem::separator(),
         new MenuItem(role: 'resetZoom', click: fn() => App::later(fn() => $state->zoom(0))),
         new MenuItem(role: 'zoomIn', click: fn() => App::later(fn() => $state->zoom(1))), // native role also supplies Cmd+=

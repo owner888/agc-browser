@@ -13,7 +13,26 @@ return function () {
         )->navigationSplitViewColumnWidth(220),
         detail: ($web === null || !($tab['showWeb'] ?? false)
             ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.')
-            : WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8))
+            : VStack(spacing: 0)(
+                $this->find->visible ? HStack(spacing: 8)(
+                    Spacer(),
+                    TextField('Find in page', text: $this->find->query, prompt: 'Find in page')->labelsHidden()->frame(width: 180)
+                        ->focused($this->find->focused)
+                        ->onSubmit(fn() => App::later(fn() => $this->searchFind(true)))
+                        ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->closeFind()); return KeyPressResult::handled; })
+                        ->onChange(of: $this->find->query, action: fn() => App::later(fn() => $this->searchFind())),
+                    Text(verbatim: $this->find->searching ? '…' : ($this->find->query === '' ? '' : $this->find->active . ' / ' . $this->find->matches))
+                        ->foregroundStyle(Color::secondary)->frame(width: 70),
+                    Toggle('Match Case', isOn: $this->find->matchCase)->toggleStyle(ToggleStyle::checkbox)
+                        ->onChange(of: $this->find->matchCase, action: fn() => App::later(fn() => $this->searchFind())),
+                    Button(action: fn() => App::later(fn() => $this->searchFind(true, true)), label: Label('Previous Match', systemImage: 'chevron.up'))
+                        ->disabled(!$this->find->canAdvance())->help('Previous Match'),
+                    Button(action: fn() => App::later(fn() => $this->searchFind(true)), label: Label('Next Match', systemImage: 'chevron.down'))
+                        ->disabled(!$this->find->canAdvance())->help('Next Match'),
+                    Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
+                )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
+                WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
+            ))
             ->id($tab['id'] ?? 'empty')
             ->navigationTitle($tab['title'] ?? 'AGC Browser')
             ->toolbar(

@@ -3,10 +3,12 @@ declare(strict_types=1);
 
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test')) . '/tests/Headless.php';
 require __DIR__ . '/../src/BrowserTabs.php';
+require __DIR__ . '/../src/FindState.php';
 require __DIR__ . '/../src/NavigationInput.php';
 require __DIR__ . '/../src/BrowserState.php';
 
-use AgcBrowser\{BrowserState, BrowserTabs, NavigationInput};
+use AgcBrowser\{BrowserState, BrowserTabs, FindState, NavigationInput};
+use MyPHP\FindResult;
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
@@ -101,6 +103,27 @@ same($foreground, $tabs->selection, 'foreground tab request changes selection');
 $tabs->beginNavigation($foreground, 'https://example.com/');
 $tabs->cancelNavigation($foreground);
 same('New Tab', $tabs->items[$foreground]['title'], 'canceled first navigation restores actual blank title');
+
+// Find result ownership: no browser mock, pure state and generation guards.
+$find = new FindState();
+$find->visible = $find->focused = true;
+$find->query = 'first';
+$old = $find->begin('tab-a');
+$find->query = '中文';
+check(!$find->accept('tab-a', $old, new FindResult(4, 1)), 'editing query discards prior result even before next command');
+$new = $find->begin('tab-a');
+check(!$find->accept('tab-a', $old, new FindResult(4, 1)), 'superseded generation ignored');
+check(!$find->accept('tab-b', $new, new FindResult(9, 1)), 'different tab result ignored');
+check($find->accept('tab-a', $new, new FindResult(2, 1)) && $find->canAdvance(), 'current Unicode query result enables navigation');
+$advance = $find->begin('tab-a', next: true);
+check(!$find->canAdvance() && $find->matches === 2, 'next pending disables controls without losing prior count');
+check($find->accept('tab-a', $advance, new FindResult(2, 2)) && $find->active === 2, 'next result updates active match');
+$find->matchCase = true;
+check(!$find->canAdvance(), 'case change invalidates old next controls');
+$case = $find->begin('tab-b');
+check(!$find->accept('tab-a', $advance, new FindResult(2, 1)), 'switched tab cannot receive previous result');
+$find->close();
+check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible && $find->query === '' && $find->matches === 0, 'close invalidates all pending results');
 
 // Native New Tab is a real product action independent of the native window.
 $blank = new BrowserState();

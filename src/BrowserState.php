@@ -3,13 +3,14 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, FindOptions, FindResult, LoadError, Logger, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use Throwable;
 use WeakReference;
 
 final class BrowserState
 {
     public readonly BrowserTabs $tabs;
+    public readonly FindState $find;
     /** @var array<string, WebView> */
     private array $views = [];
     public ?Window $window = null;
@@ -17,7 +18,7 @@ final class BrowserState
     public bool $showError = false, $addressFocused = false;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
-    public function __construct() { $this->tabs = new BrowserTabs(); }
+    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); }
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
@@ -68,6 +69,7 @@ final class BrowserState
     private function navigateTab(string $id, string $url): ?WebView
     {
         $view = $this->views[$id] ?? null;
+        if ($url === 'about:blank' && $this->find->visible && $this->find->tab === $id) { $this->closeFind(false); }
         if ($view === null && $url === 'about:blank') { return null; }
         // Record the destination/title before entering any native creation or
         // load call. A URL-only new tab must never render a New Tab caption.
@@ -96,6 +98,89 @@ final class BrowserState
     public function selectionChanged(): void
     {
         $this->address = $this->tabs->displayAddress();
+        $this->updateFindMenu();
+        if ($this->find->visible && $this->find->tab !== $this->tabs->selection) {
+            App::later($this->findTabChanged(...));
+        }
+    }
+
+    public function showFind(): void
+    {
+        if ($this->activeView() === null || !($this->tabs->active()['showWeb'] ?? false)) { return; }
+        if (!$this->find->visible) { $this->find->visible = true; $this->find->tab = $this->tabs->selection; }
+        $this->addressFocused = false;
+        $this->find->focused = true;
+        $this->updateFindMenu();
+    }
+
+    public function closeFind(bool $returnFocus = true): void
+    {
+        if (!$this->find->visible) { return; }
+        $this->stopFindPage($this->find->tab);
+        $this->find->close();
+        $this->updateFindMenu();
+        if ($returnFocus) { $this->activeView()?->focus(); }
+    }
+
+    private function stopFindPage(string $id): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($view === null || $view->isDestroyed()) { return; }
+        try { $view->page()->stopFindInPage(); }
+        catch (Throwable $e) { Logger::warn('Browser could not clear page find', 'browser'); }
+    }
+
+    private function findTabChanged(): void
+    {
+        if (!$this->find->visible || $this->find->tab === $this->tabs->selection) { return; }
+        $this->stopFindPage($this->find->tab);
+        $this->find->invalidate();
+        $this->find->tab = $this->tabs->selection;
+        if ($this->activeView() === null || !($this->tabs->active()['showWeb'] ?? false)) { $this->closeFind(false); return; }
+        $this->searchFind();
+    }
+
+    public function searchFind(bool $next = false, bool $backward = false): void
+    {
+        if (!$this->find->visible) { return; }
+        if ($this->find->tab !== $this->tabs->selection) { $this->findTabChanged(); return; }
+        $view = $this->activeView();
+        if ($view === null) { $this->closeFind(false); return; }
+        if ($this->find->query === '') {
+            $this->stopFindPage($this->find->tab);
+            $this->find->invalidate();
+            $this->updateFindMenu();
+            return;
+        }
+        if ($next && !$this->find->canAdvance()) { return; }
+        $id = $this->find->tab;
+        $token = $this->find->begin($id, $next);
+        $this->updateFindMenu();
+        $weak = WeakReference::create($this);
+        try {
+            $view->page()->findInPageAsync($this->find->query, static function (FindResult $result) use ($weak, $id, $token): void {
+                $state = $weak->get();
+                if ($state !== null && $state->tabs->selection === $id && $state->find->accept($id, $token, $result)) {
+                    $state->updateFindMenu();
+                }
+            }, new FindOptions(matchCase: $this->find->matchCase, backward: $backward, findNext: $next));
+        } catch (Throwable $e) {
+            $this->find->invalidate();
+            $this->updateFindMenu();
+            Logger::warn('Browser page find failed', 'browser');
+        }
+    }
+
+    private function updateFindMenu(): void
+    {
+        $menu = App::menu();
+        if ($menu === null) { return; }
+        $canAdvance = $this->find->tab === $this->tabs->selection && $this->find->canAdvance();
+        foreach (['find-open' => $this->activeView() !== null && ($this->tabs->active()['showWeb'] ?? false),
+            'find-close' => $this->find->visible, 'find-next' => $canAdvance, 'find-previous' => $canAdvance] as $id => $enabled) {
+            $item = $menu->itemById($id);
+            if ($item !== null && $item->isEnabled() !== $enabled) { $item->setEnabled($enabled); }
+        }
     }
 
     /** Native events must not replace text the user is editing. */
@@ -104,7 +189,7 @@ final class BrowserState
         if ($this->tabs->selection === $id && !$this->addressFocused) { $this->selectionChanged(); }
     }
 
-    public function focusAddress(): void { $this->addressFocused = true; }
+    public function focusAddress(): void { $this->find->focused = false; $this->addressFocused = true; }
 
     public function navigate(): void
     {
@@ -200,6 +285,10 @@ final class BrowserState
     private function navigated(string $id, string $url): void
     {
         $this->tabs->commit($id, $url);
+        if ($this->find->visible && $this->find->tab === $id) {
+            $this->find->invalidate();
+            $this->updateFindMenu();
+        }
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         $this->syncAddress($id);
     }
@@ -231,6 +320,9 @@ final class BrowserState
         $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         Logger::debug("Browser $id main frame finished", 'browser');
         $this->syncAddress($id);
+        if ($this->find->visible && $this->find->tab === $id && $this->tabs->selection === $id && $this->find->query !== '') {
+            $this->searchFind();
+        }
     }
 
     private function failed(string $id, LoadError $e): void

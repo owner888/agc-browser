@@ -216,6 +216,17 @@ had hover face. Root cause shared MyPHP icon-only Button omitted disabled
 environment; fixed hover/press/action at framework, existing tip guard
 retained. 417 framework checks and benchmark pass; real hover retest.
 No changes to engine or permissions.
+
+M1.16: independently implement Nook-like window find lifecycle (native CEF,
+not its JavaScript). `FindState` tracks current tab, query/case and monotonic
+request generation, discards late results, disables next/previous until
+final match count, retains query across real tab switch and clears old page
+highlights; blank/close resets immediately. Native find bar in page detail,
+stable count, focus handoff and Cmd+F/G/Shift+G/Escape/Enter; dynamic menu
+items disabled when unavailable. Page commit invalidates, finish re-searches.
+Framework `findInPageAsync` native callback, no PHP bridge. 82 product checks,
+747 framework checks/compile/signature; real smoke/highlight/IME, shortcuts
+and tab/close regression pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
