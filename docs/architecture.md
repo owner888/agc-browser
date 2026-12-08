@@ -119,6 +119,11 @@ visibility. Native menu accelerators replace toolbar-only shortcuts so page
 focus does not hide app commands. Cmd+L uses FocusState; MyPHP now explicitly
 resigns false bindings and returns AppKit focus on a native true request.
 Headless UI/model/focus pass, actual tabs/menu/keyboard/quit retest pending.
+The next rebuild hit CEF singleton forwarding while an existing profile was
+in use and the old runtime threw a generic init error. MyPHP now handles the
+normal early exit and existing-window activation and refuses replacing a
+running app bundle. Quit normally before rebuild; no profile deletion or
+helper termination used. Actual retest pending.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

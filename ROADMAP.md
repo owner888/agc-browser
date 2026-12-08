@@ -45,7 +45,8 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] M1.7 `33c58b2c` real HTTPS, forbidden URL rejection, history and shutdown passed.
 - [x] M1.8 `5b32a5a5` normal CLI `examples/chromium-preview --smoke` packaged HTTPS/bootstrap/automatic shutdown passed on interactive MacBook; no keychain prompt observed, not persistent credential validation.
 - [x] M1.9 initial product app interactive screenshot/log shows real Google page and native toolbar/sidebar; startup passed, app still running (no shutdown result). No credentials/persistence/search/downloads or release claim.
-- [ ] M1.10 native tagged sidebar selection pill, toggle, native menu shortcuts (Cmd+T/W/L/R) and explicit FocusState handoff from CEF; 21 headless checks and build pass, interactive tabs/keyboard/close regression pending. Remaining M1 qualification continues.
+- [ ] M1.10 native tagged sidebar selection pill, toggle, native menu shortcuts (Cmd+T/W/L/R) and explicit FocusState handoff from CEF; 21 headless checks and build pass, interactive tabs/keyboard/close regression pending.
+- Duplicate launch result: existing CEF Profile caused normal singleton forwarding but PHP fatal. MyPHP now treats CEF process-notified as normal exit, reactivates existing window and guards running bundle before rebuild. Compiled/headless pass, actual repeated launch retest pending. Quit with Cmd+Q before rebuilding; do not remove the cache. Remaining M1 qualification continues.
 - [ ] Explicit engine selection, page events and lifecycle, navigation/reload/zoom/find, context menus and DevTools.
 - [ ] Persistent and ephemeral profile contexts; cookies/site data, permissions, authentication, certificate validation, popup and download handling.
 - [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
