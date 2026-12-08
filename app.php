@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use AgcBrowser\BrowserState;
-use MyPHP\{App, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
+use MyPHP\{App, Logger, Menu, MenuItem, Page, WebEngine, Window, WindowOptions};
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
@@ -39,9 +39,20 @@ App::setMenu(new Menu([
     ]),
     new MenuItem(role: 'windowMenu'),
 ]));
+App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
 App::whenReady(function () use ($state): void {
-    $state->window = new Window(new WindowOptions(title: 'AGC Browser', width: 1120, height: 760, minWidth: 640, minHeight: 420,
+    $state->window = new Window(new WindowOptions(title: 'AGC Browser', width: 1120, height: 760, minWidth: 640, minHeight: 420, hidden: true,
         content: Content::file(__DIR__ . '/view.php', $state)));
+    $state->window->on('focus', static fn() => Logger::debug('Browser window became key', 'browser'));
+    $state->window->on('readyToShow', static function (Window $window): void {
+        // Do not activate from the launching delegate or Metal draw callback.
+        // Show once the first UI frame is ready, on an ordinary AppKit turn.
+        App::later(static function () use ($window): void {
+            if ($window->isDestroyed()) { return; }
+            $window->show();
+            Logger::debug('Browser first frame ready; window shown, activation requested; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
+        });
+    });
     $state->openTab();
 });
 App::run();

@@ -152,8 +152,13 @@ then delayed blue loopback fixture and `smoke-progressive` check rendering
 opportunity before EOF. The developer's MyPHP macOS `smoke-progressive`
 actually passed: surface visible before navigation, early animation frames
 while loading, completion about five seconds later and zero handles/live
-handlers. Actual AGC versus Chrome visible paint and Stop retention still
-need verification; animation-frame markers are not pixel evidence.
+handlers. The developer then confirmed actual progressive paint and Stop retention;
+surface shown ~27 ms from navigation request, before commit, and reload
+completes after the fixture's five seconds. New M1.13 report: cold launch
+window stays behind until Dock click. Start hidden, show on `App::later`
+after first `readyToShow` frame, log active/key lifecycle, use MyPHP's
+modern macOS activation method. No always-on-top or repeated focus requests;
+actual cold-launch foreground retest remains pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
