@@ -226,7 +226,13 @@ stable count, focus handoff and Cmd+F/G/Shift+G/Escape/Enter; dynamic menu
 items disabled when unavailable. Page commit invalidates, finish re-searches.
 Framework `findInPageAsync` native callback, no PHP bridge. 82 product checks,
 747 framework checks/compile/signature; real smoke/highlight/IME, shortcuts
-and tab/close regression pending.
+and tab/close regression pending. Actual screenshot then showed count 4/37
+and highlights but no scroll on Enter. Upstream CEF M158 #4372 confirmed:
+Chromium added scroll_to_match as fifth arg; pinned CEF Find passes old false
+in that position. No app callback/keyboard fix can correct the binary;
+keep native search, no emulation/downgrade. Framework `smoke-find-scroll`
+requires ordinal plus real synthetic scrollY changes down/up. Block scroll
+acceptance until fixed SDK or approved source build, not count-only pass.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

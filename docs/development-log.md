@@ -28,7 +28,8 @@
 | AGC-14 前台启动复发/延迟空白标签 | LaunchServices 已 active，首帧又 inactive，钥匙串拒绝后仍需 Dock | 启动逻辑未变；原生空白页提前创建隐藏 CEF，可能与授权竞争（非唯一根因已证实） | 参考 Nook 正常窗口生命周期独立实现；空白纯 PHP、正常首窗、首次真实 URL 在同 ID 创建 CEF；空白可直接关闭，不强制抢焦点 | **部分验证：** 64 产品检查/签名构建；开发者确认前台恢复，重复冷启动、首次导航及 blank/real close 仍独立回归。 |
 | AGC-15 新标签标题过渡 | `_blank` 新标签先显示 New Tab，再 URL，再 title | 逻辑空白初始化与 CEF 合成 blank title 先于真实网页；URL 已知无需 New Tab | 参考 Nook URL-open 的 host/URL 占位，按 Arc 需求先完整 URL；native 前记录 pending/fallback，redirect 更新 fallback，真实 title 替换，迟到 blank 不覆盖，取消/失败保留原状态 | **已验证（交互）：** 73 产品检查、签名构建，开发者确认真实标题过渡正常。 |
 | AGC-16 禁用前进/后退 | 无历史时鼠标经过仍出现高亮 | MyPHP icon-only Button 漏 disabled hover 判断 | 框架统一禁用 hover/press/action，禁用 tooltip 原有 guard；产品保持标准 `.disabled` | **部分验证：** 417 框架检查、benchmark；实际 hover 待测。 |
-| AGC-17 网页内查找（M1.16） | 需 Cmd+F 实时高亮、匹配计数/上下一项，切页/关闭不能残留 | Chromium 无 PHP bridge，异步查找可能与编辑/切页竞争 | 参考 Nook 查找生命周期，原生 CEF async Find；FindState query/case/tab generation，清旧页/重查，固定计数、Case/快捷键，pending/无匹配禁用 | **部分验证：** 82 产品/747 框架检查、编译/验签通过；真实 smoke/可见高亮及焦点/快捷键/切页待测。 |
+| AGC-17 网页内查找（M1.16） | 需 Cmd+F 实时高亮、匹配计数/上下一项，切页/关闭不能残留 | Chromium 无 PHP bridge，异步查找可能与编辑/切页竞争 | 参考 Nook 查找生命周期，原生 CEF async Find；FindState query/case/tab generation，清旧页/重查，固定计数、Case/快捷键，pending/无匹配禁用 | **部分验证：** 82 产品/747 框架检查、编译/验签通过；真实高亮/序号推进已观察，自动滚动缺陷见 AGC-18；其他待测。 |
+| AGC-18 查找下一项不滚动 | Enter 序号 4/37、高亮正常，页面不滚动 | CEF M158 上游 [#4372](https://github.com/chromiumembedded/cef/issues/4372)，新 scroll_to_match 参数被旧 false 禁用 | 正确修复须 CEF 六参数；新增真实 viewport smoke-find-scroll，保留原生 API 不注入 JS/模拟滚轮/降级 | **阻塞：** 上游 Open/M160，源码/截图确认，测试包构建通过；待修复 SDK 或批准源码编译后实测。 |
 
 ## 后续任务
 
