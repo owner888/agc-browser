@@ -12,6 +12,7 @@ final class BrowserProfiles
 {
     /** @var array<string,BrowserProfileRecord> */
     public array $items = [];
+    private ?BrowserSpaces $spaces = null;
 
     public function __construct(private readonly ModelContext $context)
     {
@@ -24,12 +25,14 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class], configuration: new ModelConfiguration(url: $path))));
     }
+
+    public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
 
     public function name(?string $id): string
     {
@@ -61,6 +64,7 @@ final class BrowserProfiles
     public function applyNamedResetResult(NamedProfileResetResult $result): void
     {
         if (!$result->completed || !$result->deleteIdentity || !isset($this->items[$result->id])) { return; }
+        if ($this->spaces()->referencesProfile($result->id)) { throw new RuntimeException('A saved space still refers to this profile.'); }
         $row = $this->items[$result->id];
         $this->context->delete($row);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }

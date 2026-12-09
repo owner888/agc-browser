@@ -1,0 +1,96 @@
+<?php
+// Explicit signed scratch-app Spaces scenario. Only synthetic loopback pages.
+declare(strict_types=1);
+
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
+use MyPHP\Plugins\Chromium\Profile;
+
+require __DIR__ . '/boot.php';
+require __DIR__ . '/src/bootstrap.php';
+$root = realpath($argv[1] ?? ''); $url = $argv[2] ?? ''; $phase = $argv[3] ?? '';
+if (!App::isDev() || $root === false || basename($root) !== 'data' || !preg_match('/^agc-browser-profile-smoke-[a-f0-9]{16}$/D', basename(dirname($root)))
+    || !preg_match('~^http://127\.0\.0\.1:[0-9]+/$~D', $url) || !in_array($phase, ['spaces-seed', 'spaces-restore'], true)) { throw new RuntimeException('Invalid isolated Spaces fixture'); }
+$_SERVER['argv'] = [$argv[0]];
+App::setName('AGC Spaces Lifecycle Probe');
+foreach ([PathName::UserData, PathName::Cache, PathName::Logs] as $name) {
+    $dir = $root . '/' . $name->value;
+    if (is_link($dir) || (!is_dir($dir) && !mkdir($dir, 0700))) { throw new RuntimeException('Cannot make isolated fixture directory'); }
+    App::setPath($name, $dir);
+}
+Logger::console(true); Logger::setLevel(Logger::INFO);
+$profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
+$browser = new BrowserApplication($profiles, true);
+App::setMenu($browser->menu());
+App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (!$browser->mayQuit()) { $event->cancel(); } });
+App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void {
+    try {
+        $wait = static function (Closure $done, string $failure): void {
+            $deadline = microtime(true) + 15;
+            while (!$done()) { if (microtime(true) >= $deadline) { throw new RuntimeException($failure); } App::sleep(0.025); }
+        };
+        $visit = static function (BrowserState $state, string $path, string $title) use ($url, $wait): void {
+            $state->address = $url . $path; $state->navigate();
+            $wait(static function () use ($state, $url, $title): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === $title;
+            }, 'Unexpected space data: ' . $state->spaceName());
+            Logger::info('AGC ' . $state->spaceName() . ': ' . $title, 'browser');
+        };
+        $state = $browser->openRegular();
+        $select = static function (string $name, string $id) use ($state, $wait): void {
+            $menu = App::menu()->itemById('browser-spaces') ?? throw new RuntimeException('Missing product Spaces menu');
+            Menu::willOpen($menu->uid);
+            foreach ($menu->submenu as $item) {
+                if ($item->label === $name) { Menu::clicked($item->uid, $state->window); $wait(fn() => $state->spaces->selection === $id, 'Space menu routed incorrectly'); return; }
+            }
+            throw new RuntimeException('Space missing from native menu');
+        };
+        if ($phase === 'spaces-seed') {
+            $personal = $state->spaces->selection;
+            if ($state->spaceName() !== 'Personal' || $state->activeProfile() !== null) { throw new RuntimeException('Invalid initial space'); }
+            $visit($state, 'storage-seed', 'Site 001111'); $personalTab = $state->tabs->selection;
+            $research = $state->spaces->create('Research', null); $state->switchSpace($research);
+            $visit($state, 'site-check', 'Site 001111'); $researchTab = $state->tabs->selection;
+            if ($researchTab === $personalTab || count($state->visibleTabs()) !== 1) { throw new RuntimeException('Shared profile space did not own separate tabs'); }
+            $select('Personal', $personal);
+            if ($state->tabs->selection !== $personalTab || $state->address !== $url . 'site-check') { throw new RuntimeException('Original space selection/draft not restored'); }
+            $work = $profiles->create('Work'); $state->switchProfile($work); $workSpace = $state->spaces->selection;
+            $visit($state, 'site-check', 'Site 000000'); $visit($state, 'local-seed', 'Site 001000'); $workTab = $state->tabs->selection;
+            $workResearch = $state->spaces->create('Work Research', $work); $state->switchSpace($workResearch);
+            $visit($state, 'site-check', 'Site 001000');
+            $newTab = App::menu()->itemById('browser-new-tab'); Menu::clicked($newTab->uid, $state->window);
+            $wait(fn() => count($state->visibleTabs()) === 2, 'New Tab did not belong to active space');
+            $visit($state, 'site-check', 'Site 001000');
+            if ($state->tabs->active()['spaceId'] !== $workResearch || $state->activeProfile() !== $work) { throw new RuntimeException('New tab context mismatch'); }
+            $select('Work', $workSpace);
+            if ($state->tabs->selection !== $workTab || count($state->visibleTabs()) !== 1) { throw new RuntimeException('Work selected tab not restored'); }
+            $blocked = false; try { $state->requestNamedProfileAction($work, true); } catch (RuntimeException) { $blocked = true; }
+            if (!$blocked || Profile::resetPending()) { throw new RuntimeException('Referenced profile deletion was not refused'); }
+            $state->removeConfirmedSpace($research);
+            if (isset($state->spaces->items[$research]) || isset($state->tabs->items[$researchTab])) { throw new RuntimeException('Space deletion did not close only its tabs'); }
+            $select('Personal', $personal); $visit($state, 'site-check', 'Site 001111');
+            $state->spaces->rename($workResearch, 'Work Research Renamed'); $state->setSpaceIcon($workResearch, 'briefcase'); $state->switchSpace($workResearch);
+            file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'selectedSpace' => $workResearch], JSON_THROW_ON_ERROR));
+        } else {
+            $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
+            if ($state->spaces->selection !== $ids['selectedSpace'] || $state->spaceName() !== 'Work Research Renamed' || $state->spaceIcon() !== 'briefcase' || $state->activeProfile() !== $ids['work']
+                || count($state->spaces->items) !== 3 || count($state->tabs->items) !== 1 || $state->activeView() !== null) {
+                throw new RuntimeException('Saved space/selection did not restore, or session-only tabs were unexpectedly restored');
+            }
+            // Restored named space is a native blank tab until first real
+            // navigation asynchronously prepares its saved profile.
+            $visit($state, 'site-check', 'Site 001000');
+            $select('Personal', $ids['personalSpace']); $visit($state, 'site-check', 'Site 001111');
+            $select('Work', $ids['workSpace']); $visit($state, 'site-check', 'Site 001000');
+            $private = $browser->openPrivate();
+            if (!$private->isPrivate() || $private->spaceName() !== 'Private' || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3) {
+                throw new RuntimeException('Private space entered persisted catalog');
+            }
+            $visit($private, 'site-check', 'Site 000000');
+            $private->window->close(); $wait(fn() => $private->window === null, 'Private space close not acknowledged');
+        }
+        Logger::info('AGC spaces lifecycle ' . $phase . ' passed', 'browser'); App::quit();
+    } catch (Throwable $e) { Logger::error('AGC spaces lifecycle failed: ' . $e->getMessage(), 'browser'); App::quit(); }
+});
+App::run();

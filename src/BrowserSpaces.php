@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor};
+use MyPHP\Plugins\Chromium\Profile;
+use RuntimeException;
+
+/** Persistent workspace metadata. Live tabs and renderers are not saved yet. */
+final class BrowserSpaces
+{
+    /** @var array<string,BrowserSpaceRecord> ordered by position */
+    public array $items = [];
+    public string $selection = '';
+    /** Native symbols, not copied product artwork. */
+    public const ICONS = ['circle.fill' => 'Dot', 'house' => 'Home', 'briefcase' => 'Work', 'hammer' => 'Tools', 'book' => 'Reading', 'star' => 'Star', 'folder' => 'Folder', 'laptopcomputer' => 'Computer'];
+
+    public function __construct(private readonly ModelContext $context)
+    {
+        foreach ($context->fetch(new FetchDescriptor(BrowserSpaceRecord::class, sortBy: [new SortDescriptor('position')])) as $row) {
+            if (!Profile::validId($row->spaceId) || $row->name !== $this->validatedName($row->name) || $row->position < 0 || !isset(self::ICONS[$row->icon])) {
+                throw new RuntimeException('Invalid saved browser space metadata');
+            }
+            $this->requireProfile($row->profileId);
+            if ($row->selected) {
+                if ($this->selection !== '') { throw new RuntimeException('Multiple saved active spaces'); }
+                $this->selection = $row->spaceId;
+            }
+            $this->items[$row->spaceId] = $row;
+        }
+        if ($this->items === []) {
+            $row = new BrowserSpaceRecord(Profile::newId(), 'Personal', null, 0); $row->selected = true;
+            $this->context->insert($row); $this->save();
+            $this->items[$row->spaceId] = $row; $this->selection = $row->spaceId;
+        } elseif ($this->selection === '') { throw new RuntimeException('No saved active space'); }
+    }
+
+    private function requireProfile(?string $id): void
+    {
+        if ($id === null) { return; }
+        if (!Profile::validId($id) || $this->context->fetchCount(new FetchDescriptor(BrowserProfileRecord::class,
+                predicate: fn(BrowserProfileRecord $row) => $row->storeId === $id)) !== 1) { throw new RuntimeException('Unknown space profile'); }
+    }
+    private function save(): void
+    {
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    private function validatedName(string $name, ?string $except = null): string
+    {
+        $name = trim($name);
+        if ($name === '' || preg_match('//u', $name) !== 1 || mb_strlen($name) > 48 || preg_match('/[\x00-\x1f\x7f]/', $name)) { throw new \InvalidArgumentException('Enter a space name of 1–48 characters.'); }
+        foreach ($this->items as $id => $row) {
+            if ($id !== $except && mb_strtolower($row->name) === mb_strtolower($name)) { throw new \InvalidArgumentException('A space with this name already exists.'); }
+        }
+        return $name;
+    }
+    public function active(): BrowserSpaceRecord { return $this->items[$this->selection] ?? throw new RuntimeException('No active browser space'); }
+    public function get(string $id): BrowserSpaceRecord { return $this->items[$id] ?? throw new RuntimeException('Unknown browser space'); }
+    public function referencesProfile(string $id): bool
+    {
+        return array_any($this->items, static fn(BrowserSpaceRecord $row) => $row->profileId === $id);
+    }
+    public function forProfile(?string $id): ?BrowserSpaceRecord
+    {
+        foreach ($this->items as $row) { if ($row->profileId === $id) { return $row; } }
+        return null;
+    }
+    /** A profile-menu request for a new implicit space needs a distinct
+     * display name too; existing explicitly named spaces are never renamed. */
+    public function availableName(string $base): string
+    {
+        $used = array_map(static fn(BrowserSpaceRecord $row) => mb_strtolower($row->name), $this->items);
+        if (!in_array(mb_strtolower($base), $used, true)) { return $base; }
+        for ($i = 2; ; ++$i) {
+            $suffix = ' ' . $i;
+            $candidate = mb_substr($base, 0, 48 - mb_strlen($suffix)) . $suffix;
+            if (!in_array(mb_strtolower($candidate), $used, true)) { return $candidate; }
+        }
+    }
+    public function create(string $name, ?string $profileId): string
+    {
+        $this->requireProfile($profileId);
+        $position = $this->items === [] ? 0 : max(array_map(static fn(BrowserSpaceRecord $row) => $row->position, $this->items)) + 1;
+        $row = new BrowserSpaceRecord(Profile::newId(), $this->validatedName($name), $profileId, $position);
+        $this->context->insert($row); $this->save(); $this->items[$row->spaceId] = $row;
+        return $row->spaceId;
+    }
+    public function select(string $id): void
+    {
+        $next = $this->get($id);
+        if ($id === $this->selection) { return; }
+        $this->active()->selected = false; $next->selected = true;
+        $this->save(); $this->selection = $id;
+    }
+    public function rename(string $id, string $name): void
+    {
+        $this->get($id)->name = $this->validatedName($name, $id); $this->save();
+    }
+    public function setIcon(string $id, string $symbol): void
+    {
+        if (!isset(self::ICONS[$symbol])) { throw new \InvalidArgumentException('Unknown space icon'); }
+        $this->get($id)->icon = $symbol; $this->save();
+    }
+
+    /** Removes metadata only; the owning BrowserState must close its tabs first. */
+    public function remove(string $id): void
+    {
+        $row = $this->get($id);
+        if (count($this->items) <= 1) { throw new RuntimeException('Keep at least one space.'); }
+        $next = $this->selection;
+        if ($next === $id) {
+            $keys = array_keys($this->items); $index = array_search($id, $keys, true);
+            $next = $keys[$index + 1] ?? $keys[$index - 1];
+            $this->items[$next]->selected = true;
+        }
+        $this->context->delete($row); $this->save();
+        unset($this->items[$id]); $this->selection = $next;
+    }
+}

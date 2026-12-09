@@ -82,8 +82,9 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 ## M2 — macOS alpha (AGC Browser)
 
 - [x] Initial app entry, `myphp.json`, native views and model/headless tests created as M1 integration prototype; M2 feature/release gate remains open.
-- [ ] Sidebar and toolbar, vertical tabs, address/search field, command palette, keyboard navigation, create/close/reorder tabs.
-- [ ] Spaces, favorites, pinned tabs, folders, history, downloads, settings, search engine and restart restoration using MyPHP Data.
+- [x] M2.1 spaces and Nook/Arc sidebar shell automated gate: Data ID/profile/icon/selected, separate tab sets, shared contexts intentional, remove space keeps profile; sidebar navigation/address/heading and centered icon dock, hidden detail toolbar. Actual packaged spaces seed/restore twice and named/private/permissions/auth regressions 0/0, 762/144 checks/bench/build; actual screenshot visual 1:1 comparison pending (Mac mini screenshot/control unavailable).
+- [ ] M2.2 Favorites/pinned tabs/folders in reference sidebar, row hover close, real command palette and reorder/swipe/theme refinement; compare current Nook screenshot and actual AGC screenshot per developer 1:1 rule, no placeholder features.
+- [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.
 

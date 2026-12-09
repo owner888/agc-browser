@@ -15,6 +15,7 @@ final class BrowserState
     public readonly FindState $find;
     public readonly DownloadStore $downloads;
     public readonly BrowserProfiles $profiles;
+    public readonly BrowserSpaces $spaces;
     private readonly FaviconCache $favicons;
     /** @var array<string,int> latest icon decode per live tab */
     private array $iconRequests = [];
@@ -22,41 +23,56 @@ final class BrowserState
     private array $views = [];
     public ?Window $window = null;
     public string $address = '', $error = '';
-    public bool $showError = false, $addressFocused = false;
+    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false;
     private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
-    private int $profileSelectionRequest = 0;
+    /** @var array<string,string> last selected live tab per space */
+    private array $selectedBySpace = [];
+    /** @var array<string,int> navigation generation while a named context initializes */
+    private array $navigationRequests = [];
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
-        $this->profiles = $profiles;
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces();
     }
 
-    public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
+    public function activeView(): ?WebView
+    {
+        $tab = $this->tabs->active();
+        return $tab !== null && $tab['spaceId'] === $this->spaces->selection ? ($this->views[$tab['id']] ?? null) : null;
+    }
 
     public function isPrivate(): bool { return $this->private !== null; }
-    public function activeProfile(): ?string { return $this->tabs->active()['profileId'] ?? null; }
-    public function tabLabel(array $row): string
+    public function activeProfile(): ?string { return $this->spaces->active()->profileId; }
+    public function spaceName(): string { return $this->isPrivate() ? 'Private' : $this->spaces->active()->name; }
+    public function spaceIcon(): string { return $this->isPrivate() ? 'eye.slash' : $this->spaces->active()->icon; }
+    public function setSpaceIcon(string $id, string $symbol): void
     {
-        if ($this->isPrivate()) { return '[Private] ' . $row['title']; }
-        return $row['profileId'] === null ? $row['title'] : '[' . $this->profiles->name($row['profileId']) . '] ' . $row['title'];
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->spaces->setIcon($id, $symbol); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    public function visibleTabs(): array
+    {
+        return array_values(array_filter($this->tabs->items, fn(array $row) => $row['spaceId'] === $this->spaces->selection));
+    }
+    public function tabLabel(array $row): string { return $this->isPrivate() ? '[Private] ' . $row['title'] : $row['title']; }
 
     public function openTab(string $url = 'about:blank', bool $background = false): void
     {
-        $this->addTab($url, $background, $this->activeProfile());
+        $this->addTab($url, $background, $this->spaces->selection);
     }
 
-    private function addTab(string $url, bool $background, ?string $profileId): void
+    private function addTab(string $url, bool $background, string $spaceId): void
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
             if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
+            $profileId = $this->spaces->get($spaceId)->profileId;
             if ($this->isPrivate() && $profileId !== null) { throw new \LogicException('Private tabs cannot use a persistent profile'); }
             $this->profiles->name($profileId); // unknown named identities never fall back to Default
-            $id = $this->tabs->add('about:blank', !$background, $profileId);
+            $id = $this->tabs->add('about:blank', !$background, $profileId, $spaceId);
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
             if ($url === 'about:blank') {
                 // New Tab is native UI, not a hidden renderer. It can exist
@@ -65,11 +81,12 @@ final class BrowserState
                 if ($this->tabs->selection === $id) { $this->focusAddress(); }
                 return;
             }
-            $this->navigateTab($id, $url);
-            if ($this->tabs->selection === $id) {
-                $this->addressFocused = false;
-                $this->selectionChanged();
-            }
+            App::go(function () use ($id, $url): void {
+                try {
+                    $view = $this->navigateTab($id, $url);
+                    if ($view !== null && $this->tabs->selection === $id) { $this->addressFocused = false; $this->selectionChanged(); }
+                } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
+            });
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -107,18 +124,24 @@ final class BrowserState
 
     private function navigateTab(string $id, string $url): ?WebView
     {
+        if (!isset($this->tabs->items[$id])) { return null; }
+        if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
+        $token = $this->navigationRequests[$id] = ($this->navigationRequests[$id] ?? 0) + 1;
         $view = $this->views[$id] ?? null;
         if ($url === 'about:blank' && $this->find->visible && $this->find->tab === $id) { $this->closeFind(false); }
-        if ($view === null && $url === 'about:blank') { return null; }
+        if ($view === null && $url === 'about:blank') { $this->tabs->cancelNavigation($id); $this->syncFavicon($id); return null; }
         // Record the destination/title before entering any native creation or
         // load call. A URL-only new tab must never render a New Tab caption.
         $before = $this->tabs->items[$id];
         $this->tabs->beginNavigation($id, $url);
         $this->syncFavicon($id);
         try {
+            if ($view === null && $before['profileId'] !== null) { Profile::prepare($before['profileId']); }
+            if ($this->closed || $this->window === null || $this->window->isDestroyed() || !isset($this->tabs->items[$id]) || ($this->navigationRequests[$id] ?? null) !== $token) { return null; }
             $view ??= $this->createView($id);
             $view->page()->loadURL($url);
         } catch (Throwable $e) {
+            if (($this->navigationRequests[$id] ?? null) !== $token || !isset($this->tabs->items[$id])) { return null; }
             $this->tabs->update($id, $before);
             throw $e;
         }
@@ -163,7 +186,7 @@ final class BrowserState
         // not allowed to steal selection or create unexpected tabs.
         if ($source !== $this->tabs->selection || !isset($this->views[$source])) { return; }
         Logger::debug('Browser user tab request accepted (' . ($background ? 'background' : 'foreground') . ')', 'browser');
-        $this->addTab($url, $background, $this->tabs->items[$source]['profileId']);
+        $this->addTab($url, $background, $this->tabs->items[$source]['spaceId']);
     }
 
     /** Native Profiles menu: selection never changes an existing tab's context. */
@@ -201,28 +224,103 @@ final class BrowserState
 
     public function switchProfile(?string $id): void
     {
-        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
-        $request = ++$this->profileSelectionRequest;
-        $selection = $this->tabs->selection;
+        if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
         try {
-            $this->profiles->name($id);
-            foreach (array_reverse($this->tabs->items, true) as $tab) {
-                if ($tab['profileId'] !== $id) { continue; }
-                if ($this->tabs->selection !== $tab['id']) {
-                    $this->tabs->selection = $tab['id']; $this->addressFocused = false; $this->selectionChanged();
-                }
-                return;
-            }
-            if ($id !== null) { Profile::prepare($id); }
-            if (!$this->window->isDestroyed() && $request === $this->profileSelectionRequest && $selection === $this->tabs->selection) {
-                $this->addTab('about:blank', false, $id);
-            }
+            $name = $this->profiles->name($id);
+            if ($this->activeProfile() === $id) { $this->switchSpace($this->spaces->selection); return; }
+            $space = $this->spaces->forProfile($id);
+            if ($space !== null) { $this->switchSpace($space->spaceId); return; }
+            if ($this->window !== null && Profile::resetPending()) { throw new \RuntimeException('Finish or cancel the pending profile reset first.'); }
+            // Selecting a previously unused profile creates its first space;
+            // existing space/profile ownership is never changed implicitly.
+            $this->switchSpace($this->spaces->create($this->spaces->availableName($name), $id));
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function switchSpace(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
+        try {
+            $this->spaces->get($id);
+            $old = $this->tabs->active();
+            if ($old !== null && $old['spaceId'] === $this->spaces->selection) {
+                $this->selectedBySpace[$old['spaceId']] = $old['id'];
+                if ($id === $this->spaces->selection) { return; }
+            }
+            $this->spaces->select($id);
+            $next = $this->selectedBySpace[$id] ?? '';
+            if (($this->tabs->items[$next]['spaceId'] ?? null) !== $id) { $next = (array_last($this->visibleTabs()))['id'] ?? ''; }
+            $this->tabs->selection = $next;
+            $this->addressFocused = false;
+            if ($next === '') { $this->openTab(); } else { $this->selectionChanged(); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** Native menu complements the Arc-style sidebar space switcher. */
+    public function spaceMenu(): array
+    {
+        if ($this->isPrivate()) { return [new MenuItem('Private window — temporary space', disabled: true)]; }
+        $items = [];
+        foreach ($this->spaces->items as $id => $row) {
+            $items[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchSpace($id)),
+                type: MenuItem::RADIO, checked: $this->spaces->selection === $id);
+        }
+        $new = [new MenuItem('Use Default Profile', $this->profileAction(fn() => $this->createSpace(null)))];
+        foreach ($this->profiles->items as $id => $row) { $new[] = new MenuItem('Use ' . $row->name, $this->profileAction(fn() => $this->createSpace($id))); }
+        $items[] = MenuItem::separator();
+        $items[] = new MenuItem('New Space…', submenu: $new);
+        $items[] = new MenuItem('Rename Current Space…', $this->profileAction($this->renameCurrentSpace(...)));
+        $icons = []; $selected = $this->spaces->selection;
+        foreach (BrowserSpaces::ICONS as $symbol => $name) {
+            $icons[] = new MenuItem($name, $this->profileAction(fn() => $this->setSpaceIcon($selected, $symbol)), type: MenuItem::RADIO, checked: $this->spaceIcon() === $symbol);
+        }
+        $items[] = new MenuItem('Space Icon', submenu: $icons);
+        $items[] = new MenuItem('Delete Current Space…', $this->profileAction($this->deleteCurrentSpace(...)), disabled: count($this->spaces->items) <= 1);
+        return $items;
+    }
+
+    public function createSpace(?string $profileId): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        $name = Dialog::prompt($this->window, 'New Space', '', 'Website sign-ins are shared with profile ' . $this->profiles->name($profileId) . '.');
+        if ($name === null || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        try { $this->switchSpace($this->spaces->create($name, $profileId)); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function renameCurrentSpace(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
+        $id = $this->spaces->selection;
+        $name = Dialog::prompt($this->window, 'Rename Space', $this->spaceName());
+        if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        try { $this->spaces->rename($id, $name); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function deleteCurrentSpace(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || count($this->spaces->items) <= 1) { return; }
+        $id = $this->spaces->selection;
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Delete Space?', message: 'Delete ' . $this->spaceName() . '?',
+            detail: 'Its open tabs will close. The associated browser profile and website data are kept.', buttons: ['Delete Space', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->spaces->selection !== $id) { return; }
+        try { $this->removeConfirmedSpace($id); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** Confirmed space removal never deletes its shared profile. */
+    public function removeConfirmedSpace(string $id): void
+    {
+        if ($this->closed || $this->isPrivate() || count($this->spaces->items) <= 1) { throw new \RuntimeException('Keep at least one regular space.'); }
+        $this->spaces->get($id);
+        $wasActive = $this->spaces->selection === $id;
+        $ids = array_keys(array_filter($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id));
+        foreach ($ids as $tab) { if (!$this->mayCloseDownloads($tab)) { throw new \RuntimeException('Finish or cancel the space downloads first.'); } }
+        foreach ($ids as $tab) { $this->closeTab($tab); }
+        if (array_any($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id)) { throw new \RuntimeException('Space tabs have not closed.'); }
+        $this->spaces->remove($id); unset($this->selectedBySpace[$id]);
+        if ($wasActive) { $this->switchSpace($this->spaces->selection); }
     }
 
     public function createProfile(): void
     {
-        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
         $name = Dialog::prompt($this->window, 'New Profile', '', 'Give this independent website login context a name.');
         if ($name === null || $this->window->isDestroyed()) { return; }
         try { $this->switchProfile($this->profiles->create($name)); }
@@ -389,6 +487,7 @@ final class BrowserState
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
         try {
             $name = $this->profiles->name($id);
+            if ($delete && $this->spaces->referencesProfile($id)) { throw new \RuntimeException('Delete the spaces using this profile before deleting its login data and identity.'); }
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning',
                 title: $delete ? 'Delete Profile and Quit?' : 'Reset Profile Data and Quit?',
                 message: ($delete ? 'Delete profile ' : 'Reset all data in profile ') . $name . '?',
@@ -403,6 +502,7 @@ final class BrowserState
     public function requestNamedProfileAction(string $id, bool $delete): void
     {
         $this->profiles->name($id);
+        if ($delete && $this->spaces->referencesProfile($id)) { throw new \RuntimeException('A space still uses this profile.'); }
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) {
             throw new \RuntimeException('Profile action is not available while the browser is busy.');
         }
@@ -525,6 +625,11 @@ final class BrowserState
 
     public function selectionChanged(): void
     {
+        $tab = $this->tabs->active();
+        if ($tab !== null) {
+            if ($tab['spaceId'] === $this->spaces->selection) { $this->selectedBySpace[$tab['spaceId']] = $tab['id']; }
+            else { $this->tabs->selection = ''; } // never show a tab from another space
+        }
         $this->address = $this->tabs->displayAddress();
         $this->updateFindMenu();
         if ($this->find->visible && $this->find->tab !== $this->tabs->selection) {
@@ -622,17 +727,17 @@ final class BrowserState
 
     public function navigate(): void
     {
-        try {
-            $url = NavigationInput::resolve($this->address);
-            $id = $this->tabs->selection;
-            if ($id === '') { $this->openTab($url); return; }
-            $view = $this->navigateTab($id, $url);
-            if ($view !== null) {
-                $this->addressFocused = false;
-                $this->syncAddress($id);
-                $view->focus();
-            }
-        } catch (Throwable $e) { $this->report($e->getMessage()); }
+        $draft = $this->address; $id = $this->tabs->selection;
+        App::go(function () use ($draft, $id): void {
+            try {
+                $url = NavigationInput::resolve($draft);
+                if ($id === '') { $this->openTab($url); return; }
+                $view = $this->navigateTab($id, $url);
+                if ($view !== null && $this->tabs->selection === $id) {
+                    $this->addressFocused = false; $this->syncAddress($id); $view->focus();
+                }
+            } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
+        });
     }
 
     public function back(): void { $this->navigateHistory('back'); }
@@ -644,7 +749,13 @@ final class BrowserState
     {
         $id ??= $this->tabs->selection;
         $view = $this->views[$id] ?? null;
-        if ($view === null) { return; }
+        if ($view === null) {
+            if ($this->tabs->items[$id]['loading'] ?? false) {
+                $this->navigationRequests[$id] = ($this->navigationRequests[$id] ?? 0) + 1;
+                $this->tabs->cancelNavigation($id); $this->syncFavicon($id); $this->syncAddress($id);
+            }
+            return;
+        }
         try {
             $page = $view->page();
             $wasLoading = $page->isLoading();
@@ -701,7 +812,7 @@ final class BrowserState
         try {
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id]);
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
             $this->tabs->remove($id);
             if ($wasSelected) { $this->selectionChanged(); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -782,11 +893,11 @@ final class BrowserState
     {
         $this->closed = true;
         $this->window = null;
-        $this->views = []; $this->iconRequests = [];
+        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear();
         $this->downloads->items = []; $this->downloads->visible = false;
-        $this->address = ''; $this->error = ''; $this->showError = false;
+        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();
     }

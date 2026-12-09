@@ -7,9 +7,7 @@ use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
 use MyPHP\Plugins\Chromium\{Profile, Runtime};
 
 require __DIR__ . '/boot.php';
-foreach (['BrowserTabs', 'FindState', 'DownloadStore', 'FaviconCache', 'NavigationInput', 'BrowserProfileRecord', 'BrowserProfiles', 'BrowserState', 'BrowserApplication'] as $class) {
-    require __DIR__ . '/src/' . $class . '.php';
-}
+require __DIR__ . '/src/bootstrap.php';
 $root = realpath($argv[1] ?? ''); $url = $argv[2] ?? ''; $phase = $argv[3] ?? '';
 if (!App::isDev() || $root === false || basename($root) !== 'data' || !preg_match('/^agc-browser-profile-smoke-[a-f0-9]{16}$/D', basename(dirname($root)))
     || !preg_match('~^http://127\.0\.0\.1:[0-9]+/$~D', $url) || !in_array($phase, ['private-in-session', 'private-restart'], true)) {
@@ -98,12 +96,14 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if ($runtime->privateProfileCount() !== 1) { throw new RuntimeException('Private context was disposed by regular window close'); }
             $click('browser-new-window', $d); $wait(fn() => count($browser->windows()) === 2, 'Regular window did not reopen');
             $regular = array_values(array_filter($browser->windows(), fn(BrowserState $s) => !$s->isPrivate()))[0] ?? throw new RuntimeException('Missing reopened regular window');
+            $regular->switchProfile(null);
             $visit($regular, 'site-check', 'Site 001111');
             $d->window->close(); $wait(fn() => $runtime->privateProfileCount() === 0, 'Last private context not released');
             Logger::info('AGC private lifecycle menu ownership and independent close verified', 'browser');
         } else {
             $work = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR)['work'];
             if (count($profiles->items) !== 1 || $profiles->name($work) !== 'Work') { throw new RuntimeException('Private state entered persistent catalog'); }
+            $normal->switchProfile(null);
             $visit($normal, 'site-check', 'Site 001111'); $normal->switchProfile($work); $visit($normal, 'site-check', 'Site 001000');
             $fresh = $newPrivate($normal); $visit($fresh, 'site-check', 'Site 000000');
             // App::quit itself closes both windows and releases the context.

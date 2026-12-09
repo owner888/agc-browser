@@ -2,21 +2,22 @@
 declare(strict_types=1);
 
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test')) . '/tests/Headless.php';
-require __DIR__ . '/../src/BrowserTabs.php';
-require __DIR__ . '/../src/FindState.php';
-require __DIR__ . '/../src/DownloadStore.php';
-require __DIR__ . '/../src/FaviconCache.php';
-require __DIR__ . '/../src/NavigationInput.php';
-require __DIR__ . '/../src/BrowserProfileRecord.php';
-require __DIR__ . '/../src/BrowserProfiles.php';
-require __DIR__ . '/../src/BrowserState.php';
-require __DIR__ . '/../src/BrowserApplication.php';
+require __DIR__ . '/../src/bootstrap.php';
 
 use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
 use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
+
+// Existing M1 profile catalog receives the new space table additively.
+$legacyFile = tempnam(sys_get_temp_dir(), 'agc-legacy-profile-');
+$legacyContext = new \MyPHP\Data\ModelContext(new \MyPHP\Data\ModelContainer(for: [\AgcBrowser\BrowserProfileRecord::class], configuration: new \MyPHP\Data\ModelConfiguration(url: $legacyFile)));
+$legacyId = \MyPHP\Plugins\Chromium\Profile::newId();
+$legacyContext->insert(new \AgcBrowser\BrowserProfileRecord($legacyId, 'Existing Profile')); $legacyContext->save(); unset($legacyContext);
+$upgraded = BrowserProfiles::open($legacyFile);
+same(['Existing Profile', 'Personal', null], [$upgraded->name($legacyId), $upgraded->spaces()->active()->name, $upgraded->spaces()->active()->profileId], 'M1 profile metadata retained by additive space schema');
+unset($upgraded); unlink($legacyFile);
 
 // Named profile identities persist independently from their display names;
 // tabs inherit the active store, not the currently displayed site URL.
@@ -32,13 +33,25 @@ foreach (['', 'default', 'office'] as $invalidName) {
     check($refused, 'invalid or duplicate profile name refused');
 }
 $profileState = new BrowserState($loadedProfiles);
-$defaultTab = $profileState->tabs->add('about:blank');
-$workTab = $profileState->tabs->add('about:blank', true, $work);
-$profileState->openTab();
-same($work, $profileState->tabs->active()['profileId'], 'Cmd+T in named context inherits its profile');
-same('[Office] New Tab', $profileState->tabLabel($profileState->tabs->active()), 'named tab visibly identifies its profile');
-$profileState->tabs->selection = $defaultTab; $profileState->openTab();
+$defaultSpace = $profileState->spaces->selection; $profileState->openTab(); $defaultTab = $profileState->tabs->selection;
+same('Personal', $profileState->spaceName(), 'existing default profile migrates to the initial Personal space');
+$profileState->switchProfile($work); $workSpace = $profileState->spaces->selection; $workTab = $profileState->tabs->selection;
+$profileState->openTab(); $workSecond = $profileState->tabs->selection;
+same([$work, $workSpace], [$profileState->tabs->active()['profileId'], $profileState->tabs->active()['spaceId']], 'Cmd+T inherits selected space and profile');
+same('Office', $profileState->spaceName(), 'profile menu creates first matching space');
+same([$workTab, $workSecond], array_column($profileState->visibleTabs(), 'id'), 'only active space tabs visible');
+$profileState->switchSpace($defaultSpace); same($defaultTab, $profileState->tabs->selection, 'space restores its own selected tab');
+$profileState->openTab(); $defaultSecond = $profileState->tabs->selection;
 same(null, $profileState->tabs->active()['profileId'], 'new default tab stays default');
+$shared = $profileState->spaces->create('Research', null); $profileState->switchSpace($shared);
+check($profileState->activeProfile() === null && count($profileState->visibleTabs()) === 1, 'two spaces can share profile but have separate tab sets');
+$profileState->switchSpace($workSpace); same($workSecond, $profileState->tabs->selection, 'space switch restores its own last selection');
+$profileState->spaces->rename($workSpace, 'Office Space'); $profileState->setSpaceIcon($workSpace, 'briefcase');
+$restoredSpaces = BrowserProfiles::open($profileFile)->spaces();
+same([$workSpace, 'Office Space', $work, 'briefcase'], [$restoredSpaces->selection, $restoredSpaces->active()->name, $restoredSpaces->active()->profileId, $restoredSpaces->active()->icon], 'space stable ID/name/profile/icon and active selection persist');
+$profileState->switchSpace($defaultSpace); same($defaultSecond, $profileState->tabs->selection, 'default space remembers second tab');
+$profileState->removeConfirmedSpace($shared);
+check(!isset($profileState->spaces->items[$shared]) && !array_any($profileState->tabs->items, fn(array $t) => $t['spaceId'] === $shared), 'delete space closes only its tabs and keeps shared profile');
 $refused = false; try { $profileState->tabs->update($workTab, ['profileId' => $personal]); } catch (LogicException) { $refused = true; }
 check($refused && $profileState->tabs->items[$workTab]['profileId'] === $work, 'tab profile ownership is immutable');
 check(FaviconCache::scoped($work, 'https://example.com:443') !== FaviconCache::scoped($personal, 'https://example.com:443'), 'favicon cache keys include the profile');
@@ -48,7 +61,18 @@ check($profileMenu[0]->checked && count($profileMenu) === 9, 'menu lists indepen
 same(['Office', 'Personal'], array_map(fn($item) => $item->label, $profileMenu[8]->submenu), 'only named profiles appear in destructive delete menu');
 $profileUI = new Headless(Content::file(__DIR__ . '/../view.php', $profileState)->view, 1120, 760);
 $profileUI->frame(2);
-check($profileUI->byText('[Office] New Tab') !== null, 'named profile label is shown in the native sidebar');
+$profileState->switchSpace($workSpace); $profileUI->frame(3);
+check($profileUI->byText('Office Space') !== null && $profileUI->byText('New Tab') !== null, 'Nook-style active space heading and New Tab appear in sidebar');
+$profileUI->hover(...$profileUI->middle($profileUI->byText('Office Space'))); $profileUI->frame(2);
+check($profileState->spaceHeaderHovered && $profileUI->byLabel('Space Actions') !== null, 'space heading reveals actions on hover');
+$addressNode = $profileUI->byLabel('Address');
+check($addressNode !== null && $profileUI->rect($addressNode)[0] < 220, 'address field is placed in the sidebar');
+$dock = $profileUI->byLabel('Personal');
+check($dock !== null && $profileUI->rect($dock)[1] > 680 && $profileUI->rect($dock)[0] < 220, 'space switcher sits in the bottom sidebar dock');
+$profileState->switchSpace($defaultSpace); $profileUI->frame(2);
+$blocked = false;
+try { $loadedProfiles->applyNamedResetResult(new \MyPHP\Plugins\Chromium\NamedProfileResetResult($work, \MyPHP\Plugins\Chromium\Profile::newId(), true, true)); } catch (RuntimeException) { $blocked = true; }
+check($blocked && $loadedProfiles->name($work) === 'Office', 'profile identity cannot be deleted while a space references it');
 $operation = \MyPHP\Plugins\Chromium\Profile::newId();
 $loadedProfiles->applyNamedResetResult(new \MyPHP\Plugins\Chromium\NamedProfileResetResult($personal, $operation, true, false));
 same('Personal', $loadedProfiles->name($personal), 'incomplete native delete keeps metadata');
@@ -275,8 +299,8 @@ same('https://example.org/', $keyboard->address, 'new tab paste after long-title
 
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState(BrowserProfiles::memory());
-$left = $state->tabs->add('https://example.com/');
-$right = $state->tabs->add('https://example.org/');
+$left = $state->tabs->add('https://example.com/', true, null, $state->spaces->selection);
+$right = $state->tabs->add('https://example.org/', true, null, $state->spaces->selection);
 $state->tabs->titleChanged($left, 'First Page');
 $state->tabs->update($left, ['faviconOrigin' => FaviconCache::origin('https://example.com/'), 'favicon' => $pixelIcon]);
 $state->tabs->titleChanged($right, 'Second Page');

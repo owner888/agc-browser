@@ -6,9 +6,7 @@ use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
 use MyPHP\{App, AuthRequest, AuthResponse, Logger, Menu, PathName, QuitEvent};
 
 require __DIR__ . '/boot.php';
-foreach (['BrowserTabs', 'FindState', 'DownloadStore', 'FaviconCache', 'NavigationInput', 'BrowserProfileRecord', 'BrowserProfiles', 'BrowserState', 'BrowserApplication'] as $class) {
-    require __DIR__ . '/src/' . $class . '.php';
-}
+require __DIR__ . '/src/bootstrap.php';
 $root = realpath($argv[1] ?? ''); $url = $argv[2] ?? '';
 if (!App::isDev() || $root === false || basename($root) !== 'data' || !preg_match('/^agc-browser-profile-smoke-[a-f0-9]{16}$/D', basename(dirname($root)))
     || !preg_match('~^http://127\.0\.0\.1:[0-9]+/$~D', $url) || ($argv[3] ?? '') !== 'auth') { throw new RuntimeException('Invalid isolated auth fixture'); }

@@ -1,18 +1,61 @@
 <?php
 declare(strict_types=1);
 
-use AgcBrowser\DownloadStore;
+use AgcBrowser\{BrowserSpaceRecord, BrowserSpaces, DownloadStore};
 use MyPHP\{App, DownloadStatus};
 
 return function () {
     $tab = $this->tabs->active();
     $web = $this->activeView();
-    return NavigationSplitView(
-        columnVisibility: $this->visibility,
-        sidebar: ListView(selection: $this->tabs->selection)(
-            Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])->tag($row['id'])),
-        )->navigationSplitViewColumnWidth(220),
-        detail: ($web === null || !($tab['showWeb'] ?? false)
+    // Reference Nook's sidebar-first chrome: navigation beside the lights,
+    // address below it, space heading/New Tab, tabs, then the space dock.
+    $sidebarVisible = $this->visibility !== NavigationSplitViewVisibility::detailOnly;
+    $spaceId = $this->spaces->selection;
+    $navigation = fn() => [
+        Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'arrow.left'))
+            ->disabled(!($tab['back'] ?? false))->help('Back'),
+        Button(action: fn() => App::later(fn() => $this->forward()), label: Label('Forward', systemImage: 'arrow.right'))
+            ->disabled(!($tab['forward'] ?? false))->help('Forward'),
+        Button(action: fn() => $tab !== null ? App::later(fn() => ($tab['loading'] ?? false) ? $this->stop($tab['id']) : $this->reload($tab['id'])) : null,
+            label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
+            ->disabled($web === null && !($tab['loading'] ?? false))->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
+    ];
+    $address = fn() => TextField('Address', text: $this->address, prompt: 'Search or enter address')
+        ->labelsHidden()->focused($this->addressFocused)->id('address-' . ($tab['id'] ?? 'empty'))->onSubmit(fn() => App::later(fn() => $this->navigate()));
+    $newSpace = fn() => Menu('New Space', systemImage: 'plus')(
+        Button('Use Default Profile', action: fn() => App::later(fn() => App::go(fn() => $this->createSpace(null)))),
+        Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button('Use ' . $profile->name,
+            action: fn() => App::later(fn() => App::go(fn() => $this->createSpace($profile->storeId))))),
+    )->labelStyle(LabelStyle::iconOnly)->help('New Space');
+    $sidebar = ListView(selection: $this->tabs->selection)(
+        Each($this->visibleTabs(), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
+            ->tag($row['id'])->contextMenu(Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
+    )->navigationSplitViewColumnWidth(220)->toolbar(...($sidebarVisible ? $navigation() : []));
+    if ($sidebarVisible) {
+        $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+            HStack(spacing: 4)(
+                $address()->frame(maxWidth: INF),
+                Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))), label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))
+                    ->disabled($web === null)->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions'),
+            )->frame(height: 36),
+            HStack(spacing: 8)(
+                $this->spaceIcon() === 'circle.fill' ? Circle()->fill(Color::accentColor)->frame(width: 6, height: 6)->frame(width: 16)
+                    : Image(systemName: $this->spaceIcon())->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
+                Text(verbatim: $this->spaceName())->bold()->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
+                Spacer(),
+                $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
+                    Button('Rename Space…', action: fn() => App::later(fn() => App::go($this->renameCurrentSpace(...)))),
+                    Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(BrowserSpaces::ICONS[$symbol], systemImage: $symbol,
+                        action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol))))),
+                    Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
+                )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
+            )->frame(height: 32)->padding(Edge::horizontal, 8)->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)->id('space-header'),
+            Divider()->padding(Edge::horizontal, 8),
+            Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(Label('New Tab', systemImage: 'plus'), Spacer()))
+                ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::borderless)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->help('New Tab'),
+        )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
+    }
+    $detail = ($web === null || !($tab['showWeb'] ?? false)
             ? ($this->isPrivate()
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
                 : ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.'))
@@ -34,33 +77,36 @@ return function () {
                         ->disabled(!$this->find->canAdvance())->help('Next Match'),
                     Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
                 )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
-                WebView($web)->cornerRadius(8)->padding(Edge::bottom, 8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
-            ))
-            ->id($tab['id'] ?? 'empty')
-            ->navigationTitle($tab['title'] ?? 'AGC Browser')
-            ->toolbar(
-                Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'chevron.left'))
-                    ->disabled(!($tab['back'] ?? false))->help('Back'),
-                Button(action: fn() => App::later(fn() => $this->forward()), label: Label('Forward', systemImage: 'chevron.right'))
-                    ->disabled(!($tab['forward'] ?? false))->help('Forward'),
-                Button(action: fn() => $tab !== null ? App::later(fn() => ($tab['loading'] ?? false) ? $this->stop($tab['id']) : $this->reload($tab['id'])) : null,
-                    label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
-                    ->disabled($web === null)->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
-                TextField('Address', text: $this->address, prompt: 'Search or enter address')
-                    ->labelsHidden()->frame(width: 300)->focused($this->addressFocused)->id('address-' . ($tab['id'] ?? 'empty'))->onSubmit(fn() => App::later(fn() => $this->navigate())),
-                ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
-                abs(($tab['zoom'] ?? 1.0) - 1.0) > 0.001 ? Text(verbatim: round($tab['zoom'] * 100) . '%')->foregroundStyle(Color::secondary)->id('zoom') : null,
-                Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))
-                    ->disabled($tab === null)->help('Close Tab'),
-            )
-            ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error),
-    )->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
-        ->bottomAccessory(fn() => HStack(spacing: 8)(
-            Button(action: fn() => App::later(fn() => $this->openTab()), label: Label('New Tab', systemImage: 'plus'))->help('New Tab'),
-            Spacer(),
-            $this->downloads->active() > 0 ? Text(verbatim: (string)$this->downloads->active())->foregroundStyle(Color::secondary)->id('download-count') : null,
-            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))->labelStyle(LabelStyle::iconOnly)->help('Downloads'),
-        )->buttonStyle(ButtonStyle::borderless))
+                WebView($web)->cornerRadius(14)->padding(10)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
+            ))->id($tab['id'] ?? 'empty')
+        ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
+        ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
+    if (!$sidebarVisible) {
+        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), $address()->frame(width: 300),
+            Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))->disabled($tab === null)->help('Close Tab')]);
+    }
+    return NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
+        ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
+        ->bottomAccessory(fn() => HStack(spacing: 4)(
+            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))
+                ->labelStyle(LabelStyle::iconOnly)->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
+            $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
+                : GeometryReader(function (GeometryProxy $g) {
+                    // Nook/Arc dock geometry: 4pt gaps, 8...24pt icons,
+                    // scroll horizontally once the floor no longer fits.
+                    $count = count($this->spaces->items); $width = max(0.0, $g->size[0]);
+                    $size = min(24.0, max(8.0, ($width - 4 * max(0, $count - 1)) / max(1, $count)));
+                    $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - $size * $count) / ($count - 1)));
+                    $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(fn(BrowserSpaceRecord $space) =>
+                        Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
+                            $size < 22 || $space->icon === 'circle.fill'
+                                ? Circle()->fill($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 7, height: 7)
+                                : Image(systemName: $space->icon)->foregroundStyle($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 14, height: 14))
+                            ->frame(width: $size, height: 28)->accessibilityLabel($space->name)->help($space->name)))->buttonStyle(ButtonStyle::borderless);
+                    return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
+                })->frame(height: 28)->frame(maxWidth: INF),
+            $this->isPrivate() ? null : $newSpace(),
+        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless))
         ->sheet(isPresented: $this->downloads->visible, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
             Text('Downloads')->font(Font::title2)->bold(),
             $this->downloads->items === [] ? ContentUnavailableView('No Downloads', systemImage: 'arrow.down.circle', description: 'Saved files appear here.')

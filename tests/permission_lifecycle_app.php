@@ -7,9 +7,7 @@ use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
 use MyPHP\{App, Logger, Menu, PathName, PermissionDecision, PermissionRequest, QuitEvent, SitePermissionState};
 
 require __DIR__ . '/boot.php';
-foreach (['BrowserTabs', 'FindState', 'DownloadStore', 'FaviconCache', 'NavigationInput', 'BrowserProfileRecord', 'BrowserProfiles', 'BrowserState', 'BrowserApplication'] as $class) {
-    require __DIR__ . '/src/' . $class . '.php';
-}
+require __DIR__ . '/src/bootstrap.php';
 $root = realpath($argv[1] ?? ''); $url = $argv[2] ?? ''; $phase = $argv[3] ?? '';
 if (!App::isDev() || $root === false || basename($root) !== 'data' || !preg_match('/^agc-browser-profile-smoke-[a-f0-9]{16}$/D', basename(dirname($root)))
     || !preg_match('~^http://127\.0\.0\.1:[0-9]+/$~D', $url) || !in_array($phase, ['permission-seed', 'permission-restore'], true)) {
@@ -71,6 +69,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $answer($normal, PermissionDecision::Deny); $visit($normal, 'notify', 'Notification denied'); $stateOf($normal, SitePermissionState::Block);
         } else {
             $work = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR)['work'];
+            $normal->switchProfile(null);
             $visit($normal, 'check', 'Permissions prompt/granted'); $stateOf($normal, SitePermissionState::Allow);
             $page = $normal->activeView()->page();
             $refused = false;

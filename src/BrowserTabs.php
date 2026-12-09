@@ -6,15 +6,15 @@ namespace AgcBrowser;
 /** Pure tab model: stable identity, order and independent navigation state. */
 final class BrowserTabs
 {
-    /** @var array<string, array{id:string,profileId:?string,title:string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,faviconOrigin:?string,favicon:?\MyPHP\UI\Image}> */
+    /** @var array<string, array{id:string,spaceId:?string,profileId:?string,title:string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,faviconOrigin:?string,favicon:?\MyPHP\UI\Image}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
 
-    public function add(string $url, bool $select = true, ?string $profileId = null): string
+    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null): string
     {
         $id = 'tab-' . $this->nextId++;
-        $this->items[$id] = ['id' => $id, 'profileId' => $profileId, 'title' => self::fallbackTitle($url), 'titleIsFallback' => true, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null];
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'title' => self::fallbackTitle($url), 'titleIsFallback' => true, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }
@@ -91,18 +91,21 @@ final class BrowserTabs
     public function update(string $id, array $changes): void
     {
         if (!isset($this->items[$id])) { return; }
-        if (array_key_exists('profileId', $changes) && $changes['profileId'] !== $this->items[$id]['profileId']) { throw new \LogicException('A tab cannot change its owning profile'); }
+        foreach (['profileId', 'spaceId'] as $owner) {
+            if (array_key_exists($owner, $changes) && $changes[$owner] !== $this->items[$id][$owner]) { throw new \LogicException('A tab cannot change its owning space or profile'); }
+        }
         $this->items[$id] = array_replace($this->items[$id], $changes);
     }
 
     public function remove(string $id): void
     {
         if (!isset($this->items[$id])) { return; }
-        $keys = array_keys($this->items);
+        $space = $this->items[$id]['spaceId'];
+        $keys = array_keys(array_filter($this->items, static fn(array $row) => $row['spaceId'] === $space));
         $index = array_search($id, $keys, true);
         unset($this->items[$id]);
         if ($this->selection !== $id) { return; }
-        $remaining = array_keys($this->items);
+        $remaining = array_keys(array_filter($this->items, static fn(array $row) => $row['spaceId'] === $space));
         $this->selection = $remaining[min($index, count($remaining) - 1)] ?? '';
     }
 }

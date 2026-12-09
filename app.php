@@ -9,15 +9,7 @@ require __DIR__ . '/boot.php';
 if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !method_exists(Page::class, 'sitePermissions') || !method_exists(Page::class, 'setFileSelectionHandler') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !method_exists(Profile::class, 'deleteNamedOnQuit') || !class_exists(PrivateProfile::class) || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
     throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.');
 }
-require __DIR__ . '/src/BrowserTabs.php';
-require __DIR__ . '/src/FindState.php';
-require __DIR__ . '/src/DownloadStore.php';
-require __DIR__ . '/src/FaviconCache.php';
-require __DIR__ . '/src/NavigationInput.php';
-require __DIR__ . '/src/BrowserProfileRecord.php';
-require __DIR__ . '/src/BrowserProfiles.php';
-require __DIR__ . '/src/BrowserState.php';
-require __DIR__ . '/src/BrowserApplication.php';
+require __DIR__ . '/src/bootstrap.php';
 App::setName('AGC Browser');
 // Explicit synthetic-data UI test mode: never reset the regular user's
 // profile to test the destructive menu. The same random token reopens the

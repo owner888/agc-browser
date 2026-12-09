@@ -8,9 +8,7 @@ use MyPHP\Plugins\Chromium\Profile;
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-foreach (['BrowserTabs', 'FindState', 'DownloadStore', 'FaviconCache', 'NavigationInput', 'BrowserProfileRecord', 'BrowserProfiles', 'BrowserState'] as $class) {
-    require __DIR__ . '/src/' . $class . '.php';
-}
+require __DIR__ . '/src/bootstrap.php';
 $root = realpath($argv[1] ?? '');
 $url = $argv[2] ?? '';
 $phase = $argv[3] ?? '';
@@ -83,6 +81,12 @@ App::whenReady(function () use ($state, $profiles, $phase, $root, $url): void {
             $visit($work, 'site-check', 'Site 000000');
             $visit($personal, 'site-check', 'Site 001000');
             $visit($work, 'local-seed', 'Site 001000');
+            $blocked = false;
+            try { $state->requestNamedProfileAction($work, true); } catch (RuntimeException) { $blocked = true; }
+            if (!$blocked) { throw new RuntimeException('Profile delete accepted while a space uses it'); }
+            foreach ($state->spaces->items as $space) {
+                if ($space->profileId === $work) { $state->removeConfirmedSpace($space->spaceId); }
+            }
             Logger::info('AGC profile lifecycle verify-reset-delete passed', 'browser');
             $state->requestNamedProfileAction($work, true);
         } else {

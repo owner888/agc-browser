@@ -143,6 +143,7 @@ final class BrowserApplication
                 new MenuItem(role: 'zoomOut', click: $this->action(fn(BrowserState $s) => $s->zoom(-1))),
                 MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
             ]),
+            new MenuItem('Spaces', submenu: $this->spaceMenu(), id: 'browser-spaces', onOpen: fn(MenuItem $item) => $item->setSubmenu($this->spaceMenu())),
             new MenuItem('Profiles', submenu: $this->profileMenu(), onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu())),
             new MenuItem('Privacy', submenu: [
                 new MenuItem('Site Permissions…', $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
@@ -160,6 +161,8 @@ final class BrowserApplication
 
     /** @return list<BrowserState> live windows, not persisted. */
     public function windows(): array { return array_values($this->windows); }
+
+    public function spaceMenu(): array { return $this->active()?->spaceMenu() ?? [new MenuItem('No browser window', disabled: true)]; }
 
     public function profileMenu(): array
     {
