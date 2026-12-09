@@ -40,6 +40,7 @@
 | AGC-26 新标签粘贴 | Cmd+T 后 Cmd+V 需点输入框 | 复用地址节点已为 true 时无新焦点请求（无头复现），原生第一响应者交接不完整 | 地址栏按 tab ID 定键，MyPHP 确保显式原生请求成为第一响应者 | **macOS 已验证：** 588/109 检查、分析、验签；开发者确认 Cmd+T/Cmd+V 实测成功（`7ecfca3f` / `67005e2`）。 |
 | AGC-27 默认 Profile 持久化（M1.20.1） | 网站数据重启丢失 | CEF 仅 root_cache_path，默认非持久上下文 | UserData 原生持久化及 session Cookie，三进程 smoke | **macOS 合成数据已验证：** 466/109、签名；后台 111/001/000 加密不可用，开发者真实钥匙串复测 `9d07d25c` 111/111/000，handlers 全 0/0、smoke 通过；静态加密和长期授权待验收。 |
 | AGC-28 当前站点数据清理（M1.20.2） | 需要站点登出及存储清理 | CEF context 无通用站点存储清理 | 固定 Storage.clearDataForOrigin、确认 origin 和原生 Privacy 菜单/默认取消 | **macOS 合成数据已验证：** 真实双 origin 111111→000000/111111、handlers 0/0、485/109 检查/签名；开发者确认 GUI 取消 111111、清理后 000000（`017fa820`/`288240c`），加密重启待验收。 |
+| AGC-29 默认全 Profile 重置（M1.20.3） | 需要全数据清理 | CEF 无完整 store 清理接口 | 确认正常 quit/shutdown 后独占锁、retire/delete、状态与隔离测试模式 | **部分验证：** 真实 reset 111111→重启 000000、root 删除/sibling 保留、handlers 0/0、498/109 签名；产品隔离 GUI/重复启动待测。 |
 
 ## 后续任务
 

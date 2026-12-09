@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\Plugins\Chromium\Profile;
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
@@ -186,6 +187,41 @@ final class BrowserState
                 });
             });
         } catch (Throwable $e) { $this->clearingSiteData = false; $this->report($e->getMessage()); }
+    }
+
+    public function resetProfileAndQuit(): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset Browser Profile and Quit?',
+            message: 'Delete all data in the default Chromium profile?',
+            detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in this profile. All tabs will close. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
+            buttons: ['Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        if ($choice->button !== 0 || $this->window->isDestroyed() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        try {
+            Profile::resetOnQuit();
+            App::menu()?->itemById('profile-reset-cancel')?->setEnabled(true);
+            App::quit();
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function cancelProfileReset(): void
+    {
+        try {
+            Profile::cancelResetOnQuit();
+            App::menu()?->itemById('profile-reset-cancel')?->setEnabled(false);
+            Logger::info('Browser pending profile reset canceled', 'browser');
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function showProfileResetResult(): void
+    {
+        try { $result = Profile::takeResetResult(); }
+        catch (Throwable $e) { $this->report('Could not determine the previous profile reset result.'); return; }
+        if ($result === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        Dialog::message(new MessageOptions(parent: $this->window, type: $result ? 'info' : 'warning',
+            title: $result ? 'Browser Profile Reset' : 'Browser Profile Reset Incomplete',
+            message: $result ? 'The previous Chromium profile was removed. This launch uses a new profile.' : 'The previous profile reset was not completed; old data may remain.',
+            detail: $result ? 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.' : 'Close any other running copies, then try Reset Browser Profile and Quit again.'));
     }
 
     public function shareCrashReport(): void
