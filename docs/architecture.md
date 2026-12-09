@@ -273,6 +273,10 @@ framework queue ownership, smoke-only actual host probe and privacy-safe PNG
 breadcrumbs. 704/105 checks/signature pass; exact crash report absent, real
 navigation/favicon/exit retest pending.
 
+Developer macOS retest: no crash, real sidebar icons, icon changes, multi-tab open/close and quit all normal. `smoke-favicon` on real test keychain passed queued ownership, two distinct document PNGs, shutdown handlers 0/0 and GUI smoke. Keychain authorization was canceled (-128), so encryption remains unverified; globe fallback was not explicitly retested.
+
+New Tab keyboard regression: developer reported Cmd+T followed by Cmd+V only works after clicking the address field. A reused address node can retain a true FocusState without issuing a new native request (reproduced headless); a hidden web view can also leave AppKit's first responder outside its clip. Key the address field by tab ID, and honor explicit native requests by making the content view first responder when needed, independent of the old web view's keyboard ownership. Ordinary redraws do not reclaim focus. 588 framework/109 product checks, analysis and signed macOS arm64 build pass; actual Cmd+T/Cmd+V retest pending.
+
 Reliability side task: debug preview explicitly starts MyPHP CrashReporter
 before App::run/CEF, local only. Per-process locked marker, PHP exception/fatal
 and next-launch matching macOS .ips sanitized frame projection, bounded

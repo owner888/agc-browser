@@ -192,6 +192,26 @@ check(!isset($blank->tabs->items[$secondBlank]) && $blank->activeView() === null
 foreach (array_keys($blank->tabs->items) as $id) { $blank->closeTab($id); }
 same([], $blank->tabs->items, 'all unallocated tabs can close');
 
+// New Tab is an explicit address focus action, even if the previous
+// binding was already true and the native request consumed by AppKit.
+$keyboard = new BrowserState(); $keyboard->openTab();
+$keys = new Headless(Content::file(__DIR__ . '/../view.php', $keyboard)->view, 1120, 760);
+$keys->frame(3);
+$previousFocus = $keys->rt->focus;
+$keys->rt->nativeFocusRequest = null; // native window consumed last request
+$keyboard->openTab(); $keys->frame(2);
+check($keys->rt->focus !== null && $keys->rt->focus !== $previousFocus && $keys->rt->nativeFocusRequest === $keys->rt->focus, 'new tab requests a fresh native address focus even if binding was already true');
+($keys->rt->writeClipboard)('https://example.com/');
+$keys->input->push(['edit', 'paste']); $keys->frame();
+same('https://example.com/', $keyboard->address, 'new tab accepts Paste without clicking the address field');
+// A long previous navigation title may overflow the toolbar for one frame.
+$keyboard->tabs->titleChanged($keyboard->tabs->selection, str_repeat('Long webpage title ', 8));
+$keyboard->addressFocused = false; $keys->frame(3);
+$keyboard->openTab(); $keys->frame(3);
+check($keys->rt->focus !== null && $keys->rt->nativeFocusRequest === $keys->rt->focus, 'new blank tab reclaims focus after toolbar width changes');
+($keys->rt->writeClipboard)('https://example.org/'); $keys->input->push(['edit', 'paste']); $keys->frame();
+same('https://example.org/', $keyboard->address, 'new tab paste after long-title toolbar');
+
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState();
 $left = $state->tabs->add('https://example.com/');

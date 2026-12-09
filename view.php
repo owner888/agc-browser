@@ -45,7 +45,7 @@ return function () {
                     label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
                     ->disabled($web === null)->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
                 TextField('Address', text: $this->address, prompt: 'Search or enter address')
-                    ->labelsHidden()->frame(width: 300)->focused($this->addressFocused)->onSubmit(fn() => App::later(fn() => $this->navigate())),
+                    ->labelsHidden()->frame(width: 300)->focused($this->addressFocused)->id('address-' . ($tab['id'] ?? 'empty'))->onSubmit(fn() => App::later(fn() => $this->navigate())),
                 ($tab['loading'] ?? false) ? ProgressView()->frame(width: 20, height: 20)->id('loading') : null,
                 abs(($tab['zoom'] ?? 1.0) - 1.0) > 0.001 ? Text(verbatim: round($tab['zoom'] * 100) . '%')->foregroundStyle(Color::secondary)->id('zoom') : null,
                 Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))
