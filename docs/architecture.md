@@ -265,7 +265,13 @@ and origin guard. No disk/profile sharing. Initial HStack icon row broke
 native tagged sidebar selection in headless test; MyPHP extends `Label`
 bitmap image and native sidebarItem, so product retains existing HIG and
 selection. 703 framework/105 product checks, bench/build/PNG fixture pass;
-actual favicon/switching and native callback teardown pending.
+actual favicon/switching and native callback teardown pending. Developer
+reported first navigation SIGSEGV-like exit after web commit. MyPHP found
+queued ObjC++ block captured const shared_ptr reference to transient handler;
+standalone native repro crashed, by-value retained page and passed. Fix
+framework queue ownership, smoke-only actual host probe and privacy-safe PNG
+breadcrumbs. 704/105 checks/signature pass; exact crash report absent, real
+navigation/favicon/exit retest pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

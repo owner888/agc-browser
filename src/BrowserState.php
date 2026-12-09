@@ -116,7 +116,7 @@ final class BrowserState
         $token = $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
         $digest = hash('xxh64', $png);
         $cached = $this->favicons->matching($origin, $digest);
-        if ($cached !== null) { $this->tabs->update($id, ['favicon' => $cached]); return; }
+        if ($cached !== null) { $this->tabs->update($id, ['favicon' => $cached]); Logger::debug("Browser $id favicon reused", 'browser'); return; }
         $weak = WeakReference::create($this);
         App::go(static function () use ($weak, $id, $origin, $token, $png, $digest): void {
             try { $image = Image::fromBytes($png, 128); }
@@ -125,6 +125,7 @@ final class BrowserState
             if ($state === null || ($state->iconRequests[$id] ?? null) !== $token || ($state->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin) { return; }
             $state->favicons->put($origin, $image, $digest);
             $state->tabs->update($id, ['favicon' => $image]);
+            Logger::debug("Browser $id favicon decoded", 'browser');
         });
     }
 

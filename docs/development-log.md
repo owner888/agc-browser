@@ -32,7 +32,8 @@
 | AGC-18 查找下一项不滚动 | Enter 序号 4/37、高亮正常，页面不滚动 | CEF M158 上游 [#4372](https://github.com/chromiumembedded/cef/issues/4372)，新 scroll_to_match 参数被旧 false 禁用 | 正确修复须 CEF 六参数；新增真实 viewport smoke-find-scroll，保留原生 API 不注入 JS/模拟滚轮/降级 | **阻塞：** 上游 Open/M160，源码/截图确认，测试包构建通过；待修复 SDK 或批准源码编译后实测。 |
 | AGC-19 原生网页右键（M1.17） | 需区分页/链接/图片/选区/编辑菜单，禁用不可用操作 | CEF 默认可能含未验收操作，Nook WebKit payload 不适用 | MyPHP CEF 原生受限 model/edit flags；URL 显式复制、后台新标签复用既有监听/源页 guard，无 JS/PHP tracking callback | **部分验证：** 556 框架/82 产品、编译/签名/fixture HTTP；开发者确认实际菜单正常，详细清理待测。 |
 | AGC-20 下载管理（M1.18 首版） | 需用户确认保存、进度、暂停/继续/取消，不能后台无提示写文件 | 之前 CEF 下载全拒，异步 callback 与 Tab 生命周期需保护 | 参考 Nook DownloadManager；willDownload opt-in/URL 批准、系统 Save As、DownloadStore 原生字节/终态、quarantine 检查，侧栏下载 sheet/快捷键，活动源页/退出保护，无自动执行 | **部分验证：** 803 框架/95 产品、编译/签名、慢速文本 fixture；开发者反馈成功且真实 7/8 MiB 进度；终态/控制/quarantine/退出仍待，闭页继续与历史待实现。 |
-| AGC-21 网站图标（M1.19） | 标签全 globe；初次 HStack 图标行使选中回归 | 缺 CEF favicon API，HStack 不走原生 tagged sidebar 路径 | 参考 Nook live/cache/globe，原生 cookie-free PNG、origin session LRU、异步 token；扩展 MyPHP bitmap Label 保留原生选中 | **部分验证：** 703 框架/105 产品、bench/编译/签名/PNG fixture；真实 favicon 与切页待测。 |
+| AGC-21 网站图标（M1.19） | 标签全 globe；初次 HStack 图标行使选中回归 | 缺 CEF favicon API，HStack 不走原生 tagged sidebar 路径 | 参考 Nook live/cache/globe，原生 cookie-free PNG、origin session LRU、异步 token；扩展 MyPHP bitmap Label 保留原生选中 | **部分验证：** 703 框架/105 产品、bench/编译/签名/PNG fixture；首次导航闪退（AGC-22），复测待完成。 |
+| AGC-22 Favicon 首次导航闪退 | web commit/address 后突然退出 | MyPHP ObjC++ block 捕获 shared_ptr&，临时 CEF handler 可能释放，独立复现 SIGSEGV | queueFavicon 按值持有，smoke-only 真实 host ownership probe，PNG/解码日志 | **部分验证：** 独立按值正常、真实 host probe、704/105 检查、验签；无用户 crash 栈，实际导航/图标/退出复测待完成。 |
 
 ## 后续任务
 
