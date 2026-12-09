@@ -281,6 +281,8 @@ M1.20.1 — Default persistent site data: reviewed Nook develop `d4cc502` [Profi
 
 Add `smoke-profile`: same signed bundle and loopback origin, separate seed/restore/empty processes; HTTP-only expiring cookie, HTTP-only session cookie, LocalStorage, page-produced 3-bit title, clean shutdown. First actual Mac mini run seeded all 3 but restored `001` with encryption unavailable; rerun confirms `111` seed, `001` restore, `000` different fresh root, seed/empty handlers 0/0. Overall smoke fails correctly. LocalStorage persistence and clean-root isolation observed, cookie persistence and encryption not qualified. Real test keychain authorization in a logged-in desktop session must be retested; no real account input. 466 framework checks, 109 product checks, native build/ownership probe and signed app pass. Multi-profile API, ephemeral private browsing, clear-data API, session tab restore and production signing remain open.
 
+Developer MacBook Air real-keychain retest on `9d07d25c`: seed 111, restore 111, separate empty root 000, all handlers 0/0, `CEF persistent profile smoke passed`; no encryption-unavailable messages in the supplied log. The three independent processes each request access and newly built ad-hoc test bundles lack a durable signing identity, so repeated OS password prompts are expected with per-access approval. This verifies synthetic cookie/LocalStorage restoration, not encryption at rest, production stable signing or persistent authorization. Do not bypass consent or widen keychain ACLs.
+
 Reliability side task: debug preview explicitly starts MyPHP CrashReporter
 before App::run/CEF, local only. Per-process locked marker, PHP exception/fatal
 and next-launch matching macOS .ips sanitized frame projection, bounded
