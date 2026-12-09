@@ -13,7 +13,9 @@ return function () {
             Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])->tag($row['id'])),
         )->navigationSplitViewColumnWidth(220),
         detail: ($web === null || !($tab['showWeb'] ?? false)
-            ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.')
+            ? ($this->isPrivate()
+                ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
+                : ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.'))
             : VStack(spacing: 0)(
                 $this->find->visible ? HStack(spacing: 8)(
                     Spacer(),

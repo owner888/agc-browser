@@ -1,0 +1,174 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use Closure;
+use MyPHP\{App, CloseEvent, Dialog, Logger, Menu, MenuItem, MessageOptions, Window, WindowOptions};
+use MyPHP\Plugins\Chromium\PrivateProfile;
+use MyPHP\UI\Content;
+
+/** One regular browser window and independent ephemeral private windows.
+ * Menu commands are bound to the window that owned the click, not a global tab. */
+final class BrowserApplication
+{
+    /** @var array<int,BrowserState> */
+    private array $windows = [];
+    private ?BrowserState $regular = null;
+    private ?int $lastActive = null;
+
+    public function __construct(private readonly BrowserProfiles $profiles, private readonly bool $fixture = false) {}
+
+    public function active(?Window $window = null): ?BrowserState
+    {
+        if ($window !== null) { return $this->windows[spl_object_id($window)] ?? null; }
+        $focused = Window::focused();
+        if ($focused !== null && isset($this->windows[spl_object_id($focused)])) { return $this->windows[spl_object_id($focused)]; }
+        return $this->lastActive === null ? null : ($this->windows[$this->lastActive] ?? null);
+    }
+
+    public function openRegular(): BrowserState
+    {
+        if ($this->regular?->window !== null && !$this->regular->window->isDestroyed()) {
+            $this->regular->window->focus(); return $this->regular;
+        }
+        $state = new BrowserState($this->profiles);
+        $this->attach($state);
+        return $this->regular = $state;
+    }
+
+    /** Call in a Fiber because a new private CEF context initializes asynchronously. */
+    public function openPrivate(): BrowserState
+    {
+        $context = PrivateProfile::create();
+        try {
+            $state = new BrowserState(BrowserProfiles::memory(), $context);
+            $this->attach($state);
+            return $state;
+        } catch (\Throwable $e) { $context->close(); throw $e; }
+    }
+
+    public function openPrivateFromMenu(): void
+    {
+        try { $this->openPrivate(); }
+        catch (\Throwable $e) {
+            Logger::warn('Browser private window creation failed', 'browser');
+            Dialog::message(new MessageOptions(parent: $this->active()?->window, type: 'warning', title: 'Private Window Unavailable', message: 'Could not create a separate private browsing context.'));
+        }
+    }
+
+    private function attach(BrowserState $state): void
+    {
+        $state->openTab();
+        $title = $state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser');
+        $window = $state->window = new Window(new WindowOptions(title: $title, width: 1120, height: 760, minWidth: 640, minHeight: 420,
+            content: Content::file(__DIR__ . '/../view.php', $state)));
+        $id = spl_object_id($window);
+        $this->windows[$id] = $state; $this->lastActive = $id;
+        $window->on('close', static function (CloseEvent $event) use ($state): void { if (!$state->mayCloseDownloads()) { $event->cancel(); } });
+        $window->on('focus', function () use ($id, $state): void {
+            $this->lastActive = $id; $this->refreshMenus($state);
+            Logger::debug('Browser window became key', 'browser');
+        });
+        $window->on('readyToShow', static function (Window $window) use ($state): void {
+            Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
+            if (!$state->isPrivate()) { App::later(static fn() => App::go($state->showProfileResetResult(...))); }
+        });
+        $window->on('closed', function () use ($id, $state): void {
+            unset($this->windows[$id]);
+            if ($this->regular === $state) { $this->regular = null; }
+            if ($this->lastActive === $id) { $this->lastActive = array_key_last($this->windows); }
+            try { $state->windowClosed(); }
+            catch (\Throwable $e) { Logger::error('Browser private context close could not be acknowledged', 'browser'); }
+            $this->refreshMenus($this->active());
+        });
+        $this->refreshMenus($state);
+    }
+
+    private function refreshMenus(?BrowserState $state): void
+    {
+        if ($state !== null) { $state->updateFindMenu(true); }
+        else {
+            foreach (['find-open', 'find-close', 'find-next', 'find-previous'] as $id) { App::menu()?->itemById($id)?->setEnabled(false); }
+        }
+        App::menu()?->itemById('profile-reset-all')?->setEnabled($state !== null && !$state->isPrivate());
+        App::menu()?->itemById('clear-site-data')?->setEnabled($state !== null);
+    }
+
+    /** Native menu handler, captures the owner before deferring the action. */
+    public function action(Closure $action, bool $fiber = false): Closure
+    {
+        return function (MenuItem $item, ?Window $window) use ($action, $fiber): void {
+            $state = $this->active($window);
+            if ($state === null) { return; }
+            App::later(static function () use ($state, $action, $fiber): void {
+                if ($state->window === null || $state->window->isDestroyed()) { return; }
+                if ($fiber) { App::go(static fn() => $action($state)); }
+                else { $action($state); }
+            });
+        };
+    }
+
+    /** The actual product menu, also exercised by the isolated lifecycle test. */
+    public function menu(): Menu
+    {
+        return new Menu([
+            new MenuItem(role: 'appMenu'),
+            new MenuItem(role: 'fileMenu', submenu: [
+                new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), 'CmdOrCtrl+T', id: 'browser-new-tab'),
+                new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
+                new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
+                MenuItem::separator(),
+                new MenuItem('Close Tab', $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), 'CmdOrCtrl+W', id: 'browser-close-tab'),
+                new MenuItem(role: 'close', accelerator: 'CmdOrCtrl+Shift+W'),
+            ]),
+            new MenuItem(role: 'editMenu'),
+            new MenuItem(role: 'viewMenu', submenu: [
+                new MenuItem('Enter Address', $this->action(fn(BrowserState $s) => $s->focusAddress()), 'CmdOrCtrl+L', id: 'browser-address'),
+                new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
+                new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),
+                new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
+                new MenuItem('Reload Ignoring Cache', $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
+                new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop())),
+                new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
+                MenuItem::separator(),
+                new MenuItem('Find in Page…', $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
+                new MenuItem('Find Next', $this->action(fn(BrowserState $s) => $s->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
+                new MenuItem('Find Previous', $this->action(fn(BrowserState $s) => $s->searchFind(true, true)), 'CmdOrCtrl+Shift+G', disabled: true, id: 'find-previous'),
+                new MenuItem('Close Find Bar', $this->action(fn(BrowserState $s) => $s->closeFind()), 'Escape', disabled: true, id: 'find-close'),
+                MenuItem::separator(),
+                new MenuItem(role: 'resetZoom', click: $this->action(fn(BrowserState $s) => $s->zoom(0))),
+                new MenuItem(role: 'zoomIn', click: $this->action(fn(BrowserState $s) => $s->zoom(1))),
+                new MenuItem(role: 'zoomOut', click: $this->action(fn(BrowserState $s) => $s->zoom(-1))),
+                MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
+            ]),
+            new MenuItem('Profiles', submenu: $this->profileMenu(), onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu())),
+            new MenuItem('Privacy', submenu: [
+                new MenuItem('Clear Current Site Data…', $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
+                MenuItem::separator(),
+                new MenuItem('Reset All Browser Profiles and Quit…', $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),
+                new MenuItem('Cancel Pending Profile Reset', $this->action(fn(BrowserState $s) => $s->cancelProfileReset()), disabled: true, id: 'profile-reset-cancel'),
+            ]),
+            new MenuItem(role: 'windowMenu'),
+            new MenuItem(role: 'helpMenu', submenu: [
+                new MenuItem('Share Crash Report…', $this->action(fn(BrowserState $s) => $s->shareCrashReport(), true)),
+            ]),
+        ]);
+    }
+
+    /** @return list<BrowserState> live windows, not persisted. */
+    public function windows(): array { return array_values($this->windows); }
+
+    public function profileMenu(): array
+    {
+        return $this->active()?->profileMenu() ?? [new MenuItem('No browser window', disabled: true)];
+    }
+
+    public function mayQuit(): bool
+    {
+        foreach ($this->windows as $state) {
+            if (!$state->mayCloseDownloads()) { $state->window?->focus(); return false; }
+        }
+        return true;
+    }
+}

@@ -43,6 +43,7 @@
 | AGC-29 默认全 Profile 重置（M1.20.3） | 需要全数据清理 | CEF 无完整 store 清理接口 | 确认正常 quit/shutdown 后独占锁、retire/delete、状态与隔离测试模式 | **macOS 合成数据正常重置已验证：** 真实 reset 111111→重启 000000、root 删除/sibling 保留、handlers 0/0、498/109 签名；开发者截图确认成功提示/000000（`9c72c38f`/`5bcba92`），取消 UI/重复启动另验。 |
 | AGC-30 命名持久 Profile（M1.20.4a） | 独立登录上下文；初次同步创建 browser 失败 | CEF context 异步初始化 | 稳定 ID/原生 readiness/隔离，Data profile metadata，Profiles 菜单及 tab/source/favicon scope | **macOS 合成数据已验证：** 三 context/A 共享清理/全重置 0/0，后台 Cookie 恢复失败，870/122 签名；开发者 Default/Work 新建/切换/Cmd+T/正常钥匙串重启通过（`6ed92718`/`5f2bcfb`），重命名交互/自动桌面重启另验。 |
 | AGC-31 单命名 Profile 重置/删除（M1.20.4b） | 指定数据与身份生命周期 | context 持有至 shutdown | 精确 child/结果 token/磁盘核验/Data 保存再 ack、命名子菜单 | **自动化生命周期已验证：** native 与实际签名产品独立三进程 non-Cookie 0/0，689/126、签名，全量回归；桌面 dialog/加密 Cookie 另验。 |
+| AGC-32 隐私浏览（M1.20.5） | 临时独立窗口/数据/菜单 | 普通持久 context 不可复用 | 空 cache_path 原生验证/owner close 后 page ack，BrowserApplication 独立 state/menu owner、清缓存 | **自动化生命周期已验证：** native/签名产品独立窗口/菜单/重启 0/0，720/130 签名；物理 GUI/快捷键与隐私审计另验。 |
 
 ## 后续任务
 

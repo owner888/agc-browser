@@ -10,8 +10,9 @@ require __DIR__ . '/../src/NavigationInput.php';
 require __DIR__ . '/../src/BrowserProfileRecord.php';
 require __DIR__ . '/../src/BrowserProfiles.php';
 require __DIR__ . '/../src/BrowserState.php';
+require __DIR__ . '/../src/BrowserApplication.php';
 
-use AgcBrowser\{BrowserProfiles, BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
 use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
@@ -59,6 +60,20 @@ $reloaded = BrowserProfiles::open($profileFile);
 check(!isset($reloaded->items[$personal]) && $reloaded->name($work) === 'Office', 'only completed delete removes named metadata and replay is idempotent');
 unset($profiles, $loadedProfiles, $reloaded, $profileState, $profileMenu, $profileUI);
 unlink($profileFile);
+
+// The private indicator and disabled persistent-profile menu exist even
+// before the first renderer. A real private context is tested in CEF smoke.
+$privateFixture = (new ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class))->newInstanceWithoutConstructor();
+$privateState = new BrowserState(BrowserProfiles::memory(), $privateFixture);
+$privateState->openTab();
+$privateUI = new Headless(Content::file(__DIR__ . '/../view.php', $privateState)->view, 1120, 760);
+$privateUI->frame(2);
+check($privateUI->byText('Private Browsing') !== null && $privateUI->byText('[Private] New Tab') !== null, 'private blank and sidebar clearly identify private browsing');
+check($privateState->profiles->items === [] && count($privateState->profileMenu()) === 1 && $privateState->profileMenu()[0]->disabled, 'private window does not expose persistent profile actions');
+$applicationMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
+same('CmdOrCtrl+Shift+N', $applicationMenu->itemById('browser-new-private')?->accelerator, 'native new private window shortcut');
+check($applicationMenu->itemById('profile-reset-all')?->disabled === true, 'persistent reset unavailable without a regular window');
+unset($privateFixture, $privateState, $privateUI, $applicationMenu);
 
 same('about:blank', NavigationInput::url(' '), 'empty address is blank');
 same('https://example.com', NavigationInput::url('example.com'), 'bare domain uses HTTPS');

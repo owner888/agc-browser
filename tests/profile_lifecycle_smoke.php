@@ -1,6 +1,6 @@
 <?php
 // Explicit macOS integration smoke; no actual user profile or GUI clicks.
-// php tests/profile_lifecycle_smoke.php ../myphp
+// php tests/profile_lifecycle_smoke.php ../myphp [named|private]
 // Builds a separate signed app with the real product classes and view.
 declare(strict_types=1);
 
@@ -11,6 +11,10 @@ $framework = realpath($argv[1] ?? (getenv('MYPHP_HOME') ?: __DIR__ . '/../../myp
 if ($framework === false || !is_file($framework . '/bin/myphp') || PHP_OS_FAMILY !== 'Darwin' || php_uname('m') !== 'arm64') {
     throw new RuntimeException('Profile lifecycle smoke needs a local macOS arm64 MyPHP checkout');
 }
+$scenario = $argv[2] ?? 'named';
+if (!in_array($scenario, ['named', 'private'], true)) { throw new RuntimeException('Unknown profile lifecycle scenario'); }
+$private = $scenario === 'private';
+$title = $private ? 'AGC Private Lifecycle Probe' : 'AGC Profile Lifecycle Probe';
 require $framework . '/src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
@@ -22,12 +26,12 @@ try {
     if (!mkdir($project . '/src', 0700, true) || !mkdir($data, 0700)) { throw new RuntimeException('Cannot create isolated scratch project'); }
     foreach (glob(__DIR__ . '/../src/*.php') ?: [] as $source) { copy($source, $project . '/src/' . basename($source)); }
     foreach (['boot.php', 'view.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
-    copy(__DIR__ . '/profile_lifecycle_app.php', $project . '/app.php');
-    file_put_contents($project . '/myphp.json', json_encode(['name' => 'AGC Profile Lifecycle Probe', 'identifier' => 'com.agc.browser.profile-lifecycle-probe',
+    copy(__DIR__ . ($private ? '/private_lifecycle_app.php' : '/profile_lifecycle_app.php'), $project . '/app.php');
+    file_put_contents($project . '/myphp.json', json_encode(['name' => $title, 'identifier' => $private ? 'com.agc.browser.private-lifecycle-probe' : 'com.agc.browser.profile-lifecycle-probe',
         'version' => '0.0.1', 'entry' => 'app.php', 'chromium' => true], JSON_THROW_ON_ERROR));
     Logger::info('Building separate profile lifecycle fixture', 'browser');
     Logger::info(trim(Cmd::run([PHP_BINARY, $framework . '/bin/myphp', 'build', '-platform', 'darwin/arm64', '-sign', '-', '-skip-dmg', '-debug', '-o', $out, $project])), 'browser');
-    $bundle = $out . '/darwin-arm64/AGC Profile Lifecycle Probe.app';
+    $bundle = $out . '/darwin-arm64/' . $title . '.app';
     Cmd::run(['codesign', '--verify', '--deep', '--strict', $bundle]);
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     if ($socket === false) { throw new RuntimeException('Cannot reserve loopback fixture port'); }
@@ -44,9 +48,11 @@ try {
     }
     if (!$ready) { throw new RuntimeException('Loopback fixture not ready'); }
     file_put_contents($data . '/app-settings', 'keep');
-    foreach (['seed-reset', 'verify-reset-delete', 'verify-delete'] as $phase) {
+    $phases = $private ? ['private-in-session', 'private-restart'] : ['seed-reset', 'verify-reset-delete', 'verify-delete'];
+    $marker = $private ? 'AGC private lifecycle ' : 'AGC profile lifecycle ';
+    foreach ($phases as $phase) {
         $log = $root . '/' . $phase . '.log';
-        $process = proc_open([$bundle . '/Contents/MacOS/AGC Profile Lifecycle Probe', $data, 'http://' . $address . '/', $phase],
+        $process = proc_open([$bundle . '/Contents/MacOS/' . $title, $data, 'http://' . $address . '/', $phase],
             [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $log, 'w'], 2 => ['redirect', 1]], $pipes);
         if ($process === false) { throw new RuntimeException('Cannot start isolated product fixture'); }
         $deadline = hrtime(true) + 90_000_000_000;
@@ -62,12 +68,18 @@ try {
         $code = proc_close($process);
         if (!$timedOut && $status['exitcode'] >= 0) { $code = $status['exitcode']; }
         $text = (string)file_get_contents($log); Logger::info(trim($text), 'browser');
-        if ($timedOut || $code !== 0 || str_contains($text, 'AGC profile lifecycle failed') || !str_contains($text, 'AGC profile lifecycle ' . $phase . ' passed')
+        if ($timedOut || $code !== 0 || str_contains($text, $marker . 'failed') || !str_contains($text, $marker . $phase . ' passed')
             || !str_contains($text, 'Chromium bundled runtime shutdown complete; handles 0, live handlers 0/0')) { throw new RuntimeException('Product lifecycle phase failed: ' . $phase); }
         clearstatcache();
         $ids = json_decode((string)file_get_contents($data . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
         $profileRoot = $data . '/userData/Chromium';
         $target = $profileRoot . '/profile-' . $ids['work'];
+        if ($private) {
+            if ((glob($profileRoot . '/profile-*') ?: []) !== [$target] || !is_dir($profileRoot . '/Default') || file_get_contents($data . '/app-settings') !== 'keep') {
+                throw new RuntimeException('Private window created unexpected profile storage');
+            }
+            continue;
+        }
         $other = $profileRoot . '/profile-' . $ids['personal'];
         if (file_exists($target) || file_exists($target . '.reset-retired') || !is_dir($other) || !is_dir($profileRoot . '/Default')
             || file_get_contents($data . '/app-settings') !== 'keep') { throw new RuntimeException('Unexpected on-disk scope after ' . $phase); }
@@ -77,7 +89,7 @@ try {
             throw new RuntimeException('Unexpected persisted result after ' . $phase);
         }
     }
-    Logger::info('AGC packaged named profile lifecycle smoke passed; isolated settings preserved', 'browser');
+    Logger::info('AGC packaged ' . $scenario . ' profile lifecycle smoke passed; isolated settings preserved', 'browser');
 } catch (Throwable $e) {
     Logger::error($e->getMessage() . '; isolated fixture/logs retained in ' . $root, 'browser');
     $exitCode = 1;

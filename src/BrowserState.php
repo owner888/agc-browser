@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
-use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
@@ -23,11 +23,11 @@ final class BrowserState
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false;
-    private bool $clearingSiteData = false;
+    private bool $clearingSiteData = false, $closed = false;
     private int $profileSelectionRequest = 0;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
-    public function __construct(BrowserProfiles $profiles)
+    public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
         $this->profiles = $profiles;
@@ -35,9 +35,11 @@ final class BrowserState
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
+    public function isPrivate(): bool { return $this->private !== null; }
     public function activeProfile(): ?string { return $this->tabs->active()['profileId'] ?? null; }
     public function tabLabel(array $row): string
     {
+        if ($this->isPrivate()) { return '[Private] ' . $row['title']; }
         return $row['profileId'] === null ? $row['title'] : '[' . $this->profiles->name($row['profileId']) . '] ' . $row['title'];
     }
 
@@ -48,10 +50,11 @@ final class BrowserState
 
     private function addTab(string $url, bool $background, ?string $profileId): void
     {
-        if ($this->window?->isDestroyed()) { return; }
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
             if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
+            if ($this->isPrivate() && $profileId !== null) { throw new \LogicException('Private tabs cannot use a persistent profile'); }
             $this->profiles->name($profileId); // unknown named identities never fall back to Default
             $id = $this->tabs->add('about:blank', !$background, $profileId);
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
@@ -76,7 +79,7 @@ final class BrowserState
         // CEF creates its own blank page. Attach listeners before requesting
         // the first real URL; there is no extra about:blank navigation.
         $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
-            chromiumProfile: $this->tabs->items[$id]['profileId']));
+            chromiumProfile: $this->tabs->items[$id]['profileId'], chromiumPrivate: $this->private));
         $this->views[$id] = $view;
         $weak = WeakReference::create($this);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
@@ -163,27 +166,39 @@ final class BrowserState
     /** Native Profiles menu: selection never changes an existing tab's context. */
     public function profileMenu(): array
     {
+        if ($this->isPrivate()) { return [new MenuItem('Private window — no persistent profiles', disabled: true)]; }
         $reset = $delete = [];
-        $entries = [new MenuItem('Default', fn() => App::later(fn() => App::go(fn() => $this->switchProfile(null))),
+        $entries = [new MenuItem('Default', $this->profileAction(fn() => $this->switchProfile(null)),
             type: MenuItem::RADIO, checked: $this->activeProfile() === null)];
         foreach ($this->profiles->items as $id => $row) {
-            $entries[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->switchProfile($id))),
+            $entries[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchProfile($id)),
                 type: MenuItem::RADIO, checked: $this->activeProfile() === $id);
-            $reset[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->confirmNamedProfileAction($id, false))));
-            $delete[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->confirmNamedProfileAction($id, true))));
+            $reset[] = new MenuItem($row->name, $this->profileAction(fn() => $this->confirmNamedProfileAction($id, false)));
+            $delete[] = new MenuItem($row->name, $this->profileAction(fn() => $this->confirmNamedProfileAction($id, true)));
         }
         $entries[] = MenuItem::separator();
-        $entries[] = new MenuItem('New Profile…', fn() => App::later(fn() => App::go($this->createProfile(...))));
-        $entries[] = new MenuItem('Rename Current Profile…', fn() => App::later(fn() => App::go($this->renameCurrentProfile(...))), disabled: $this->activeProfile() === null);
+        $entries[] = new MenuItem('New Profile…', $this->profileAction($this->createProfile(...)));
+        $entries[] = new MenuItem('Rename Current Profile…', $this->profileAction($this->renameCurrentProfile(...)), disabled: $this->activeProfile() === null);
         $entries[] = MenuItem::separator();
         $entries[] = new MenuItem('Reset Profile Data…', submenu: $reset, disabled: $reset === []);
         $entries[] = new MenuItem('Delete Profile…', submenu: $delete, disabled: $delete === []);
         return $entries;
     }
 
+    /** Reject a stale regular Profiles submenu click from a private window. */
+    private function profileAction(\Closure $action): \Closure
+    {
+        return function (MenuItem $item, ?Window $owner) use ($action): void {
+            if ($this->window === null || $this->window->isDestroyed() || ($owner ?? Window::focused()) !== $this->window) { return; }
+            App::later(function () use ($action): void {
+                if ($this->window !== null && !$this->window->isDestroyed()) { App::go($action); }
+            });
+        };
+    }
+
     public function switchProfile(?string $id): void
     {
-        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
         $request = ++$this->profileSelectionRequest;
         $selection = $this->tabs->selection;
         try {
@@ -204,7 +219,7 @@ final class BrowserState
 
     public function createProfile(): void
     {
-        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
         $name = Dialog::prompt($this->window, 'New Profile', '', 'Give this independent website login context a name.');
         if ($name === null || $this->window->isDestroyed()) { return; }
         try { $this->switchProfile($this->profiles->create($name)); }
@@ -214,7 +229,7 @@ final class BrowserState
     public function renameCurrentProfile(): void
     {
         $id = $this->activeProfile();
-        if ($id === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->isPrivate() || $id === null || $this->window === null || $this->window->isDestroyed()) { return; }
         $name = Dialog::prompt($this->window, 'Rename Profile', $this->profiles->name($id));
         if ($name === null || $this->window->isDestroyed()) { return; }
         try { $this->profiles->rename($id, $name); }
@@ -272,7 +287,7 @@ final class BrowserState
 
     public function confirmNamedProfileAction(string $id, bool $delete): void
     {
-        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
         try {
             $name = $this->profiles->name($id);
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning',
@@ -289,7 +304,7 @@ final class BrowserState
     public function requestNamedProfileAction(string $id, bool $delete): void
     {
         $this->profiles->name($id);
-        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) {
             throw new \RuntimeException('Profile action is not available while the browser is busy.');
         }
         if ($delete) { Profile::deleteNamedOnQuit($id); } else { Profile::resetNamedOnQuit($id); }
@@ -300,6 +315,7 @@ final class BrowserState
     /** Save the app catalog first, then acknowledge the native disk result. */
     public function consumeNamedProfileResetResult(): ?NamedProfileResetResult
     {
+        if ($this->isPrivate()) { throw new \LogicException('Private window cannot acknowledge persistent catalog changes'); }
         $result = Profile::namedResetResult();
         if ($result === null) { return null; }
         $this->profiles->applyNamedResetResult($result);
@@ -309,7 +325,7 @@ final class BrowserState
 
     public function resetProfileAndQuit(): void
     {
-        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
         $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset All Browser Profiles and Quit?',
             message: 'Delete Chromium data in Default and every named profile?',
             detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in all profiles. All tabs will close. Profile names are kept, but their website data will start empty. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
@@ -333,7 +349,7 @@ final class BrowserState
 
     public function showProfileResetResult(): void
     {
-        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
         try {
             $named = Profile::namedResetResult();
             $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? 'Profile');
@@ -484,8 +500,9 @@ final class BrowserState
         }
     }
 
-    private function updateFindMenu(): void
+    public function updateFindMenu(bool $force = false): void
     {
+        if (!$force && $this->window !== null && Window::focused() !== $this->window) { return; }
         $menu = App::menu();
         if ($menu === null) { return; }
         $canAdvance = $this->find->tab === $this->tabs->selection && $this->find->canAdvance();
@@ -654,6 +671,21 @@ final class BrowserState
         $this->syncAddress($id);
         if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
         if ($this->tabs->selection === $id) { $this->report($e->description); }
+    }
+
+    /** Native Window::closed follows CEF page acknowledgements. Discard
+     * private state regardless of any callbacks still holding this object. */
+    public function windowClosed(): void
+    {
+        $this->closed = true;
+        $this->window = null;
+        $this->views = []; $this->iconRequests = [];
+        $this->tabs->items = []; $this->tabs->selection = '';
+        $this->favicons->clear();
+        $this->downloads->items = []; $this->downloads->visible = false;
+        $this->address = ''; $this->error = ''; $this->showError = false;
+        $this->find->query = ''; $this->find->visible = false;
+        $this->private?->close();
     }
 
     private function report(string $message): void

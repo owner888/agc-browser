@@ -27,6 +27,8 @@ final class FaviconCache
         return $origin === null ? null : ($profileId === null ? $origin : $profileId . '|' . $origin);
     }
 
+    public function clear(): void { $this->images = []; }
+
     public function get(?string $origin): ?Image
     {
         if ($origin === null || !isset($this->images[$origin])) { return null; }
