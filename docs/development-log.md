@@ -44,7 +44,7 @@
 | AGC-30 命名持久 Profile（M1.20.4a） | 独立登录上下文；初次同步创建 browser 失败 | CEF context 异步初始化 | 稳定 ID/原生 readiness/隔离，Data profile metadata，Profiles 菜单及 tab/source/favicon scope | **macOS 合成数据已验证：** 三 context/A 共享清理/全重置 0/0，后台 Cookie 恢复失败，870/122 签名；开发者 Default/Work 新建/切换/Cmd+T/正常钥匙串重启通过（`6ed92718`/`5f2bcfb`），重命名交互/自动桌面重启另验。 |
 | AGC-31 单命名 Profile 重置/删除（M1.20.4b） | 指定数据与身份生命周期 | context 持有至 shutdown | 精确 child/结果 token/磁盘核验/Data 保存再 ack、命名子菜单 | **自动化生命周期已验证：** native 与实际签名产品独立三进程 non-Cookie 0/0，689/126、签名，全量回归；桌面 dialog/加密 Cookie 另验。 |
 | AGC-32 隐私浏览（M1.20.5） | 临时独立窗口/数据/菜单 | 普通持久 context 不可复用 | 空 cache_path 原生验证/owner close 后 page ack，BrowserApplication 独立 state/menu owner、清缓存 | **自动化生命周期已验证：** native/签名产品独立窗口/菜单/重启 0/0，720/130 签名；物理 GUI/快捷键与隐私审计另验。 |
-| AGC-33 网站权限（M1.20.6a） | 明确站点授权，iframe origin 误归属 | CEF generic prompt 无 frame | 原生 opt-in/allowlist/TCC、token/取消、Site Permissions 菜单与 context reset | **自动化已验证：** native 两进程通知/位置拒绝/持久/隔离/取消，签名产品后台/重启/重置，799/131；实际 dialog/设备系统授权/位置允许/通知送达待测。 |
+| AGC-33 网站权限（M1.20.6a） | 明确站点授权，iframe origin 误归属 | CEF generic prompt 无 frame | 原生 opt-in/allowlist/TCC、token/取消、Site Permissions 菜单与 context reset | **自动化已验证：** native 两进程通知/位置拒绝/持久/隔离/取消，签名产品后台/重启/重置，799/131；开发者截图确认真实麦克风 granted/tracks stopped（`f545d546`/`9ac75a6`）；摄像头/详细 dialog/TCC/位置允许/通知送达待测。 |
 
 ## 后续任务
 
