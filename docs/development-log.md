@@ -41,7 +41,7 @@
 | AGC-27 默认 Profile 持久化（M1.20.1） | 网站数据重启丢失 | CEF 仅 root_cache_path，默认非持久上下文 | UserData 原生持久化及 session Cookie，三进程 smoke | **macOS 合成数据已验证：** 466/109、签名；后台 111/001/000 加密不可用，开发者真实钥匙串复测 `9d07d25c` 111/111/000，handlers 全 0/0、smoke 通过；静态加密和长期授权待验收。 |
 | AGC-28 当前站点数据清理（M1.20.2） | 需要站点登出及存储清理 | CEF context 无通用站点存储清理 | 固定 Storage.clearDataForOrigin、确认 origin 和原生 Privacy 菜单/默认取消 | **macOS 合成数据已验证：** 真实双 origin 111111→000000/111111、handlers 0/0、485/109 检查/签名；开发者确认 GUI 取消 111111、清理后 000000（`017fa820`/`288240c`），加密重启待验收。 |
 | AGC-29 默认全 Profile 重置（M1.20.3） | 需要全数据清理 | CEF 无完整 store 清理接口 | 确认正常 quit/shutdown 后独占锁、retire/delete、状态与隔离测试模式 | **macOS 合成数据正常重置已验证：** 真实 reset 111111→重启 000000、root 删除/sibling 保留、handlers 0/0、498/109 签名；开发者截图确认成功提示/000000（`9c72c38f`/`5bcba92`），取消 UI/重复启动另验。 |
-| AGC-30 命名持久 Profile（M1.20.4a） | 独立登录上下文；初次同步创建 browser 失败 | CEF context 异步初始化 | 稳定 ID/原生 readiness/隔离，Data profile metadata，Profiles 菜单及 tab/source/favicon scope | **部分验证：** 真实三 context/A 共享及清理/全重置 0/0，重启非 Cookie 通过、后台钥匙串 Cookie 失败；870/122 签名，真实菜单/重启待测。 |
+| AGC-30 命名持久 Profile（M1.20.4a） | 独立登录上下文；初次同步创建 browser 失败 | CEF context 异步初始化 | 稳定 ID/原生 readiness/隔离，Data profile metadata，Profiles 菜单及 tab/source/favicon scope | **macOS 合成数据已验证：** 三 context/A 共享清理/全重置 0/0，后台 Cookie 恢复失败，870/122 签名；开发者 Default/Work 新建/切换/Cmd+T/正常钥匙串重启通过（`6ed92718`/`5f2bcfb`），重命名交互/自动桌面重启另验。 |
 
 ## 后续任务
 
