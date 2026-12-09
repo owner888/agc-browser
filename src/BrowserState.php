@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
@@ -148,6 +148,28 @@ final class BrowserState
     }
 
     public function showDownloads(): void { $this->downloads->visible = true; }
+
+    public function shareCrashReport(): void
+    {
+        if (!CrashReporter::canShare()) {
+            Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report', message: 'No local crash report is available to share.'));
+            return;
+        }
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Share Crash Report?',
+            message: 'Upload one sanitized crash report to the developer server?',
+            detail: 'The report contains app and engine versions, OS architecture and code stack symbols. No browsing history, cookies, passwords, logs or file paths. Anyone with the generated link can view the report until it expires.',
+            buttons: ['Share Report', 'Cancel'], defaultButton: 1, cancelButton: 1));
+        if ($choice->button !== 0) { return; }
+        $link = CrashReporter::shareLatest();
+        if ($link === null) {
+            Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Crash Report', message: 'Could not share the report. It remains on this Mac; try again later.'));
+            return;
+        }
+        $message = 'The report link was copied. Send it to the developer.';
+        try { Clipboard::writeText($link); }
+        catch (Throwable $e) { $message = 'Report shared. Copy the link below and send it to the developer.'; }
+        Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report Shared', message: $message, detail: $link));
+    }
 
     /** This preview keeps downloads with their source page; do not tear it down while active. */
     public function mayCloseDownloads(?string $tab = null): bool

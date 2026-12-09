@@ -280,6 +280,13 @@ private queue. AGC Server reuses existing authenticated crash admin with
 private dedicated disabled-by-default ingestion. No upload without explicit
 consent and runtime token. 397 framework/105 product, server SQLite 4/39,
 signed app metadata pass; actual native crash recovery/HTTPS upload pending.
+User approved separate public share path. Debug preview configures existing
+AGC crash-report endpoint for manual sharing only, Help menu confirmation
+explains fields and link access, then HTTPS `shareLatest`, clipboard link
+(no auto public upload). Framework retains one latest sanitized report after
+private ACK, discard clears. Server strict idempotent shared copy only
+accessible by exact link, not public list/groups; private admin detail remains.
+406/105 checks, server 4/52/signature pass; real HTTPS/dialog pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

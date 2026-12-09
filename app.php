@@ -6,7 +6,7 @@ use MyPHP\{App, CloseEvent, CrashReporter, CrashReporterOptions, Logger, Menu, M
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!class_exists(CrashReporter::class) || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
+if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
     throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon controls and CrashReporter; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
@@ -20,7 +20,7 @@ $state = new BrowserState();
 App::setName('AGC Browser');
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
-if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true)); }
+if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true, shareEndpoint: 'https://api.agccam.com/api/crash-report')); }
 // Native menu accelerators also work when the Chromium page has focus.
 App::setMenu(new Menu([
     new MenuItem(role: 'appMenu'),
@@ -50,6 +50,9 @@ App::setMenu(new Menu([
         MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
     ]),
     new MenuItem(role: 'windowMenu'),
+    new MenuItem(role: 'helpMenu', submenu: [
+        new MenuItem('Share Crash Report…', fn() => App::later(fn() => App::go($state->shareCrashReport(...)))),
+    ]),
 ]));
 App::onBeforeQuit(static function (QuitEvent $event) use ($state): void { if (!$state->mayCloseDownloads()) { $event->cancel(); } });
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));

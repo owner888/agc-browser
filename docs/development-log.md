@@ -35,6 +35,7 @@
 | AGC-21 网站图标（M1.19） | 标签全 globe；初次 HStack 图标行使选中回归 | 缺 CEF favicon API，HStack 不走原生 tagged sidebar 路径 | 参考 Nook live/cache/globe，原生 cookie-free PNG、origin session LRU、异步 token；扩展 MyPHP bitmap Label 保留原生选中 | **部分验证：** 703 框架/105 产品、bench/编译/签名/PNG fixture；首次导航闪退（AGC-22），复测待完成。 |
 | AGC-22 Favicon 首次导航闪退 | web commit/address 后突然退出 | MyPHP ObjC++ block 捕获 shared_ptr&，临时 CEF handler 可能释放，独立复现 SIGSEGV | queueFavicon 按值持有，smoke-only 真实 host ownership probe，PNG/解码日志 | **部分验证：** 独立按值正常、真实 host probe、704/105 检查、验签；无用户 crash 栈，实际导航/图标/退出复测待完成。 |
 | AGC-23 崩溃报告基础 | 闪退后手工日志缺栈 | PHP 无法捕获 SIGSEGV，raw .ips 有隐私 | MyPHP CrashReporter debug 本地 opt-in、锁 marker、脱敏/下一次 .ips、私有 AGC Server 幂等入口；默认不上报 | **部分验证：** 397 框架/105 产品、真实 PHP 子进程、server SQLite 4/39、签名；真实 native/线上 HTTPS/授权待验收。 |
+| AGC-24 主动分享崩溃链接 | 需复用 AGC Server 公开上报/分享链接，无需私有 token | 自动后台统计与公开分享需不同授权，私有 ACK 后本地已删 | MyPHP 独立 shareEndpoint/保留最近，Help > Share Crash Report 明确确认，严格公开 link-only 幂等副本，复制链接 | **部分验证：** 406 框架/105 产品、server 4/52/signature；真实 HTTPS/对话框/链接待测，不自动上传。 |
 
 ## 后续任务
 
