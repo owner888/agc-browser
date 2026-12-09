@@ -37,7 +37,7 @@
 | AGC-23 崩溃报告基础 | 闪退后手工日志缺栈 | PHP 无法捕获 SIGSEGV，raw .ips 有隐私 | MyPHP CrashReporter debug 本地 opt-in、锁 marker、脱敏/下一次 .ips、私有 AGC Server 幂等入口；默认不上报 | **部分验证：** 397 框架/105 产品、真实 PHP 子进程、server SQLite 4/39、签名；真实 native/线上 HTTPS/授权待验收。 |
 | AGC-24 主动分享崩溃链接 | 需复用 AGC Server 公开上报/分享链接，无需私有 token | 自动后台统计与公开分享需不同授权，私有 ACK 后本地已删 | MyPHP 独立 shareEndpoint/保留最近，Help > Share Crash Report 明确确认，严格公开 link-only 幂等副本，复制链接 | **部分验证：** 406 框架/105 产品、server 4/52/signature；真实 HTTPS/对话框/链接待测，不自动上传。 |
 | AGC-25 Favicon 复验 | AGC-21/22 实测门槛 | 前述 queue 所有权 | 无需额外改动 | **macOS 已验证：** 开发者 macOS 实测：不再闪退，侧栏真图标、切换更新、多标签开关与退出均正常。真实测试钥匙串 `smoke-favicon` 通过 queued ownership、两份不同文档 PNG、退出 handler 0/0 及 GUI smoke。钥匙串授权取消（-128），加密仍未验证；globe fallback 未单独复测。 |
-| AGC-26 新标签粘贴 | Cmd+T 后 Cmd+V 需点输入框 | 复用地址节点已为 true 时无新焦点请求（无头复现），原生第一响应者交接不完整 | 地址栏按 tab ID 定键，MyPHP 确保显式原生请求成为第一响应者 | **部分验证：** 588/109 检查、分析、验签；实际快捷键待测。 |
+| AGC-26 新标签粘贴 | Cmd+T 后 Cmd+V 需点输入框 | 复用地址节点已为 true 时无新焦点请求（无头复现），原生第一响应者交接不完整 | 地址栏按 tab ID 定键，MyPHP 确保显式原生请求成为第一响应者 | **macOS 已验证：** 588/109 检查、分析、验签；开发者确认 Cmd+T/Cmd+V 实测成功（`7ecfca3f` / `67005e2`）。 |
 
 ## 后续任务
 
