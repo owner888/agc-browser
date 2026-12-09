@@ -5,7 +5,7 @@ namespace AgcBrowser;
 
 use MyPHP\UI\Image;
 
-/** Session-only, origin-scoped image cache; accessed on navigation, not every frame. */
+/** Session-only, profile + origin scoped image cache; accessed on navigation, not every frame. */
 final class FaviconCache
 {
     public const LIMIT = 200;
@@ -20,6 +20,11 @@ final class FaviconCache
         if (!in_array($scheme, ['http', 'https'], true)) { return null; }
         $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
         return $scheme . '://' . strtolower($parts['host']) . ':' . $port;
+    }
+
+    public static function scoped(?string $profileId, ?string $origin): ?string
+    {
+        return $origin === null ? null : ($profileId === null ? $origin : $profileId . '|' . $origin);
     }
 
     public function get(?string $origin): ?Image

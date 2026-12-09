@@ -7,13 +7,48 @@ require __DIR__ . '/../src/FindState.php';
 require __DIR__ . '/../src/DownloadStore.php';
 require __DIR__ . '/../src/FaviconCache.php';
 require __DIR__ . '/../src/NavigationInput.php';
+require __DIR__ . '/../src/BrowserProfileRecord.php';
+require __DIR__ . '/../src/BrowserProfiles.php';
 require __DIR__ . '/../src/BrowserState.php';
 
-use AgcBrowser\{BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
+use AgcBrowser\{BrowserProfiles, BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
 use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
+
+// Named profile identities persist independently from their display names;
+// tabs inherit the active store, not the currently displayed site URL.
+$profileFile = tempnam(sys_get_temp_dir(), 'agc-profiles-');
+$profiles = BrowserProfiles::open($profileFile);
+$work = $profiles->create('Work'); $personal = $profiles->create('Personal');
+check($work !== $personal && \MyPHP\Plugins\Chromium\Profile::validId($work), 'opaque distinct profile IDs');
+$profiles->rename($work, 'Office');
+$loadedProfiles = BrowserProfiles::open($profileFile);
+same(['Office', 'Personal', 'Default'], [$loadedProfiles->name($work), $loadedProfiles->name($personal), $loadedProfiles->name(null)], 'profile names persist with unchanged stable IDs');
+foreach (['', 'default', 'office'] as $invalidName) {
+    $refused = false; try { $loadedProfiles->create($invalidName); } catch (InvalidArgumentException) { $refused = true; }
+    check($refused, 'invalid or duplicate profile name refused');
+}
+$profileState = new BrowserState($loadedProfiles);
+$defaultTab = $profileState->tabs->add('about:blank');
+$workTab = $profileState->tabs->add('about:blank', true, $work);
+$profileState->openTab();
+same($work, $profileState->tabs->active()['profileId'], 'Cmd+T in named context inherits its profile');
+same('[Office] New Tab', $profileState->tabLabel($profileState->tabs->active()), 'named tab visibly identifies its profile');
+$profileState->tabs->selection = $defaultTab; $profileState->openTab();
+same(null, $profileState->tabs->active()['profileId'], 'new default tab stays default');
+$refused = false; try { $profileState->tabs->update($workTab, ['profileId' => $personal]); } catch (LogicException) { $refused = true; }
+check($refused && $profileState->tabs->items[$workTab]['profileId'] === $work, 'tab profile ownership is immutable');
+check(FaviconCache::scoped($work, 'https://example.com:443') !== FaviconCache::scoped($personal, 'https://example.com:443'), 'favicon cache keys include the profile');
+$profileMenu = $profileState->profileMenu();
+same('Default', $profileMenu[0]->label, 'native profile menu retains the original default');
+check($profileMenu[0]->checked && count($profileMenu) === 6, 'menu lists independent persisted profiles and actions');
+$profileUI = new Headless(Content::file(__DIR__ . '/../view.php', $profileState)->view, 1120, 760);
+$profileUI->frame(2);
+check($profileUI->byText('[Office] New Tab') !== null, 'named profile label is shown in the native sidebar');
+unset($profiles, $loadedProfiles, $profileState, $profileMenu, $profileUI);
+unlink($profileFile);
 
 same('about:blank', NavigationInput::url(' '), 'empty address is blank');
 same('https://example.com', NavigationInput::url('example.com'), 'bare domain uses HTTPS');
@@ -128,7 +163,7 @@ $find->close();
 check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible && $find->query === '' && $find->matches === 0, 'close invalidates all pending results');
 
 // Downloads have terminal monotonic state, independent from navigation.
-$downloadState = new BrowserState();
+$downloadState = new BrowserState(BrowserProfiles::memory());
 $downloadState->openTab();
 $source = $downloadState->tabs->selection;
 $store = $downloadState->downloads;
@@ -175,7 +210,7 @@ same(null, $icons->get('https://example.com:443'), 'favicon LRU bounds session c
 same($pixelIcon, $icons->get('https://fixture-' . (FaviconCache::LIMIT - 1) . '.invalid:443'), 'recent favicon remains');
 
 // Native New Tab is a real product action independent of the native window.
-$blank = new BrowserState();
+$blank = new BrowserState(BrowserProfiles::memory());
 $blank->openTab();
 $firstBlank = $blank->tabs->selection;
 check($firstBlank !== '' && $blank->activeView() === null && $blank->addressFocused, 'startup logical tab needs no native Chromium page');
@@ -194,7 +229,7 @@ same([], $blank->tabs->items, 'all unallocated tabs can close');
 
 // New Tab is an explicit address focus action, even if the previous
 // binding was already true and the native request consumed by AppKit.
-$keyboard = new BrowserState(); $keyboard->openTab();
+$keyboard = new BrowserState(BrowserProfiles::memory()); $keyboard->openTab();
 $keys = new Headless(Content::file(__DIR__ . '/../view.php', $keyboard)->view, 1120, 760);
 $keys->frame(3);
 $previousFocus = $keys->rt->focus;
@@ -213,7 +248,7 @@ check($keys->rt->focus !== null && $keys->rt->nativeFocusRequest === $keys->rt->
 same('https://example.org/', $keyboard->address, 'new tab paste after long-title toolbar');
 
 // UI layout only: no mock browser and no CEF/native process in headless tests.
-$state = new BrowserState();
+$state = new BrowserState(BrowserProfiles::memory());
 $left = $state->tabs->add('https://example.com/');
 $right = $state->tabs->add('https://example.org/');
 $state->tabs->titleChanged($left, 'First Page');

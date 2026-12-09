@@ -10,7 +10,7 @@ return function () {
     return NavigationSplitView(
         columnVisibility: $this->visibility,
         sidebar: ListView(selection: $this->tabs->selection)(
-            Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($row['title'], systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])->tag($row['id'])),
+            Each(array_values($this->tabs->items), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])->tag($row['id'])),
         )->navigationSplitViewColumnWidth(220),
         detail: ($web === null || !($tab['showWeb'] ?? false)
             ? ContentUnavailableView('New Tab', systemImage: 'globe', description: 'Enter a website address or search.')

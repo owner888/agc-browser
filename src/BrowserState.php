@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Plugins\Chromium\Profile;
 use MyPHP\UI\Image;
 use Throwable;
@@ -14,6 +14,7 @@ final class BrowserState
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
     public readonly DownloadStore $downloads;
+    public readonly BrowserProfiles $profiles;
     private readonly FaviconCache $favicons;
     /** @var array<string,int> latest icon decode per live tab */
     private array $iconRequests = [];
@@ -23,19 +24,36 @@ final class BrowserState
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false;
     private bool $clearingSiteData = false;
+    private int $profileSelectionRequest = 0;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
-    public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); }
+    public function __construct(BrowserProfiles $profiles)
+    {
+        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
+        $this->profiles = $profiles;
+    }
 
     public function activeView(): ?WebView { return $this->views[$this->tabs->selection] ?? null; }
 
+    public function activeProfile(): ?string { return $this->tabs->active()['profileId'] ?? null; }
+    public function tabLabel(array $row): string
+    {
+        return $row['profileId'] === null ? $row['title'] : '[' . $this->profiles->name($row['profileId']) . '] ' . $row['title'];
+    }
+
     public function openTab(string $url = 'about:blank', bool $background = false): void
+    {
+        $this->addTab($url, $background, $this->activeProfile());
+    }
+
+    private function addTab(string $url, bool $background, ?string $profileId): void
     {
         if ($this->window?->isDestroyed()) { return; }
         try {
             $url = NavigationInput::url($url);
             if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
-            $id = $this->tabs->add('about:blank', !$background);
+            $this->profiles->name($profileId); // unknown named identities never fall back to Default
+            $id = $this->tabs->add('about:blank', !$background, $profileId);
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
             if ($url === 'about:blank') {
                 // New Tab is native UI, not a hidden renderer. It can exist
@@ -57,7 +75,8 @@ final class BrowserState
         $window = $this->window ?? throw new \LogicException('Browser window is not ready.');
         // CEF creates its own blank page. Attach listeners before requesting
         // the first real URL; there is no extra about:blank navigation.
-        $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium));
+        $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
+            chromiumProfile: $this->tabs->items[$id]['profileId']));
         $this->views[$id] = $view;
         $weak = WeakReference::create($this);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
@@ -108,7 +127,7 @@ final class BrowserState
         $origin = FaviconCache::origin($tab['pendingUrl'] ?? $tab['url']);
         if ($origin === $tab['faviconOrigin']) { return; }
         $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
-        $this->tabs->update($id, ['faviconOrigin' => $origin, 'favicon' => $this->favicons->get($origin)]);
+        $this->tabs->update($id, ['faviconOrigin' => $origin, 'favicon' => $this->favicons->get(FaviconCache::scoped($tab['profileId'], $origin))]);
     }
 
     private function faviconChanged(string $id, string $url, string $png): void
@@ -117,15 +136,16 @@ final class BrowserState
         if ($origin === null || ($this->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin) { return; }
         $token = $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
         $digest = hash('xxh64', $png);
-        $cached = $this->favicons->matching($origin, $digest);
+        $key = FaviconCache::scoped($this->tabs->items[$id]['profileId'], $origin);
+        $cached = $this->favicons->matching($key, $digest);
         if ($cached !== null) { $this->tabs->update($id, ['favicon' => $cached]); Logger::debug("Browser $id favicon reused", 'browser'); return; }
         $weak = WeakReference::create($this);
-        App::go(static function () use ($weak, $id, $origin, $token, $png, $digest): void {
+        App::go(static function () use ($weak, $id, $origin, $key, $token, $png, $digest): void {
             try { $image = Image::fromBytes($png, 128); }
             catch (Throwable $e) { Logger::debug('Browser favicon decode failed', 'browser'); return; }
             $state = $weak->get();
             if ($state === null || ($state->iconRequests[$id] ?? null) !== $token || ($state->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin) { return; }
-            $state->favicons->put($origin, $image, $digest);
+            $state->favicons->put($key, $image, $digest);
             $state->tabs->update($id, ['favicon' => $image]);
             Logger::debug("Browser $id favicon decoded", 'browser');
         });
@@ -137,7 +157,62 @@ final class BrowserState
         // not allowed to steal selection or create unexpected tabs.
         if ($source !== $this->tabs->selection || !isset($this->views[$source])) { return; }
         Logger::debug('Browser user tab request accepted (' . ($background ? 'background' : 'foreground') . ')', 'browser');
-        $this->openTab($url, $background);
+        $this->addTab($url, $background, $this->tabs->items[$source]['profileId']);
+    }
+
+    /** Native Profiles menu: selection never changes an existing tab's context. */
+    public function profileMenu(): array
+    {
+        $entries = [new MenuItem('Default', fn() => App::later(fn() => App::go(fn() => $this->switchProfile(null))),
+            type: MenuItem::RADIO, checked: $this->activeProfile() === null)];
+        foreach ($this->profiles->items as $id => $row) {
+            $entries[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->switchProfile($id))),
+                type: MenuItem::RADIO, checked: $this->activeProfile() === $id);
+        }
+        $entries[] = MenuItem::separator();
+        $entries[] = new MenuItem('New Profile…', fn() => App::later(fn() => App::go($this->createProfile(...))));
+        $entries[] = new MenuItem('Rename Current Profile…', fn() => App::later(fn() => App::go($this->renameCurrentProfile(...))), disabled: $this->activeProfile() === null);
+        return $entries;
+    }
+
+    public function switchProfile(?string $id): void
+    {
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        $request = ++$this->profileSelectionRequest;
+        $selection = $this->tabs->selection;
+        try {
+            $this->profiles->name($id);
+            foreach (array_reverse($this->tabs->items, true) as $tab) {
+                if ($tab['profileId'] !== $id) { continue; }
+                if ($this->tabs->selection !== $tab['id']) {
+                    $this->tabs->selection = $tab['id']; $this->addressFocused = false; $this->selectionChanged();
+                }
+                return;
+            }
+            if ($id !== null) { Profile::prepare($id); }
+            if (!$this->window->isDestroyed() && $request === $this->profileSelectionRequest && $selection === $this->tabs->selection) {
+                $this->addTab('about:blank', false, $id);
+            }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function createProfile(): void
+    {
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        $name = Dialog::prompt($this->window, 'New Profile', '', 'Give this independent website login context a name.');
+        if ($name === null || $this->window->isDestroyed()) { return; }
+        try { $this->switchProfile($this->profiles->create($name)); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function renameCurrentProfile(): void
+    {
+        $id = $this->activeProfile();
+        if ($id === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        $name = Dialog::prompt($this->window, 'Rename Profile', $this->profiles->name($id));
+        if ($name === null || $this->window->isDestroyed()) { return; }
+        try { $this->profiles->rename($id, $name); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
     private function chooseDownload(string $tab, DownloadEvent $event): void
@@ -192,9 +267,9 @@ final class BrowserState
     public function resetProfileAndQuit(): void
     {
         if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
-        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset Browser Profile and Quit?',
-            message: 'Delete all data in the default Chromium profile?',
-            detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in this profile. All tabs will close. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset All Browser Profiles and Quit?',
+            message: 'Delete Chromium data in Default and every named profile?',
+            detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in all profiles. All tabs will close. Profile names are kept, but their website data will start empty. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
             buttons: ['Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
         if ($choice->button !== 0 || $this->window->isDestroyed() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
         try {
@@ -219,9 +294,9 @@ final class BrowserState
         catch (Throwable $e) { $this->report('Could not determine the previous profile reset result.'); return; }
         if ($result === null || $this->window === null || $this->window->isDestroyed()) { return; }
         Dialog::message(new MessageOptions(parent: $this->window, type: $result ? 'info' : 'warning',
-            title: $result ? 'Browser Profile Reset' : 'Browser Profile Reset Incomplete',
-            message: $result ? 'The previous Chromium profile was removed. This launch uses a new profile.' : 'The previous profile reset was not completed; old data may remain.',
-            detail: $result ? 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.' : 'Close any other running copies, then try Reset Browser Profile and Quit again.'));
+            title: $result ? 'Browser Profiles Reset' : 'Browser Profile Reset Incomplete',
+            message: $result ? 'The previous Chromium profile data was removed. This launch uses fresh profile storage.' : 'The previous profile reset was not completed; old data may remain.',
+            detail: $result ? 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.' : 'Close any other running copies, then try Reset All Browser Profiles and Quit again.'));
     }
 
     public function shareCrashReport(): void

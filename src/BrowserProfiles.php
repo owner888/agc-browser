@@ -1,0 +1,65 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\Data\{FetchDescriptor, ModelConfiguration, ModelContainer, ModelContext, SortDescriptor};
+use MyPHP\Plugins\Chromium\Profile;
+use RuntimeException;
+
+/** Persistent stable identities; default null is the original CEF context. */
+final class BrowserProfiles
+{
+    /** @var array<string,BrowserProfileRecord> */
+    public array $items = [];
+
+    public function __construct(private readonly ModelContext $context)
+    {
+        foreach ($context->fetch(new FetchDescriptor(BrowserProfileRecord::class, sortBy: [new SortDescriptor('name')])) as $row) {
+            if (!Profile::validId($row->storeId) || $row->name !== $this->validatedName($row->name)) { throw new RuntimeException('Invalid saved browser profile metadata'); }
+            $this->items[$row->storeId] = $row;
+        }
+    }
+
+    /** Explicit test store. Real app supplies a disk URL after data-path setup. */
+    public static function memory(): self
+    {
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+    }
+    public static function open(string $path): self
+    {
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class], configuration: new ModelConfiguration(url: $path))));
+    }
+
+    public function name(?string $id): string
+    {
+        return $id === null ? 'Default' : ($this->items[$id]->name ?? throw new RuntimeException('Unknown browser profile'));
+    }
+
+    private function validatedName(string $name, ?string $except = null): string
+    {
+        $name = trim($name);
+        if ($name === '' || preg_match('//u', $name) !== 1 || mb_strlen($name) > 48 || preg_match('/[\x00-\x1f\x7f]/', $name)) { throw new \InvalidArgumentException('Enter a profile name of 1–48 characters.'); }
+        if (mb_strtolower($name) === 'default') { throw new \InvalidArgumentException('Default is reserved for the original profile.'); }
+        foreach ($this->items as $id => $row) {
+            if ($id !== $except && mb_strtolower($row->name) === mb_strtolower($name)) { throw new \InvalidArgumentException('A profile with this name already exists.'); }
+        }
+        return $name;
+    }
+
+    public function create(string $name): string
+    {
+        $row = new BrowserProfileRecord(Profile::newId(), $this->validatedName($name));
+        $this->context->insert($row);
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+        $this->items[$row->storeId] = $row;
+        return $row->storeId;
+    }
+
+    public function rename(string $id, string $name): void
+    {
+        $row = $this->items[$id] ?? throw new RuntimeException('Unknown browser profile');
+        $row->name = $this->validatedName($name, $id);
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+}
