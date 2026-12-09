@@ -73,6 +73,7 @@ check($privateState->profiles->items === [] && count($privateState->profileMenu(
 $applicationMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
 same('CmdOrCtrl+Shift+N', $applicationMenu->itemById('browser-new-private')?->accelerator, 'native new private window shortcut');
 check($applicationMenu->itemById('profile-reset-all')?->disabled === true, 'persistent reset unavailable without a regular window');
+check($applicationMenu->itemById('site-permissions')?->disabled === true, 'site permission menu unavailable without a browser window');
 unset($privateFixture, $privateState, $privateUI, $applicationMenu);
 
 same('about:blank', NavigationInput::url(' '), 'empty address is blank');

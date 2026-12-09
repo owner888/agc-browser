@@ -93,6 +93,7 @@ final class BrowserApplication
         }
         App::menu()?->itemById('profile-reset-all')?->setEnabled($state !== null && !$state->isPrivate());
         App::menu()?->itemById('clear-site-data')?->setEnabled($state !== null);
+        App::menu()?->itemById('site-permissions')?->setEnabled($state !== null);
     }
 
     /** Native menu handler, captures the owner before deferring the action. */
@@ -144,6 +145,7 @@ final class BrowserApplication
             ]),
             new MenuItem('Profiles', submenu: $this->profileMenu(), onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu())),
             new MenuItem('Privacy', submenu: [
+                new MenuItem('Site Permissions…', $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
                 new MenuItem('Clear Current Site Data…', $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
                 MenuItem::separator(),
                 new MenuItem('Reset All Browser Profiles and Quit…', $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),

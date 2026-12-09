@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
 use MyPHP\UI\Image;
 use Throwable;
@@ -23,7 +23,7 @@ final class BrowserState
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false;
-    private bool $clearingSiteData = false, $closed = false;
+    private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false;
     private int $profileSelectionRequest = 0;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
@@ -92,6 +92,7 @@ final class BrowserState
         $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+        $view->page()->setPermissionHandler(static fn(PermissionRequest $request) => $weak->get()?->permissionRequested($id, $request) ?? PermissionDecision::Dismiss);
         $view->page()->on('willDownload', static function (DownloadEvent $e) use ($weak, $id): void {
             $state = $weak->get();
             if ($state === null) { $e->preventDefault(); return; }
@@ -246,6 +247,65 @@ final class BrowserState
     }
 
     public function showDownloads(): void { $this->downloads->visible = true; }
+
+    private const PERMISSION_LABELS = [PermissionRequest::CAMERA => 'Camera', PermissionRequest::MICROPHONE => 'Microphone',
+        PermissionRequest::GEOLOCATION => 'Location', PermissionRequest::NOTIFICATIONS => 'Notifications'];
+
+    private function permissionRequested(string $id, PermissionRequest $request): PermissionDecision
+    {
+        $view = $this->views[$id] ?? null;
+        $origin = FaviconCache::origin($request->origin);
+        if ($this->permissionPrompt || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
+            || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) {
+            return PermissionDecision::Dismiss; // hidden/stale sites never prompt
+        }
+        $labels = [];
+        foreach ($request->permissions as $kind) {
+            if (!isset(self::PERMISSION_LABELS[$kind])) { return PermissionDecision::Deny; }
+            $labels[] = self::PERMISSION_LABELS[$kind];
+        }
+        $this->permissionPrompt = true;
+        try {
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Website Permission',
+                message: $origin . ' wants to use ' . implode(' and ', $labels) . '.',
+                detail: 'Only allow if you trust this site. Chromium may remember your choice ' . ($this->isPrivate() ? 'until this private window closes.' : 'in this browser profile.') . ' macOS may also require system authorization.',
+                buttons: ['Allow', 'Block', 'Cancel'], defaultButton: 2, cancelButton: 2));
+            if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()
+                || FaviconCache::origin($view->page()->url()) !== $origin) { return PermissionDecision::Dismiss; }
+            return match ($choice->button) { 0 => PermissionDecision::Allow, 1 => PermissionDecision::Deny, default => PermissionDecision::Dismiss };
+        } finally { $this->permissionPrompt = false; }
+    }
+
+    public function showSitePermissions(): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || $this->permissionPrompt) { return; }
+        $id = $this->tabs->selection; $view = $this->views[$id] ?? null;
+        $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
+        $origin = FaviconCache::origin($url);
+        if ($origin === null || $view->page()->isLoading()) { $this->report('Open a loaded website to inspect its permissions.'); return; }
+        try {
+            $lines = [];
+            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = self::PERMISSION_LABELS[$kind] . ': ' . ucfirst($state->value); }
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'info', title: 'Site Permissions', message: $origin,
+                detail: implode("\n", $lines) . "\n\nThese are Chromium site settings; macOS and embedding rules may still deny access. Reset removes remembered choices, not active captures. Close related tabs to stop existing access.",
+                buttons: ['Reset Permissions', 'Done'], defaultButton: 1, cancelButton: 1));
+            if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return; }
+            $this->resetConfirmedSitePermissions($id, $url);
+            Dialog::message(new MessageOptions(parent: $this->window, title: 'Site Permissions Reset', message: 'Remembered site permissions were reset.', detail: 'Close related tabs to stop any already active capture.'));
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** The confirmed current-tab boundary, also exercised by the packaged
+     * permission fixture; native code checks the exact origin again. */
+    public function resetConfirmedSitePermissions(string $id, string $url): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $view->page()->isLoading()) {
+            throw new \RuntimeException('The selected site changed; confirm again.');
+        }
+        $view->page()->resetSitePermissions($url);
+        Logger::info('Browser site permissions reset acknowledged', 'browser');
+    }
 
     public function clearCurrentSiteData(): void
     {
