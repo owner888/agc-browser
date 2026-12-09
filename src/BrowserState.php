@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
 use MyPHP\UI\Image;
 use Throwable;
@@ -23,7 +23,7 @@ final class BrowserState
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false;
-    private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false;
+    private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
     private int $profileSelectionRequest = 0;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
@@ -93,6 +93,8 @@ final class BrowserState
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
         $view->page()->setPermissionHandler(static fn(PermissionRequest $request) => $weak->get()?->permissionRequested($id, $request) ?? PermissionDecision::Dismiss);
+        $view->page()->setAuthHandler(static fn(AuthRequest $request) => $weak->get()?->authRequested($id, $request) ?? new AuthResponse());
+        $view->page()->setFileSelectionHandler(static fn(FileSelectionRequest $request) => $weak->get()?->fileSelectionRequested($id, $request) ?? []);
         $view->page()->on('willDownload', static function (DownloadEvent $e) use ($weak, $id): void {
             $state = $weak->get();
             if ($state === null) { $e->preventDefault(); return; }
@@ -248,6 +250,43 @@ final class BrowserState
 
     public function showDownloads(): void { $this->downloads->visible = true; }
 
+    /** Only paths returned by the actual system picker leave the app. */
+    private function fileSelectionRequested(string $id, FileSelectionRequest $request): array
+    {
+        $view = $this->views[$id] ?? null;
+        $origin = FaviconCache::origin($request->origin);
+        if ($this->filePrompt || $this->authPrompt || $this->permissionPrompt || $this->window === null || $this->window->isDestroyed()
+            || !$this->window->isVisible() || !$this->window->isFocused() || $this->tabs->selection !== $id || $view === null || $view->isDestroyed()
+            || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
+        $this->filePrompt = true;
+        try {
+            $filters = $request->extensions === [] ? [] : [new FileFilter('Website file types', $request->extensions)];
+            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Files to Upload', buttonLabel: 'Choose',
+                message: 'Files you select will be shared with ' . $origin . '.', filters: $filters, multiple: $request->multiple, createDirectories: false));
+            if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view
+                || $view->isDestroyed() || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
+            return $paths;
+        } finally { $this->filePrompt = false; }
+    }
+
+    private function authRequested(string $id, AuthRequest $request): AuthResponse
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->authPrompt || $this->filePrompt || $this->permissionPrompt || $request->isProxy || !in_array($request->scheme, ['basic', 'digest'], true) || $request->origin === ''
+            || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
+            || $this->tabs->selection !== $id || $view === null || $view->isDestroyed()) { return new AuthResponse(); }
+        $this->authPrompt = true;
+        try {
+            $detail = 'Sign in to ' . $request->origin . ' (' . ucfirst($request->scheme) . ').';
+            if ($request->realm !== '') { $detail .= "\nServer realm: " . $request->realm; }
+            $detail .= "\nOnly enter credentials for the site you expect. AGC Browser does not save them.";
+            $answer = Dialog::login($this->window, 'Website Sign In', $detail, 'Username', 'Password');
+            if ($answer === null || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id
+                || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return new AuthResponse(); }
+            return new AuthResponse($answer[0], $answer[1]);
+        } finally { $this->authPrompt = false; }
+    }
+
     private const PERMISSION_LABELS = [PermissionRequest::CAMERA => 'Camera', PermissionRequest::MICROPHONE => 'Microphone',
         PermissionRequest::GEOLOCATION => 'Location', PermissionRequest::NOTIFICATIONS => 'Notifications'];
 
@@ -255,7 +294,7 @@ final class BrowserState
     {
         $view = $this->views[$id] ?? null;
         $origin = FaviconCache::origin($request->origin);
-        if ($this->permissionPrompt || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
+        if ($this->permissionPrompt || $this->filePrompt || $this->authPrompt || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
             || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) {
             return PermissionDecision::Dismiss; // hidden/stale sites never prompt
         }
@@ -730,7 +769,11 @@ final class BrowserState
         $this->tabs->update($id, ['loading' => $loading]);
         $this->syncAddress($id);
         if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
-        if ($this->tabs->selection === $id) { $this->report($e->description); }
+        if ($this->tabs->selection === $id) {
+            $code = $e->getCode();
+            // CEF M158 net error list: certificate failures -200..-219.
+            $this->report($code <= -200 && $code > -220 ? 'Secure connection refused: the website certificate could not be verified. No exception was added.' : $e->description);
+        }
     }
 
     /** Native Window::closed follows CEF page acknowledgements. Discard

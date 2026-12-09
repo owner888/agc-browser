@@ -45,6 +45,8 @@
 | AGC-31 单命名 Profile 重置/删除（M1.20.4b） | 指定数据与身份生命周期 | context 持有至 shutdown | 精确 child/结果 token/磁盘核验/Data 保存再 ack、命名子菜单 | **自动化生命周期已验证：** native 与实际签名产品独立三进程 non-Cookie 0/0，689/126、签名，全量回归；桌面 dialog/加密 Cookie 另验。 |
 | AGC-32 隐私浏览（M1.20.5） | 临时独立窗口/数据/菜单 | 普通持久 context 不可复用 | 空 cache_path 原生验证/owner close 后 page ack，BrowserApplication 独立 state/menu owner、清缓存 | **自动化生命周期已验证：** native/签名产品独立窗口/菜单/重启 0/0，720/130 签名；物理 GUI/快捷键与隐私审计另验。 |
 | AGC-33 网站权限（M1.20.6a） | 明确站点授权，iframe origin 误归属 | CEF generic prompt 无 frame | 原生 opt-in/allowlist/TCC、token/取消、Site Permissions 菜单与 context reset | **自动化已验证：** native 两进程通知/位置拒绝/持久/隔离/取消，签名产品后台/重启/重置，799/131；开发者确认真实摄像头、麦克风均 granted/tracks stopped（`f545d546`/`9ac75a6`，麦克风截图）；详细 dialog/TCC/位置允许/通知送达另验。 |
+| AGC-34 HTTP Auth/证书（M1.21a） | 站点登录/严格 TLS，初次 Chrome prompt close crash | CEF 默认 routing/IO 回调 | 官方 routing、epoch/主队列、native secure login、证书拒绝无例外 | **自动化已验证：** Basic/Digest/retry/cache/隔离/迟答、TLS -202/正常 HTTPS、签名产品后台 cancel；实际 dialog/client cert 独立门槛。 |
+| AGC-35 文件上传（M1.21b） | 网页 file input | CEF chooser 原先拒绝 | opt-in secure main-only、选择普通文件、system panel、token/校验、smoke-only click | **自动化已验证：** 真实 multipart 单/多 bytes、取消/非法/folder/迟答/关闭 0/0，804/131 签名，production 无测试 symbol；实际 picker 点击待验收。 |
 
 ## 后续任务
 
