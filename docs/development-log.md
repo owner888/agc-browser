@@ -39,6 +39,7 @@
 | AGC-25 Favicon 复验 | AGC-21/22 实测门槛 | 前述 queue 所有权 | 无需额外改动 | **macOS 已验证：** 开发者 macOS 实测：不再闪退，侧栏真图标、切换更新、多标签开关与退出均正常。真实测试钥匙串 `smoke-favicon` 通过 queued ownership、两份不同文档 PNG、退出 handler 0/0 及 GUI smoke。钥匙串授权取消（-128），加密仍未验证；globe fallback 未单独复测。 |
 | AGC-26 新标签粘贴 | Cmd+T 后 Cmd+V 需点输入框 | 复用地址节点已为 true 时无新焦点请求（无头复现），原生第一响应者交接不完整 | 地址栏按 tab ID 定键，MyPHP 确保显式原生请求成为第一响应者 | **macOS 已验证：** 588/109 检查、分析、验签；开发者确认 Cmd+T/Cmd+V 实测成功（`7ecfca3f` / `67005e2`）。 |
 | AGC-27 默认 Profile 持久化（M1.20.1） | 网站数据重启丢失 | CEF 仅 root_cache_path，默认非持久上下文 | UserData 原生持久化及 session Cookie，三进程 smoke | **macOS 合成数据已验证：** 466/109、签名；后台 111/001/000 加密不可用，开发者真实钥匙串复测 `9d07d25c` 111/111/000，handlers 全 0/0、smoke 通过；静态加密和长期授权待验收。 |
+| AGC-28 当前站点数据清理（M1.20.2） | 需要站点登出及存储清理 | CEF context 无通用站点存储清理 | 固定 Storage.clearDataForOrigin、确认 origin 和原生 Privacy 菜单/默认取消 | **部分验证：** Mac mini 真实双 origin 111111→000000/111111、handlers 0/0、485/109 检查/签名；交互和加密重启清理待验收。 |
 
 ## 后续任务
 

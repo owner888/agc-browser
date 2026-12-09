@@ -21,6 +21,7 @@ final class BrowserState
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false;
+    private bool $clearingSiteData = false;
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
 
     public function __construct() { $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); }
@@ -148,6 +149,44 @@ final class BrowserState
     }
 
     public function showDownloads(): void { $this->downloads->visible = true; }
+
+    public function clearCurrentSiteData(): void
+    {
+        if ($this->clearingSiteData || $this->window === null || $this->window->isDestroyed()) { return; }
+        $id = $this->tabs->selection;
+        $view = $this->views[$id] ?? null;
+        $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
+        $origin = FaviconCache::origin($url);
+        if ($origin === null || $view->page()->isLoading()) {
+            $this->report('Open a loaded HTTP(S) website before clearing its data.'); return;
+        }
+        if (!$this->mayCloseDownloads($id)) { return; }
+        $this->clearingSiteData = true;
+        try {
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Current Site Data?',
+                message: 'Remove stored data for ' . $origin . '?',
+                detail: 'Cookies and website storage may be removed, including sign-in state. Cookies shared with related sites may also be affected. This is not a full browsing-data or HTTP cache reset. Open pages can create new data again; close other tabs for this site first.',
+                buttons: ['Clear Site Data', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+            if ($choice->button !== 0) { $this->clearingSiteData = false; return; }
+            if ($this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed() || $view->page()->isLoading() || !$this->mayCloseDownloads($id)) {
+                throw new \RuntimeException('The selected site changed; confirm again.');
+            }
+            $weak = \WeakReference::create($this);
+            $view->page()->clearSiteData($url, static function (bool $ok) use ($weak, $origin): void {
+                $self = $weak->get();
+                if ($self === null) { return; }
+                $self->clearingSiteData = false;
+                if (!$ok) { $self->report('Site data clearing was not confirmed.'); return; }
+                Logger::info('Browser site data clear acknowledged', 'browser');
+                App::go(static function () use ($weak, $origin): void {
+                    $state = $weak->get();
+                    if ($state?->window === null || $state->window->isDestroyed()) { return; }
+                    Dialog::message(new MessageOptions(parent: $state->window, title: 'Site Data Cleared', message: 'Chromium completed the stored-data clear for ' . $origin . '.',
+                        detail: 'Open pages may create new data. Close and reopen the site to start a new visit.'));
+                });
+            });
+        } catch (Throwable $e) { $this->clearingSiteData = false; $this->report($e->getMessage()); }
+    }
 
     public function shareCrashReport(): void
     {

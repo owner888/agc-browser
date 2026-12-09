@@ -6,8 +6,8 @@ use MyPHP\{App, CloseEvent, CrashReporter, CrashReporterOptions, Logger, Menu, M
 use MyPHP\UI\Content;
 
 require __DIR__ . '/boot.php';
-if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon controls and CrashReporter; update the SDK before running.');
+if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
+    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data controls and CrashReporter; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';
 require __DIR__ . '/src/FindState.php';
@@ -48,6 +48,9 @@ App::setMenu(new Menu([
         new MenuItem(role: 'zoomIn', click: fn() => App::later(fn() => $state->zoom(1))), // native role also supplies Cmd+=
         new MenuItem(role: 'zoomOut', click: fn() => App::later(fn() => $state->zoom(-1))),
         MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
+    ]),
+    new MenuItem('Privacy', submenu: [
+        new MenuItem('Clear Current Site Data…', fn() => App::later(fn() => App::go($state->clearCurrentSiteData(...)))),
     ]),
     new MenuItem(role: 'windowMenu'),
     new MenuItem(role: 'helpMenu', submenu: [
