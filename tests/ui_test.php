@@ -43,11 +43,21 @@ check($refused && $profileState->tabs->items[$workTab]['profileId'] === $work, '
 check(FaviconCache::scoped($work, 'https://example.com:443') !== FaviconCache::scoped($personal, 'https://example.com:443'), 'favicon cache keys include the profile');
 $profileMenu = $profileState->profileMenu();
 same('Default', $profileMenu[0]->label, 'native profile menu retains the original default');
-check($profileMenu[0]->checked && count($profileMenu) === 6, 'menu lists independent persisted profiles and actions');
+check($profileMenu[0]->checked && count($profileMenu) === 9, 'menu lists independent persisted profiles and actions');
+same(['Office', 'Personal'], array_map(fn($item) => $item->label, $profileMenu[8]->submenu), 'only named profiles appear in destructive delete menu');
 $profileUI = new Headless(Content::file(__DIR__ . '/../view.php', $profileState)->view, 1120, 760);
 $profileUI->frame(2);
 check($profileUI->byText('[Office] New Tab') !== null, 'named profile label is shown in the native sidebar');
-unset($profiles, $loadedProfiles, $profileState, $profileMenu, $profileUI);
+$operation = \MyPHP\Plugins\Chromium\Profile::newId();
+$loadedProfiles->applyNamedResetResult(new \MyPHP\Plugins\Chromium\NamedProfileResetResult($personal, $operation, true, false));
+same('Personal', $loadedProfiles->name($personal), 'incomplete native delete keeps metadata');
+$loadedProfiles->applyNamedResetResult(new \MyPHP\Plugins\Chromium\NamedProfileResetResult($personal, $operation, false, true));
+same('Personal', $loadedProfiles->name($personal), 'successful reset keeps stable identity');
+$deleted = new \MyPHP\Plugins\Chromium\NamedProfileResetResult($personal, $operation, true, true);
+$loadedProfiles->applyNamedResetResult($deleted); $loadedProfiles->applyNamedResetResult($deleted);
+$reloaded = BrowserProfiles::open($profileFile);
+check(!isset($reloaded->items[$personal]) && $reloaded->name($work) === 'Office', 'only completed delete removes named metadata and replay is idempotent');
+unset($profiles, $loadedProfiles, $reloaded, $profileState, $profileMenu, $profileUI);
 unlink($profileFile);
 
 same('about:blank', NavigationInput::url(' '), 'empty address is blank');

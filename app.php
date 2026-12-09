@@ -7,7 +7,7 @@ use MyPHP\UI\Content;
 use MyPHP\Plugins\Chromium\Profile;
 
 require __DIR__ . '/boot.php';
-if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
+if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !method_exists(Profile::class, 'deleteNamedOnQuit') || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
     throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.');
 }
 require __DIR__ . '/src/BrowserTabs.php';

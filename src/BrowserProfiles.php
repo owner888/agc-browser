@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelConfiguration, ModelContainer, ModelContext, SortDescriptor};
-use MyPHP\Plugins\Chromium\Profile;
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
 use RuntimeException;
 
 /** Persistent stable identities; default null is the original CEF context. */
@@ -54,6 +54,17 @@ final class BrowserProfiles
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
         $this->items[$row->storeId] = $row;
         return $row->storeId;
+    }
+
+    /** A completed native delete result is the only permission to remove
+     * the catalog identity. Replay after a crash between save and ack is safe. */
+    public function applyNamedResetResult(NamedProfileResetResult $result): void
+    {
+        if (!$result->completed || !$result->deleteIdentity || !isset($this->items[$result->id])) { return; }
+        $row = $this->items[$result->id];
+        $this->context->delete($row);
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+        unset($this->items[$result->id]);
     }
 
     public function rename(string $id, string $name): void

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\{App, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, PathName, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
-use MyPHP\Plugins\Chromium\Profile;
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
@@ -163,15 +163,21 @@ final class BrowserState
     /** Native Profiles menu: selection never changes an existing tab's context. */
     public function profileMenu(): array
     {
+        $reset = $delete = [];
         $entries = [new MenuItem('Default', fn() => App::later(fn() => App::go(fn() => $this->switchProfile(null))),
             type: MenuItem::RADIO, checked: $this->activeProfile() === null)];
         foreach ($this->profiles->items as $id => $row) {
             $entries[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->switchProfile($id))),
                 type: MenuItem::RADIO, checked: $this->activeProfile() === $id);
+            $reset[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->confirmNamedProfileAction($id, false))));
+            $delete[] = new MenuItem($row->name, fn() => App::later(fn() => App::go(fn() => $this->confirmNamedProfileAction($id, true))));
         }
         $entries[] = MenuItem::separator();
         $entries[] = new MenuItem('New Profile…', fn() => App::later(fn() => App::go($this->createProfile(...))));
         $entries[] = new MenuItem('Rename Current Profile…', fn() => App::later(fn() => App::go($this->renameCurrentProfile(...))), disabled: $this->activeProfile() === null);
+        $entries[] = MenuItem::separator();
+        $entries[] = new MenuItem('Reset Profile Data…', submenu: $reset, disabled: $reset === []);
+        $entries[] = new MenuItem('Delete Profile…', submenu: $delete, disabled: $delete === []);
         return $entries;
     }
 
@@ -264,6 +270,43 @@ final class BrowserState
         } catch (Throwable $e) { $this->clearingSiteData = false; $this->report($e->getMessage()); }
     }
 
+    public function confirmNamedProfileAction(string $id, bool $delete): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        try {
+            $name = $this->profiles->name($id);
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning',
+                title: $delete ? 'Delete Profile and Quit?' : 'Reset Profile Data and Quit?',
+                message: ($delete ? 'Delete profile ' : 'Reset all data in profile ') . $name . '?',
+                detail: 'All tabs will close while Chromium shuts down. Only this named profile’s engine data is removed; Default, other profiles, downloaded files and application settings are kept. ' . ($delete ? 'The name is removed only after disk cleanup succeeds.' : 'The name and ID are kept; its website data will start empty.') . ' Reopen AGC Browser to see the result. This cannot be undone.',
+                buttons: [$delete ? 'Delete and Quit' : 'Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+            if ($choice->button !== 0 || $this->window->isDestroyed()) { return; }
+            $this->requestNamedProfileAction($id, $delete);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** After explicit confirmation (also used by the isolated lifecycle smoke). */
+    public function requestNamedProfileAction(string $id, bool $delete): void
+    {
+        $this->profiles->name($id);
+        if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) {
+            throw new \RuntimeException('Profile action is not available while the browser is busy.');
+        }
+        if ($delete) { Profile::deleteNamedOnQuit($id); } else { Profile::resetNamedOnQuit($id); }
+        App::menu()?->itemById('profile-reset-cancel')?->setEnabled(true);
+        App::quit();
+    }
+
+    /** Save the app catalog first, then acknowledge the native disk result. */
+    public function consumeNamedProfileResetResult(): ?NamedProfileResetResult
+    {
+        $result = Profile::namedResetResult();
+        if ($result === null) { return null; }
+        $this->profiles->applyNamedResetResult($result);
+        Profile::ackNamedResetResult($result->token);
+        return $result;
+    }
+
     public function resetProfileAndQuit(): void
     {
         if ($this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
@@ -290,8 +333,19 @@ final class BrowserState
 
     public function showProfileResetResult(): void
     {
-        try { $result = Profile::takeResetResult(); }
-        catch (Throwable $e) { $this->report('Could not determine the previous profile reset result.'); return; }
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        try {
+            $named = Profile::namedResetResult();
+            $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? 'Profile');
+            $named = $this->consumeNamedProfileResetResult();
+            $result = Profile::takeResetResult();
+        } catch (Throwable $e) { $this->report('Could not apply the previous profile reset result; reopen to retry.'); return; }
+        if ($named !== null) {
+            Dialog::message(new MessageOptions(parent: $this->window, type: $named->completed ? 'info' : 'warning',
+                title: $named->completed ? ($named->deleteIdentity ? 'Profile Deleted' : 'Profile Data Reset') : 'Profile Cleanup Incomplete',
+                message: $named->completed ? ($name . ($named->deleteIdentity ? ' was deleted.' : ' has fresh website storage.')) : 'Cleanup for ' . $name . ' was not completed; the profile name was kept.',
+                detail: $named->completed ? 'Other profiles and application settings were kept.' : 'Close other running copies and retry this profile’s reset or deletion.'));
+        }
         if ($result === null || $this->window === null || $this->window->isDestroyed()) { return; }
         Dialog::message(new MessageOptions(parent: $this->window, type: $result ? 'info' : 'warning',
             title: $result ? 'Browser Profiles Reset' : 'Browser Profile Reset Incomplete',
