@@ -272,6 +272,14 @@ standalone native repro crashed, by-value retained page and passed. Fix
 framework queue ownership, smoke-only actual host probe and privacy-safe PNG
 breadcrumbs. 704/105 checks/signature pass; exact crash report absent, real
 navigation/favicon/exit retest pending.
+
+Reliability side task: debug preview explicitly starts MyPHP CrashReporter
+before App::run/CEF, local only. Per-process locked marker, PHP exception/fatal
+and next-launch matching macOS .ips sanitized frame projection, bounded
+private queue. AGC Server reuses existing authenticated crash admin with
+private dedicated disabled-by-default ingestion. No upload without explicit
+consent and runtime token. 397 framework/105 product, server SQLite 4/39,
+signed app metadata pass; actual native crash recovery/HTTPS upload pending.
 Update both repos, not the old released SDK.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;

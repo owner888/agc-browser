@@ -34,6 +34,7 @@
 | AGC-20 下载管理（M1.18 首版） | 需用户确认保存、进度、暂停/继续/取消，不能后台无提示写文件 | 之前 CEF 下载全拒，异步 callback 与 Tab 生命周期需保护 | 参考 Nook DownloadManager；willDownload opt-in/URL 批准、系统 Save As、DownloadStore 原生字节/终态、quarantine 检查，侧栏下载 sheet/快捷键，活动源页/退出保护，无自动执行 | **部分验证：** 803 框架/95 产品、编译/签名、慢速文本 fixture；开发者反馈成功且真实 7/8 MiB 进度；终态/控制/quarantine/退出仍待，闭页继续与历史待实现。 |
 | AGC-21 网站图标（M1.19） | 标签全 globe；初次 HStack 图标行使选中回归 | 缺 CEF favicon API，HStack 不走原生 tagged sidebar 路径 | 参考 Nook live/cache/globe，原生 cookie-free PNG、origin session LRU、异步 token；扩展 MyPHP bitmap Label 保留原生选中 | **部分验证：** 703 框架/105 产品、bench/编译/签名/PNG fixture；首次导航闪退（AGC-22），复测待完成。 |
 | AGC-22 Favicon 首次导航闪退 | web commit/address 后突然退出 | MyPHP ObjC++ block 捕获 shared_ptr&，临时 CEF handler 可能释放，独立复现 SIGSEGV | queueFavicon 按值持有，smoke-only 真实 host ownership probe，PNG/解码日志 | **部分验证：** 独立按值正常、真实 host probe、704/105 检查、验签；无用户 crash 栈，实际导航/图标/退出复测待完成。 |
+| AGC-23 崩溃报告基础 | 闪退后手工日志缺栈 | PHP 无法捕获 SIGSEGV，raw .ips 有隐私 | MyPHP CrashReporter debug 本地 opt-in、锁 marker、脱敏/下一次 .ips、私有 AGC Server 幂等入口；默认不上报 | **部分验证：** 397 框架/105 产品、真实 PHP 子进程、server SQLite 4/39、签名；真实 native/线上 HTTPS/授权待验收。 |
 
 ## 后续任务
 
