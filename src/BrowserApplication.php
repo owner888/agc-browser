@@ -33,7 +33,7 @@ final class BrowserApplication
         if ($this->regular?->window !== null && !$this->regular->window->isDestroyed()) {
             $this->regular->window->focus(); return $this->regular;
         }
-        $state = new BrowserState($this->profiles);
+        $state = new BrowserState($this->profiles, skipOnboarding: $this->fixture);
         $this->attach($state);
         return $this->regular = $state;
     }
@@ -141,6 +141,8 @@ final class BrowserApplication
                 new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
                 new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),
+                new MenuItem('Import Browser Data…', $this->action(fn(BrowserState $s) => $s->openOnboarding(1)), id: 'browser-import-data'),
+                MenuItem::separator(),
                 new MenuItem('Close Tab', $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), 'CmdOrCtrl+W', id: 'browser-close-tab'),
                 new MenuItem(role: 'close', accelerator: 'CmdOrCtrl+Shift+W'),
             ]),
@@ -180,6 +182,7 @@ final class BrowserApplication
             ]),
             new MenuItem(role: 'windowMenu'),
             new MenuItem(role: 'helpMenu', submenu: [
+                new MenuItem('Welcome to AGC Browser…', $this->action(fn(BrowserState $s) => $s->openOnboarding(0)), id: 'browser-welcome'),
                 new MenuItem('Check for Updates…', $this->action(fn(BrowserState $s) => $s->checkForUpdates()), id: 'browser-check-updates'),
                 MenuItem::separator(),
                 new MenuItem('Share Crash Report…', $this->action(fn(BrowserState $s) => $s->shareCrashReport(), true)),

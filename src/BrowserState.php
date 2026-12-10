@@ -57,6 +57,9 @@ final class BrowserState
     public ?string $renamingId = null;
     public string $renameDraft = '';
     public bool $renameFocused = false;
+    public bool $onboardingVisible = false;
+    public int $onboardingStage = 0;
+    public string $importSource = 'arc', $importSummary = '';
     private float $spaceSwipeAccum = 0.0, $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
@@ -66,7 +69,7 @@ final class BrowserState
     private string $themeSpace = '';
     private ?array $themeGrabOffset = null;
 
-    public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
+    public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
         $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory();
@@ -74,6 +77,9 @@ final class BrowserState
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
         $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
+        if (!$this->isPrivate() && !$skipOnboarding && !$profiles->onboardingCompleted()) {
+            $this->onboardingVisible = true; $this->onboardingStage = 0;
+        }
         if (!$this->isPrivate() && \MyPHP\Plugins\Updater\Updater::isActive()) {
             $this->updateVersion = \MyPHP\Plugins\Updater\Updater::availableVersion();
             $weak = WeakReference::create($this);
@@ -193,6 +199,157 @@ final class BrowserState
             detail: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.',
             buttons: ['Cancel', 'Clear History'], defaultButton: 0, cancelButton: 0));
         if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
+    }
+
+    public function openOnboarding(int $stage = 0): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyVisible = false; $this->settingsVisible = false;
+        $this->onboardingStage = max(0, min(3, $stage));
+        $this->importSummary = '';
+        $this->onboardingVisible = true;
+    }
+    public function advanceOnboarding(): void
+    {
+        if (!$this->onboardingVisible) { return; }
+        if ($this->onboardingStage === 1) { $this->runOnboardingImport(); return; }
+        if ($this->onboardingStage >= 3) { $this->completeOnboarding(); return; }
+        ++$this->onboardingStage;
+    }
+    public function skipOnboardingImport(): void
+    {
+        if (!$this->onboardingVisible) { return; }
+        $this->importSummary = '';
+        $this->onboardingStage = 2;
+    }
+    public function backOnboarding(): void
+    {
+        if (!$this->onboardingVisible || $this->onboardingStage <= 0) { return; }
+        --$this->onboardingStage;
+    }
+    public function completeOnboarding(): void
+    {
+        $this->onboardingVisible = false;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setOnboardingCompleted(true); }
+            catch (Throwable) { Logger::warn('Browser could not save onboarding state', 'browser'); }
+        }
+    }
+    public function runOnboardingImport(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try {
+            $counts = match ($this->importSource) {
+                'arc' => $this->importFromArc(is_file(BrowserImporter::defaultArcDirectory() . '/StorableSidebar.json')
+                    ? BrowserImporter::defaultArcDirectory() : $this->pickImportPath('Select Arc Data Folder', true)),
+                'dia' => $this->importFromDia(is_file(BrowserImporter::defaultDiaFile())
+                    ? BrowserImporter::defaultDiaFile() : $this->pickImportPath('Select Dia StorableProfileContainers.json', false)),
+                'safari' => $this->importFromSafari($this->pickImportPath('Select Safari Export Folder or Bookmarks.html', false, true)),
+                default => ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0],
+            };
+            $parts = [];
+            foreach (['spaces' => 'spaces', 'favorites' => 'favorites', 'folders' => 'folders', 'pinned' => 'pinned tabs', 'tabs' => 'tabs', 'history' => 'history entries'] as $k => $label) {
+                if (($counts[$k] ?? 0) > 0) { $parts[] = $counts[$k] . ' ' . $label; }
+            }
+            $this->importSummary = $parts === [] ? 'No browser data found to import.' : 'Imported ' . implode(', ', $parts) . '.';
+            $this->onboardingStage = 2;
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    private function pickImportPath(string $title, bool $directoriesOnly, bool $both = false): ?string
+    {
+        if ($this->window === null || $this->window->isDestroyed()) { return null; }
+        $files = Dialog::open(new OpenDialogOptions(title: $title, directories: $directoriesOnly || $both, multiple: false, parent: $this->window));
+        return $files[0] ?? null;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromArc(?string $dir = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $dir === null || $dir === '') { return $counts; }
+        $parsed = BrowserImporter::parseArcDirectory($dir);
+        $profileMap = ['default' => null];
+        foreach ($parsed['spaces'] as $sp) {
+            $pkey = $sp['profile'];
+            if (!array_key_exists($pkey, $profileMap)) {
+                $wanted = $parsed['profileNames'][$pkey] ?? $pkey;
+                $existing = null;
+                foreach ($this->profiles->items as $pid => $prow) {
+                    if (mb_strtolower($prow->name) === mb_strtolower($wanted)) { $existing = $pid; break; }
+                }
+                $profileMap[$pkey] = $existing ?? $this->profiles->create($this->spaces->availableName($wanted));
+            }
+            $profileId = $profileMap[$pkey];
+            $spaceId = $this->spaces->create($this->spaces->availableName($sp['title']), $profileId);
+            ++$counts['spaces'];
+            $this->importSavedNodes($spaceId, $sp['pinned'], null, 0, $counts);
+            foreach ($sp['unpinned'] as $node) {
+                if ($node['type'] === 'tab') {
+                    $this->tabs->add($node['url'], false, $profileId, $spaceId, null, null, true, $node['title']);
+                    ++$counts['tabs'];
+                }
+            }
+            if (isset($parsed['favorites'][$pkey])) {
+                foreach ($parsed['favorites'][$pkey] as $fav) {
+                    if ($fav['type'] === 'tab') {
+                        try { $this->saved->create($spaceId, BrowserSavedItems::FAVORITE, $fav['url'], $fav['title']); ++$counts['favorites']; } catch (Throwable) {}
+                    }
+                }
+                unset($parsed['favorites'][$pkey]);
+            }
+        }
+        $this->persistSession();
+        return $counts;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromDia(?string $file = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $file === null || $file === '') { return $counts; }
+        $parsed = BrowserImporter::parseDiaFile($file);
+        $spaceId = $this->spaces->selection; $profileId = $this->activeProfile();
+        foreach ($parsed['favorites'] as $fav) {
+            try { $this->saved->create($spaceId, BrowserSavedItems::FAVORITE, $fav['url'], $fav['title']); ++$counts['favorites']; } catch (Throwable) {}
+        }
+        foreach ($parsed['tabs'] as $tab) {
+            $this->tabs->add($tab['url'], false, $profileId, $spaceId, null, null, true, $tab['title']);
+            ++$counts['tabs'];
+        }
+        $this->persistSession();
+        return $counts;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromSafari(?string $path = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $path === null || $path === '') { return $counts; }
+        $parsed = BrowserImporter::parseSafariPath($path);
+        $spaceId = $this->spaces->selection; $profileId = $this->activeProfile();
+        $this->importSavedNodes($spaceId, $parsed['bookmarks'], null, 0, $counts);
+        foreach ($parsed['history'] as $h) {
+            if ($this->history->recordVisit($profileId, $h['url'], $h['title']) !== null) { ++$counts['history']; }
+        }
+        return $counts;
+    }
+    /** @param list<array<string,mixed>> $nodes */
+    private function importSavedNodes(string $spaceId, array $nodes, ?string $parentId, int $depth, array &$counts): void
+    {
+        foreach ($nodes as $node) {
+            if (($node['type'] ?? '') === 'folder') {
+                if ($depth >= BrowserSavedItems::MAX_FOLDER_DEPTH) {
+                    $this->importSavedNodes($spaceId, $node['children'] ?? [], $parentId, $depth, $counts);
+                    continue;
+                }
+                try {
+                    $fid = $this->saved->createFolder($spaceId, mb_substr($node['title'] ?: 'Folder', 0, 64), $parentId);
+                    ++$counts['folders'];
+                    $this->importSavedNodes($spaceId, $node['children'] ?? [], $fid, $depth + 1, $counts);
+                } catch (Throwable) {}
+            } elseif (($node['type'] ?? '') === 'tab') {
+                try { $this->saved->create($spaceId, BrowserSavedItems::PINNED, $node['url'], $node['title'], null, $parentId); ++$counts['pinned']; } catch (Throwable) {}
+            }
+        }
     }
 
     public function checkForUpdates(): void

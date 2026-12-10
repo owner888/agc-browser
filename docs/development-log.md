@@ -64,6 +64,7 @@
 | AGC-50 Chromium 语言包裁剪（M3.2） | 打包包含 220 个 .lproj（51 MB） | 缺按需裁剪配置 | myphp.json chromiumLocales 仅保留 en/en_GB/zh_CN/zh_TW | **实测验证：** 367.4 MB → 319.4 MB（-48 MB）、深层签名与真实 CEF spaces 双进程 0/0 通过。 |
 | AGC-51 原生差分更新与 UpdateCapsule（M3.3） | 缺少应用内更新检查与侧栏更新胶囊 | 未接入 Updater 插件 | Native Ed25519+bsdiff 插件、Help/Settings 检查入口、条件式 UpdateCapsule | **自动化/签名包：** 293 检查、34 文件静态分析、319.5 MB 深层签名通过；正式签名/公证/线上 feed 待发版验收。 |
 | AGC-52 行内重命名、跨区拖拽与滑切 Space（M2.7） | 重命名走弹窗、拖拽仅同区、无双指滑切 Space | 侧栏缺行内输入与水平滚轮钩子 | 行内 TextField 重命名/自定义标题、四类跨区拖拽、侧栏水平双指滑切 Space | **自动化/真实 CEF：** 320 框架 + 305 产品检查、bench、签名 spaces/saved 0/0。 |
+| AGC-53 首次引导与浏览器数据迁移（M2.8） | 缺首次启动引导页与 Arc/Safari/Dia 数据迁移 | 无引导流程与格式解析器 | 4 步森林绿引导页、BrowserImporter（Arc/Safari/Dia 安全 URL 过滤）、File > Import 入口 | **自动化/原生图：** 316 检查、35 文件静态分析、2× 原生图通过；Air 实机导入待验。 |
 
 ## 后续任务
 

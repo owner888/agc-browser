@@ -81,6 +81,12 @@ final class BrowserProfiles
         $this->preferences()->idleUnloadMinutes = $minutes;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function onboardingCompleted(): bool { return $this->preferences()->onboardingCompleted; }
+    public function setOnboardingCompleted(bool $done): void
+    {
+        $this->preferences()->onboardingCompleted = $done;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

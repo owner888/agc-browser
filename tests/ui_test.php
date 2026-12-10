@@ -794,5 +794,69 @@ same($spB, $m27->spaces->selection, 'cooldown prevents double-switching within o
 $m27->handleSidebarScroll(-55.0, 0.0, true, false, 10.6);
 same($spA, $m27->spaces->selection, 'reverse horizontal swipe switches back after cooldown');
 unset($m27UI, $m27);
+
+// First-launch Onboarding & real Arc / Safari / Dia data importers.
+$obFile = tempnam(sys_get_temp_dir(), 'agc-onboarding-');
+unlink($obFile);
+$obProfiles = BrowserProfiles::open($obFile);
+$obState = new BrowserState($obProfiles, skipOnboarding: false);
+check($obState->onboardingVisible && $obState->onboardingStage === 0, 'first launch shows stage 0 onboarding');
+$obUI = new Headless(Content::file(__DIR__ . '/../view.php', $obState)->view, 1120, 760);
+$obUI->frame(2);
+check($obUI->byText('Say Hi to AGC Browser') !== null && $obUI->byText('Get Started') !== null, 'onboarding stage 0 renders welcome screen');
+$obState->advanceOnboarding(); $obUI->frame(2);
+check($obState->onboardingStage === 1 && $obUI->byText('Transition to AGC Browser') !== null && $obUI->byLabel('Import from Arc') !== null, 'onboarding stage 1 renders Arc/Safari/Dia migration choices');
+$obState->skipOnboardingImport(); $obUI->frame(2);
+check($obState->onboardingStage === 2 && $obUI->byText('Choose your search engine') !== null, 'skip advances to search engine selection');
+$obState->advanceOnboarding(); $obUI->frame(2);
+check($obState->onboardingStage === 3 && $obUI->byText('All done') !== null && $obUI->byText('Start browsing') !== null, 'stage 3 renders All done screen');
+$obState->completeOnboarding(); $obUI->frame(2);
+check(!$obState->onboardingVisible && $obProfiles->onboardingCompleted(), 'completing onboarding persists onboardingCompleted');
+$obReopened = new BrowserState(BrowserProfiles::open($obFile), skipOnboarding: false);
+check(!$obReopened->onboardingVisible, 'subsequent launch skips completed onboarding');
+
+// Synthetic Arc StorableSidebar.json + Local State import.
+$arcDir = sys_get_temp_dir() . '/agc-arc-fixture-' . bin2hex(random_bytes(4));
+mkdir("$arcDir/User Data", 0700, true);
+file_put_contents("$arcDir/User Data/Local State", json_encode(['profile' => ['info_cache' => ['Default' => ['name' => 'Default'], 'Profile 1' => ['name' => 'WorkArc']]]]));
+file_put_contents("$arcDir/StorableSidebar.json", json_encode(['sidebar' => ['containers' => [[
+    'topAppsContainerIDs' => [['default' => true], 'fav-root'],
+    'spaces' => ['sp-1', ['id' => 'sp-1', 'title' => 'Arc Space', 'profile' => ['custom' => ['_0' => ['directoryBasename' => 'Profile 1']]], 'containerIDs' => ['pinned', 'pin-root', 'unpinned', 'unpin-root']]],
+    'items' => [
+        'fav-root', ['id' => 'fav-root', 'childrenIds' => ['fav-1']],
+        'fav-1', ['id' => 'fav-1', 'title' => 'Arc Fav', 'data' => ['tab' => ['savedURL' => 'https://fav.arc.example/', 'savedTitle' => 'Fav']]],
+        'pin-root', ['id' => 'pin-root', 'childrenIds' => ['fld-1', 'bad-1']],
+        'fld-1', ['id' => 'fld-1', 'title' => 'Arc Folder', 'childrenIds' => ['pin-1'], 'data' => ['list' => []]],
+        'pin-1', ['id' => 'pin-1', 'title' => '', 'data' => ['tab' => ['savedURL' => 'https://pinned.arc.example/', 'savedTitle' => 'Pinned Arc']]],
+        'bad-1', ['id' => 'bad-1', 'title' => 'Bad', 'data' => ['tab' => ['savedURL' => 'javascript:alert(1)']]],
+        'unpin-root', ['id' => 'unpin-root', 'childrenIds' => ['tab-1']],
+        'tab-1', ['id' => 'tab-1', 'title' => 'Open Arc Tab', 'data' => ['tab' => ['savedURL' => 'https://open.arc.example/']]],
+    ],
+]]]]));
+$arcCounts = $obState->importFromArc($arcDir);
+same(['spaces' => 1, 'favorites' => 0, 'pinned' => 1, 'folders' => 1, 'tabs' => 1, 'history' => 0], $arcCounts, 'Arc import creates Space, named Profile, nested Folder, Pinned and Unpinned tabs while rejecting unsafe URLs');
+
+// Synthetic Safari Bookmarks.html + History.json import.
+$safariDir = sys_get_temp_dir() . '/agc-safari-fixture-' . bin2hex(random_bytes(4));
+mkdir($safariDir, 0700, true);
+file_put_contents("$safariDir/Bookmarks.html", '<DL><DT><H3>Safari Reading</H3><DL><DT><A HREF="https://safari.example/doc">Safari Doc</A><DT><A HREF="file:///etc/passwd">Unsafe</A></DL></DL>');
+file_put_contents("$safariDir/History.json", json_encode(['metadata' => ['browser_name' => 'Safari'], 'history' => [['url' => 'https://safari.example/hist', 'title' => 'Safari Visit']]]));
+$safariCounts = $obState->importFromSafari($safariDir);
+same(['spaces' => 0, 'favorites' => 0, 'pinned' => 1, 'folders' => 1, 'tabs' => 0, 'history' => 1], $safariCounts, 'Safari import parses nested HTML bookmarks and History.json safely');
+
+// Synthetic Dia StorableProfileContainers.json import.
+$diaFile = sys_get_temp_dir() . '/agc-dia-fixture-' . bin2hex(random_bytes(4)) . '.json';
+file_put_contents($diaFile, json_encode(['version' => 1, 'containers' => [
+    ['id' => ['profileID' => 'p1', 'container' => ['favorites' => []]], 'tabs' => [['id' => 'd1', 'contents' => [['variant' => ['webContent' => ['_0' => ['url' => 'https://dia-fav.example/', 'title' => 'Dia Fav']]]]]]]],
+    ['id' => ['profileID' => 'p1', 'container' => ['window' => ['_0' => 'w1']]], 'tabs' => [['id' => 'd2', 'contents' => [['variant' => ['webContent' => ['_0' => ['url' => 'https://dia-tab.example/', 'title' => 'Dia Tab']]]]]]]],
+]]));
+$diaCounts = $obState->importFromDia($diaFile);
+same(['spaces' => 0, 'favorites' => 1, 'pinned' => 0, 'folders' => 0, 'tabs' => 1, 'history' => 0], $diaCounts, 'Dia import restores favorites and window tabs');
+same('Import Browser Data…', $appMenu->itemById('browser-import-data')?->label, 'Import Browser Data menu item registered');
+
+foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
+    if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
+}
+unset($obUI, $obState, $obReopened, $obProfiles);
 unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu); unlink($sessionFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

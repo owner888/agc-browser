@@ -23,4 +23,5 @@ final class BrowserPreferences
     public string $searchEngine = 'google';
     public bool $restoreSession = true;
     public int $idleUnloadMinutes = 30;
+    public bool $onboardingCompleted = false;
 }

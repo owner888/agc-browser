@@ -99,6 +99,7 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M3.2 macOS Chromium locale pruning (`chromiumLocales`): `AGC Browser.app` reduced from 367.4 MB to 319.4 MB (-48.0 MB), strict deep codesign & signed spaces CEF 0/0 passed.
 - [x] M3.3 native Ed25519 + bsdiff updater plugin & conditional Arc-style UpdateCapsule (`Help > Check for Updates…`, Settings button, private hidden, dev builds never poll). 293 checks, 319.5 MB deep-signed build.
 - [x] M2.7 macOS UI polish: inline tab/folder rename (`Rename`/`Reset Tab Name`), cross-section drag (Ordinary↔Pinned/Folder, Pinned↔Favorites), and axis-locked horizontal trackpad Space swipe (`View::onScrollWheel`). 320 framework + 305 product checks, bench, signed spaces/saved CEF 0/0.
+- [x] M2.8 first-launch 4-stage Onboarding & real Arc/Safari/Dia data migration (`BrowserImporter`, safe URL filtering, `File > Import Browser Data…`). 316 checks, 35 files analyzed, native 2× GPU capture.
 - [ ] M3.4 production release qualification (Developer ID, notarization, live HTTPS update feed, at-rest encryption); M4 Windows/Linux Chromium.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
