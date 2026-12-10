@@ -200,6 +200,12 @@ final class BrowserSavedItems
         $row->title = self::validatedFolderTitle($title);
         $this->save();
     }
+    public function rename(string $id, string $title): void
+    {
+        $row = $this->get($id);
+        $row->title = $row->kind === self::FOLDER ? self::validatedFolderTitle($title) : (trim($title) === '' ? $row->url : mb_substr(trim($title), 0, 512));
+        $this->save();
+    }
     public function toggleFolder(string $id, ?bool $open = null): bool
     {
         $row = $this->get($id);

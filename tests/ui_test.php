@@ -755,5 +755,44 @@ $pState->unloadInactiveTabs();
 check($pState->tabs->items[$idleTab3]['showWeb'] && !$pState->tabs->items[$pTab]['showWeb'], 'background tab with active download is protected from unloading while other inactive tabs unload');
 same(15, BrowserProfiles::open($prefFile)->idleUnloadMinutes(), 'idleUnloadMinutes persists across reload');
 unset($pUI, $pState, $pReloaded, $privPref, $prefProfiles); unlink($prefFile);
+// Inline tab & folder rename, cross-section drag, and horizontal Space swipe.
+$m27 = new BrowserState(BrowserProfiles::memory());
+$spA = $m27->spaces->selection; $spB = $m27->spaces->create('Swipe Space', null);
+$tOrd = $modelTab($m27, 'https://ord.example/'); $m27->tabs->titleChanged($tOrd, 'Original Title');
+$m27Folder = $m27->createFolder(null, true, 'Old Folder');
+$m27UI = new Headless(Content::file(__DIR__ . '/../view.php', $m27)->view, 1120, 760);
+$m27UI->frame(3);
+// Inline folder rename via TextField.
+$m27->startRename($m27Folder, 'Old Folder'); $m27UI->frame(3);
+check($m27UI->byLabel('Rename') !== null && $m27->renameFocused, 'inline folder rename mounts focused TextField');
+$m27->renameDraft = 'Renamed Folder'; $m27->commitRename(); $m27UI->frame(3);
+same('Renamed Folder', $m27->saved->get($m27Folder)->title, 'inline folder rename persists new title');
+// Inline tab custom title survives page title update and resets cleanly.
+$m27->startRename($tOrd, 'Original Title'); $m27->renameDraft = 'My Custom Tab'; $m27->commitRename();
+$m27->tabs->titleChanged($tOrd, 'Updated Page Title');
+same('My Custom Tab', $m27->tabLabel($m27->tabs->items[$tOrd]), 'custom tab name overrides page title updates');
+$m27->resetTabName($tOrd);
+same('Updated Page Title', $m27->tabLabel($m27->tabs->items[$tOrd]), 'resetTabName restores live page title');
+// Cross-section drag: ordinary tab dragged upward pins into folder, pinned dragged up promotes to favorite, favorite dragged down returns to pinned, pinned dragged down unpins.
+$m27->reorderOrdinaryTab($tOrd, -90.0);
+$pinnedId = $m27->tabs->items[$tOrd]['savedId'];
+check($pinnedId !== null && $m27->saved->get($pinnedId)->parentId === $m27Folder, 'dragging ordinary tab upward onto folder pins it inside that folder');
+$m27->moveSaved($pinnedId, \AgcBrowser\BrowserSavedItems::PINNED, null, null);
+$m27->endDragPinnedRow($pinnedId, -60.0);
+same(\AgcBrowser\BrowserSavedItems::FAVORITE, $m27->saved->get($pinnedId)->kind, 'dragging pinned tab upward past top promotes to Favorites');
+$m27->reorderFavorite($pinnedId, 0.0, 56.0);
+same(\AgcBrowser\BrowserSavedItems::PINNED, $m27->saved->get($pinnedId)->kind, 'dragging favorite tile downward moves to Pinned');
+$m27->endDragPinnedRow($pinnedId, 120.0);
+check(!isset($m27->saved->items[$pinnedId]) && $m27->tabs->items[$tOrd]['savedId'] === null, 'dragging pinned tab downward past bottom unpins while keeping live ordinary tab');
+// Horizontal swipe Space switching: vertical scroll ignored, horizontal past 48pt switches Space with cooldown.
+check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
+$m27->handleSidebarScroll(25.0, 2.0, true, false, 10.1);
+$m27->handleSidebarScroll(25.0, 1.0, true, false, 10.15);
+same($spB, $m27->spaces->selection, 'horizontal swipe over sidebar switches to next Space');
+$m27->handleSidebarScroll(60.0, 0.0, true, false, 10.2);
+same($spB, $m27->spaces->selection, 'cooldown prevents double-switching within one swipe');
+$m27->handleSidebarScroll(-55.0, 0.0, true, false, 10.6);
+same($spA, $m27->spaces->selection, 'reverse horizontal swipe switches back after cooldown');
+unset($m27UI, $m27);
 unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu); unlink($sessionFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

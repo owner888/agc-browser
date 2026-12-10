@@ -58,6 +58,7 @@ return function () {
             $row->kind === BrowserSavedItems::FAVORITE ? BrowserSavedItems::PINNED : BrowserSavedItems::FAVORITE))),
         $row->kind === BrowserSavedItems::FAVORITE ? null : $addToFolderMenu(fn(string $fid) => $this->moveSaved($row->savedId, BrowserSavedItems::PINNED, $fid), $row->parentId, $row->savedId),
         $row->kind === BrowserSavedItems::FAVORITE ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($row->parentId, $row->savedId))),
+        $row->kind === BrowserSavedItems::FAVORITE ? null : Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row->savedId, $this->savedDisplayTitle($row->savedId)))),
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Remove from Favorites' : 'Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
         $this->savedHasLeftHome($row->savedId) ? Button('Reset to Pinned URL', action: fn() => App::later(fn() => $this->resetSavedHome($row->savedId))) : null,
         ($live = $this->savedTab($row->savedId)) !== null ? Button('Unload', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
@@ -65,7 +66,7 @@ return function () {
     $folderMenu = function (BrowserSavedRecord $folder) use ($folders) {
         $id = $folder->savedId; $depth = $this->saved->folderDepth($id);
         return [
-            Button('Rename Folder', systemImage: 'pencil', action: fn() => App::later(fn() => App::go(fn() => $this->promptRenameFolder($id)))),
+            Button('Rename Folder', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($id, $folder->title))),
             Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(fn() => $this->openTab(folderId: $id))),
             Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($folder->parentId, $id))),
             Button('New Folder Inside', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($id, null)))->disabled($depth + 1 >= BrowserSavedItems::MAX_FOLDER_DEPTH),
@@ -87,12 +88,21 @@ return function () {
     $dark = App::theme()->dark;
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
+    $inlineRename = fn(string $id, string $symbol, Color|MyPHP\UI\Declarative\ColorValue $tint, float $indent = 0) => HStack(spacing: 8)(
+        Image(systemName: $symbol)->font(Font::system(14, Weight::medium))->foregroundStyle($tint)->frame(width: 16, height: 16),
+        TextField('Rename', text: $this->renameDraft)->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font(Font::system(13, Weight::medium))
+            ->selectAllOnAppear()->focused($this->renameFocused)->id('rename-' . $id)
+            ->onSubmit(fn() => App::later(fn() => $this->commitRename()))
+            ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->cancelRename()); return KeyPressResult::handled; })
+            ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
+    )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 36)->cornerRadius(12)->border($folderTint, 1.5)->padding(Edge::leading, $indent);
     $sidebar = ListView(selection: $this->tabs->selection)(
-        Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)(function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint) {
+        Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)(function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
             /** @var BrowserSavedRecord $row */
             $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
             if ($row->kind === BrowserSavedItems::FOLDER) {
                 $open = $entry['open']; $count = $entry['count']; $targeted = $this->dropTargetFolderId === $id;
+                if ($this->renamingId === $id) { return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent); }
                 $label = Label($row->title, systemImage: $open ? 'folder.fill' : 'folder')
                     ->id('saved-row-' . $id)->tag('folder:' . $id)->font(Font::system(13, Weight::medium))->tint($folderTint)
                     ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)
@@ -107,6 +117,7 @@ return function () {
             }
             $loaded = $this->savedTab($id) !== null;
             $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
+            if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
             return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
                 ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
                 ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($loaded ? 1 : 0.55)
@@ -133,23 +144,29 @@ return function () {
             ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
             ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
             ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
-        Each($this->visibleTabs(), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
-            ->tag($row['id'])->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)->opacity($row['showWeb'] ? 1 : 0.55)
-            ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
-                $key = 'close-' . $row['id'];
-                if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
-                return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
-            })
-            ->gesture(DragGesture(minimumDistance: 4)
-                ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($row['id'], $v->translation->height)))
-            ->contextMenu(
-                $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
-                $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
-                $this->isPrivate() ? null : $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)),
-                $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
-                $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
-                Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
-    )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
+        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename) {
+            if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
+            return Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
+                ->tag($row['id'])->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)->opacity($row['showWeb'] ? 1 : 0.55)
+                ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
+                    $key = 'close-' . $row['id'];
+                    if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
+                    return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
+                })
+                ->gesture(DragGesture(minimumDistance: 4)
+                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($row['id'], $v->translation->height)))
+                ->contextMenu(
+                    $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
+                    $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
+                    $this->isPrivate() ? null : $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)),
+                    $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
+                    Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))),
+                    ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
+                    $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
+                    Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))));
+        }),
+    )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
+        ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
         if ($favorites === []) { return null; }
         // The reference grid limits columns to actual items and available width.
@@ -172,7 +189,7 @@ return function () {
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width)))
+                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width, $v->translation->height)))
                     ->onHover(function (bool $inside) use ($id) {
                         if ($inside) { $this->hoveredFavorite = $id; }
                         elseif ($this->hoveredFavorite === $id) { $this->hoveredFavorite = null; if ($this->hoveredTabAction === 'tile-reset-' . $id) { $this->hoveredTabAction = null; } }

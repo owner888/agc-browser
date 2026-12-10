@@ -54,6 +54,10 @@ final class BrowserState
     public float $sidebarWidth = 260.0;
     public bool $sidebarResizeHovered = false;
     public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null;
+    public ?string $renamingId = null;
+    public string $renameDraft = '';
+    public bool $renameFocused = false;
+    private float $spaceSwipeAccum = 0.0, $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
@@ -449,7 +453,70 @@ final class BrowserState
     {
         return array_values(array_filter($this->tabs->items, fn(array $row) => $row['spaceId'] === $this->spaces->selection && $row['savedId'] === null));
     }
-    public function tabLabel(array $row): string { return $this->isPrivate() ? '[Private] ' . $row['title'] : $row['title']; }
+    public function tabLabel(array $row): string
+    {
+        $title = $row['customTitle'] ?? $row['title'];
+        return $this->isPrivate() ? '[Private] ' . $title : $title;
+    }
+
+    public function startRename(string $id, string $current): void
+    {
+        if ($this->closed) { return; }
+        $this->dismissAddress();
+        $this->renamingId = $id;
+        $this->renameDraft = $current;
+        $this->renameFocused = true;
+    }
+    public function cancelRename(): void
+    {
+        $this->renamingId = null; $this->renameDraft = ''; $this->renameFocused = false;
+    }
+    public function commitRename(): void
+    {
+        $id = $this->renamingId;
+        if ($id === null) { return; }
+        $draft = trim($this->renameDraft);
+        $this->renamingId = null; $this->renameDraft = ''; $this->renameFocused = false;
+        try {
+            if (isset($this->saved->items[$id])) {
+                if ($draft !== '') { $this->saved->rename($id, $draft); }
+                $live = $this->savedTab($id);
+                if ($live !== null && $draft !== '') { $this->tabs->update($live, ['customTitle' => $draft]); }
+            } elseif (isset($this->tabs->items[$id])) {
+                $this->tabs->update($id, ['customTitle' => $draft === '' ? null : mb_substr($draft, 0, 512)]);
+                $this->persistSession();
+            }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function renameFocusChanged(): void
+    {
+        if (!$this->renameFocused && $this->renamingId !== null) { $this->commitRename(); }
+    }
+    public function resetTabName(string $tabId): void
+    {
+        if (!isset($this->tabs->items[$tabId])) { return; }
+        $this->tabs->update($tabId, ['customTitle' => null]);
+        $this->persistSession();
+    }
+
+    /** Horizontal two-finger trackpad swipe over the sidebar switches Spaces (axis-locked, cooldown-guarded). */
+    public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, ?float $now = null): bool
+    {
+        if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1 || $momentum) { return false; }
+        if (abs($dx) <= abs($dy) * 1.4 || abs($dx) < 0.5) { return false; }
+        $t = $now ?? (hrtime(true) / 1e9);
+        if ($t < $this->spaceSwipeCooldown) { return true; }
+        if ($t - $this->spaceSwipeLast > 0.35) { $this->spaceSwipeAccum = 0.0; }
+        $this->spaceSwipeLast = $t;
+        $this->spaceSwipeAccum += $dx;
+        if (abs($this->spaceSwipeAccum) >= 48.0) {
+            $dir = $this->spaceSwipeAccum > 0 ? 1 : -1;
+            $this->spaceSwipeAccum = 0.0;
+            $this->spaceSwipeCooldown = $t + 0.35;
+            $this->switchAdjacentSpace($dir);
+        }
+        return true;
+    }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */
     public function openTab(string $url = 'about:blank', bool $background = false, ?string $folderId = null): void
@@ -620,7 +687,8 @@ final class BrowserState
     public function savedDisplayTitle(string $id): string
     {
         $live = $this->savedTab($id);
-        return $live === null ? $this->saved->get($id)->title : $this->tabs->items[$live]['title'];
+        if ($live !== null) { return $this->tabs->items[$live]['customTitle'] ?? $this->tabs->items[$live]['title']; }
+        return $this->saved->get($id)->title;
     }
     public function savedDisplayIcon(string $id): ?Image
     {
@@ -768,9 +836,14 @@ final class BrowserState
             if (($this->saved->items[$id]->spaceId ?? null) === $this->spaces->selection) { $this->saved->alphabetizeFolder($id); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
-    public function reorderFavorite(string $id, float $dx): void
+    public function reorderFavorite(string $id, float $dx, float $dy = 0.0): void
     {
-        if ($this->isPrivate() || $this->closed || !is_finite($dx)) { return; }
+        if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy)) { return; }
+        // Cross-section drag: dragging a favorite tile downward moves it into Pinned.
+        if ($dy >= 44.0 && abs($dy) > abs($dx)) {
+            $this->moveSaved($id, BrowserSavedItems::PINNED, null, null);
+            return;
+        }
         $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
         $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
         if ($idx === null || count($favs) <= 1) { return; }
@@ -812,9 +885,22 @@ final class BrowserState
         }
         $outline = $this->saved->pinnedOutline($this->spaces->selection);
         $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
-        if ($idx === null || count($outline) <= 1) { return; }
+        if ($idx === null) { return; }
         $steps = (int)round($dy / 38.0);
-        if ($steps === 0) { return; }
+        // Cross-section drags for pinned tabs (not folders):
+        // - upward past top of pinned section -> promote to Favorites
+        // - downward past bottom of pinned section (over divider/New Tab) -> unpin to ordinary tab
+        if ($moving->kind === BrowserSavedItems::PINNED) {
+            if ($idx + $steps < 0 && $dy <= -48.0) {
+                $this->moveSaved($id, BrowserSavedItems::FAVORITE);
+                return;
+            }
+            if ($idx + $steps >= count($outline) && $dy >= 48.0) {
+                $this->removeSaved($id);
+                return;
+            }
+        }
+        if (count($outline) <= 1 || $steps === 0) { return; }
         $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
         if ($targetIdx === $idx) { return; }
         $targetRow = $outline[$targetIdx]['row'];
@@ -834,9 +920,21 @@ final class BrowserState
         if ($this->closed || !is_finite($dy) || !isset($this->tabs->items[$id])) { return; }
         $tabs = $this->visibleTabs();
         $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
-        if ($idx === null || count($tabs) <= 1) { return; }
+        if ($idx === null) { return; }
         $steps = (int)round($dy / 38.0);
-        if ($steps === 0) { return; }
+        // Cross-section drag: dragging an ordinary tab upward past New Tab / divider pins it (or drops into a folder).
+        if (!$this->isPrivate() && $idx + $steps < -1 && $dy <= -56.0 && ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank') {
+            $outline = $this->saved->pinnedOutline($this->spaces->selection);
+            $above = abs($idx + $steps) - 2; // rows above the New Tab + divider gap
+            $pinIdx = count($outline) - 1 - $above;
+            if ($pinIdx >= 0 && $pinIdx < count($outline) && $outline[$pinIdx]['row']->kind === BrowserSavedItems::FOLDER) {
+                $this->pinTab($id, BrowserSavedItems::PINNED, $outline[$pinIdx]['row']->savedId);
+            } else {
+                $this->pinTab($id, BrowserSavedItems::PINNED);
+            }
+            return;
+        }
+        if (count($tabs) <= 1 || $steps === 0) { return; }
         $target = max(0, min(count($tabs) - 1, $idx + $steps));
         if ($target === $idx) { return; }
         $others = array_values(array_filter($tabs, static fn(array $r) => $r['id'] !== $id));
@@ -1734,7 +1832,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
-        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false;
+        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->cancelRename();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
