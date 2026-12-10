@@ -17,6 +17,7 @@ final class BrowserProfiles
     private ?BrowserSessionTabs $sessionTabs = null;
     private ?BrowserHistory $history = null;
     private ?BrowserDownloadHistory $downloadHistory = null;
+    private ?BrowserArchive $archive = null;
     private ?BrowserPreferences $preferences = null;
 
     public function __construct(private readonly ModelContext $context)
@@ -30,11 +31,11 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     private function preferences(): BrowserPreferences
@@ -81,6 +82,13 @@ final class BrowserProfiles
         $this->preferences()->idleUnloadMinutes = $minutes;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function autoArchiveHours(): int { return $this->preferences()->autoArchiveHours; }
+    public function setAutoArchiveHours(int $hours): void
+    {
+        if (!isset(BrowserPreferences::AUTO_ARCHIVE_OPTIONS[$hours])) { throw new \InvalidArgumentException('Invalid auto-archive interval'); }
+        $this->preferences()->autoArchiveHours = $hours;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
     public function onboardingCompleted(): bool { return $this->preferences()->onboardingCompleted; }
     public function setOnboardingCompleted(bool $done): void
     {
@@ -123,6 +131,7 @@ final class BrowserProfiles
     public function sessionTabs(): BrowserSessionTabs { $this->spaces(); return $this->sessionTabs ??= new BrowserSessionTabs($this->context); }
     public function history(): BrowserHistory { return $this->history ??= new BrowserHistory($this->context); }
     public function downloadHistory(): BrowserDownloadHistory { return $this->downloadHistory ??= new BrowserDownloadHistory($this->context); }
+    public function archive(): BrowserArchive { return $this->archive ??= new BrowserArchive($this->context); }
 
     public function name(?string $id): string
     {
@@ -155,6 +164,7 @@ final class BrowserProfiles
     {
         if (!$result->completed) { return; }
         $this->history()->clearProfile($result->id);
+        $this->archive()->clearProfile($result->id);
         if (!$result->deleteIdentity || !isset($this->items[$result->id])) { return; }
         if ($this->spaces()->referencesProfile($result->id)) { throw new RuntimeException('A saved space still refers to this profile.'); }
         $row = $this->items[$result->id];

@@ -20,9 +20,11 @@ final class BrowserPreferences
     public string $key = 'browser';
     public float $sidebarWidth = 260.0;
     public const IDLE_UNLOAD_OPTIONS = [0 => 'Never', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours'];
+    public const AUTO_ARCHIVE_OPTIONS = [0 => 'Never', 12 => '12 hours', 24 => '24 hours', 72 => '3 days', 168 => '7 days', 720 => '30 days'];
     public string $searchEngine = 'google';
     public bool $restoreSession = true;
     public int $idleUnloadMinutes = 30;
+    public int $autoArchiveHours = 12;
     public bool $onboardingCompleted = false;
     public string $siteZoomJson = '{}';
 }

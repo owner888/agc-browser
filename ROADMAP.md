@@ -126,10 +126,10 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - Per-domain persisted zoom (`BrowserPreferences::$siteZoomJson`, Nook 50%–200% zoom ladder with 90% first step down, only non-100% entries persisted, private windows isolated in memory, restored automatically on page commit).
   - Native CEF DevTools in MyPHP (`host-macos.mm`: `myphp_cef_open_devtools`/`close_devtools`/`is_devtools_opened` + webpage context menu `Inspect Element`; `View > Toggle Developer Tools`, `Cmd+Opt+I`).
   - Verified: 413 headless checks (0 failed), 35 PHP files analyzed, `host-macos.mm` compiled & signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Find-in-Page automatic scroll remains blocked on upstream CEF `#4372` (M160); physical DevTools window GUI check pending.
-- [ ] M3.6 Tab Archive, Library panel & Download UX (PHP + MyPHP Data; ref: Nook `SidebarMenuArchiveTab`, `LibraryOverlay`, `DownloadPreviewOverlay`):
-  - Manual archive & configurable auto-archive of stale ordinary tabs (persisted per profile/space, private excluded).
-  - Library overlay (swipe past first Space or toggle) unifying searchable Archive, History, Downloads and Spaces views.
-  - Download indicator badge, hover preview and Tidy Downloads auto-organization.
+- [x] M3.6 Tab Archive, Library panel & Download UX (PHP + MyPHP Data; ref: Nook v1.7.0 `SidebarMenuArchiveTab`, `LibraryOverlay`, `SidebarMenu`, `DownloadIndicator`):
+  - Persistent per-profile 30-day Tab Archive (`BrowserArchiveRecord`/`BrowserArchive`): automatic recording on ordinary tab close, explicit `Archive Tab`, configurable `autoArchiveHours` (`Never`/`12h`/`24h`/`3d`/`7d`/`30d` in Settings) with active-tab & download protection, multi-word search, one-click restore to original Space, profile reset clearing, private-window exclusion.
+  - Unified Library panel (`#library-overlay`, `Cmd+Shift+L` & bottom-dock Library button) with 104pt left rail switching Archive, History, Spaces and Downloads, plus live accent download indicator on the bottom dock.
+  - Verified: 429 headless checks (0 failed), 37 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Trackpad swipe-past-first-space trigger & Tidy Downloads hover preview remain separate polish items.
 
 ### Phase B — Signature Windowing, Media & Page Tools
 

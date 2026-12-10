@@ -159,6 +159,7 @@ final class BrowserApplication
                 new MenuItem('Previous Recent Tab', $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(-1)), 'Ctrl+Shift+Tab', id: 'browser-prev-recent-tab'),
                 new MenuItem('Unload Inactive Tabs', $this->action(fn(BrowserState $s) => $s->unloadInactiveTabs()), id: 'browser-unload-inactive'),
                 new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), 'CmdOrCtrl+Y', id: 'browser-history'),
+                new MenuItem('Library…', $this->action(fn(BrowserState $s) => $s->toggleLibrary()), 'CmdOrCtrl+Shift+L', id: 'browser-library'),
                 new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
                 new MenuItem('Settings…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
                 MenuItem::separator(),

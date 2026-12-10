@@ -1177,6 +1177,59 @@ same(1.1, $zPriv->savedZoomForHost('secret.example'), 'private window remembers 
 same(1.0, BrowserProfiles::open($zoomFile)->siteZoom('secret.example'), 'private window zoom never writes to persistent store');
 unset($m35UI, $m35, $zPriv, $zProfiles); @unlink($zoomFile);
 
+// M3.6: Tab Archive (30-day retention, auto-archive, restore) & unified Library panel.
+$archFile = sys_get_temp_dir() . '/agc-archive-test-' . bin2hex(random_bytes(4)) . '.store';
+$archProfiles = BrowserProfiles::open($archFile);
+$m36 = new BrowserState($archProfiles);
+$m36Sp = $m36->spaces->selection;
+$aT1 = $m36->tabs->add('https://archive-one.example/post', true, null, $m36Sp);
+$m36->tabs->titleChanged($aT1, 'Archive Article One');
+$m36->selectionChanged();
+$aT2 = $m36->tabs->add('https://archive-two.example/docs', true, null, $m36Sp);
+$m36->tabs->titleChanged($aT2, 'Archive Docs Two');
+$m36->selectionChanged();
+// Closing an ordinary tab records it in the 30-day Archive.
+$m36->closeTab($aT1);
+$archList = $m36->archiveEntries();
+same(1, count($archList), 'closing regular ordinary tab records it in Archive');
+same('Archive Article One', $archList[0]->title, 'archived entry preserves tab title');
+same(1, count(BrowserProfiles::open($archFile)->archive()->entries(null)), 'archived tab persists across reload');
+same(1, count($m36->archiveEntries('article one')), 'Archive supports case-insensitive multi-word search');
+same(0, count($m36->archiveEntries('nonexistent')), 'Archive search filters out non-matching entries');
+// Auto-archive stale idle background tabs (protects active tab).
+$aT3 = $m36->tabs->add('https://stale.example/', false, null, $m36Sp);
+$m36->tabs->titleChanged($aT3, 'Stale Tab');
+$m36->touchTab($aT3, 1000.0);
+$m36->setAutoArchiveHours(24);
+same(24, BrowserProfiles::open($archFile)->autoArchiveHours(), 'autoArchiveHours persists across reload');
+same(0, $m36->autoArchiveStaleTabs(1000.0 + 12 * 3600.0), 'autoArchiveStaleTabs spares tabs younger than threshold');
+same(1, $m36->autoArchiveStaleTabs(1000.0 + 25 * 3600.0), 'autoArchiveStaleTabs archives idle background ordinary tab');
+check(!isset($m36->tabs->items[$aT3]) && isset($m36->tabs->items[$aT2]), 'autoArchiveStaleTabs closes stale tab while protecting active tab');
+// Restore archived tab removes from archive and opens in space.
+$restId = $m36->archiveEntries('stale')[0]->archiveId;
+$m36->restoreArchivedTab($restId);
+same('Stale Tab', $m36->tabs->active()['title'] ?? '', 'restoreArchivedTab reopens tab with saved title');
+same(0, count($m36->archiveEntries('stale')), 'restoreArchivedTab removes restored entry from Archive');
+// Library overlay renders Archive / History / Spaces / Downloads tabs and closes cleanly.
+$m36UI = new Headless(Content::file(__DIR__ . '/../view.php', $m36)->view, 1120, 760);
+$m36UI->frame(3);
+$m36->openLibrary('archive');
+$m36UI->frame(3);
+check($m36->libraryVisible && $m36UI->byText('Archive Article One') !== null && $m36UI->byLabel('Close Library') !== null, 'Library Archive tab renders archived entries');
+$m36->libraryTab = 'spaces';
+$m36UI->frame(3);
+check($m36UI->byText('New Space') !== null, 'Library Spaces tab renders Spaces list');
+$m36->closeLibrary();
+$m36UI->frame(3);
+check(!$m36->libraryVisible && $m36UI->byLabel('Close Library') === null, 'closeLibrary dismisses Library overlay');
+// Private window never writes to Archive.
+$aPriv = new BrowserState($archProfiles, $privFixture);
+$apTab = $aPriv->tabs->add('https://priv-archive.example/', true, null, $aPriv->spaces->selection);
+$aPriv->closeTab($apTab);
+same(0, count($m36->archiveEntries('priv-archive')), 'private window closed tabs never enter persistent Archive');
+same('Library…', $appMenu->itemById('browser-library')?->label, 'Library menu item registered');
+unset($m36UI, $m36, $aPriv, $archProfiles); @unlink($archFile);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

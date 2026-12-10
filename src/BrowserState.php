@@ -20,10 +20,11 @@ final class BrowserState
     public readonly BrowserSessionTabs $sessionTabs;
     public readonly BrowserHistory $history;
     public readonly BrowserDownloadHistory $downloadHistory;
-    public bool $historyVisible = false, $settingsVisible = false;
-    public string $historyQuery = '', $searchEngine = 'google', $updateVersion = '';
+    public readonly BrowserArchive $archive;
+    public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
+    public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '';
     public bool $restoreSession = true;
-    public int $idleUnloadMinutes = 30;
+    public int $idleUnloadMinutes = 30, $autoArchiveHours = 12;
     private ?\Closure $unsubscribeUpdater = null;
     /** @var array<string,float> monotonic seconds when each tab was last active */
     private array $tabLastActive = [];
@@ -123,11 +124,12 @@ final class BrowserState
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory();
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
         $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
+        $this->autoArchiveHours = $profiles->autoArchiveHours();
         if (!$this->isPrivate() && !$skipOnboarding && !$profiles->onboardingCompleted()) {
             $this->onboardingVisible = true; $this->onboardingStage = 0;
         }
@@ -701,6 +703,96 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try { $this->profiles->setIdleUnloadMinutes($minutes); }
         catch (Throwable $e) { $this->idleUnloadMinutes = $this->profiles->idleUnloadMinutes(); $this->report($e->getMessage()); }
+    }
+    public function setAutoArchiveHours(int $hours): void
+    {
+        if (!isset(BrowserPreferences::AUTO_ARCHIVE_OPTIONS[$hours])) { return; }
+        $this->autoArchiveHours = $hours;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setAutoArchiveHours($hours); }
+        catch (Throwable $e) { $this->autoArchiveHours = $this->profiles->autoArchiveHours(); $this->report($e->getMessage()); }
+    }
+    public function openLibrary(string $tab = 'archive'): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->siteSettingsVisible = false;
+        $allowed = $this->isPrivate() ? ['history', 'downloads'] : ['history', 'archive', 'spaces', 'downloads'];
+        $this->libraryTab = in_array($tab, $allowed, true) ? $tab : $allowed[0];
+        $this->libraryQuery = '';
+        $this->libraryVisible = true;
+    }
+    public function closeLibrary(): void
+    {
+        $this->libraryVisible = false;
+        $this->libraryQuery = '';
+    }
+    public function toggleLibrary(?string $tab = null): void
+    {
+        if ($this->libraryVisible && ($tab === null || $this->libraryTab === $tab)) { $this->closeLibrary(); }
+        else { $this->openLibrary($tab ?? ($this->isPrivate() ? 'downloads' : 'archive')); }
+    }
+    /** @return list<BrowserArchiveRecord> */
+    public function archiveEntries(?string $query = null): array
+    {
+        return $this->isPrivate() ? [] : $this->archive->entries($this->activeProfile(), $query ?? $this->libraryQuery);
+    }
+    /** Explicitly archive an ordinary tab (closes live renderer and saves to 30-day Archive). */
+    public function archiveTab(string $id): bool
+    {
+        if ($this->isPrivate() || $this->closed) { return false; }
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null || $row['savedId'] !== null || !$this->mayCloseDownloads($id)) { return false; }
+        $url = $row['pendingUrl'] ?? $row['url'];
+        if ($url === '' || $url === 'about:blank') { return false; }
+        $this->closeTab($id);
+        $this->showToast('archivebox', 'Tab archived');
+        return true;
+    }
+    /** Automatically archives non-selected ordinary tabs idle past autoArchiveHours (private excluded). */
+    public function autoArchiveStaleTabs(?float $now = null): int
+    {
+        if ($this->isPrivate() || $this->closed || $this->autoArchiveHours <= 0) { return 0; }
+        $cutoff = ($now ?? (hrtime(true) / 1e9)) - $this->autoArchiveHours * 3600.0;
+        $archived = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            $row = $this->tabs->items[$id] ?? null;
+            if ($row === null || $id === $this->tabs->selection || $row['savedId'] !== null || $this->downloads->active($id) > 0) { continue; }
+            $last = $this->tabLastActive[$id] ?? null;
+            if ($last !== null && $last <= $cutoff) {
+                $this->closeTab($id);
+                ++$archived;
+            }
+        }
+        return $archived;
+    }
+    public function restoreArchivedTab(string $archiveId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $row = $this->archive->get($archiveId);
+        if ($row === null || $row->profileId !== $this->activeProfile()) { return; }
+        $url = $row->url; $title = $row->title; $spaceId = $row->spaceId;
+        $this->archive->remove($archiveId);
+        $this->closeLibrary();
+        if ($spaceId !== null && isset($this->spaces->items[$spaceId]) && $spaceId !== $this->spaces->selection) {
+            $this->switchSpace($spaceId);
+        }
+        $this->openTab($url, true);
+        if (($active = $this->tabs->selection) !== '' && $title !== '') {
+            $this->tabs->titleChanged($active, $title);
+        }
+    }
+    public function removeArchivedTab(string $archiveId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->archive->remove($archiveId);
+    }
+    public function clearArchive(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->archive->clearProfile($this->activeProfile());
+        $this->showToast('archivebox', 'Archive cleared');
     }
     public function liveViewCount(): int { return count($this->views); }
     public function isTabLoaded(string $id): bool { return isset($this->views[$id]); }
@@ -3033,6 +3125,10 @@ final class BrowserState
                 $this->closedTabs[] = ['spaceId' => $closing['spaceId'], 'url' => $closedUrl, 'title' => $closing['title']];
                 if (count($this->closedTabs) > 50) { array_shift($this->closedTabs); }
                 $this->updateClosedMenu();
+                if (!$this->isPrivate()) {
+                    try { $this->archive->record($closing['profileId'], $closing['spaceId'], $closedUrl, $closing['title']); }
+                    catch (Throwable) {}
+                }
             }
             if ($wasSelected) { $this->selectionChanged(); } else { $this->persistSession(); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -3133,7 +3229,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
-        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->cancelRename(); $this->clearDragIndicators();
+        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryQuery = ''; $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;

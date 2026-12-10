@@ -233,6 +233,7 @@ return function () {
                     !$batchActive ? Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))) : null,
                     !$batchActive && ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
                     Button($multiSelected ? 'Deselect Tab' : 'Select Tab', systemImage: $multiSelected ? 'checkmark.circle.fill' : 'circle', action: fn() => App::later(fn() => $this->toggleTabSelection($row['id']))),
+                    !$batchActive && !$this->isPrivate() && $row['url'] !== 'about:blank' ? Button('Archive Tab', systemImage: 'archivebox', action: fn() => App::later(fn() => $this->archiveTab($row['id']))) : null,
                     !$batchActive && $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
                     !$batchActive && $aboveCount > 0 ? Button("Close Tabs Above ({$aboveCount})", action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
                     !$batchActive ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))) : null);
@@ -443,8 +444,12 @@ return function () {
                 ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(fn() => $this->checkForUpdates()))
                 : null,
             HStack(spacing: 4)(
-            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))
-                ->labelStyle(LabelStyle::iconOnly)->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
+            Button(action: fn() => $this->toggleLibrary(), label: Label('Library', systemImage: 'books.vertical'))
+                ->labelStyle(LabelStyle::iconOnly)->help('Library (⇧⌘L)'),
+            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: $this->downloads->active() > 0 ? 'arrow.down.circle.fill' : 'arrow.down.circle'))
+                ->labelStyle(LabelStyle::iconOnly)
+                ->foregroundStyle($this->downloads->active() > 0 ? Color::accentColor : Color::primary)
+                ->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
             $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
                 : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
                     // Nook dock geometry: 4pt gaps, 8...24pt icons,
@@ -537,6 +542,7 @@ return function () {
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->searchEngine, fn(string $v) => $this->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->restoreSession, fn(bool $v) => $this->setRestoreSession($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->idleUnloadMinutes, fn(int $v) => $this->setIdleUnloadMinutes($v));
+            $archiveBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->autoArchiveHours, fn(int $v) => $this->setAutoArchiveHours($v));
             return VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
                 Text('Settings')->font(Font::title2)->bold(),
                 Form()(
@@ -548,17 +554,21 @@ return function () {
                         Picker('Unload inactive tabs after', selection: $idleBinding)(
                             ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), \AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS),
                         ),
+                        Picker('Auto-archive tabs after', selection: $archiveBinding)(
+                            ...array_map(static fn(int $hrs, string $label) => Text($label)->tag($hrs), array_keys(\AgcBrowser\BrowserPreferences::AUTO_ARCHIVE_OPTIONS), \AgcBrowser\BrowserPreferences::AUTO_ARCHIVE_OPTIONS),
+                        ),
                         LabeledContent('Sidebar Width', (int)round($this->sidebarWidth) . ' pt'),
                     ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
                         Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...)))),
+                        Button('Clear Tab Archive', action: fn() => $this->clearArchive()),
                         Button('Clear Download History', action: fn() => $this->clearDownloadHistory()),
                         Button('Check for Updates…', action: fn() => App::later(fn() => $this->checkForUpdates())),
                     ),
                 )->frame(maxWidth: INF, maxHeight: INF),
                 HStack()(Spacer(), Button('Done', action: fn() => $this->settingsVisible = false)),
-            )->padding(16)->frame(width: 560, height: 380);
+            )->padding(16)->frame(width: 560, height: 420);
         });
     $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
         ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();
@@ -700,6 +710,127 @@ return function () {
     return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
+        if ($this->libraryVisible && !$this->addressFocused) {
+            $libW = min(520.0, max(340.0, $w - 48.0));
+            $railBtn = fn(string $tabKey, string $label, string $icon, string $activeIcon) => Button(
+                action: fn() => App::later(function () use ($tabKey): void { $this->libraryTab = $tabKey; $this->libraryQuery = ''; }),
+                label: VStack(spacing: 4)(
+                    Image(systemName: $this->libraryTab === $tabKey ? $activeIcon : $icon)->font(Font::system(16, Weight::medium)),
+                    Text($label)->font(Font::system(11, Weight::medium)),
+                )->frame(width: 82, height: 48)->background($this->libraryTab === $tabKey ? Color::primary->opacity(0.1) : Color::clear)->cornerRadius(10),
+            )->buttonStyle(ButtonStyle::plain)->foregroundStyle($this->libraryTab === $tabKey ? Color::primary : Color::secondary);
+
+            $libContent = match ($this->libraryTab) {
+                'archive' => (function () {
+                    $entries = $this->archiveEntries();
+                    return VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                        HStack(spacing: 8)(
+                            TextField('Search Archive', text: $this->libraryQuery, prompt: 'Search Archive')->labelsHidden()->frame(maxWidth: INF),
+                            $entries !== [] ? Button('Clear', action: fn() => App::later(fn() => $this->clearArchive()))->buttonStyle(ButtonStyle::borderless)->font(Font::system(12)) : null,
+                        ),
+                        $entries === []
+                            ? ContentUnavailableView('No Archived Tabs', systemImage: 'archivebox', description: 'Tabs you close show up here for 30 days.')->frame(maxWidth: INF, maxHeight: INF)
+                            : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                                Each($entries, id: 'archiveId')(fn(\AgcBrowser\BrowserArchiveRecord $entry) => HStack(spacing: 8)(
+                                    Button(action: fn() => App::later(fn() => $this->restoreArchivedTab($entry->archiveId)), label: HStack(spacing: 8)(
+                                        Image(systemName: 'globe')->font(Font::system(13))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
+                                        VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                            Text(verbatim: $entry->title)->font(Font::system(13, Weight::medium))->lineLimit(1),
+                                            Text(verbatim: $entry->host() !== '' ? $entry->host() : $entry->url)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                                        )->frame(maxWidth: INF, alignment: Alignment::leading),
+                                        Text(verbatim: date('M j', $entry->archivedAt))->font(Font::caption)->foregroundStyle(Color::secondary->opacity(0.75)),
+                                    ))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, alignment: Alignment::leading),
+                                    Button(action: fn() => App::later(fn() => $this->removeArchivedTab($entry->archiveId)),
+                                        label: Image(systemName: 'xmark')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless)->help('Remove from Archive'),
+                                )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)->background(Color::primary->opacity(0.03))->cornerRadius(8)
+                                    ->contextMenu(
+                                        Button('Restore', action: fn() => App::later(fn() => $this->restoreArchivedTab($entry->archiveId))),
+                                        Button('Remove from Archive', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->removeArchivedTab($entry->archiveId))),
+                                    )),
+                            ))->frame(maxWidth: INF, maxHeight: INF),
+                    )->padding(12)->frame(maxWidth: INF, maxHeight: INF);
+                })(),
+                'history' => (function () {
+                    $entries = $this->isPrivate() ? [] : $this->history->search($this->activeProfile(), $this->libraryQuery);
+                    return VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                        TextField('Search History', text: $this->libraryQuery, prompt: 'Search History')->labelsHidden()->frame(maxWidth: INF),
+                        $entries === []
+                            ? ContentUnavailableView($this->isPrivate() ? 'History Off in Private' : 'No History', systemImage: 'clock', description: $this->isPrivate() ? 'Private windows do not record browsing history.' : 'Pages you visit appear here.')->frame(maxWidth: INF, maxHeight: INF)
+                            : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                                Each($entries, id: 'entryId')(fn(\AgcBrowser\BrowserHistoryRecord $entry) => Button(
+                                    action: fn() => App::later(function () use ($entry): void { $this->closeLibrary(); $this->openHistoryEntry($entry->entryId); }),
+                                    label: VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                        Text(verbatim: $entry->title)->font(Font::system(13, Weight::medium))->lineLimit(1),
+                                        Text(verbatim: $entry->url)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                                    )->frame(maxWidth: INF, alignment: Alignment::leading)->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)->background(Color::primary->opacity(0.03))->cornerRadius(8),
+                                )->buttonStyle(ButtonStyle::plain)),
+                            ))->frame(maxWidth: INF, maxHeight: INF),
+                    )->padding(12)->frame(maxWidth: INF, maxHeight: INF);
+                })(),
+                'spaces' => VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                    HStack()(Text('Spaces')->font(Font::headline), Spacer(), Button('New Space', systemImage: 'plus', action: fn() => App::later(function (): void { $this->closeLibrary(); App::go(fn() => $this->createSpace(null)); }))->buttonStyle(ButtonStyle::bordered)),
+                    ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
+                        Each(array_values($this->spaces->items), id: 'spaceId')(fn(BrowserSpaceRecord $sp) => Button(
+                            action: fn() => App::later(function () use ($sp): void { $this->closeLibrary(); $this->switchSpace($sp->spaceId); }),
+                            label: HStack(spacing: 10)(
+                                Image(systemName: $sp->icon)->font(Font::system(14))->foregroundStyle($this->spaces->selection === $sp->spaceId ? Color::accentColor : Color::secondary)->frame(width: 20),
+                                VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                    Text(verbatim: $sp->name)->font(Font::system(13, Weight::semibold)),
+                                    Text(verbatim: $this->profiles->name($sp->profileId))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                ),
+                                Spacer(),
+                                $this->spaces->selection === $sp->spaceId ? Image(systemName: 'checkmark')->font(Font::system(12, Weight::semibold))->foregroundStyle(Color::accentColor) : null,
+                            )->padding(10)->frame(maxWidth: INF, alignment: Alignment::leading)->background(Color::primary->opacity($this->spaces->selection === $sp->spaceId ? 0.08 : 0.03))->cornerRadius(10),
+                        )->buttonStyle(ButtonStyle::plain)),
+                    ))->frame(maxWidth: INF, maxHeight: INF),
+                )->padding(12)->frame(maxWidth: INF, maxHeight: INF),
+                default => (function () {
+                    $past = $this->pastDownloads();
+                    $empty = $this->downloads->items === [] && $past === [];
+                    return VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                        HStack()(Text('Downloads')->font(Font::headline), Spacer(), $past !== [] ? Button('Clear History', action: fn() => $this->clearDownloadHistory())->buttonStyle(ButtonStyle::borderless)->font(Font::system(12)) : null),
+                        $empty
+                            ? ContentUnavailableView('No Downloads', systemImage: 'arrow.down.circle', description: 'Saved files appear here.')->frame(maxWidth: INF, maxHeight: INF)
+                            : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
+                                Each(array_values($this->downloads->items), id: 'id')(fn(array $row) => HStack(spacing: 8)(
+                                    VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                        Text(verbatim: $row['name'])->font(Font::system(13, Weight::medium))->lineLimit(1),
+                                        Text(verbatim: DownloadStore::progressLabel($row))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                    )->frame(maxWidth: INF, alignment: Alignment::leading),
+                                    $row['status'] === DownloadStatus::InProgress ? Button('Cancel', action: fn() => $this->controlDownload($row['id'], 'cancel'))->buttonStyle(ButtonStyle::borderless) : null,
+                                )->padding(8)->background(Color::primary->opacity(0.04))->cornerRadius(8)),
+                                Each($past, id: 'recordId')(fn(\AgcBrowser\BrowserDownloadRecord $rec) => HStack(spacing: 8)(
+                                    VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                        Text(verbatim: $rec->name)->font(Font::system(13, Weight::medium))->lineLimit(1),
+                                        Text(verbatim: $rec->status . ($rec->received > 0 ? ' · ' . DownloadStore::bytes($rec->received) : ''))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                    )->frame(maxWidth: INF, alignment: Alignment::leading),
+                                    $rec->path !== '' && is_file($rec->path) ? Button('Reveal', action: fn() => $this->revealPastDownload($rec->recordId))->buttonStyle(ButtonStyle::borderless) : null,
+                                )->padding(8)->background(Color::primary->opacity(0.03))->cornerRadius(8)),
+                            ))->frame(maxWidth: INF, maxHeight: INF),
+                    )->padding(12)->frame(maxWidth: INF, maxHeight: INF);
+                })(),
+            };
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::black->opacity(0.18))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeLibrary())->id('library-dismiss'),
+                HStack(spacing: 0)(
+                    VStack(spacing: 12)(
+                        Spacer(),
+                        $railBtn('history', 'History', 'clock', 'clock.fill'),
+                        $this->isPrivate() ? null : $railBtn('archive', 'Archive', 'archivebox', 'archivebox.fill'),
+                        $this->isPrivate() ? null : $railBtn('spaces', 'Spaces', 'square.on.square', 'square.fill.on.square.fill'),
+                        $railBtn('downloads', 'Downloads', 'arrow.down.circle', 'arrow.down.circle.fill'),
+                        Spacer(),
+                        Button(action: fn() => $this->closeLibrary(), label: Label('Close Library', systemImage: 'arrow.backward'))
+                            ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close Library'),
+                    )->padding(Edge::vertical, 14)->frame(width: 104, height: max(200, $h - 16)),
+                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(width: 1, height: max(200, $h - 16)),
+                    $libContent,
+                )->frame(width: $libW, height: max(200, $h - 16))->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.32), radius: 20, x: 4, y: 6)->padding(8)->id('library-overlay'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeLibrary(); return KeyPressResult::handled; });
+        }
         if ($this->themeEditorVisible && !$this->addressFocused) {
             $panel = $themePanel();
             return ZStack(alignment: Alignment::topLeading)(
