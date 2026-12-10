@@ -246,7 +246,8 @@ return function () {
         // dynamically expanding 1 -> 2 -> 3 -> 4 columns side-by-side before drop.
         $displayItems = $this->favoriteGridItems($favorites);
         $favOrderKey = implode(',', array_column($displayItems, 'id'));
-        $favSpring = new \MyPHP\UI\Animation(spring: new \MyPHP\UI\SpringOptions(0.28, 0.08));
+        // NookDesign.Motion.spring = Animation.snappy(duration: 0.3)
+        $favSpring = new \MyPHP\UI\Animation(spring: new \MyPHP\UI\SpringOptions(0.3, 0.15));
         $width = $sidebarWidth - 2 * 8; $columns = min(4, count($displayItems), max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($displayItems) / $columns) * 48 + (ceil(count($displayItems) / $columns) - 1) * 8;
         $fill = $spaceTheme === null ? Color::primary->opacity(0.045) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
@@ -287,7 +288,7 @@ return function () {
                 }
                 return $tile;
             }),
-        )->frame(height: $height)->animation($favSpring, value: $favOrderKey);
+        )->frame(height: $height)->id('fav-grid')->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($favSpring, value: $favOrderKey);
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.
         $maxHeight = 3 * 48 + 2 * 8;
@@ -702,25 +703,39 @@ return function () {
             if ($this->draggingRowId !== null && $this->dropLineY !== null && $sidebarVisible) {
                 $indent = $this->dropDepth * 20.0;
                 $lineW = max(24.0, $sidebarWidth - 16.0 - $indent);
+                // NookDesign.Motion.tabReorder = Animation.easeOut(duration: 0.10)
                 $dragDropLine = HStack(spacing: 0)(
                     Circle()->stroke(Color::primary->opacity(0.75), 2)->frame(width: 6, height: 6),
                     Capsule()->fill(Color::primary->opacity(0.75))->frame(maxWidth: INF, height: 2),
-                )->frame(width: $lineW, height: 6)->offset(x: 8.0 + $indent, y: $this->dropLineY - 3.0)->allowsHitTesting(false);
+                )->frame(width: $lineW, height: 6)->offset(x: 8.0 + $indent, y: $this->dropLineY - 3.0)
+                    ->id('drag-drop-line')->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())
+                    ->animation(new \MyPHP\UI\Animation(0.10), value: [$this->dropLineY, $this->dropDepth])
+                    ->allowsHitTesting(false);
             }
             $dragCard = null;
             if ($this->draggingRowId !== null && $this->dragCardTitle !== '' && ($this->dragX > 0 || $this->dragY > 0)) {
-                $cardW = max(140.0, $sidebarWidth - 16.0);
-                $dragCard = HStack(spacing: 8)(
+                // NookDragPreviewWindow: morphs from full sidebar row (W×36) into a 48×48 favorite tile over Favorites.
+                $isFavTile = $this->dropTargetSection === 'favorite';
+                $rowW = max(140.0, $sidebarWidth - 16.0);
+                $cardW = $isFavTile ? 48.0 : $rowW;
+                $cardH = $isFavTile ? 48.0 : 36.0;
+                $grabFrac = max(0.0, min(1.0, $this->dragGrabX / $rowW));
+                $cardX = max(4.0, $this->dragX - $cardW * $grabFrac);
+                $cardY = max(4.0, $this->dragY - ($isFavTile ? 24.0 : $this->dragGrabY));
+                $cardAnim = new \MyPHP\UI\Animation(spring: new \MyPHP\UI\SpringOptions(0.22, 0.12));
+                $dragCard = HStack(spacing: $isFavTile ? 0 : 8)(
                     ($this->dragCardIcon !== null
                         ? Image($this->dragCardIcon)->resizable()->scaledToFit()
-                        : Image(systemName: $this->dragCardSymbol)->font(Font::system(14, Weight::medium))->foregroundStyle($this->dragCardSymbol === 'folder.fill' ? $folderTint : Color::secondary))
-                        ->frame(width: 16, height: 16),
-                    Text(verbatim: $this->dragCardTitle)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
-                    Spacer(),
-                )->padding(Edge::horizontal, 10)->frame(width: $cardW, height: 36)->background(Color::secondarySystemBackground)->cornerRadius(12)
+                        : Image(systemName: $this->dragCardSymbol)->font(Font::system($isFavTile ? 18 : 14, Weight::medium))->foregroundStyle($this->dragCardSymbol === 'folder.fill' ? $folderTint : Color::secondary))
+                        ->frame(width: $isFavTile ? 20 : 16, height: $isFavTile ? 20 : 16),
+                    $isFavTile ? null : Text(verbatim: $this->dragCardTitle)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                    $isFavTile ? null : Spacer(),
+                )->padding(Edge::horizontal, $isFavTile ? 0 : 10)->frame(width: $cardW, height: $cardH, alignment: $isFavTile ? Alignment::center : Alignment::leading)
+                    ->background(Color::secondarySystemBackground)->cornerRadius(12)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                     ->shadow(Color::black->opacity(0.28), radius: 10, y: 4)->opacity(0.95)
-                    ->offset(x: max(4.0, $this->dragX - $this->dragGrabX), y: max(4.0, $this->dragY - $this->dragGrabY))->allowsHitTesting(false);
+                    ->id('drag-floating-card')->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($cardAnim, value: $isFavTile)
+                    ->offset(x: $cardX, y: $cardY)->allowsHitTesting(false);
             }
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
