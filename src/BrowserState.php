@@ -23,7 +23,7 @@ final class BrowserState
     private array $views = [];
     public ?Window $window = null;
     public string $address = '', $error = '';
-    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false;
+    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false;
     private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
@@ -723,7 +723,25 @@ final class BrowserState
         if ($this->tabs->selection === $id && !$this->addressFocused) { $this->selectionChanged(); }
     }
 
-    public function focusAddress(): void { $this->find->focused = false; $this->addressFocused = true; }
+    /** Compact browser chrome shows the authority and path separately;
+     * full URL remains the editing value. Non-default ports are identity. */
+    public function addressDisplay(): array
+    {
+        $url = $this->tabs->displayAddress();
+        $parts = parse_url($url);
+        if ($url === '' || !is_array($parts) || ($parts['host'] ?? '') === '') { return ['host' => $url, 'path' => '', 'insecure' => false]; }
+        $scheme = strtolower($parts['scheme'] ?? '');
+        $host = $parts['host']; $port = $parts['port'] ?? null;
+        if ($port !== null && !(($scheme === 'https' && $port === 443) || ($scheme === 'http' && $port === 80))) { $host .= ':' . $port; }
+        $path = $parts['path'] ?? '';
+        return ['host' => $host, 'path' => $path === '/' ? '' : $path, 'insecure' => $scheme === 'http'];
+    }
+
+    public function focusAddress(): void
+    {
+        if (!$this->addressFocused) { $this->address = $this->tabs->displayAddress(); }
+        $this->find->focused = false; $this->addressFocused = true;
+    }
 
     public function navigate(): void
     {
@@ -897,7 +915,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear();
         $this->downloads->items = []; $this->downloads->visible = false;
-        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false;
+        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();
     }

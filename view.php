@@ -11,6 +11,7 @@ return function () {
     // address below it, space heading/New Tab, tabs, then the space dock.
     $sidebarVisible = $this->visibility !== NavigationSplitViewVisibility::detailOnly;
     $spaceId = $this->spaces->selection;
+    $displayAddress = $this->addressDisplay();
     $navigation = fn() => [
         Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'arrow.left'))
             ->disabled(!($tab['back'] ?? false))->help('Back'),
@@ -34,14 +35,25 @@ return function () {
     if ($sidebarVisible) {
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
-                $address()->frame(maxWidth: INF),
-                Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))), label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))
-                    ->disabled($web === null)->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions'),
-            )->frame(height: 36),
+                $this->addressFocused ? $address()->frame(maxWidth: INF)
+                    : Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 4)(
+                        $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
+                        $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
+                        $displayAddress['host'] === '' ? Text('Search or Enter URL…')->foregroundStyle(Color::secondary)->lineLimit(1)
+                            : HStack(spacing: 0)(
+                                Text(verbatim: $displayAddress['host'])->lineLimit(1)->truncationMode(TruncationMode::head)->layoutPriority(1),
+                                $displayAddress['path'] === '' ? null : Text(verbatim: $displayAddress['path'])->lineLimit(1)->foregroundStyle(Color::secondary),
+                            ),
+                        Spacer(),
+                    ))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
+                !$this->addressFocused && $this->addressHovered && $web !== null ? Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))),
+                    label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
+            )->padding(Edge::horizontal, 8)->frame(height: 36)->background(Color::primary->opacity(0.12))->cornerRadius(12)
+                ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             HStack(spacing: 8)(
                 $this->spaceIcon() === 'circle.fill' ? Circle()->fill(Color::accentColor)->frame(width: 6, height: 6)->frame(width: 16)
                     : Image(systemName: $this->spaceIcon())->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
-                Text(verbatim: $this->spaceName())->bold()->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
+                Text(verbatim: $this->spaceName())->bold()->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
                 Spacer(),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
                     Button('Rename Space…', action: fn() => App::later(fn() => App::go($this->renameCurrentSpace(...)))),
@@ -102,7 +114,8 @@ return function () {
                             $size < 22 || $space->icon === 'circle.fill'
                                 ? Circle()->fill($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 7, height: 7)
                                 : Image(systemName: $space->icon)->foregroundStyle($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 14, height: 14))
-                            ->frame(width: $size, height: 28)->accessibilityLabel($space->name)->help($space->name)))->buttonStyle(ButtonStyle::borderless);
+                            ->frame(width: $size, height: 28)->background($this->spaces->selection === $space->spaceId ? Color::primary->opacity(0.10) : Color::clear)
+                            ->cornerRadius(6)->accessibilityLabel($space->name)->help($space->name)))->buttonStyle(ButtonStyle::borderless);
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
             $this->isPrivate() ? null : $newSpace(),

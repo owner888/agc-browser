@@ -311,6 +311,9 @@ check($h->byText('First Page') !== null && $h->byText('Second Page') !== null, '
 $h->clickText('First Page'); $h->frame();
 same($left, $state->tabs->selection, 'sidebar selects correct tab');
 same('https://example.com/', $state->address, 'address follows selection');
+check($h->byText('example.com') !== null && $h->byText('https://example.com/') === null, 'collapsed address shows host, not full scheme/path');
+$h->clickLabel('Address'); $h->frame(2);
+check($state->addressFocused && $h->rt->focus !== null, 'clicking compact address opens focused full URL field');
 $state->focusAddress(); $h->frame();
 $h->type('ZZZ'); $h->frame();
 check(str_contains($state->address, 'ZZZ'), 'explicit address focus reaches native text field');
@@ -322,4 +325,7 @@ same('https://example.com/redirected', $state->tabs->items[$left]['url'], 'commi
 $state->addressFocused = false;
 (new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($state, $left, 'https://example.com/final');
 same('https://example.com/final', $state->address, 'unfocused address follows actual commit');
+same(['host' => 'example.com', 'path' => '/final', 'insecure' => false], $state->addressDisplay(), 'compact secure host and path are separate');
+$state->tabs->addressChanged($left, 'http://localhost:8765/fixture?q=1');
+same(['host' => 'localhost:8765', 'path' => '/fixture', 'insecure' => true], $state->addressDisplay(), 'non-default port and insecure marker retained, query not displayed');
 exit(empty($GLOBALS['failures']) ? 0 : 1);

@@ -48,6 +48,7 @@
 | AGC-34 HTTP Auth/证书（M1.21a） | 站点登录/严格 TLS，初次 Chrome prompt close crash | CEF 默认 routing/IO 回调 | 官方 routing、epoch/主队列、native secure login、证书拒绝无例外 | **自动化已验证：** Basic/Digest/retry/cache/隔离/迟答、TLS -202/正常 HTTPS、签名产品后台 cancel；实际 dialog/client cert 独立门槛。 |
 | AGC-35 文件上传（M1.21b） | 网页 file input | CEF chooser 原先拒绝 | opt-in secure main-only、选择普通文件、system panel、token/校验、smoke-only click | **自动化已验证：** 真实 multipart 单/多 bytes、取消/非法/folder/迟答/关闭 0/0，804/131 签名，production 无测试 symbol；实际 picker 点击待验收。 |
 | AGC-36 Spaces/Nook shell（M2.1） | 1:1 参考布局/space & Profile | detail toolbar 固定、tab 全局 | 框架 sidebar toolbar/inset/visibility/contextMenu，Data spaces/菜单/懒导航 owner | **自动化已验证：** 签名双进程 spaces/回归、762/144/bench；本机截图/control 不可用，视觉对照待验收。 |
+| AGC-37 Nook 截图复修 | 顶部 » / 完整 URL / dock 差异 | 重复 reserve、仅 tail truncation | 紧凑 toolbar、head/middle、compact 地址/hover、选中底色 | **自动化已验证：** 723/148/bench、签名 Spaces/private；修后真实截图待对照。 |
 
 ## 后续任务
 
