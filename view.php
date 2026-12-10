@@ -582,7 +582,7 @@ return function () {
     }
     // Keep the overlay wrapper and root geometry stable even when closed.
     // Nook v1.7's CommandPalette and URLBarView have different metrics.
-    return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme) {
+    return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         if ($this->themeEditorVisible && !$this->addressFocused) {
             $panel = $themePanel();
@@ -639,11 +639,27 @@ return function () {
                 )->padding(Edge::horizontal, 8)->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)
                     ->offset(x: $nbX)->allowsHitTesting(false);
             }
+            $dragCard = null;
+            if ($this->draggingRowId !== null && $this->dragCardTitle !== '' && ($this->dragX > 0 || $this->dragY > 0)) {
+                $cardW = min(220.0, max(140.0, $sidebarWidth - 16.0));
+                $dragCard = HStack(spacing: 8)(
+                    ($this->dragCardIcon !== null
+                        ? Image($this->dragCardIcon)->resizable()->scaledToFit()
+                        : Image(systemName: $this->dragCardSymbol)->font(Font::system(14, Weight::medium))->foregroundStyle($this->dragCardSymbol === 'folder.fill' ? $folderTint : Color::secondary))
+                        ->frame(width: 16, height: 16),
+                    Text(verbatim: $this->dragCardTitle)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                    Spacer(),
+                )->padding(Edge::horizontal, 10)->frame(width: $cardW, height: 36)->background(Color::secondarySystemBackground)->cornerRadius(12)
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.28), radius: 10, y: 4)->opacity(0.96)
+                    ->offset(x: max(4.0, $this->dragX - 36.0), y: max(4.0, $this->dragY - 18.0))->allowsHitTesting(false);
+            }
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
                 $neighborOverlay === null ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
                     ->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
                     ->padding(Edge::top, 88)->allowsHitTesting(false),
+                $dragCard,
                 VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
                     Spacer()->frame(height: 10),
                     HStack(spacing: 0)(Spacer()->frame(width: $sidebarWidth - 4),

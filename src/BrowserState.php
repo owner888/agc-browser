@@ -56,7 +56,9 @@ final class BrowserState
     public float $sidebarWidth = 260.0;
     public bool $sidebarResizeHovered = false;
     public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null, $dropTargetSection = null, $dropIndicatorId = null;
-    public string $dropIndicatorSide = '';
+    public string $dropIndicatorSide = '', $dragCardTitle = '', $dragCardSymbol = 'globe';
+    public ?Image $dragCardIcon = null;
+    public float $dragX = 0.0, $dragY = 0.0;
     public ?string $renamingId = null;
     public string $renameDraft = '';
     public bool $renameFocused = false;
@@ -1185,12 +1187,21 @@ final class BrowserState
     private function clearDragIndicators(): void
     {
         $this->draggingRowId = $this->dropTargetFolderId = $this->dropTargetSection = $this->dropIndicatorId = null;
-        $this->dropIndicatorSide = '';
+        $this->dropIndicatorSide = ''; $this->dragCardTitle = ''; $this->dragCardIcon = null;
+    }
+    private function updateDragPointer(string $title, ?Image $icon, string $symbol): void
+    {
+        $this->dragCardTitle = $title; $this->dragCardIcon = $icon; $this->dragCardSymbol = $symbol;
+        if ($this->window?->runtime !== null) {
+            $this->dragX = $this->window->runtime->input->mouseX;
+            $this->dragY = $this->window->runtime->input->mouseY;
+        }
     }
     public function dragFavorite(string $id, float $dx, float $dy): void
     {
-        if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy)) { return; }
+        if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
         $this->draggingRowId = $id; $this->dropTargetFolderId = null;
+        $this->updateDragPointer($this->savedDisplayTitle($id), $this->savedDisplayIcon($id), 'globe');
         if ($dy >= 44.0 && abs($dy) > abs($dx)) {
             $this->dropTargetSection = 'pinned'; $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
             return;
@@ -1232,6 +1243,9 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
         $this->draggingRowId = $id; $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
         $moving = $this->saved->items[$id];
+        $this->updateDragPointer($moving->kind === BrowserSavedItems::FOLDER ? $moving->title : $this->savedDisplayTitle($id),
+            $moving->kind === BrowserSavedItems::FOLDER ? null : $this->savedDisplayIcon($id),
+            $moving->kind === BrowserSavedItems::FOLDER ? 'folder.fill' : 'globe');
         $outline = $this->saved->pinnedOutline($this->spaces->selection);
         $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
         if ($idx === null) { $this->dropTargetSection = null; return; }
@@ -1292,6 +1306,8 @@ final class BrowserState
     {
         if ($this->closed || !is_finite($dy) || !isset($this->tabs->items[$id])) { return; }
         $this->draggingRowId = $id; $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
+        $tabRow = $this->tabs->items[$id];
+        $this->updateDragPointer($this->tabLabel($tabRow), $tabRow['favicon'], 'globe');
         $tabs = $this->visibleTabs();
         $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
         if ($idx === null) { $this->dropTargetSection = null; return; }
