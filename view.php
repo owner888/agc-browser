@@ -19,7 +19,7 @@ return function () {
     // address below it, space heading/New Tab, tabs, then the space dock.
     $sidebarVisible = $this->visibility !== NavigationSplitViewVisibility::detailOnly;
     $spaceId = $this->spaces->selection;
-    $favorites = $this->isPrivate() ? [] : $this->saved->inSpace($spaceId, BrowserSavedItems::FAVORITE);
+    $favorites = $this->profileFavorites();
     $allPinnedOutline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($spaceId);
     $pinnedCollapsed = $this->isPinnedCollapsed($spaceId);
     $activeSavedId = $tab['savedId'] ?? null;
@@ -329,8 +329,8 @@ return function () {
                 $trackPin('address-bar', 36.0),
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
+            $favoriteGrid(),
             VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
-                $favoriteGrid(),
                 HStack(spacing: 0)(
                 $trackPin('space-title', 36.0),
                 HStack(spacing: 8)(
@@ -662,26 +662,17 @@ return function () {
         if (!$this->addressFocused) {
             if (!$sidebarVisible || $h <= 20) { return null; }
             $neighborOverlay = null;
+            $neighborTop = 88.0;
             if (!$this->isPrivate() && $this->spaceSwipeNeighbor !== null && abs($this->spaceSwipeOffset) > 0.5 && isset($this->spaces->items[$this->spaceSwipeNeighbor])) {
                 $nb = $this->spaces->items[$this->spaceSwipeNeighbor];
                 $nbId = $nb->spaceId;
                 $nbTheme = $nb->theme();
                 $nbAccent = $nbTheme !== null ? Color::rgb($nbTheme->accent()) : Color::accentColor;
-                $nbFavs = $this->saved->inSpace($nbId, BrowserSavedItems::FAVORITE);
                 $nbPinned = $this->saved->pinnedOutline($nbId);
                 $nbTabs = array_values(array_filter($this->tabs->items, static fn(array $r) => $r['spaceId'] === $nbId && $r['savedId'] === null));
-                $nbFavView = $nbFavs === [] ? VStack(spacing: 8)(
-                    Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle(Color::secondary),
-                    Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary),
-                )->padding(Edge::vertical, 16)->frame(maxWidth: INF)->border(Color::secondary->opacity(0.3), 1)->cornerRadius(12)
-                    : LazyVGrid(columns: array_fill(0, min(4, count($nbFavs), max(1, (int)floor(($sidebarWidth - 8) / 56))), GridItem::flexible(minimum: 48)), spacing: 8)(
-                        Each(array_slice($nbFavs, 0, 8), id: 'savedId')(fn(BrowserSavedRecord $fr) => ZStack()(
-                            ($ic = $this->savedIcon($fr->savedId)) !== null ? Image($ic)->resizable()->scaledToFit()->frame(width: 20, height: 20) : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary)->frame(width: 20, height: 20),
-                        )->frame(maxWidth: INF, height: 48)->background(Color::primary->opacity(0.06))->cornerRadius(12)),
-                    )->frame(height: ceil(min(8, count($nbFavs)) / max(1, min(4, count($nbFavs)))) * 56 - 8);
                 $nbX = $this->spaceSwipeOffset + $this->spaceSwipeSide * $sidebarWidth;
+                $neighborTop = $this->spaceTitleTop();
                 $neighborOverlay = VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
-                    $nbFavView,
                     HStack(spacing: 8)(
                         $nb->icon === 'circle.fill' ? Circle()->fill($nbAccent)->frame(width: 6, height: 6)->frame(width: 16, height: 16)
                             : Image(systemName: $nb->icon)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
@@ -689,12 +680,12 @@ return function () {
                         Spacer(),
                     )->frame(height: 36)->padding(Edge::horizontal, 8),
                     array_map(fn(array $e) => HStack(spacing: 8)(
-                        Image(systemName: $e['row']->kind === BrowserSavedItems::FOLDER ? ($e['open'] ? 'folder.fill' : 'folder') : 'globe')
-                            ->font(Font::system(14, Weight::medium))->foregroundStyle($e['row']->kind === BrowserSavedItems::FOLDER ? $nbAccent : Color::secondary)->frame(width: 16, height: 16),
+                        Image(systemName: BrowserSavedItems::isFolder($e['row']->kind) ? ($e['open'] ? 'folder.fill' : 'folder') : 'globe')
+                            ->font(Font::system(14, Weight::medium))->foregroundStyle(BrowserSavedItems::isFolder($e['row']->kind) ? $nbAccent : Color::secondary)->frame(width: 16, height: 16),
                         Text(verbatim: $e['row']->title)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
                         Spacer(),
                     )->padding(Edge::leading, 8 + $e['depth'] * 20)->frame(height: 36), array_slice($nbPinned, 0, 12)),
-                    $nbPinned === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
+                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1)->padding(Edge::horizontal, 8),
                     HStack(spacing: 8)(Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer())
                         ->foregroundStyle(Color::secondary)->padding(Edge::horizontal, 8)->frame(height: 36),
                     array_map(fn(array $tr) => HStack(spacing: 8)(
@@ -703,7 +694,7 @@ return function () {
                         Spacer(),
                     )->padding(Edge::horizontal, 8)->frame(height: 36), array_slice($nbTabs, 0, 8)),
                     Spacer(),
-                )->padding(Edge::horizontal, 8)->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)
+                )->padding(Edge::horizontal, 8)->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)
                     ->offset(x: $nbX)->allowsHitTesting(false);
             }
             $dragDropLine = null;
@@ -747,8 +738,8 @@ return function () {
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
                 $neighborOverlay === null ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
-                    ->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
-                    ->padding(Edge::top, 88)->allowsHitTesting(false),
+                    ->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
+                    ->padding(Edge::top, $neighborTop)->allowsHitTesting(false),
                 $dragDropLine,
                 $dragCard,
                 VStack(alignment: HorizontalAlignment::leading, spacing: 0)(

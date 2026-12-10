@@ -65,6 +65,7 @@ final class BrowserState
     private string $lastHapticKey = '';
     /** @var array<string, array{0: float, 1: float, 2: float, 3: float}> */
     private array $dropRects = [];
+    public function spaceTitleTop(): float { return $this->dropRects['space-title'][1] ?? 180.0; }
     /** @param array{0: float, 1: float, 2: float, 3: float} $rect */
     public function recordDropRect(string $key, array $rect): void
     {
@@ -1134,6 +1135,44 @@ final class BrowserState
         }
         $this->window?->invalidate();
     }
+    /** @return list<string> Space IDs belonging to the active profile (shared Favorites scope). */
+    public function profileSpaceIds(): array
+    {
+        if ($this->isPrivate()) { return []; }
+        $profile = $this->activeProfile();
+        $ids = [];
+        foreach ($this->spaces->items as $sp) {
+            if ($sp->profileId === $profile) { $ids[] = $sp->spaceId; }
+        }
+        return $ids;
+    }
+    /** @return list<BrowserSavedRecord> Favorites shared across all spaces of the active profile. */
+    public function profileFavorites(): array
+    {
+        return $this->isPrivate() ? [] : $this->saved->favoritesInSpaces($this->profileSpaceIds());
+    }
+    private function isAccessibleSaved(BrowserSavedRecord $row): bool
+    {
+        if ($row->spaceId === $this->spaces->selection) { return true; }
+        return $row->kind === BrowserSavedItems::FAVORITE && in_array($row->spaceId, $this->profileSpaceIds(), true);
+    }
+    private function resequenceFavorites(string $movingId, string|bool|null $afterId): void
+    {
+        $favs = $this->profileFavorites();
+        $others = array_values(array_filter($favs, static fn(BrowserSavedRecord $r) => $r->savedId !== $movingId));
+        if (!isset($this->saved->items[$movingId])) { return; }
+        $target = $this->saved->items[$movingId];
+        if ($afterId === true) { $others[] = $target; }
+        elseif ($afterId === null) { array_unshift($others, $target); }
+        else {
+            $idx = array_find_key($others, static fn(BrowserSavedRecord $r) => $r->savedId === $afterId);
+            if ($idx === null) { $others[] = $target; }
+            else { array_splice($others, $idx + 1, 0, [$target]); }
+        }
+        $pos = [];
+        foreach ($others as $i => $r) { $pos[$r->savedId] = $i; }
+        $this->saved->setPositions($pos);
+    }
     public function savedIcon(string $id): ?Image { return $this->savedImages[$id] ?? null; }
     public function savedTab(string $id): ?string
     {
@@ -1172,7 +1211,7 @@ final class BrowserState
     public function resetSavedHome(string $id): void
     {
         $saved = $this->saved->items[$id] ?? null; $live = $this->savedTab($id);
-        if ($this->isPrivate() || $this->closed || $saved === null || $live === null || $saved->spaceId !== $this->spaces->selection) { return; }
+        if ($this->isPrivate() || $this->closed || $saved === null || $live === null || !$this->isAccessibleSaved($saved)) { return; }
         App::go(function () use ($live, $saved): void {
             if (($this->tabs->items[$live]['savedId'] ?? null) !== $saved->savedId) { return; }
             try { $this->navigateTab($live, $saved->url); }
@@ -1183,7 +1222,7 @@ final class BrowserState
     public function closeSavedRow(string $id): void
     {
         $saved = $this->saved->items[$id] ?? null;
-        if ($this->isPrivate() || $this->closed || $saved === null || $saved->spaceId !== $this->spaces->selection) { return; }
+        if ($this->isPrivate() || $this->closed || $saved === null || !$this->isAccessibleSaved($saved)) { return; }
         $live = $this->savedTab($id);
         if ($live !== null && $this->savedLoaded($id)) { $this->closeTab($live); } else { if ($live !== null) { $this->closeTab($live); } $this->removeSaved($id); }
     }
@@ -1210,11 +1249,13 @@ final class BrowserState
             $row = $this->tabs->items[$tab] ?? throw new \RuntimeException('Tab is closed.');
             if ($row['spaceId'] !== $this->spaces->selection || $row['url'] === 'about:blank') { throw new \RuntimeException('Open a website before pinning it.'); }
             if ($row['savedId'] !== null) {
-                $this->saved->move($row['savedId'], $kind, $parentId, $afterId);
+                $this->saved->move($row['savedId'], $kind, $parentId, $afterId, $this->spaces->selection);
+                if ($kind === BrowserSavedItems::FAVORITE) { $this->resequenceFavorites($row['savedId'], $afterId); }
                 if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
                 return;
             }
             $id = $this->saved->create($row['spaceId'], $kind, $row['url'], $row['title'], $row['faviconPng'], $parentId, $afterId);
+            if ($kind === BrowserSavedItems::FAVORITE) { $this->resequenceFavorites($id, $afterId); }
             if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
             $this->tabs->update($tab, ['savedId' => $id]);
             if ($row['favicon'] !== null) { $this->savedImages[$id] = $row['favicon']; }
@@ -1226,20 +1267,27 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try {
             $row = $this->saved->get($id);
-            if ($row->spaceId !== $this->spaces->selection) { throw new \RuntimeException('Saved destination belongs to another space.'); }
+            if (!$this->isAccessibleSaved($row)) { throw new \RuntimeException('Saved destination belongs to another space.'); }
             if (BrowserSavedItems::isFolder($row->kind)) { $this->saved->toggleFolder($id); return; }
             $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null;
             $live = $this->savedTab($id);
             if ($live !== null) { $this->tabs->selection = $live; $this->selectionChanged(); return; }
-            $this->addTab($row->url, false, $row->spaceId, $id);
+            $this->addTab($row->url, false, $this->spaces->selection, $id);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function moveSaved(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
         try {
-            if ($this->saved->get($id)->spaceId === $this->spaces->selection) {
-                $this->saved->move($id, $kind, $parentId, $afterId);
+            $row = $this->saved->get($id);
+            if ($this->isAccessibleSaved($row)) {
+                $destSpace = $kind === BrowserSavedItems::FAVORITE ? $row->spaceId : $this->spaces->selection;
+                $this->saved->move($id, $kind, $parentId, $afterId, $destSpace);
+                if ($kind === BrowserSavedItems::FAVORITE) { $this->resequenceFavorites($id, $afterId); }
+                else {
+                    $live = $this->savedTab($id);
+                    if ($live !== null) { $this->tabs->update($live, ['spaceId' => $destSpace]); }
+                }
                 if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
             }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -1249,7 +1297,7 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try {
             $target = $this->saved->get($id);
-            if ($target->spaceId !== $this->spaces->selection) { return; }
+            if (!$this->isAccessibleSaved($target)) { return; }
             $isFolder = BrowserSavedItems::isFolder($target->kind);
             $removed = $this->saved->remove($id);
             foreach ($removed as $rid) {
@@ -1350,7 +1398,7 @@ final class BrowserState
         $canPin = !$this->isPrivate() && ($sourceKind !== 'ordinary' || ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank');
         // 1. Favorites drop zone (Nook PinnedGrid): grid column/row index, never accepts folders.
         if ($canPin && !$isFolder && $favR !== null && $py >= $favR[1] - 12.0 && $py <= $favR[1] + $favR[3] + 8.0) {
-            $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+            $favs = $this->profileFavorites();
             $this->dropTargetSection = 'favorite'; $this->dropPlacement = 'before';
             if ($favs === []) { $this->dropIndex = 0; return true; }
             $width = max(1.0, $favR[2]);
@@ -1477,7 +1525,7 @@ final class BrowserState
         if ($sec === null || $this->closed) { return; }
         if ($sec === 'favorite') {
             if ($this->isPrivate() || BrowserSavedItems::isFolder($sourceKind)) { return; }
-            $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+            $favs = $this->profileFavorites();
             $before = array_slice($favs, 0, max(0, (int)$idx));
             $afterId = null;
             foreach ($before as $r) { if ($r->savedId !== $id) { $afterId = $r->savedId; } }
@@ -1595,7 +1643,7 @@ final class BrowserState
             $this->dropTargetSection = 'pinned'; $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
             return;
         }
-        $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+        $favs = $this->profileFavorites();
         $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
         $steps = (int)round($dx / 56.0);
         if ($idx === null || $steps === 0 || count($favs) <= 1) {
@@ -1620,7 +1668,7 @@ final class BrowserState
             $this->moveSaved($id, BrowserSavedItems::PINNED, null, null);
             return;
         }
-        $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+        $favs = $this->profileFavorites();
         $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
         if ($idx === null || count($favs) <= 1) { return; }
         $steps = (int)round($dx / 56.0);

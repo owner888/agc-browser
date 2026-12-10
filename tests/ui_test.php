@@ -894,6 +894,23 @@ same(['tab:' . $ndOrdA, 'saved:' . $ndFolder, 'tab:' . $ndOrdB], $mixedRoots, 'o
 $resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER, 100.0, 214.0); // Space Title -> Pinned root
 $commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER);
 same(\AgcBrowser\BrowserSavedItems::FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dragging tab-folder back above New Tab restores Pinned FOLDER');
+
+// Shared Favorites across spaces of the same profile (stay fixed across space switches, isolated by profile).
+$shared = new BrowserState(BrowserProfiles::memory());
+$sp1 = $shared->spaces->selection;
+$sp2 = $shared->spaces->create('Second', null);
+$otherProf = $shared->profiles->create('Work');
+$spWork = $shared->spaces->create('Work Space', $otherProf);
+$sfTab = $shared->tabs->add('https://shared.example/', true, null, $sp1);
+$shared->pinTab($sfTab, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$sfId = $shared->tabs->items[$sfTab]['savedId'];
+$shared->switchSpace($sp2);
+same([$sfId], array_map(fn($r) => $r->savedId, $shared->profileFavorites()), 'Favorites stay visible when switching to another space of the same profile');
+$shared->switchSpace($spWork);
+same([], $shared->profileFavorites(), 'Favorites remain isolated between different profiles');
+$shared->switchSpace($sp2);
+$shared->moveSaved($sfId, \AgcBrowser\BrowserSavedItems::PINNED, null, null);
+same([$sp2, \AgcBrowser\BrowserSavedItems::PINNED], [$shared->saved->get($sfId)->spaceId, $shared->saved->get($sfId)->kind], 'dragging a shared Favorite down into Pinned adopts the active space');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);

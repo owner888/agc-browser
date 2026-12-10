@@ -36,6 +36,14 @@ final class BrowserSavedItems
         }
     }
     public function get(string $id): BrowserSavedRecord { return $this->items[$id] ?? throw new RuntimeException('Unknown saved destination'); }
+    /** @param list<string> $spaceIds @return list<BrowserSavedRecord> All favorites shared across the given profile's spaces. */
+    public function favoritesInSpaces(array $spaceIds): array
+    {
+        $set = array_flip($spaceIds);
+        $items = array_values(array_filter($this->items, static fn(BrowserSavedRecord $r) => $r->kind === self::FAVORITE && isset($set[$r->spaceId])));
+        usort($items, static fn(BrowserSavedRecord $a, BrowserSavedRecord $b) => $a->position <=> $b->position ?: ($a->savedId <=> $b->savedId));
+        return $items;
+    }
     /** @return list<BrowserSavedRecord> */
     public function inSpace(string $space, string $kind): array
     {
@@ -245,7 +253,7 @@ final class BrowserSavedItems
         foreach ($kids as $pos => $row) { $row->position = $pos; }
         $this->save();
     }
-    public function move(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
+    public function move(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true, ?string $destSpace = null): void
     {
         if (!in_array($kind, [self::FAVORITE, self::PINNED, self::FOLDER, self::TAB_FOLDER], true)) { throw new RuntimeException('Invalid saved destination kind'); }
         $row = $this->get($id);
@@ -254,13 +262,14 @@ final class BrowserSavedItems
         if ($wasFolder && !$wantFolder) { throw new RuntimeException('Folders cannot be converted to tabs or favorites.'); }
         if (!$wasFolder && $wantFolder) { throw new RuntimeException('Tabs cannot be converted to folders.'); }
         if ($kind === self::FAVORITE) { $parentId = null; }
-        $this->validateParent($row->spaceId, $parentId, $wasFolder, $id);
-        $oldParent = $row->parentId; $oldKind = $row->kind;
-        $row->parentId = $parentId; $row->kind = $kind;
+        $targetSpace = $destSpace ?? $row->spaceId;
+        $this->validateParent($targetSpace, $parentId, $wasFolder, $id);
+        $oldSpace = $row->spaceId; $oldParent = $row->parentId; $oldKind = $row->kind;
+        $row->spaceId = $targetSpace; $row->parentId = $parentId; $row->kind = $kind;
         $sectionKinds = static fn(string $k, ?string $p): array => $k === self::FAVORITE ? [self::FAVORITE] : ($p === null && $k === self::TAB_FOLDER ? [self::TAB_FOLDER] : ($p === null ? [self::PINNED, self::FOLDER] : [self::PINNED, self::FOLDER, self::TAB_FOLDER]));
-        $this->resequence($row->spaceId, $parentId, $sectionKinds($kind, $parentId), $row, $afterId);
-        if ($oldParent !== $parentId || $oldKind !== $kind) {
-            foreach ($this->children($row->spaceId, $oldParent, $sectionKinds($oldKind, $oldParent)) as $pos => $sib) { $sib->position = $pos; }
+        $this->resequence($targetSpace, $parentId, $sectionKinds($kind, $parentId), $row, $afterId);
+        if ($oldSpace !== $targetSpace || $oldParent !== $parentId || $oldKind !== $kind) {
+            foreach ($this->children($oldSpace, $oldParent, $sectionKinds($oldKind, $oldParent)) as $pos => $sib) { $sib->position = $pos; }
         }
         $this->save();
     }
