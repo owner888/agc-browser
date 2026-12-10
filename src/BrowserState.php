@@ -1268,7 +1268,7 @@ final class BrowserState
         $isFolder = $sourceKind === BrowserSavedItems::FOLDER;
         $canPin = !$this->isPrivate() && ($sourceKind !== 'ordinary' || ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank');
         // 1. Favorites drop zone (Nook PinnedGrid): grid column/row index, never accepts folders.
-        if ($canPin && !$isFolder && $favR !== null && $py >= $favR[1] - 12.0 && $py <= $favR[1] + $favR[3] + 4.0) {
+        if ($canPin && !$isFolder && $favR !== null && $py >= $favR[1] - 12.0 && $py <= $favR[1] + $favR[3] + 8.0) {
             $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
             $this->dropTargetSection = 'favorite'; $this->dropPlacement = 'before';
             if ($favs === []) { $this->dropIndex = 0; return true; }
@@ -1297,7 +1297,7 @@ final class BrowserState
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = 0; $this->dropPlacement = 'before';
                 return true;
             }
-            $pinnedTopY = $ntR[1] - 4.5 - count($outline) * $stride;
+            $pinnedTopY = $ntR[1] - 22.5 - count($outline) * $stride;
             $relY = max(0.0, $py - $pinnedTopY);
             if ($relY >= count($outline) * $stride) {
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = count($outline); $this->dropPlacement = 'before';
@@ -1336,7 +1336,7 @@ final class BrowserState
         // 4. Ordinary tabs section (at or below New Tab button; folders stay in Pinned).
         if ($isFolder) { return true; }
         $tabs = $this->visibleTabs();
-        $ordTopY = $ntR !== null ? $ntR[1] + $ntR[3] + 12.5 : $py;
+        $ordTopY = $ntR !== null ? $ntR[1] + 30.5 : $py;
         $this->dropTargetSection = 'ordinary';
         if ($tabs === []) {
             $this->dropIndex = 0; $this->dropPlacement = 'before'; $this->dropLineY = $ordTopY;

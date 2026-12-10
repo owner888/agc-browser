@@ -817,9 +817,9 @@ $ndRootSavedId = $nookDrag->tabs->items[$ndRootPin]['savedId'];
 $ndOrd = $nookDrag->tabs->add('https://news.ycombinator.com/', true, null, $nookDrag->spaces->selection);
 $nookDrag->tabs->titleChanged($ndOrd, 'HN');
 $nookDrag->recordDropRect('sidebar', [0.0, 0.0, 260.0, 720.0]);
-$nookDrag->recordDropRect('address-bar', [8.0, 28.0, 244.0, 36.0]);
-$nookDrag->recordDropRect('space-title', [8.0, 180.0, 244.0, 36.0]);
-$nookDrag->recordDropRect('new-tab', [8.0, 364.5, 244.0, 36.0]);
+$nookDrag->recordDropRect('address-bar', [8.0, 46.0, 244.0, 36.0]);
+$nookDrag->recordDropRect('space-title', [8.0, 198.0, 244.0, 36.0]);
+$nookDrag->recordDropRect('new-tab', [8.0, 382.5, 244.0, 36.0]);
 $resolve = new \ReflectionMethod($nookDrag, 'resolvePointerDrop');
 $commit = new \ReflectionMethod($nookDrag, 'commitPointerDrop');
 $resolve->invoke($nookDrag, $ndOrd, 'ordinary', 100.0, 250.0); // top 1/3 of Works (246..284)
@@ -832,9 +832,9 @@ same(['pinned', 'after', 1], [$nookDrag->dropTargetSection, $nookDrag->dropPlace
 $commit->invoke($nookDrag, $ndOrd, 'ordinary');
 $worksKids = $nookDrag->saved->children($nookDrag->spaces->selection, $ndFolder);
 same([$nookDrag->tabs->items[$ndOrd]['savedId'], $nookDrag->tabs->items[$ndChild]['savedId']], array_map(fn($r) => $r->savedId, $worksKids), 'dropping after open folder inserts as its first child');
-$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 100.0); // Favorites rect (72..172)
+$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 120.0); // Favorites rect (90..190)
 same('favorite', $nookDrag->dropTargetSection, 'pointer over Favorites targets favorite zone');
-$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 196.0); // Space Title rect (180..216)
+$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 214.0); // Space Title rect (198..234)
 same('space-title', $nookDrag->dropTargetSection, 'pointer over Space Title targets space-title zone');
 $resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 420.0, 260.0); // outside sidebar
 same([null, null], [$nookDrag->dropTargetSection, $nookDrag->dropLineY], 'pointer outside sidebar clears drop target cleanly');

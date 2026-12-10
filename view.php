@@ -105,7 +105,7 @@ return function () {
         return Representable(function (\MyPHP\UI\Context $c) use ($key, $h, $sidebarWidth): void {
             $n = $c->box(0, 0, 0);
             if (($r = $c->runtime?->rectOf($n->id)) !== null) {
-                $this->recordDropRect($key, [8.0, $r[1] - $h / 2.0, max(1.0, $sidebarWidth - 16.0), $h]);
+                $this->recordDropRect($key, [8.0, $r[1], max(1.0, $sidebarWidth - 16.0), $h]);
             }
         })->allowsHitTesting(false);
     };
