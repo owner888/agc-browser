@@ -83,20 +83,41 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
         } else {
             $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
             if ($state->spaces->selection !== $ids['selectedSpace'] || $state->spaceName() !== 'Work Research Renamed' || $state->spaceIcon() !== 'briefcase' || $state->activeProfile() !== $ids['work']
-                || count($state->spaces->items) !== 3 || $state->tabs->items !== [] || $state->activeView() !== null) {
-                throw new RuntimeException('Saved space/selection did not restore, or session-only tabs were unexpectedly restored');
+                || count($state->spaces->items) !== 3 || count($state->tabs->items) !== 4 || $state->activeView() !== null) {
+                throw new RuntimeException('Saved space/selection or lazy session tabs did not restore cleanly');
             }
             if ($state->sidebarWidth !== 340.0 || $state->activeTheme()?->stops(true) !== $ids['selectedStops'] || $state->activeTheme()?->tone !== 0.5 || $state->activeTheme()?->texture !== 'tweed' || $state->activeTheme()?->grain !== 0.25) { throw new RuntimeException('Window width/selected theme did not persist across launch'); }
-            // Restored named space is empty until first real
-            // navigation asynchronously prepares its saved profile.
-            $visit($state, 'site-check', 'Site 001000');
-            $select('Personal', $ids['personalSpace']); $visit($state, 'site-check', 'Site 001111');
+            // Active restored tab loads lazily once the window is ready; background tabs stay unloaded.
+            $state->ensureActiveLoaded();
+            $wait(static function () use ($state, $url): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001000';
+            }, 'Restored active tab did not lazily load in Work profile');
+            // Closing an ordinary tab pushes onto closed stack; Reopen Closed Tab menu restores it.
+            $closing = $state->tabs->selection;
+            $state->closeTab($closing);
+            $reopen = App::menu()->itemById('browser-reopen-tab') ?? throw new RuntimeException('Missing Reopen Closed Tab menu');
+            if (!$state->canReopenClosedTab() || !$reopen->isEnabled()) { throw new RuntimeException('Reopen Closed Tab did not enable after closing ordinary tab'); }
+            Menu::clicked($reopen->uid, $state->window);
+            $wait(static function () use ($state, $url, $closing): bool {
+                $page = $state->activeView()?->page();
+                return $state->tabs->selection !== $closing && $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001000';
+            }, 'Reopen Closed Tab menu did not restore live page');
+            $select('Personal', $ids['personalSpace']);
+            $wait(static function () use ($state, $url): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001111';
+            }, 'Personal restored tab did not lazily load with Default profile storage');
             if ($state->activeTheme()?->stops(true) !== $ids['personalStops'] || $state->activeTheme()?->texture !== 'denim' || $state->activeTheme()?->grain !== 0.45) { throw new RuntimeException('Personal theme did not survive named Space selection'); }
-            $select('Work', $ids['workSpace']); $visit($state, 'site-check', 'Site 001000');
+            $select('Work', $ids['workSpace']);
+            $wait(static function () use ($state, $url): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001000';
+            }, 'Work restored tab did not lazily load with Work profile storage');
             if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Unmodified Space inherited theme or lost width'); }
             $private = $browser->openPrivate();
-            if (!$private->isPrivate() || $private->spaceName() !== 'Private' || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3 || $private->activeTheme() !== null || $private->sidebarWidth !== 260.0) {
-                throw new RuntimeException('Private space entered persisted catalog');
+            if (!$private->isPrivate() || $private->spaceName() !== 'Private' || $private->tabs->items !== [] || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3 || $private->activeTheme() !== null || $private->sidebarWidth !== 260.0) {
+                throw new RuntimeException('Private space entered persisted catalog or loaded regular session');
             }
             $visit($private, 'site-check', 'Site 000000');
             $private->window->close(); $wait(fn() => $private->window === null, 'Private space close not acknowledged');

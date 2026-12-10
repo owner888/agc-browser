@@ -129,6 +129,9 @@ final class BrowserSpaces
         foreach ($this->context->fetch(new FetchDescriptor(BrowserSavedRecord::class, predicate: fn(BrowserSavedRecord $saved) => $saved->spaceId === $id)) as $saved) {
             $this->context->delete($saved);
         }
+        foreach ($this->context->fetch(new FetchDescriptor(BrowserSessionRecord::class, predicate: fn(BrowserSessionRecord $sess) => $sess->spaceId === $id)) as $sess) {
+            $this->context->delete($sess);
+        }
         $this->context->delete($row); $this->save();
         unset($this->items[$id]); $this->selection = $next;
     }

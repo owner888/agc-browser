@@ -73,7 +73,7 @@ final class BrowserApplication
         });
         $window->on('readyToShow', static function (Window $window) use ($state): void {
             Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
-            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->showProfileResetResult(); })); }
+            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->showProfileResetResult(); })); }
         });
         $window->on('closed', function () use ($id, $state): void {
             unset($this->windows[$id]);
@@ -88,9 +88,10 @@ final class BrowserApplication
 
     private function refreshMenus(?BrowserState $state): void
     {
-        if ($state !== null) { $state->updateFindMenu(true); $state->updateSavedMenu(true); }
+        if ($state !== null) { $state->updateFindMenu(true); $state->updateSavedMenu(true); $state->updateClosedMenu(true); }
         else {
             App::menu()?->itemById('browser-pin-tab')?->setEnabled(false);
+            App::menu()?->itemById('browser-reopen-tab')?->setEnabled(false);
             foreach (['find-open', 'find-close', 'find-next', 'find-previous'] as $id) { App::menu()?->itemById($id)?->setEnabled(false); }
         }
         App::menu()?->itemById('profile-reset-all')?->setEnabled($state !== null && !$state->isPrivate());
@@ -119,7 +120,9 @@ final class BrowserApplication
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), 'CmdOrCtrl+T', id: 'browser-new-tab'),
+                new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), 'CmdOrCtrl+Shift+T', disabled: true, id: 'browser-reopen-tab'),
                 new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), 'CmdOrCtrl+D', disabled: true, id: 'browser-pin-tab'),
+                new MenuItem('Copy Current URL', $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), 'CmdOrCtrl+Shift+C', id: 'browser-copy-url'),
                 new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
                 new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),
@@ -128,6 +131,7 @@ final class BrowserApplication
             ]),
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
+                new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), 'CmdOrCtrl+S', id: 'browser-toggle-sidebar'),
                 new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), 'CmdOrCtrl+L', id: 'browser-address'),
                 new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
                 new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),

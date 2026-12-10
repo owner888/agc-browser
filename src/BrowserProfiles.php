@@ -14,6 +14,7 @@ final class BrowserProfiles
     public array $items = [];
     private ?BrowserSpaces $spaces = null;
     private ?BrowserSavedItems $savedItems = null;
+    private ?BrowserSessionTabs $sessionTabs = null;
     private ?BrowserPreferences $preferences = null;
 
     public function __construct(private readonly ModelContext $context)
@@ -27,11 +28,11 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     private function preferences(): BrowserPreferences
@@ -59,6 +60,7 @@ final class BrowserProfiles
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
+    public function sessionTabs(): BrowserSessionTabs { $this->spaces(); return $this->sessionTabs ??= new BrowserSessionTabs($this->context); }
 
     public function name(?string $id): string
     {

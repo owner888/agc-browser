@@ -11,10 +11,11 @@ final class BrowserTabs
     public string $selection = '';
     private int $nextId = 1;
 
-    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null): string
+    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null, ?string $sessionKey = null, bool $lazy = false, ?string $title = null): string
     {
         $id = 'tab-' . $this->nextId++;
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'title' => self::fallbackTitle($url), 'titleIsFallback' => true, 'url' => $url, 'pendingUrl' => null, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null];
+        $hasTitle = $title !== null && $title !== '';
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }

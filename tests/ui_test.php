@@ -620,4 +620,51 @@ same([$favBId, $favAId], array_map(fn($r) => $r->savedId, $reopenedFolders->save
 $fState->removeSaved($f1);
 check(!isset($fState->saved->items[$f1]) && !isset($fState->saved->items[$f5]) && !isset($fState->saved->items[$subSaved]) && !isset($fState->tabs->items[$subTab]), 'deleting folder removes subtree and closes live tabs inside it');
 unset($fUI, $fState, $reopenedFolders, $folderProfiles); unlink($folderFile);
+
+// Tab session persistence, lazy restore, closed-tab stack, Space switching and chrome shortcuts.
+$sessionFile = tempnam(sys_get_temp_dir(), 'agc-session-');
+unlink($sessionFile);
+$sessProfiles = BrowserProfiles::open($sessionFile);
+$sState = new BrowserState($sessProfiles);
+$sp1 = $sState->spaces->selection;
+$sp2 = $sState->spaces->create('Second Space', null);
+$st1 = $modelTab($sState, 'https://one.example/'); $sState->tabs->titleChanged($st1, 'Tab One');
+$st2 = $modelTab($sState, 'https://two.example/'); $sState->tabs->titleChanged($st2, 'Tab Two');
+$sState->tabs->selection = $st1; $sState->selectionChanged();
+$sState->switchSpace($sp2);
+$st3 = $modelTab($sState, 'https://three.example/'); $sState->tabs->titleChanged($st3, 'Tab Three');
+$sState->persistSession();
+// Reopen from disk: ordinary tabs restore lazily (showWeb=false, loading=false, no views).
+$restored = new BrowserState(BrowserProfiles::open($sessionFile));
+same($sp2, $restored->spaces->selection, 'active Space restored');
+same(3, count($restored->tabs->items), 'ordinary tabs across both Spaces restored');
+check($restored->activeView() === null && !($restored->tabs->active()['showWeb'] ?? true) && !($restored->tabs->active()['loading'] ?? true), 'restored tabs start unloaded without spawning renderers');
+same('https://three.example/', $restored->tabs->displayAddress(), 'restored active tab URL populates address bar');
+$restored->switchAdjacentSpace(1);
+same($sp1, $restored->spaces->selection, 'Next Space wraps to first Space');
+same(['Tab One', 'Tab Two'], array_column($restored->visibleTabs(), 'title'), 'Space ordinary tab order and titles preserved');
+same('Tab One', $restored->tabs->active()['title'] ?? null, 'per-Space selected tab restored');
+$restored->switchAdjacentSpace(-1);
+same($sp2, $restored->spaces->selection, 'Previous Space wraps back');
+// Closed tab stack.
+check(!$restored->canReopenClosedTab(), 'closed tab stack starts empty');
+$closingId = $restored->tabs->selection;
+$restored->closeTab($closingId);
+check($restored->canReopenClosedTab() && $restored->visibleTabs() === [], 'closing ordinary tab records it in closed stack');
+// Toggle sidebar & Space menu shortcuts.
+same(\NavigationSplitViewVisibility::all, $restored->visibility, 'sidebar starts visible');
+$restored->toggleSidebar(); same(\NavigationSplitViewVisibility::detailOnly, $restored->visibility, 'toggleSidebar hides sidebar');
+$restored->toggleSidebar(); same(\NavigationSplitViewVisibility::all, $restored->visibility, 'toggleSidebar shows sidebar');
+$spMenu = $restored->spaceMenu();
+same(['CmdOrCtrl+Alt+Right', 'CmdOrCtrl+Alt+Left'], [$spMenu[0]->accelerator, $spMenu[1]->accelerator], 'Spaces menu exposes Next/Previous Space shortcuts');
+same('Ctrl+1', $spMenu[3]->accelerator, 'Spaces menu exposes Ctrl+1..9 shortcuts');
+$appMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
+same('CmdOrCtrl+Shift+T', $appMenu->itemById('browser-reopen-tab')?->accelerator, 'Reopen Closed Tab shortcut registered');
+same('CmdOrCtrl+Shift+C', $appMenu->itemById('browser-copy-url')?->accelerator, 'Copy Current URL shortcut registered');
+same('CmdOrCtrl+S', $appMenu->itemById('browser-toggle-sidebar')?->accelerator, 'Toggle Sidebar shortcut registered');
+// Private window never reads persisted session tabs.
+$privFixture = (new ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class))->newInstanceWithoutConstructor();
+$privSession = new BrowserState(BrowserProfiles::open($sessionFile), $privFixture);
+same([], $privSession->tabs->items, 'private window does not load persisted session tabs');
+unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu); unlink($sessionFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

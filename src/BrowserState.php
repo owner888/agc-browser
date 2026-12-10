@@ -17,6 +17,9 @@ final class BrowserState
     public readonly BrowserProfiles $profiles;
     public readonly BrowserSpaces $spaces;
     public readonly BrowserSavedItems $saved;
+    public readonly BrowserSessionTabs $sessionTabs;
+    /** @var list<array{spaceId:?string,url:string,title:string}> newest last, capped at 50 */
+    private array $closedTabs = [];
     /** @var array<string,Image> decoded saved destination icons */
     private array $savedImages = [];
     private readonly FaviconCache $favicons;
@@ -51,8 +54,79 @@ final class BrowserState
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems();
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs();
         $this->sidebarWidth = $profiles->sidebarWidth();
+        if (!$this->isPrivate()) {
+            foreach ($this->sessionTabs->ordered() as $row) {
+                if (!isset($this->spaces->items[$row->spaceId])) { continue; }
+                $profileId = $this->spaces->items[$row->spaceId]->profileId;
+                $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, null, $row->tabKey, true, $row->title);
+                if ($row->selected) { $this->selectedBySpace[$row->spaceId] = $id; }
+            }
+            $active = $this->selectedBySpace[$this->spaces->selection] ?? '';
+            if (($this->tabs->items[$active]['spaceId'] ?? null) === $this->spaces->selection) {
+                $this->tabs->selection = $active;
+                $this->address = $this->tabs->displayAddress();
+            }
+        }
+    }
+
+    public function persistSession(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection); }
+        catch (Throwable) { Logger::warn('Browser could not persist session tabs', 'browser'); }
+    }
+
+    /** Lazily loads the currently selected restored ordinary tab once the window is ready. */
+    public function ensureActiveLoaded(): void
+    {
+        if ($this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
+        $tab = $this->tabs->active();
+        if ($tab === null || $tab['spaceId'] !== $this->spaces->selection || $tab['url'] === 'about:blank'
+            || isset($this->views[$tab['id']]) || $tab['loading']) { return; }
+        $id = $tab['id']; $url = $tab['url'];
+        App::go(function () use ($id, $url): void {
+            try { $this->navigateTab($id, $url); }
+            catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
+        });
+    }
+
+    public function canReopenClosedTab(): bool { return $this->closedTabs !== []; }
+    public function updateClosedMenu(bool $force = false): void
+    {
+        if (!$force && $this->window !== null && Window::focused() !== null && Window::focused() !== $this->window) { return; }
+        $item = App::menu()?->itemById('browser-reopen-tab');
+        if ($item !== null && $item->isEnabled() !== ($this->closedTabs !== [])) { $item->setEnabled($this->closedTabs !== []); }
+    }
+    public function reopenClosedTab(): void
+    {
+        if ($this->closed || $this->window?->isDestroyed() || $this->closedTabs === []) { return; }
+        $entry = array_pop($this->closedTabs);
+        $this->updateClosedMenu();
+        if (!$this->isPrivate() && $entry['spaceId'] !== null && isset($this->spaces->items[$entry['spaceId']]) && $entry['spaceId'] !== $this->spaces->selection) {
+            $this->switchSpace($entry['spaceId']);
+        }
+        $this->openTab($entry['url']);
+    }
+    public function switchAdjacentSpace(int $delta): void
+    {
+        if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1) { return; }
+        $keys = array_keys($this->spaces->items);
+        $idx = array_search($this->spaces->selection, $keys, true);
+        if ($idx === false) { return; }
+        $next = ($idx + $delta + count($keys)) % count($keys);
+        $this->switchSpace($keys[$next]);
+    }
+    public function toggleSidebar(): void
+    {
+        $this->visibility = $this->visibility === \NavigationSplitViewVisibility::detailOnly
+            ? \NavigationSplitViewVisibility::all : \NavigationSplitViewVisibility::detailOnly;
+    }
+    public function copyCurrentURL(): void
+    {
+        $url = $this->tabs->displayAddress();
+        if ($url !== '') { Clipboard::writeText($url); }
     }
 
     public function activeView(): ?WebView
@@ -222,6 +296,7 @@ final class BrowserState
             $id = $this->tabs->add('about:blank', !$background, $profileId, $spaceId, $savedId);
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
             if ($url === 'about:blank') { return; }
+            if ($savedId === null) { $this->tabs->update($id, ['pendingUrl' => $url]); $this->persistSession(); }
             App::go(function () use ($id, $url): void {
                 try {
                     $view = $this->navigateTab($id, $url);
@@ -422,7 +497,7 @@ final class BrowserState
             if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
             $this->tabs->update($tab, ['savedId' => $id]);
             if ($row['favicon'] !== null) { $this->savedImages[$id] = $row['favicon']; }
-            $this->updateSavedMenu();
+            $this->updateSavedMenu(); $this->persistSession();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function openSaved(string $id): void
@@ -464,7 +539,7 @@ final class BrowserState
                     else { $this->tabs->update($live, ['savedId' => null]); }
                 }
             }
-            $this->updateSavedMenu();
+            $this->updateSavedMenu(); $this->persistSession();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function createFolder(?string $parentId = null, string|bool|null $afterId = true, string $title = 'New Folder'): ?string
@@ -577,6 +652,7 @@ final class BrowserState
         $others = array_values(array_filter($tabs, static fn(array $r) => $r['id'] !== $id));
         $afterId = $target === 0 ? null : $others[$target - 1]['id'];
         $this->tabs->reorder($id, $afterId);
+        $this->persistSession();
     }
 
     private function newTabRequested(string $source, string $url, bool $background): void
@@ -664,10 +740,16 @@ final class BrowserState
     public function spaceMenu(): array
     {
         if ($this->isPrivate()) { return [new MenuItem('Private window — temporary space', disabled: true)]; }
-        $items = [];
+        $items = [
+            new MenuItem('Next Space', $this->profileAction(fn() => $this->switchAdjacentSpace(1)), 'CmdOrCtrl+Alt+Right', disabled: count($this->spaces->items) <= 1),
+            new MenuItem('Previous Space', $this->profileAction(fn() => $this->switchAdjacentSpace(-1)), 'CmdOrCtrl+Alt+Left', disabled: count($this->spaces->items) <= 1),
+            MenuItem::separator(),
+        ];
+        $idx = 0;
         foreach ($this->spaces->items as $id => $row) {
+            ++$idx;
             $items[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchSpace($id)),
-                type: MenuItem::RADIO, checked: $this->spaces->selection === $id);
+                $idx <= 9 ? 'Ctrl+' . $idx : null, type: MenuItem::RADIO, checked: $this->spaces->selection === $id);
         }
         $new = [new MenuItem('Use Default Profile', $this->profileAction(fn() => $this->createSpace(null)))];
         foreach ($this->profiles->items as $id => $row) { $new[] = new MenuItem('Use ' . $row->name, $this->profileAction(fn() => $this->createSpace($id))); }
@@ -1046,7 +1128,9 @@ final class BrowserState
         }
         $this->draftNewTab = false;
         $this->address = $this->tabs->displayAddress();
-        $this->updateFindMenu(); $this->updateSavedMenu();
+        $this->updateFindMenu(); $this->updateSavedMenu(); $this->updateClosedMenu();
+        $this->ensureActiveLoaded();
+        $this->persistSession();
         if ($this->find->visible && $this->find->tab !== $this->tabs->selection) {
             App::later($this->findTabChanged(...));
         }
@@ -1326,23 +1410,32 @@ final class BrowserState
     {
         if (!isset($this->tabs->items[$id]) || !$this->mayCloseDownloads($id)) { return; }
         try {
+            $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
             unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
             $this->tabs->remove($id);
-            if ($wasSelected) { $this->selectionChanged(); }
+            $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
+            if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
+                $this->closedTabs[] = ['spaceId' => $closing['spaceId'], 'url' => $closedUrl, 'title' => $closing['title']];
+                if (count($this->closedTabs) > 50) { array_shift($this->closedTabs); }
+                $this->updateClosedMenu();
+            }
+            if ($wasSelected) { $this->selectionChanged(); } else { $this->persistSession(); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
     private function titled(string $id, string $title): void
     {
         $this->tabs->titleChanged($id, $title);
+        if (($this->tabs->items[$id]['savedId'] ?? null) === null) { $this->persistSession(); }
     }
 
     private function navigated(string $id, string $url): void
     {
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
+        if (($this->tabs->items[$id]['savedId'] ?? null) === null) { $this->persistSession(); }
         if ($this->find->visible && $this->find->tab === $id) {
             $this->find->invalidate();
             $this->updateFindMenu();
@@ -1409,9 +1502,10 @@ final class BrowserState
     {
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
         $this->finishSidebarResize();
+        $this->persistSession();
         $this->closed = true;
         $this->window = null;
-        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = [];
+        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false;
