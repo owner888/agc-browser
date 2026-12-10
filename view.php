@@ -215,9 +215,24 @@ return function () {
                     $g->stroke($p, with: $favTargeted ? $folderTint : ($anyDrag ? Color::primary->opacity(0.4) : Color::secondary->opacity(0.3)), lineWidth: $favTargeted ? 1.5 : 1);
                 })->allowsHitTesting(false));
         }
-        // The reference grid limits columns to actual items and available width.
-        $width = $sidebarWidth - 2 * 8; $columns = min(4, count($favorites), max(1, (int)floor(($width + 8) / (48 + 8))));
-        $height = ceil(count($favorites) / $columns) * 48 + (ceil(count($favorites) / $columns) - 1) * 8;
+        // Nook PinnedGrid: live preview inserts a placeholder slot when dragging into Favorites,
+        // dynamically expanding 1 -> 2 -> 3 -> 4 columns side-by-side before drop.
+        $favById = [];
+        foreach ($favorites as $fRow) { $favById[$fRow->savedId] = $fRow; }
+        $displayItems = [];
+        $previewing = $favTargeted && $this->draggingRowId !== null && $this->dropIndex !== null;
+        if ($previewing && !isset($favById[$this->draggingRowId])) {
+            $pos = max(0, min(count($favorites), $this->dropIndex));
+            foreach ($favorites as $i => $fRow) {
+                if ($i === $pos) { $displayItems[] = ['id' => '__fav_placeholder__', 'row' => null]; }
+                $displayItems[] = ['id' => $fRow->savedId, 'row' => $fRow];
+            }
+            if ($pos >= count($favorites)) { $displayItems[] = ['id' => '__fav_placeholder__', 'row' => null]; }
+        } else {
+            foreach ($favorites as $fRow) { $displayItems[] = ['id' => $fRow->savedId, 'row' => $fRow]; }
+        }
+        $width = $sidebarWidth - 2 * 8; $columns = min(4, count($displayItems), max(1, (int)floor(($width + 8) / (48 + 8))));
+        $height = ceil(count($displayItems) / $columns) * 48 + (ceil(count($displayItems) / $columns) - 1) * 8;
         $fill = $spaceTheme === null ? Color::primary->opacity(0.045) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
         $selectedRGB = $spaceTheme === null ? 0 : \MyPHP\UI\Theme::mix($themeStops[0], 0xffffff, $dark ? 0.18 : 0.36);
         $hoverFill = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : $selectedRGB, $dark ? 0.12 : 0.5));
@@ -225,7 +240,14 @@ return function () {
         $selected = $spaceTheme === null ? Color::secondarySystemBackground : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
         $edge = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
-            Each($favorites, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint) {
+            Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint) {
+                if ($entry['row'] === null) {
+                    return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.12))
+                        ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, lineWidth: 1.5)->allowsHitTesting(false))
+                        ->frame(maxWidth: INF, height: 48)->allowsHitTesting(false);
+                }
+                /** @var BrowserSavedRecord $row */
+                $row = $entry['row'];
                 $id = $row->savedId; $title = $this->savedDisplayTitle($id); $active = $this->savedActive($id); $hover = $this->hoveredFavorite === $id;
                 $icon = $this->savedDisplayIcon($id);
                 $isDragging = $this->draggingRowId === $id; $isDropTarget = $this->dropIndicatorId === $id;

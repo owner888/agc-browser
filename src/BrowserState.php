@@ -1234,8 +1234,10 @@ final class BrowserState
             $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
             $this->dropTargetSection = 'favorite'; $this->dropPlacement = 'before';
             if ($favs === []) { $this->dropIndex = 0; return true; }
-            $cols = min(3, max(1, count($favs)));
-            $colW = max(1.0, ($favR[2] + 8.0) / $cols);
+            $width = max(1.0, $favR[2]);
+            $count = count($favs) + ($sourceKind === BrowserSavedItems::FAVORITE ? 0 : 1);
+            $cols = min(4, max(1, $count), max(1, (int)floor(($width + 8.0) / (48.0 + 8.0))));
+            $colW = max(1.0, ($width + 8.0) / $cols);
             $col = min(max(0, (int)round(($px - $favR[0]) / $colW)), $cols);
             $row = max(0, (int)floor(($py - $favR[1]) / 56.0));
             $idx = min(max(0, $row * $cols + $col), count($favs));
