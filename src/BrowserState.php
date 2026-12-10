@@ -54,7 +54,7 @@ final class BrowserState
     private array $navigationRequests = [];
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
     public float $sidebarWidth = 260.0;
-    public bool $sidebarResizeHovered = false, $clearHovered = false;
+    public bool $sidebarResizeHovered = false, $clearHovered = false, $separatorHovered = false;
     public ?string $hoveredFavorite = null, $hoveredTabAction = null, $hoveredFolderId = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null, $dropTargetSection = null, $dropIndicatorId = null;
     public string $dropIndicatorSide = '', $dropPlacement = '', $dragCardTitle = '', $dragCardSymbol = 'globe';
     public ?Image $dragCardIcon = null;
@@ -1172,7 +1172,7 @@ final class BrowserState
         try {
             $row = $this->saved->get($id);
             if ($row->spaceId !== $this->spaces->selection) { throw new \RuntimeException('Saved destination belongs to another space.'); }
-            if ($row->kind === BrowserSavedItems::FOLDER) { $this->saved->toggleFolder($id); return; }
+            if (BrowserSavedItems::isFolder($row->kind)) { $this->saved->toggleFolder($id); return; }
             $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null;
             $live = $this->savedTab($id);
             if ($live !== null) { $this->tabs->selection = $live; $this->selectionChanged(); return; }
@@ -1195,7 +1195,7 @@ final class BrowserState
         try {
             $target = $this->saved->get($id);
             if ($target->spaceId !== $this->spaces->selection) { return; }
-            $isFolder = $target->kind === BrowserSavedItems::FOLDER;
+            $isFolder = BrowserSavedItems::isFolder($target->kind);
             $removed = $this->saved->remove($id);
             foreach ($removed as $rid) {
                 unset($this->savedImages[$rid]);
@@ -1218,7 +1218,7 @@ final class BrowserState
     {
         if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
         $row = $this->saved->items[$id] ?? null;
-        if ($row === null || $row->kind !== BrowserSavedItems::FOLDER || $row->spaceId !== $this->spaces->selection) { return; }
+        if ($row === null || !BrowserSavedItems::isFolder($row->kind) || $row->spaceId !== $this->spaces->selection) { return; }
         $name = Dialog::prompt($this->window, 'Rename Folder', $row->title);
         if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
         try { $this->saved->renameFolder($id, $name); }
@@ -1260,6 +1260,7 @@ final class BrowserState
             'space-title' => 'space-title',
             'folder' => 'folder:' . (string)$this->dropTargetFolderId,
             'pinned' => 'pinned:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)) . ':' . $this->dropDepth,
+            'tab-folder' => 'tab-folder:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)) . ':' . $this->dropDepth,
             'ordinary' => 'ord:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)),
             default => 'none',
         };
@@ -1290,7 +1291,7 @@ final class BrowserState
         $this->dropLineY = null; $this->dropIndex = null; $this->dropDepth = 0; $this->dropPlacement = $this->dropIndicatorSide = '';
         $sideR = $this->dropRects['sidebar'] ?? null;
         if ($sideR !== null && ($px < $sideR[0] - 16.0 || $px > $sideR[0] + $sideR[2] + 24.0)) { return true; }
-        $isFolder = $sourceKind === BrowserSavedItems::FOLDER;
+        $isFolder = BrowserSavedItems::isFolder($sourceKind);
         $canPin = !$this->isPrivate() && ($sourceKind !== 'ordinary' || ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank');
         // 1. Favorites drop zone (Nook PinnedGrid): grid column/row index, never accepts folders.
         if ($canPin && !$isFolder && $favR !== null && $py >= $favR[1] - 12.0 && $py <= $favR[1] + $favR[3] + 8.0) {
@@ -1333,7 +1334,7 @@ final class BrowserState
             $frac = ($relY - $idx * $stride) / $stride;
             $entry = $outline[$idx]; $row = $entry['row']; $depth = $entry['depth'];
             if ($isFolder && ($row->savedId === $id || in_array($id, $this->saved->folderChain($row->savedId) ?? [], true))) { return true; }
-            if ($row->kind === BrowserSavedItems::FOLDER) {
+            if (BrowserSavedItems::isFolder($row->kind)) {
                 if ($frac < 1.0 / 3.0) {
                     $this->dropTargetSection = 'pinned'; $this->dropIndex = $idx; $this->dropPlacement = 'before'; $this->dropDepth = $depth;
                     $this->dropLineY = $pinnedTopY + $idx * $stride;
@@ -1358,23 +1359,56 @@ final class BrowserState
             }
             return true;
         }
-        // 4. Ordinary tabs section (at or below New Tab button; folders stay in Pinned).
-        if ($isFolder) { return true; }
+        // 4. Ordinary tabs & folders section (at or below New Tab button).
+        $ordFolders = $this->isPrivate() ? [] : $this->saved->ordinaryFolderOutline($this->spaces->selection);
         $tabs = $this->visibleTabs();
         $ordTopY = $ntR !== null ? $ntR[1] + 30.5 : $py;
-        $this->dropTargetSection = 'ordinary';
-        if ($tabs === []) {
-            $this->dropIndex = 0; $this->dropPlacement = 'before'; $this->dropLineY = $ordTopY;
+        $ordFolderCount = count($ordFolders);
+        $relY = max(0.0, $py - $ordTopY);
+        if ($ordFolderCount > 0 && $relY < $ordFolderCount * $stride) {
+            $idx = max(0, min($ordFolderCount - 1, (int)floor($relY / $stride)));
+            $frac = ($relY - $idx * $stride) / $stride;
+            $entry = $ordFolders[$idx]; $row = $entry['row']; $depth = $entry['depth'];
+            if ($isFolder && ($row->savedId === $id || in_array($id, $this->saved->folderChain($row->savedId) ?? [], true))) { return true; }
+            if (BrowserSavedItems::isFolder($row->kind)) {
+                if ($frac < 1.0 / 3.0) {
+                    $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = 'before'; $this->dropDepth = $depth;
+                    $this->dropLineY = $ordTopY + $idx * $stride;
+                } elseif ($frac > 2.0 / 3.0) {
+                    $next = $ordFolders[$idx + 1] ?? null;
+                    $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = 'after';
+                    $this->dropDepth = ($next !== null && $next['depth'] > $depth) ? $next['depth'] : $depth;
+                    $this->dropLineY = $ordTopY + ($idx + 1) * $stride;
+                } elseif ($row->savedId !== $id) {
+                    $this->dropTargetSection = 'folder'; $this->dropTargetFolderId = $row->savedId; $this->dropIndex = $idx; $this->dropPlacement = 'into';
+                }
+            } else {
+                $before = $frac < 0.5;
+                $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after'; $this->dropDepth = $depth;
+                $this->dropLineY = $ordTopY + ($before ? $idx : $idx + 1) * $stride;
+            }
             return true;
         }
-        $relY = max(0.0, $py - $ordTopY);
-        if ($relY >= count($tabs) * $stride) {
-            $this->dropIndex = count($tabs); $this->dropPlacement = 'before'; $this->dropLineY = $ordTopY + count($tabs) * $stride;
+        if ($isFolder) {
+            if ($this->isPrivate()) { return true; }
+            $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $ordFolderCount; $this->dropPlacement = 'before'; $this->dropDepth = 0;
+            $this->dropLineY = $ordTopY + $ordFolderCount * $stride;
+            return true;
+        }
+        $tabsTopY = $ordTopY + $ordFolderCount * $stride;
+        $this->dropTargetSection = 'ordinary';
+        if ($tabs === []) {
+            $this->dropIndex = 0; $this->dropPlacement = 'before'; $this->dropLineY = $tabsTopY;
+            return true;
+        }
+        $tabRelY = max(0.0, $py - $tabsTopY);
+        if ($tabRelY >= count($tabs) * $stride) {
+            $this->dropIndex = count($tabs); $this->dropPlacement = 'before'; $this->dropLineY = $tabsTopY + count($tabs) * $stride;
         } else {
-            $idx = max(0, min(count($tabs) - 1, (int)floor($relY / $stride)));
-            $before = (($relY - $idx * $stride) / $stride) < 0.5;
+            $idx = max(0, min(count($tabs) - 1, (int)floor($tabRelY / $stride)));
+            $before = (($tabRelY - $idx * $stride) / $stride) < 0.5;
             $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after';
-            $this->dropLineY = $ordTopY + ($before ? $idx : $idx + 1) * $stride;
+            $this->dropLineY = $tabsTopY + ($before ? $idx : $idx + 1) * $stride;
         }
         if ($sourceKind === 'ordinary') {
             $srcIdx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
@@ -1390,7 +1424,7 @@ final class BrowserState
         $this->clearDragIndicators();
         if ($sec === null || $this->closed) { return; }
         if ($sec === 'favorite') {
-            if ($this->isPrivate() || $sourceKind === BrowserSavedItems::FOLDER) { return; }
+            if ($this->isPrivate() || BrowserSavedItems::isFolder($sourceKind)) { return; }
             $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
             $before = array_slice($favs, 0, max(0, (int)$idx));
             $afterId = null;
@@ -1402,19 +1436,22 @@ final class BrowserState
         if ($sec === 'space-title') {
             if ($this->isPrivate()) { return; }
             if ($sourceKind === 'ordinary') { $this->pinTab($id, BrowserSavedItems::PINNED, null, null); }
-            else { $this->moveSaved($id, $sourceKind === BrowserSavedItems::FOLDER ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, null, null); }
+            else { $this->moveSaved($id, BrowserSavedItems::isFolder($sourceKind) ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, null, null); }
             return;
         }
         if ($sec === 'folder' && $folder !== null && $folder !== $id && isset($this->saved->items[$folder])) {
             if ($this->isPrivate()) { return; }
             if ($sourceKind === 'ordinary') { $this->pinTab($id, BrowserSavedItems::PINNED, $folder, true); }
-            else { $this->moveSaved($id, $sourceKind === BrowserSavedItems::FOLDER ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, $folder, true); }
+            else { $this->moveSaved($id, BrowserSavedItems::isFolder($sourceKind) ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, $folder, true); }
             return;
         }
-        if ($sec === 'pinned') {
+        if ($sec === 'pinned' || $sec === 'tab-folder') {
             if ($this->isPrivate()) { return; }
-            $outline = $this->saved->pinnedOutline($this->spaces->selection);
-            $destKind = $sourceKind === BrowserSavedItems::FOLDER ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED;
+            $inTabFolders = $sec === 'tab-folder';
+            $outline = $inTabFolders ? $this->saved->ordinaryFolderOutline($this->spaces->selection) : $this->saved->pinnedOutline($this->spaces->selection);
+            $destKind = BrowserSavedItems::isFolder($sourceKind)
+                ? ($inTabFolders ? BrowserSavedItems::TAB_FOLDER : BrowserSavedItems::FOLDER)
+                : BrowserSavedItems::PINNED;
             $destParent = null; $afterId = true;
             if ($idx !== null && $idx < count($outline)) {
                 $row = $outline[$idx]['row'];
@@ -1426,16 +1463,18 @@ final class BrowserState
                     $destParent = $row->parentId; $afterId = $row->savedId;
                 } else {
                     $destParent = $row->parentId;
-                    $siblings = array_values(array_filter($this->saved->children($this->spaces->selection, $destParent), static fn(BrowserSavedRecord $r) => $r->savedId !== $id));
+                    $sibKinds = $destParent === null && $inTabFolders ? [BrowserSavedItems::TAB_FOLDER] : null;
+                    $siblings = array_values(array_filter($this->saved->children($this->spaces->selection, $destParent, $sibKinds), static fn(BrowserSavedRecord $r) => $r->savedId !== $id));
                     $sibIdx = array_find_key($siblings, static fn(BrowserSavedRecord $r) => $r->savedId === $row->savedId);
                     $afterId = ($sibIdx === null || $sibIdx === 0) ? null : $siblings[$sibIdx - 1]->savedId;
                 }
             }
+            if ($destParent !== null && BrowserSavedItems::isFolder($sourceKind)) { $destKind = BrowserSavedItems::FOLDER; }
             if ($sourceKind === 'ordinary') { $this->pinTab($id, BrowserSavedItems::PINNED, $destParent, $afterId); }
             else { $this->moveSaved($id, $destKind, $destParent, $afterId); }
             return;
         }
-        if ($sec === 'ordinary' && $sourceKind !== BrowserSavedItems::FOLDER) {
+        if ($sec === 'ordinary' && !BrowserSavedItems::isFolder($sourceKind)) {
             $slot = max(0, (int)$idx + ($place === 'after' ? 1 : 0));
             if ($sourceKind === 'ordinary') {
                 $tabs = $this->visibleTabs();
@@ -1514,9 +1553,9 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
         $this->draggingRowId = $id;
         $moving = $this->saved->items[$id];
-        $this->updateDragPointer($moving->kind === BrowserSavedItems::FOLDER ? $moving->title : $this->savedDisplayTitle($id),
-            $moving->kind === BrowserSavedItems::FOLDER ? null : $this->savedDisplayIcon($id),
-            $moving->kind === BrowserSavedItems::FOLDER ? 'folder.fill' : 'globe', $grabX, $grabY);
+        $this->updateDragPointer(BrowserSavedItems::isFolder($moving->kind) ? $moving->title : $this->savedDisplayTitle($id),
+            BrowserSavedItems::isFolder($moving->kind) ? null : $this->savedDisplayIcon($id),
+            BrowserSavedItems::isFolder($moving->kind) ? 'folder.fill' : 'globe', $grabX, $grabY);
         if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, $moving->kind, $this->dragX, $this->dragY)) { $this->tickDropHaptic(); return; }
         $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
         $outline = $this->saved->pinnedOutline($this->spaces->selection);

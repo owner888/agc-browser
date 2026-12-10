@@ -11,10 +11,12 @@ use RuntimeException;
 /** Favorites, pinned destinations and nested folders belong to a space, not a renderer. */
 final class BrowserSavedItems
 {
-    public const FAVORITE = 'favorite', PINNED = 'pinned', FOLDER = 'folder';
+    public const FAVORITE = 'favorite', PINNED = 'pinned', FOLDER = 'folder', TAB_FOLDER = 'tab-folder';
     public const MAX_FOLDER_DEPTH = 5;
     /** @var array<string,BrowserSavedRecord> */
     public array $items = [];
+
+    public static function isFolder(string $kind): bool { return $kind === self::FOLDER || $kind === self::TAB_FOLDER; }
 
     public function __construct(private readonly ModelContext $context) { $this->reload(); }
     public function reload(): void
@@ -22,15 +24,15 @@ final class BrowserSavedItems
         $items = [];
         $spaces = array_column($this->context->fetch(new FetchDescriptor(BrowserSpaceRecord::class)), 'spaceId');
         foreach ($this->context->fetch(new FetchDescriptor(BrowserSavedRecord::class, sortBy: [new SortDescriptor('position')])) as $row) {
-            if (!Profile::validId($row->savedId) || !in_array($row->spaceId, $spaces, true) || !in_array($row->kind, [self::FAVORITE, self::PINNED, self::FOLDER], true)
-                || $row->position < 0 || ($row->kind !== self::FOLDER && NavigationInput::url($row->url) === 'about:blank')
+            if (!Profile::validId($row->savedId) || !in_array($row->spaceId, $spaces, true) || !in_array($row->kind, [self::FAVORITE, self::PINNED, self::FOLDER, self::TAB_FOLDER], true)
+                || $row->position < 0 || (!self::isFolder($row->kind) && NavigationInput::url($row->url) === 'about:blank')
                 || ($row->kind === self::FAVORITE && $row->parentId !== null)) { throw new RuntimeException('Invalid saved browser destination'); }
             $items[$row->savedId] = $row;
         }
         $this->items = $items;
         foreach ($this->items as $row) {
             if ($row->parentId !== null && $this->folderChain($row->savedId) === null) { throw new RuntimeException('Invalid saved folder parent or cycle'); }
-            if ($this->folderDepth($row->savedId) + ($row->kind === self::FOLDER ? 1 : 0) > self::MAX_FOLDER_DEPTH) { throw new RuntimeException('Saved folder nesting exceeds maximum depth'); }
+            if ($this->folderDepth($row->savedId) + (self::isFolder($row->kind) ? 1 : 0) > self::MAX_FOLDER_DEPTH) { throw new RuntimeException('Saved folder nesting exceeds maximum depth'); }
         }
     }
     public function get(string $id): BrowserSavedRecord { return $this->items[$id] ?? throw new RuntimeException('Unknown saved destination'); }
@@ -42,8 +44,9 @@ final class BrowserSavedItems
         return $this->children($space, null, [$kind]);
     }
     /** @param list<string> $kinds @return list<BrowserSavedRecord> */
-    public function children(string $space, ?string $parentId = null, array $kinds = [self::PINNED, self::FOLDER]): array
+    public function children(string $space, ?string $parentId = null, ?array $kinds = null): array
     {
+        $kinds ??= $parentId === null ? [self::PINNED, self::FOLDER] : [self::PINNED, self::FOLDER, self::TAB_FOLDER];
         $items = array_values(array_filter($this->items, static fn(BrowserSavedRecord $r) => $r->spaceId === $space && $r->parentId === $parentId && in_array($r->kind, $kinds, true)));
         usort($items, static fn(BrowserSavedRecord $a, BrowserSavedRecord $b) => $a->position <=> $b->position ?: ($a->savedId <=> $b->savedId));
         return $items;
@@ -55,7 +58,7 @@ final class BrowserSavedItems
         $chain = []; $seen = [$id => true]; $cur = $this->items[$id]->parentId;
         while ($cur !== null) {
             $parent = $this->items[$cur] ?? null;
-            if ($parent === null || $parent->kind !== self::FOLDER || $parent->spaceId !== $this->items[$id]->spaceId || isset($seen[$cur])) { return null; }
+            if ($parent === null || !self::isFolder($parent->kind) || $parent->spaceId !== $this->items[$id]->spaceId || isset($seen[$cur])) { return null; }
             $seen[$cur] = true; $chain[] = $cur; $cur = $parent->parentId;
         }
         return $chain;
@@ -64,10 +67,10 @@ final class BrowserSavedItems
     public function folderHeight(string $id): int
     {
         $row = $this->items[$id] ?? null;
-        if ($row === null || $row->kind !== self::FOLDER) { return 0; }
+        if ($row === null || !self::isFolder($row->kind)) { return 0; }
         $max = 0;
         foreach ($this->children($row->spaceId, $id) as $child) {
-            if ($child->kind === self::FOLDER) { $max = max($max, $this->folderHeight($child->savedId)); }
+            if (self::isFolder($child->kind)) { $max = max($max, $this->folderHeight($child->savedId)); }
         }
         return 1 + $max;
     }
@@ -77,7 +80,7 @@ final class BrowserSavedItems
         $row = $this->items[$id] ?? null;
         if ($row === null) { return []; }
         $out = [$id];
-        if ($row->kind === self::FOLDER) {
+        if (self::isFolder($row->kind)) {
             foreach ($this->children($row->spaceId, $id) as $child) {
                 array_push($out, ...$this->subtree($child->savedId));
             }
@@ -85,12 +88,16 @@ final class BrowserSavedItems
         return $out;
     }
     /** @return list<array{row:BrowserSavedRecord,depth:int,open:bool,count:int}> Flattened pinned outline rows in display order */
-    public function pinnedOutline(string $space): array
+    public function pinnedOutline(string $space): array { return $this->outline($space, [self::PINNED, self::FOLDER]); }
+    /** @return list<array{row:BrowserSavedRecord,depth:int,open:bool,count:int}> Flattened folders in the ordinary tabs section below New Tab */
+    public function ordinaryFolderOutline(string $space): array { return $this->outline($space, [self::TAB_FOLDER]); }
+    /** @param list<string> $rootKinds @return list<array{row:BrowserSavedRecord,depth:int,open:bool,count:int}> */
+    private function outline(string $space, array $rootKinds): array
     {
         $out = [];
-        $walk = function (?string $parentId, int $depth) use (&$walk, &$out, $space): void {
-            foreach ($this->children($space, $parentId) as $row) {
-                if ($row->kind === self::FOLDER) {
+        $walk = function (?string $parentId, int $depth, ?array $kinds = null) use (&$walk, &$out, $space): void {
+            foreach ($this->children($space, $parentId, $kinds) as $row) {
+                if (self::isFolder($row->kind)) {
                     $kids = $this->children($space, $row->savedId);
                     $out[] = ['row' => $row, 'depth' => $depth, 'open' => $row->open, 'count' => count($kids)];
                     if ($row->open) { $walk($row->savedId, $depth + 1); }
@@ -99,22 +106,22 @@ final class BrowserSavedItems
                 }
             }
         };
-        $walk(null, 0);
+        $walk(null, 0, $rootKinds);
         return $out;
     }
     /** @return list<array{row:BrowserSavedRecord,depth:int}> All folders in $space in tree order */
     public function foldersInSpace(string $space): array
     {
         $out = [];
-        $walk = function (?string $parentId, int $depth) use (&$walk, &$out, $space): void {
-            foreach ($this->children($space, $parentId) as $row) {
-                if ($row->kind === self::FOLDER) {
+        $walk = function (?string $parentId, int $depth, ?array $kinds = null) use (&$walk, &$out, $space): void {
+            foreach ($this->children($space, $parentId, $kinds) as $row) {
+                if (self::isFolder($row->kind)) {
                     $out[] = ['row' => $row, 'depth' => $depth];
                     $walk($row->savedId, $depth + 1);
                 }
             }
         };
-        $walk(null, 0);
+        $walk(null, 0, [self::FOLDER, self::TAB_FOLDER]);
         return $out;
     }
     public function validateParent(string $space, ?string $parentId, bool $isFolder, ?string $movingId = null): void
@@ -123,7 +130,7 @@ final class BrowserSavedItems
                 predicate: fn(BrowserSpaceRecord $row) => $row->spaceId === $space)) !== 1) { throw new RuntimeException('Invalid saved destination owner'); }
         if ($parentId === null) { return; }
         $host = $this->items[$parentId] ?? null;
-        if ($host === null || $host->kind !== self::FOLDER || $host->spaceId !== $space) { throw new RuntimeException('Invalid parent folder.'); }
+        if ($host === null || !self::isFolder($host->kind) || $host->spaceId !== $space) { throw new RuntimeException('Invalid parent folder.'); }
         $chain = $this->folderChain($parentId) ?? throw new RuntimeException('Invalid folder hierarchy.');
         if ($movingId !== null && ($movingId === $parentId || in_array($movingId, $chain, true))) { throw new RuntimeException('Cannot move a folder inside itself.'); }
         $depth = count($chain) + 1;
@@ -196,20 +203,20 @@ final class BrowserSavedItems
     public function renameFolder(string $id, string $title): void
     {
         $row = $this->get($id);
-        if ($row->kind !== self::FOLDER) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder.'); }
         $row->title = self::validatedFolderTitle($title);
         $this->save();
     }
     public function rename(string $id, string $title): void
     {
         $row = $this->get($id);
-        $row->title = $row->kind === self::FOLDER ? self::validatedFolderTitle($title) : (trim($title) === '' ? $row->url : mb_substr(trim($title), 0, 512));
+        $row->title = self::isFolder($row->kind) ? self::validatedFolderTitle($title) : (trim($title) === '' ? $row->url : mb_substr(trim($title), 0, 512));
         $this->save();
     }
     public function toggleFolder(string $id, ?bool $open = null): bool
     {
         $row = $this->get($id);
-        if ($row->kind !== self::FOLDER) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder.'); }
         $row->open = $open ?? !$row->open;
         $this->save();
         return $row->open;
@@ -218,7 +225,7 @@ final class BrowserSavedItems
     {
         $changed = false;
         foreach ($this->items as $row) {
-            if ($row->spaceId === $space && $row->kind === self::FOLDER && $row->open !== $open) {
+            if ($row->spaceId === $space && self::isFolder($row->kind) && $row->open !== $open) {
                 $row->open = $open; $changed = true;
             }
         }
@@ -227,11 +234,11 @@ final class BrowserSavedItems
     public function alphabetizeFolder(string $folderId): void
     {
         $folder = $this->get($folderId);
-        if ($folder->kind !== self::FOLDER) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($folder->kind)) { throw new RuntimeException('Not a folder.'); }
         $kids = $this->children($folder->spaceId, $folderId);
         usort($kids, static function (BrowserSavedRecord $a, BrowserSavedRecord $b): int {
-            if (($a->kind === self::FOLDER) !== ($b->kind === self::FOLDER)) {
-                return $a->kind === self::FOLDER ? -1 : 1;
+            if (self::isFolder($a->kind) !== self::isFolder($b->kind)) {
+                return self::isFolder($a->kind) ? -1 : 1;
             }
             return strcasecmp($a->title, $b->title) ?: ($a->position <=> $b->position);
         });
@@ -240,26 +247,27 @@ final class BrowserSavedItems
     }
     public function move(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
     {
-        if (!in_array($kind, [self::FAVORITE, self::PINNED, self::FOLDER], true)) { throw new RuntimeException('Invalid saved destination kind'); }
+        if (!in_array($kind, [self::FAVORITE, self::PINNED, self::FOLDER, self::TAB_FOLDER], true)) { throw new RuntimeException('Invalid saved destination kind'); }
         $row = $this->get($id);
-        if ($row->kind === self::FOLDER && $kind !== self::FOLDER) { throw new RuntimeException('Folders cannot be converted to tabs or favorites.'); }
-        if ($row->kind !== self::FOLDER && $kind === self::FOLDER) { throw new RuntimeException('Tabs cannot be converted to folders.'); }
+        $wasFolder = self::isFolder($row->kind);
+        $wantFolder = self::isFolder($kind);
+        if ($wasFolder && !$wantFolder) { throw new RuntimeException('Folders cannot be converted to tabs or favorites.'); }
+        if (!$wasFolder && $wantFolder) { throw new RuntimeException('Tabs cannot be converted to folders.'); }
         if ($kind === self::FAVORITE) { $parentId = null; }
-        $this->validateParent($row->spaceId, $parentId, $row->kind === self::FOLDER, $id);
+        $this->validateParent($row->spaceId, $parentId, $wasFolder, $id);
         $oldParent = $row->parentId; $oldKind = $row->kind;
         $row->parentId = $parentId; $row->kind = $kind;
-        $kinds = $kind === self::FAVORITE ? [self::FAVORITE] : [self::PINNED, self::FOLDER];
-        $this->resequence($row->spaceId, $parentId, $kinds, $row, $afterId);
-        if ($oldParent !== $parentId || ($oldKind === self::FAVORITE) !== ($kind === self::FAVORITE)) {
-            $oldKinds = $oldKind === self::FAVORITE ? [self::FAVORITE] : [self::PINNED, self::FOLDER];
-            foreach ($this->children($row->spaceId, $oldParent, $oldKinds) as $pos => $sib) { $sib->position = $pos; }
+        $sectionKinds = static fn(string $k, ?string $p): array => $k === self::FAVORITE ? [self::FAVORITE] : ($p === null && $k === self::TAB_FOLDER ? [self::TAB_FOLDER] : ($p === null ? [self::PINNED, self::FOLDER] : [self::PINNED, self::FOLDER, self::TAB_FOLDER]));
+        $this->resequence($row->spaceId, $parentId, $sectionKinds($kind, $parentId), $row, $afterId);
+        if ($oldParent !== $parentId || $oldKind !== $kind) {
+            foreach ($this->children($row->spaceId, $oldParent, $sectionKinds($oldKind, $oldParent)) as $pos => $sib) { $sib->position = $pos; }
         }
         $this->save();
     }
     public function setFavicon(string $id, string $png): void
     {
         $row = $this->get($id); $blob = self::png($png);
-        if ($row->kind === self::FOLDER || $blob === null || $row->favicon?->bytes === $png) { return; }
+        if (self::isFolder($row->kind) || $blob === null || $row->favicon?->bytes === $png) { return; }
         $row->favicon = $blob; $this->save();
     }
     /** @return list<string> removed saved IDs (including subtree if folder) */

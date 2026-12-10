@@ -117,71 +117,74 @@ return function () {
             ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->cancelRename()); return KeyPressResult::handled; })
             ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
     )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 36)->cornerRadius(12)->border($folderTint, 1.5)->padding(Edge::leading, $indent);
-    $sidebar = ListView(selection: $this->tabs->selection)(
-        Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)(function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
-            /** @var BrowserSavedRecord $row */
-            $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
-            $isDragging = $this->draggingRowId === $id;
-            $targeted = $this->dropTargetFolderId === $id;
-            if ($row->kind === BrowserSavedItems::FOLDER) {
-                $open = $entry['open']; $count = $entry['count']; $fHover = $this->hoveredFolderId === $id;
-                if ($this->renamingId === $id) { return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent); }
-                return HStack(spacing: 8)(
-                    Image(systemName: $open ? 'chevron.down' : 'chevron.right')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.65))->frame(width: 10, height: 10),
-                    Image(systemName: $open ? 'folder.fill' : 'folder')->font(Font::system(14, Weight::medium))->foregroundStyle($folderTint)->frame(width: 16, height: 16),
-                    Text(verbatim: $row->title)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
-                    Spacer(),
-                    $fHover
-                        ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
-                        : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.75)),
-                )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)
-                    ->background($targeted ? Color::primary->opacity(0.14) : ($fHover ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
-                    ->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : 1)
-                    ->id('saved-row-' . $id)->onTapGesture(fn() => $this->openSaved($id))
-                    ->onHover(function (bool $inside) use ($id) {
-                        if ($inside) { $this->hoveredFolderId = $id; }
-                        elseif ($this->hoveredFolderId === $id) { $this->hoveredFolderId = null; }
-                    })
-                    ->gesture(DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
-                    ->contextMenu(...$folderMenu($row));
-            }
-            $loaded = $this->savedLoaded($id);
-            $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
-            if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
-            return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
-                ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
-                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : ($loaded ? 1 : 0.55))
-                ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
-                    if (!$hovered) {
-                        if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
-                        return null;
-                    }
-                    return HStack(spacing: 0)(
-                        $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
-                        $rowAction('close-' . $id, ($loaded ? 'Unload: ' : 'Close: ') . $title, $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
-                    );
+    $ordFolderOutline = $this->isPrivate() ? [] : $this->saved->ordinaryFolderOutline($this->spaces->selection);
+    $renderSavedRow = function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
+        /** @var BrowserSavedRecord $row */
+        $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
+        $isDragging = $this->draggingRowId === $id;
+        $targeted = $this->dropTargetFolderId === $id;
+        if (BrowserSavedItems::isFolder($row->kind)) {
+            $open = $entry['open']; $count = $entry['count']; $fHover = $this->hoveredFolderId === $id;
+            if ($this->renamingId === $id) { return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent); }
+            return HStack(spacing: 8)(
+                Image(systemName: $open ? 'chevron.down' : 'chevron.right')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.65))->frame(width: 10, height: 10),
+                Image(systemName: $open ? 'folder.fill' : 'folder')->font(Font::system(14, Weight::medium))->foregroundStyle($folderTint)->frame(width: 16, height: 16),
+                Text(verbatim: $row->title)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                Spacer(),
+                $fHover
+                    ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
+                    : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.75)),
+            )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)
+                ->background($targeted ? Color::primary->opacity(0.14) : ($fHover ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
+                ->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : 1)
+                ->id('saved-row-' . $id)->onTapGesture(fn() => $this->openSaved($id))
+                ->onHover(function (bool $inside) use ($id) {
+                    if ($inside) { $this->hoveredFolderId = $id; }
+                    elseif ($this->hoveredFolderId === $id) { $this->hoveredFolderId = null; }
                 })
                 ->gesture(DragGesture(minimumDistance: 4)
                     ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
-                ->contextMenu(...$savedMenu($row));
-        }),
-        // Nook SpaceSeparator: subtle hairline rule + trailing "↓ Clear" when inactive ordinary tabs exist.
+                ->contextMenu(...$folderMenu($row));
+        }
+        $loaded = $this->savedLoaded($id);
+        $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
+        if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
+        return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
+            ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
+            ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : ($loaded ? 1 : 0.55))
+            ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
+                if (!$hovered) {
+                    if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
+                    return null;
+                }
+                return HStack(spacing: 0)(
+                    $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
+                    $rowAction('close-' . $id, ($loaded ? 'Unload: ' : 'Close: ') . $title, $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
+                );
+            })
+            ->gesture(DragGesture(minimumDistance: 4)
+                ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
+                ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
+            ->contextMenu(...$savedMenu($row));
+    };
+    $sidebar = ListView(selection: $this->tabs->selection)(
+        Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)($renderSavedRow),
+        // Nook SpaceSeparator: full-width hairline rule; trailing "↓ Clear" appears on hover when inactive ordinary tabs exist.
         HStack(spacing: 6)(
-            Divider()->frame(height: 1),
-            $this->clearableOrdinaryTabs() === [] ? null : Button(action: fn() => App::later(fn() => $this->clearInactiveOrdinaryTabs()), label: HStack(spacing: 3)(
+            Divider()->frame(maxWidth: INF, height: 1),
+            $this->separatorHovered && $this->clearableOrdinaryTabs() !== [] ? Button(action: fn() => App::later(fn() => $this->clearInactiveOrdinaryTabs()), label: HStack(spacing: 3)(
                 Image(systemName: 'arrow.down')->font(Font::system(10, Weight::medium)),
                 Text('Clear')->font(Font::system(11, Weight::medium)),
             )->foregroundStyle($this->clearHovered ? Color::primary : Color::secondary->opacity(0.75)))
-                ->buttonStyle(ButtonStyle::plain)->onHover(fn(bool $inside) => $this->clearHovered = $inside)->help('Clear Inactive Tabs'),
-        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->frame(maxWidth: INF),
+                ->buttonStyle(ButtonStyle::plain)->onHover(fn(bool $inside) => $this->clearHovered = $inside)->help('Clear Inactive Tabs') : null,
+        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->frame(maxWidth: INF, height: 20)
+            ->onHover(fn(bool $inside) => $this->separatorHovered = $inside),
         // Nook SpaceView: when Pinned is empty during a drag, reuse the New Tab slot in-place so the tab list never shifts.
         $pinnedOutline === [] && !$this->isPrivate() && $this->draggingRowId !== null
             ? HStack(spacing: 0)(
                 $trackPin('new-tab', 36.0),
-                Canvas(static function (GraphicsContext $g, CGSize $s) use ($folderTint): void {
+                Canvas(static function (GraphicsContext $g, CGSize $s): void {
                     if ($s->width <= 2 || $s->height <= 2) { return; }
                     $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
                     $g->stroke($p, with: Color::primary->opacity(0.4), lineWidth: 1);
@@ -196,6 +199,7 @@ return function () {
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
+        Each($ordFolderOutline, id: fn(array $entry) => $entry['row']->savedId)($renderSavedRow),
         Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename) {
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
             $id = $row['id']; $isDragging = $this->draggingRowId === $id;

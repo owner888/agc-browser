@@ -880,6 +880,16 @@ $fkSaved = $favKeep->saved->create($favKeep->spaces->selection, \AgcBrowser\Brow
 (new \ReflectionProperty($favKeep, 'savedImages'))->setValue($favKeep, [$fkSaved => $fkIcon]);
 $fkLive = $favKeep->tabs->add('about:blank', true, null, $favKeep->spaces->selection, $fkSaved);
 same($fkIcon, $favKeep->savedDisplayIcon($fkSaved), 'savedDisplayIcon keeps persisted favicon while live tab has not loaded a new icon yet');
+
+// Nook folder below New Tab: dragging a Pinned folder below New Tab converts to TAB_FOLDER, and dragging back up restores FOLDER.
+$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER, 100.0, 440.0); // below new-tab (382.5)
+same('tab-folder', $nookDrag->dropTargetSection, 'dragging folder below New Tab targets tab-folder zone');
+$commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER);
+same(\AgcBrowser\BrowserSavedItems::TAB_FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dropping folder below New Tab moves it to TAB_FOLDER');
+same([$ndFolder], array_map(fn($e) => $e['row']->savedId, array_values(array_filter($nookDrag->saved->ordinaryFolderOutline($nookDrag->spaces->selection), fn($e) => $e['depth'] === 0))), 'ordinaryFolderOutline lists folder below New Tab');
+$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER, 100.0, 214.0); // Space Title -> Pinned root
+$commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER);
+same(\AgcBrowser\BrowserSavedItems::FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dragging tab-folder back above New Tab restores Pinned FOLDER');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
