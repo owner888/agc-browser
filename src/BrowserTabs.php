@@ -11,11 +11,11 @@ final class BrowserTabs
     public string $selection = '';
     private int $nextId = 1;
 
-    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null, ?string $sessionKey = null, bool $lazy = false, ?string $title = null): string
+    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null, ?string $sessionKey = null, bool $lazy = false, ?string $title = null, ?int $ordPos = null): string
     {
         $id = 'tab-' . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null];
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }

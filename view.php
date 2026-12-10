@@ -117,7 +117,7 @@ return function () {
             ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->cancelRename()); return KeyPressResult::handled; })
             ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
     )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 36)->cornerRadius(12)->border($folderTint, 1.5)->padding(Edge::leading, $indent);
-    $ordFolderOutline = $this->isPrivate() ? [] : $this->saved->ordinaryFolderOutline($this->spaces->selection);
+    $ordOutline = $this->ordinaryOutline();
     $renderSavedRow = function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
         /** @var BrowserSavedRecord $row */
         $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
@@ -199,8 +199,9 @@ return function () {
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
-        Each($ordFolderOutline, id: fn(array $entry) => $entry['row']->savedId)($renderSavedRow),
-        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename) {
+        Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename) {
+            if ($item['type'] === 'saved') { return $renderSavedRow($item['entry']); }
+            $row = $item['tab'];
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
             $id = $row['id']; $isDragging = $this->draggingRowId === $id;
             return Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])

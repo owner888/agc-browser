@@ -881,12 +881,16 @@ $fkSaved = $favKeep->saved->create($favKeep->spaces->selection, \AgcBrowser\Brow
 $fkLive = $favKeep->tabs->add('about:blank', true, null, $favKeep->spaces->selection, $fkSaved);
 same($fkIcon, $favKeep->savedDisplayIcon($fkSaved), 'savedDisplayIcon keeps persisted favicon while live tab has not loaded a new icon yet');
 
-// Nook folder below New Tab: dragging a Pinned folder below New Tab converts to TAB_FOLDER, and dragging back up restores FOLDER.
-$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER, 100.0, 440.0); // below new-tab (382.5)
-same('tab-folder', $nookDrag->dropTargetSection, 'dragging folder below New Tab targets tab-folder zone');
+// Nook TabTree .tabs interleaving: dragging a Pinned folder between two ordinary tabs below New Tab preserves exact mixed order, and dragging back up restores FOLDER.
+$ndOrdA = $nookDrag->tabs->add('https://alpha.example/', true, null, $nookDrag->spaces->selection);
+$ndOrdB = $nookDrag->tabs->add('https://beta.example/', true, null, $nookDrag->spaces->selection);
+// ordTopY = 382.5 + 30.5 = 413.0 -> Tab A is 413..451, Tab B is 451..489 -> y=445 is bottom half of Tab A (.after Tab A = between A and B).
+$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER, 100.0, 445.0);
+same(['ordinary', 'after'], [$nookDrag->dropTargetSection, $nookDrag->dropPlacement], 'dragging folder onto bottom half of Tab A targets between Tab A and Tab B');
 $commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER);
-same(\AgcBrowser\BrowserSavedItems::TAB_FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dropping folder below New Tab moves it to TAB_FOLDER');
-same([$ndFolder], array_map(fn($e) => $e['row']->savedId, array_values(array_filter($nookDrag->saved->ordinaryFolderOutline($nookDrag->spaces->selection), fn($e) => $e['depth'] === 0))), 'ordinaryFolderOutline lists folder below New Tab');
+same(\AgcBrowser\BrowserSavedItems::TAB_FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dropping folder below New Tab converts it to TAB_FOLDER');
+$mixedRoots = array_values(array_map(fn($e) => $e['key'], array_filter($nookDrag->ordinaryOutline(), fn($e) => $e['depth'] === 0)));
+same(['tab:' . $ndOrdA, 'saved:' . $ndFolder, 'tab:' . $ndOrdB], $mixedRoots, 'ordinaryOutline interleaves folder right between Tab A and Tab B');
 $resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER, 100.0, 214.0); // Space Title -> Pinned root
 $commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::TAB_FOLDER);
 same(\AgcBrowser\BrowserSavedItems::FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dragging tab-folder back above New Tab restores Pinned FOLDER');

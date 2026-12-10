@@ -121,7 +121,7 @@ final class BrowserState
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
                 $profileId = $this->spaces->items[$row->spaceId]->profileId;
-                $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, null, $row->tabKey, true, $row->title);
+                $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, null, $row->tabKey, true, $row->title, $row->position);
                 if ($row->selected) { $this->selectedBySpace[$row->spaceId] = $id; }
             }
             $active = $this->selectedBySpace[$this->spaces->selection] ?? '';
@@ -505,6 +505,61 @@ final class BrowserState
     public function isPinnedCollapsed(?string $spaceId = null): bool
     {
         return $this->collapsedPinnedBySpace[$spaceId ?? $this->spaces->selection] ?? false;
+    }
+    /**
+     * Unified Nook-style ordinary section outline below "+ New Tab":
+     * mixes TAB_FOLDERs (and their open nested subtrees) with loose ordinary tabs in exact shared order.
+     * @return list<array{key:string,type:string,depth:int,entry?:array{row:BrowserSavedRecord,depth:int,open:bool,count:int},tab?:array<string,mixed>}>
+     */
+    public function ordinaryOutline(): array
+    {
+        $space = $this->spaces->selection;
+        $roots = [];
+        if (!$this->isPrivate()) {
+            foreach ($this->saved->children($space, null, [BrowserSavedItems::TAB_FOLDER]) as $f) {
+                $roots[] = ['kind' => 'saved', 'id' => $f->savedId, 'pos' => $f->position, 'tie' => '0:' . $f->savedId, 'row' => $f];
+            }
+        }
+        $seq = 0;
+        foreach ($this->visibleTabs() as $tab) {
+            $pos = is_int($tab['ordPos'] ?? null) ? $tab['ordPos'] : (1_000_000 + $seq);
+            $roots[] = ['kind' => 'tab', 'id' => $tab['id'], 'pos' => $pos, 'tie' => sprintf('1:%06d', $seq), 'tab' => $tab];
+            ++$seq;
+        }
+        usort($roots, static fn(array $a, array $b) => $a['pos'] <=> $b['pos'] ?: ($a['tie'] <=> $b['tie']));
+        $out = [];
+        $walkSaved = function (BrowserSavedRecord $row, int $depth) use (&$walkSaved, &$out, $space): void {
+            if (BrowserSavedItems::isFolder($row->kind)) {
+                $kids = $this->saved->children($space, $row->savedId);
+                $out[] = ['key' => 'saved:' . $row->savedId, 'type' => 'saved', 'depth' => $depth,
+                    'entry' => ['row' => $row, 'depth' => $depth, 'open' => $row->open, 'count' => count($kids)]];
+                if ($row->open) { foreach ($kids as $k) { $walkSaved($k, $depth + 1); } }
+            } else {
+                $out[] = ['key' => 'saved:' . $row->savedId, 'type' => 'saved', 'depth' => $depth,
+                    'entry' => ['row' => $row, 'depth' => $depth, 'open' => false, 'count' => 0]];
+            }
+        };
+        foreach ($roots as $r) {
+            if ($r['kind'] === 'saved') { $walkSaved($r['row'], 0); }
+            else { $out[] = ['key' => 'tab:' . $r['id'], 'type' => 'tab', 'depth' => 0, 'tab' => $r['tab']]; }
+        }
+        return $out;
+    }
+    /** @param list<array{kind:string,id:string}> $orderedRoots Persists shared 0..N order across TAB_FOLDERs and ordinary tabs. */
+    private function resequenceOrdinaryRoots(array $orderedRoots): void
+    {
+        $savedPos = []; $tabOrder = [];
+        foreach ($orderedRoots as $pos => $r) {
+            if ($r['kind'] === 'saved') { $savedPos[$r['id']] = $pos; }
+            else {
+                $this->tabs->update($r['id'], ['ordPos' => $pos]);
+                $tabOrder[] = $r['id'];
+            }
+        }
+        $prev = null;
+        foreach ($tabOrder as $tid) { $this->tabs->reorder($tid, $prev); $prev = $tid; }
+        if (!$this->isPrivate() && $savedPos !== []) { $this->saved->setPositions($savedPos); }
+        $this->persistSession();
     }
     /** @return list<string> Ordinary tabs in the current space other than the active tab (Nook SpaceSeparator Clear). */
     public function clearableOrdinaryTabs(): array
@@ -1359,24 +1414,36 @@ final class BrowserState
             }
             return true;
         }
-        // 4. Ordinary tabs & folders section (at or below New Tab button).
-        $ordFolders = $this->isPrivate() ? [] : $this->saved->ordinaryFolderOutline($this->spaces->selection);
-        $tabs = $this->visibleTabs();
+        // 4. Unified ordinary section below "+ New Tab" (Nook TabTree .tabs: folders and loose tabs interleaved).
+        $ordOutline = $this->ordinaryOutline();
         $ordTopY = $ntR !== null ? $ntR[1] + 30.5 : $py;
-        $ordFolderCount = count($ordFolders);
+        if ($ordOutline === []) {
+            if ($isFolder && $this->isPrivate()) { return true; }
+            $this->dropTargetSection = 'ordinary'; $this->dropIndex = 0; $this->dropPlacement = 'before'; $this->dropDepth = 0;
+            $this->dropLineY = $ordTopY;
+            return true;
+        }
         $relY = max(0.0, $py - $ordTopY);
-        if ($ordFolderCount > 0 && $relY < $ordFolderCount * $stride) {
-            $idx = max(0, min($ordFolderCount - 1, (int)floor($relY / $stride)));
-            $frac = ($relY - $idx * $stride) / $stride;
-            $entry = $ordFolders[$idx]; $row = $entry['row']; $depth = $entry['depth'];
+        if ($relY >= count($ordOutline) * $stride) {
+            if ($isFolder && $this->isPrivate()) { return true; }
+            $this->dropTargetSection = 'ordinary'; $this->dropIndex = count($ordOutline); $this->dropPlacement = 'before'; $this->dropDepth = 0;
+            $this->dropLineY = $ordTopY + count($ordOutline) * $stride;
+            return true;
+        }
+        $idx = max(0, min(count($ordOutline) - 1, (int)floor($relY / $stride)));
+        $frac = ($relY - $idx * $stride) / $stride;
+        $item = $ordOutline[$idx]; $depth = $item['depth'];
+        if ($item['type'] === 'saved') {
+            /** @var BrowserSavedRecord $row */
+            $row = $item['entry']['row'];
             if ($isFolder && ($row->savedId === $id || in_array($id, $this->saved->folderChain($row->savedId) ?? [], true))) { return true; }
             if (BrowserSavedItems::isFolder($row->kind)) {
                 if ($frac < 1.0 / 3.0) {
-                    $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = 'before'; $this->dropDepth = $depth;
+                    $this->dropTargetSection = 'ordinary'; $this->dropIndex = $idx; $this->dropPlacement = 'before'; $this->dropDepth = $depth;
                     $this->dropLineY = $ordTopY + $idx * $stride;
                 } elseif ($frac > 2.0 / 3.0) {
-                    $next = $ordFolders[$idx + 1] ?? null;
-                    $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = 'after';
+                    $next = $ordOutline[$idx + 1] ?? null;
+                    $this->dropTargetSection = 'ordinary'; $this->dropIndex = $idx; $this->dropPlacement = 'after';
                     $this->dropDepth = ($next !== null && $next['depth'] > $depth) ? $next['depth'] : $depth;
                     $this->dropLineY = $ordTopY + ($idx + 1) * $stride;
                 } elseif ($row->savedId !== $id) {
@@ -1384,34 +1451,19 @@ final class BrowserState
                 }
             } else {
                 $before = $frac < 0.5;
-                $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after'; $this->dropDepth = $depth;
+                $this->dropTargetSection = 'ordinary'; $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after'; $this->dropDepth = $depth;
                 $this->dropLineY = $ordTopY + ($before ? $idx : $idx + 1) * $stride;
             }
-            return true;
-        }
-        if ($isFolder) {
-            if ($this->isPrivate()) { return true; }
-            $this->dropTargetSection = 'tab-folder'; $this->dropIndex = $ordFolderCount; $this->dropPlacement = 'before'; $this->dropDepth = 0;
-            $this->dropLineY = $ordTopY + $ordFolderCount * $stride;
-            return true;
-        }
-        $tabsTopY = $ordTopY + $ordFolderCount * $stride;
-        $this->dropTargetSection = 'ordinary';
-        if ($tabs === []) {
-            $this->dropIndex = 0; $this->dropPlacement = 'before'; $this->dropLineY = $tabsTopY;
-            return true;
-        }
-        $tabRelY = max(0.0, $py - $tabsTopY);
-        if ($tabRelY >= count($tabs) * $stride) {
-            $this->dropIndex = count($tabs); $this->dropPlacement = 'before'; $this->dropLineY = $tabsTopY + count($tabs) * $stride;
         } else {
-            $idx = max(0, min(count($tabs) - 1, (int)floor($tabRelY / $stride)));
-            $before = (($tabRelY - $idx * $stride) / $stride) < 0.5;
-            $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after';
-            $this->dropLineY = $tabsTopY + ($before ? $idx : $idx + 1) * $stride;
+            if ($isFolder && $this->isPrivate()) { return true; }
+            $before = $frac < 0.5;
+            $this->dropTargetSection = 'ordinary'; $this->dropIndex = $idx; $this->dropPlacement = $before ? 'before' : 'after'; $this->dropDepth = 0;
+            $this->dropLineY = $ordTopY + ($before ? $idx : $idx + 1) * $stride;
         }
-        if ($sourceKind === 'ordinary') {
-            $srcIdx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
+        // Hide no-op drop line immediately adjacent to the dragged row itself.
+        if ($this->dropTargetSection === 'ordinary') {
+            $srcKey = ($sourceKind === 'ordinary' ? 'tab:' : 'saved:') . $id;
+            $srcIdx = array_find_key($ordOutline, static fn(array $r) => $r['key'] === $srcKey);
             $gap = $this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0);
             if ($srcIdx !== null && ($gap === $srcIdx || $gap === $srcIdx + 1)) { $this->dropLineY = null; }
         }
@@ -1474,31 +1526,62 @@ final class BrowserState
             else { $this->moveSaved($id, $destKind, $destParent, $afterId); }
             return;
         }
-        if ($sec === 'ordinary' && !BrowserSavedItems::isFolder($sourceKind)) {
-            $slot = max(0, (int)$idx + ($place === 'after' ? 1 : 0));
-            if ($sourceKind === 'ordinary') {
-                $tabs = $this->visibleTabs();
-                $srcIdx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
-                if ($srcIdx === null) { return; }
-                $toIdx = $slot > $srcIdx ? $slot - 1 : $slot;
-                $toIdx = max(0, min(count($tabs) - 1, $toIdx));
-                if ($toIdx !== $srcIdx) { $this->tabs->reorderInSpace($this->spaces->selection, $id, $toIdx); $this->persistSession(); }
-                return;
+        if ($sec === 'ordinary') {
+            $ordOutline = $this->ordinaryOutline();
+            $isFolder = BrowserSavedItems::isFolder($sourceKind);
+            if ($isFolder && $this->isPrivate()) { return; }
+            // Check if dropping inside a nested TAB_FOLDER (after an open folder header, or beside a depth>0 child).
+            if ($idx !== null && $idx < count($ordOutline) && $ordOutline[$idx]['type'] === 'saved') {
+                /** @var BrowserSavedRecord $targetRow */
+                $targetRow = $ordOutline[$idx]['entry']['row'];
+                if ($place === 'after' && $idx + 1 < count($ordOutline) && $ordOutline[$idx + 1]['depth'] > $ordOutline[$idx]['depth']) {
+                    if ($sourceKind === 'ordinary') { $this->pinTab($id, BrowserSavedItems::PINNED, $targetRow->savedId, null); }
+                    else { $this->moveSaved($id, $isFolder ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, $targetRow->savedId, null); }
+                    return;
+                }
+                if ($ordOutline[$idx]['depth'] > 0) {
+                    $destParent = $targetRow->parentId;
+                    if ($place === 'after') { $afterId = $targetRow->savedId; }
+                    else {
+                        $siblings = array_values(array_filter($this->saved->children($this->spaces->selection, $destParent), static fn(BrowserSavedRecord $r) => $r->savedId !== $id));
+                        $sibIdx = array_find_key($siblings, static fn(BrowserSavedRecord $r) => $r->savedId === $targetRow->savedId);
+                        $afterId = ($sibIdx === null || $sibIdx === 0) ? null : $siblings[$sibIdx - 1]->savedId;
+                    }
+                    if ($sourceKind === 'ordinary') { $this->pinTab($id, BrowserSavedItems::PINNED, $destParent, $afterId); }
+                    else { $this->moveSaved($id, $isFolder ? BrowserSavedItems::FOLDER : BrowserSavedItems::PINNED, $destParent, $afterId); }
+                    return;
+                }
             }
-            // Dragging a Pinned or Favorite item into Ordinary unpins it, keeping or opening its tab at the exact slot.
-            $live = $this->savedTab($id);
-            $saved = $this->saved->items[$id] ?? null;
-            if ($live === null && $saved !== null) {
-                $this->openSaved($id);
+            // Root-level placement in the unified ordinary section (mixing TAB_FOLDERs and loose ordinary tabs).
+            $movingKind = $isFolder ? 'saved' : 'tab';
+            $movingId = $id;
+            if ($isFolder) {
+                $this->moveSaved($id, BrowserSavedItems::TAB_FOLDER, null, true);
+            } elseif ($sourceKind !== 'ordinary') {
                 $live = $this->savedTab($id);
+                $saved = $this->saved->items[$id] ?? null;
+                if ($live === null && $saved !== null) {
+                    $this->openSaved($id);
+                    $live = $this->savedTab($id);
+                }
+                $this->removeSaved($id);
+                if ($live === null) { return; }
+                $movingId = $live;
             }
-            $this->removeSaved($id);
-            if ($live !== null) {
-                $tabs = $this->visibleTabs();
-                $toIdx = max(0, min(count($tabs) - 1, $slot));
-                $this->tabs->reorderInSpace($this->spaces->selection, $live, $toIdx);
-                $this->persistSession();
+            // Collect current depth-0 roots in display order, excluding the moving item, and compute exact root slot.
+            $roots = []; $insertAt = 0; $seenMoving = false;
+            $targetSlot = ($idx === null || $idx >= count($ordOutline)) ? count($ordOutline) : ($idx + ($place === 'after' ? 1 : 0));
+            foreach ($ordOutline as $i => $item) {
+                if ($item['depth'] !== 0) { continue; }
+                $rKind = $item['type'] === 'saved' ? 'saved' : 'tab';
+                $rId = $item['type'] === 'saved' ? $item['entry']['row']->savedId : $item['tab']['id'];
+                if ($rKind === $movingKind && $rId === $movingId) { $seenMoving = true; continue; }
+                if ($i < $targetSlot) { $insertAt = count($roots) + 1; }
+                $roots[] = ['kind' => $rKind, 'id' => $rId];
             }
+            if (!$seenMoving && $targetSlot >= count($ordOutline)) { $insertAt = count($roots); }
+            array_splice($roots, max(0, min(count($roots), $insertAt)), 0, [['kind' => $movingKind, 'id' => $movingId]]);
+            $this->resequenceOrdinaryRoots($roots);
         }
     }
     public function dragFavorite(string $id, float $dx, float $dy, ?float $grabX = null, ?float $grabY = null): void

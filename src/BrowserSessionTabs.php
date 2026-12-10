@@ -49,8 +49,8 @@ final class BrowserSessionTabs
             try { $url = NavigationInput::url($url); } catch (\Throwable) { continue; }
             if ($url === 'about:blank') { continue; }
             $spaceId = $tab['spaceId'];
-            $pos = $bySpacePos[$spaceId] ?? 0;
-            $bySpacePos[$spaceId] = $pos + 1;
+            $pos = is_int($tab['ordPos'] ?? null) ? $tab['ordPos'] : ($bySpacePos[$spaceId] ?? 0);
+            $bySpacePos[$spaceId] = max($bySpacePos[$spaceId] ?? 0, $pos + 1);
             $title = trim($tab['title']) === '' ? $url : mb_substr($tab['title'], 0, 512);
             $selected = ($spaceId === $activeSpace ? $activeTab : ($selectedBySpace[$spaceId] ?? '')) === $tab['id'];
             $key = $tab['sessionKey'] ?? Profile::newId();

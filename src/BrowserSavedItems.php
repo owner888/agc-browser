@@ -264,6 +264,17 @@ final class BrowserSavedItems
         }
         $this->save();
     }
+    /** @param array<string,int> $positions Updates positions of saved items (e.g. mixed ordinary root folders) and saves. */
+    public function setPositions(array $positions): void
+    {
+        $changed = false;
+        foreach ($positions as $id => $pos) {
+            if (isset($this->items[$id]) && $this->items[$id]->position !== $pos) {
+                $this->items[$id]->position = $pos; $changed = true;
+            }
+        }
+        if ($changed) { $this->save(); }
+    }
     public function setFavicon(string $id, string $png): void
     {
         $row = $this->get($id); $blob = self::png($png);
