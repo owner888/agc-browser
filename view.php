@@ -276,7 +276,7 @@ return function () {
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                 )->id('space-header'),
-            )->offset(x: $this->spaceSwipeOffset),
+            )->offset(x: $this->spaceSwipeOffset)->clipShape(RoundedRectangle(cornerRadius: 0)),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)

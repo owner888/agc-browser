@@ -801,10 +801,18 @@ $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.24);
 same($spB, $m27->spaces->selection, 'releasing swipe past threshold commits to neighbor Space');
 check($m27->spaceSwipeNeighbor === $spA && $m27->spaceSwipeOffset > 0, 'committed swipe retains outgoing Space for smooth settle slide');
 $m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
-// Swipe right back to $spA after cooldown.
-$m27->handleSidebarScroll(-90.0, 0.0, true, false, 1, 10.7);
-$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.72);
-same($spA, $m27->spaces->selection, 'reverse swipe returns to previous Space');
+// Short slow drag below threshold snaps back to $spB.
+$m27->handleSidebarScroll(-20.0, 0.0, true, false, 1, 10.6);
+$m27->handleSidebarScroll(-4.0, 0.0, true, false, 4, 10.75);
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.76);
+same($spB, $m27->spaces->selection, 'slow short drag below threshold snaps back without switching');
+$m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
+// Fast flick (only 28pt travel in 25ms -> ~1120pt/s) commits via velocity projection back to $spA.
+$m27->handleSidebarScroll(-14.0, 0.0, true, false, 1, 11.0);
+$m27->handleSidebarScroll(-14.0, 0.0, true, false, 4, 11.025);
+check($m27->spaceSwipeVelocity() > 800, 'sliding velocity window computes true pt/s velocity');
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 11.03);
+same($spA, $m27->spaces->selection, 'fast flick commits Space switch via momentum projection');
 $m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
 // Space header click folds pinned section while keeping active pinned tab visible, and address bar hover shows Copy Link.
 $foldTab = $modelTab($m27, 'https://fold.example/'); $m27->tabs->titleChanged($foldTab, 'Folded Pin');
