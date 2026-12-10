@@ -911,6 +911,22 @@ same([], $shared->profileFavorites(), 'Favorites remain isolated between differe
 $shared->switchSpace($sp2);
 $shared->moveSaved($sfId, \AgcBrowser\BrowserSavedItems::PINNED, null, null);
 same([$sp2, \AgcBrowser\BrowserSavedItems::PINNED], [$shared->saved->get($sfId)->spaceId, $shared->saved->get($sfId)->kind], 'dragging a shared Favorite down into Pinned adopts the active space');
+
+// Per-space active selection remembers shared Favorites independently: Space 1 -> YouTube, Space 2 -> Baidu.
+$ytTab = $shared->tabs->add('https://youtube.com/', true, null, $sp1);
+$shared->switchSpace($sp1);
+$shared->tabs->selection = $ytTab; $shared->selectionChanged();
+$shared->pinTab($ytTab, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$bdTab = $shared->tabs->add('https://baidu.com/', true, null, $sp1);
+$shared->pinTab($bdTab, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$shared->tabs->selection = $ytTab; $shared->selectionChanged();
+$shared->switchSpace($sp2);
+$shared->tabs->selection = $bdTab; $shared->selectionChanged();
+same($bdTab, $shared->tabs->selection, 'Space 2 can select a shared Favorite created in Space 1');
+$shared->switchSpace($sp1);
+same($ytTab, $shared->tabs->selection, 'switching back to Space 1 restores YouTube selection');
+$shared->switchSpace($sp2);
+same($bdTab, $shared->tabs->selection, 'switching from Space 1 to Space 2 restores Baidu selection');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);

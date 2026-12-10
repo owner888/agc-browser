@@ -1881,6 +1881,17 @@ final class BrowserState
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
+    private function tabVisibleInSpace(array $tab, string $spaceId): bool
+    {
+        if ($tab['spaceId'] === $spaceId) { return true; }
+        $savedId = $tab['savedId'] ?? null;
+        if ($savedId === null) { return false; }
+        $saved = $this->saved->items[$savedId] ?? null;
+        if ($saved === null || $saved->kind !== BrowserSavedItems::FAVORITE) { return false; }
+        $spProfile = $this->spaces->items[$spaceId]->profileId ?? null;
+        $savedProfile = $this->spaces->items[$saved->spaceId]->profileId ?? null;
+        return !$this->isPrivate() && $spProfile === $savedProfile;
+    }
     public function switchSpace(string $id): void
     {
         if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
@@ -1888,13 +1899,13 @@ final class BrowserState
             $this->spaces->get($id);
             if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
             $old = $this->tabs->active();
-            if ($old !== null && $old['spaceId'] === $this->spaces->selection) {
-                $this->selectedBySpace[$old['spaceId']] = $old['id'];
+            if ($old !== null && $this->tabVisibleInSpace($old, $this->spaces->selection)) {
+                $this->selectedBySpace[$this->spaces->selection] = $old['id'];
                 if ($id === $this->spaces->selection) { return; }
             }
             $this->spaces->select($id);
             $next = $this->selectedBySpace[$id] ?? '';
-            if (($this->tabs->items[$next]['spaceId'] ?? null) !== $id) {
+            if (!isset($this->tabs->items[$next]) || !$this->tabVisibleInSpace($this->tabs->items[$next], $id)) {
                 $live = array_values(array_filter($this->tabs->items, static fn(array $row) => $row['spaceId'] === $id));
                 $next = (array_last($live))['id'] ?? '';
             }
@@ -2292,7 +2303,7 @@ final class BrowserState
         }
         $tab = $this->tabs->active();
         if ($tab !== null) {
-            if ($tab['spaceId'] === $this->spaces->selection) { $this->selectedBySpace[$tab['spaceId']] = $tab['id']; $this->touchTab($tab['id']); }
+            if ($this->tabVisibleInSpace($tab, $this->spaces->selection)) { $this->selectedBySpace[$this->spaces->selection] = $tab['id']; $this->touchTab($tab['id']); }
             else { $this->tabs->selection = ''; } // never show a tab from another space
         }
         $this->draftNewTab = false;
