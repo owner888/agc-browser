@@ -5,6 +5,7 @@
     "entry": "app.php",
     "myphp": "1.213.0",
     "chromium": true,
+  "chromiumLocales": ["en", "en_GB", "zh_CN", "zh_TW"],
     "macos": {
         "infoPlist": {
             "NSCameraUsageDescription": "Allow a website you approve to use the camera.",

@@ -32,7 +32,7 @@ try {
     foreach (['boot.php', 'view.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
     copy(__DIR__ . match ($scenario) { 'private' => '/private_lifecycle_app.php', 'permissions' => '/permission_lifecycle_app.php', 'auth' => '/auth_lifecycle_app.php', 'spaces' => '/spaces_lifecycle_app.php', 'saved' => '/saved_lifecycle_app.php', default => '/profile_lifecycle_app.php' }, $project . '/app.php');
     file_put_contents($project . '/myphp.json', json_encode(['name' => $title, 'identifier' => 'com.agc.browser.' . ($scenario === 'named' ? 'profile' : $scenario) . '-lifecycle-probe',
-        'version' => '0.0.1', 'entry' => 'app.php', 'chromium' => true], JSON_THROW_ON_ERROR));
+        'version' => '0.0.1', 'entry' => 'app.php', 'chromium' => true, 'chromiumLocales' => ['en', 'en_GB', 'zh_CN', 'zh_TW']], JSON_THROW_ON_ERROR));
     Logger::info('Building separate profile lifecycle fixture', 'browser');
     Logger::info(trim(Cmd::run([PHP_BINARY, $framework . '/bin/myphp', 'build', '-platform', 'darwin/arm64', '-sign', '-', '-skip-dmg', '-debug', '-o', $out, $project])), 'browser');
     $bundle = $out . '/darwin-arm64/' . $title . '.app';

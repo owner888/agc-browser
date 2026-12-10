@@ -367,6 +367,10 @@ M3.1 — Background tab hibernation and manual tab unloading. Reviewed Nook v1.7
 
 Evidence: 290 product headless checks (idle hibernation threshold, active-tab protection, active-download protection, idleUnloadMinutes persistence) and 34 PHP files static analysis clean. Real signed CEF `spaces` two-process regression passed 0/0: multiple live CEF views reduced to 1 via real `Unload Inactive Tabs` menu dispatch, re-selecting Personal lazily recreated its CEF view with preserved Default profile storage. Memory/CPU profiling, bundle size reduction, delta updates and M4 Windows/Linux Chromium remain subsequent.
 
+M3.2 — macOS Chromium bundle locale pruning (`chromiumLocales`). Audited the 367.4 MB `AGC Browser.app` bundle: 51 MB of the 89 MB CEF `Resources/` directory consisted of 220 `.lproj` locale packs, whereas `en`, `en_GB`, `zh_CN`, `zh_TW` total 2.3 MB. Added optional `chromiumLocales` (`list<string>`) in `myphp.json` and `CefSdk::pruneLocales()` invoked in `CefSdk::stageBundle()` before codesigning; omitting `chromiumLocales` keeps all locales unchanged, invalid locale codes are rejected, and `en` is always retained as Chromium's fallback. Configured `AGC Browser` with `["en", "en_GB", "zh_CN", "zh_TW"]`.
+
+Evidence: 392 framework checks (`build` 279 + `cef_sdk` 113 including `CefSdk::pruneLocales` retention and invalid-code rejection). Actual macOS arm64 signed `AGC Browser.app` shrank from 367.4 MB to 319.4 MB (-48.0 MB / -13.1%) with `codesign --verify --deep --strict` passing; real signed CEF `spaces` two-process lifecycle smoke built with pruned locales (319.4 MB) passed 0/0. Further binary/resource stripping, delta updates and M4 Windows/Linux Chromium remain subsequent.
+
 Reliability side task: debug preview explicitly starts MyPHP CrashReporter
 before App::run/CEF, local only. Per-process locked marker, PHP exception/fatal
 and next-launch matching macOS .ips sanitized frame projection, bounded
