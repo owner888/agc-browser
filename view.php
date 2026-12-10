@@ -245,6 +245,8 @@ return function () {
         // Nook PinnedGrid: live preview inserts a placeholder slot or reorders tiles in-place,
         // dynamically expanding 1 -> 2 -> 3 -> 4 columns side-by-side before drop.
         $displayItems = $this->favoriteGridItems($favorites);
+        $favOrderKey = implode(',', array_column($displayItems, 'id'));
+        $favSpring = new \MyPHP\UI\Animation(spring: new \MyPHP\UI\SpringOptions(0.28, 0.08));
         $width = $sidebarWidth - 2 * 8; $columns = min(4, count($displayItems), max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($displayItems) / $columns) * 48 + (ceil(count($displayItems) / $columns) - 1) * 8;
         $fill = $spaceTheme === null ? Color::primary->opacity(0.045) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
@@ -254,11 +256,11 @@ return function () {
         $selected = $spaceTheme === null ? Color::secondarySystemBackground : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
         $edge = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
-            Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint) {
+            Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint, $favSpring, $favOrderKey) {
                 if ($entry['row'] === null) {
                     return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.12))
                         ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, lineWidth: 1.5)->allowsHitTesting(false))
-                        ->frame(maxWidth: INF, height: 48)->allowsHitTesting(false);
+                        ->frame(maxWidth: INF, height: 48)->id('fav-tile-placeholder')->animation($favSpring, value: $favOrderKey)->allowsHitTesting(false);
                 }
                 /** @var BrowserSavedRecord $row */
                 $row = $entry['row'];
@@ -270,6 +272,7 @@ return function () {
                         ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($isDropTarget ? $folderTint : ($active ? $edge : Color::clear), lineWidth: 2)->allowsHitTesting(false))
+                    ->id('fav-tile-' . $id)->animation($favSpring, value: $favOrderKey)
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
                         ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
@@ -283,7 +286,7 @@ return function () {
                 }
                 return $tile;
             }),
-        )->frame(height: $height);
+        )->frame(height: $height)->animation($favSpring, value: $favOrderKey);
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.
         $maxHeight = 3 * 48 + 2 * 8;

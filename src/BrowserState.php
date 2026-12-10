@@ -62,6 +62,7 @@ final class BrowserState
     public ?int $dropIndex = null;
     public int $dropDepth = 0;
     public float $dragX = 0.0, $dragY = 0.0, $dragGrabX = 36.0, $dragGrabY = 18.0;
+    private string $lastHapticKey = '';
     /** @var array<string, array{0: float, 1: float, 2: float, 3: float}> */
     private array $dropRects = [];
     /** @param array{0: float, 1: float, 2: float, 3: float} $rect */
@@ -1241,8 +1242,25 @@ final class BrowserState
     {
         $this->draggingRowId = $this->dropTargetFolderId = $this->dropTargetSection = $this->dropIndicatorId = null;
         $this->dropLineY = null; $this->dropIndex = null; $this->dropDepth = 0;
-        $this->dropIndicatorSide = $this->dropPlacement = $this->dragCardTitle = '';
+        $this->dropIndicatorSide = $this->dropPlacement = $this->dragCardTitle = $this->lastHapticKey = '';
         $this->dragCardIcon = null;
+    }
+    /** Plays a trackpad haptic tick once whenever the canonical drop destination changes (Nook NookDragSessionManager). */
+    private function tickDropHaptic(): void
+    {
+        $key = match ($this->dropTargetSection) {
+            'favorite' => 'fav:' . (int)$this->dropIndex,
+            'space-title' => 'space-title',
+            'folder' => 'folder:' . (string)$this->dropTargetFolderId,
+            'pinned' => 'pinned:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)) . ':' . $this->dropDepth,
+            'ordinary' => 'ord:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)),
+            default => 'none',
+        };
+        if ($key === $this->lastHapticKey) { return; }
+        $prev = $this->lastHapticKey;
+        $this->lastHapticKey = $key;
+        if ($this->window === null || ($key === 'none' && $prev === '')) { return; }
+        \MyPHP\Haptics::selection();
     }
     private function updateDragPointer(string $title, ?Image $icon, string $symbol, ?float $grabX = null, ?float $grabY = null): void
     {
@@ -1442,7 +1460,7 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
         $this->draggingRowId = $id;
         $this->updateDragPointer($this->savedDisplayTitle($id), $this->savedDisplayIcon($id), 'globe', $grabX, $grabY);
-        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, BrowserSavedItems::FAVORITE, $this->dragX, $this->dragY)) { return; }
+        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, BrowserSavedItems::FAVORITE, $this->dragX, $this->dragY)) { $this->tickDropHaptic(); return; }
         $this->dropTargetFolderId = null;
         if ($dy >= 44.0 && abs($dy) > abs($dx)) {
             $this->dropTargetSection = 'pinned'; $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
@@ -1492,7 +1510,7 @@ final class BrowserState
         $this->updateDragPointer($moving->kind === BrowserSavedItems::FOLDER ? $moving->title : $this->savedDisplayTitle($id),
             $moving->kind === BrowserSavedItems::FOLDER ? null : $this->savedDisplayIcon($id),
             $moving->kind === BrowserSavedItems::FOLDER ? 'folder.fill' : 'globe', $grabX, $grabY);
-        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, $moving->kind, $this->dragX, $this->dragY)) { return; }
+        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, $moving->kind, $this->dragX, $this->dragY)) { $this->tickDropHaptic(); return; }
         $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
         $outline = $this->saved->pinnedOutline($this->spaces->selection);
         $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
@@ -1560,7 +1578,7 @@ final class BrowserState
         $this->draggingRowId = $id;
         $tabRow = $this->tabs->items[$id];
         $this->updateDragPointer($this->tabLabel($tabRow), $tabRow['favicon'], 'globe', $grabX, $grabY);
-        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, 'ordinary', $this->dragX, $this->dragY)) { return; }
+        if ($this->window?->runtime !== null && $this->resolvePointerDrop($id, 'ordinary', $this->dragX, $this->dragY)) { $this->tickDropHaptic(); return; }
         $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
         $tabs = $this->visibleTabs();
         $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
