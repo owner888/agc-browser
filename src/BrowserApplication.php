@@ -63,7 +63,7 @@ final class BrowserApplication
         // Empty spaces are idle chrome; a URL submission makes the first tab.
         $state->selectionChanged();
         $title = $state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser');
-        $window = $state->window = new Window(new WindowOptions(title: $title, width: 1120, height: 760, minWidth: 640, minHeight: 420,
+        $window = $state->window = new Window(new WindowOptions(title: $title, width: 1200, height: 720, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
         $id = spl_object_id($window);
         $this->windows[$id] = $state; $this->lastActive = $id;
