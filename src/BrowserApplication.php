@@ -59,7 +59,8 @@ final class BrowserApplication
 
     private function attach(BrowserState $state): void
     {
-        $state->openTab();
+        // Empty spaces are idle chrome; a URL submission makes the first tab.
+        $state->selectionChanged();
         $title = $state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser');
         $window = $state->window = new Window(new WindowOptions(title: $title, width: 1120, height: 760, minWidth: 640, minHeight: 420,
             content: Content::file(__DIR__ . '/../view.php', $state)));
@@ -72,7 +73,7 @@ final class BrowserApplication
         });
         $window->on('readyToShow', static function (Window $window) use ($state): void {
             Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
-            if (!$state->isPrivate()) { App::later(static fn() => App::go($state->showProfileResetResult(...))); }
+            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->showProfileResetResult(); })); }
         });
         $window->on('closed', function () use ($id, $state): void {
             unset($this->windows[$id]);
@@ -87,8 +88,9 @@ final class BrowserApplication
 
     private function refreshMenus(?BrowserState $state): void
     {
-        if ($state !== null) { $state->updateFindMenu(true); }
+        if ($state !== null) { $state->updateFindMenu(true); $state->updateSavedMenu(true); }
         else {
+            App::menu()?->itemById('browser-pin-tab')?->setEnabled(false);
             foreach (['find-open', 'find-close', 'find-next', 'find-previous'] as $id) { App::menu()?->itemById($id)?->setEnabled(false); }
         }
         App::menu()?->itemById('profile-reset-all')?->setEnabled($state !== null && !$state->isPrivate());
@@ -117,6 +119,7 @@ final class BrowserApplication
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), 'CmdOrCtrl+T', id: 'browser-new-tab'),
+                new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), 'CmdOrCtrl+D', disabled: true, id: 'browser-pin-tab'),
                 new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
                 new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),

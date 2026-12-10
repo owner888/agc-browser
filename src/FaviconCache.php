@@ -9,7 +9,7 @@ use MyPHP\UI\Image;
 final class FaviconCache
 {
     public const LIMIT = 200;
-    /** @var array<string, array{image:Image,digest:string}> oldest to newest */
+    /** @var array<string, array{image:Image,digest:string,png:?string}> oldest to newest */
     private array $images = [];
 
     public static function origin(string $url): ?string
@@ -42,9 +42,11 @@ final class FaviconCache
         return ($this->images[$origin]['digest'] ?? null) === $digest ? $this->get($origin) : null;
     }
 
-    public function put(string $origin, Image $image, string $digest): void
+    public function png(?string $origin): ?string { return $origin === null ? null : ($this->images[$origin]['png'] ?? null); }
+
+    public function put(string $origin, Image $image, string $digest, ?string $png = null): void
     {
-        unset($this->images[$origin]); $this->images[$origin] = ['image' => $image, 'digest' => $digest];
+        unset($this->images[$origin]); $this->images[$origin] = ['image' => $image, 'digest' => $digest, 'png' => $png];
         if (count($this->images) > self::LIMIT) { unset($this->images[array_key_first($this->images)]); }
     }
 }

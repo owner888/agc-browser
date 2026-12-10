@@ -114,6 +114,9 @@ final class BrowserSpaces
             $next = $keys[$index + 1] ?? $keys[$index - 1];
             $this->items[$next]->selected = true;
         }
+        foreach ($this->context->fetch(new FetchDescriptor(BrowserSavedRecord::class, predicate: fn(BrowserSavedRecord $saved) => $saved->spaceId === $id)) as $saved) {
+            $this->context->delete($saved);
+        }
         $this->context->delete($row); $this->save();
         unset($this->items[$id]); $this->selection = $next;
     }

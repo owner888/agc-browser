@@ -60,8 +60,10 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $workResearch = $state->spaces->create('Work Research', $work); $state->switchSpace($workResearch);
             $visit($state, 'site-check', 'Site 001000');
             $newTab = App::menu()->itemById('browser-new-tab'); Menu::clicked($newTab->uid, $state->window);
-            $wait(fn() => count($state->visibleTabs()) === 2, 'New Tab did not belong to active space');
+            $wait(fn() => $state->draftNewTab, 'New Tab did not start address draft');
+            if (count($state->visibleTabs()) !== 1) { throw new RuntimeException('Unsubmitted draft created a tab'); }
             $visit($state, 'site-check', 'Site 001000');
+            if (count($state->visibleTabs()) !== 2) { throw new RuntimeException('New URL did not create tab in active space'); }
             if ($state->tabs->active()['spaceId'] !== $workResearch || $state->activeProfile() !== $work) { throw new RuntimeException('New tab context mismatch'); }
             $select('Work', $workSpace);
             if ($state->tabs->selection !== $workTab || count($state->visibleTabs()) !== 1) { throw new RuntimeException('Work selected tab not restored'); }
@@ -75,10 +77,10 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
         } else {
             $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
             if ($state->spaces->selection !== $ids['selectedSpace'] || $state->spaceName() !== 'Work Research Renamed' || $state->spaceIcon() !== 'briefcase' || $state->activeProfile() !== $ids['work']
-                || count($state->spaces->items) !== 3 || count($state->tabs->items) !== 1 || $state->activeView() !== null) {
+                || count($state->spaces->items) !== 3 || $state->tabs->items !== [] || $state->activeView() !== null) {
                 throw new RuntimeException('Saved space/selection did not restore, or session-only tabs were unexpectedly restored');
             }
-            // Restored named space is a native blank tab until first real
+            // Restored named space is empty until first real
             // navigation asynchronously prepares its saved profile.
             $visit($state, 'site-check', 'Site 001000');
             $select('Personal', $ids['personalSpace']); $visit($state, 'site-check', 'Site 001111');

@@ -60,7 +60,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $normal->switchProfile(null);
             $baseline = $runtime->liveRuntimeHandlers();
             $a = $newPrivate($normal);
-            if (count($a->profileMenu()) !== 1 || !$a->profileMenu()[0]->disabled || $a->tabLabel($a->tabs->active()) !== '[Private] New Tab' || $a->profiles->items !== []) {
+            if (count($a->profileMenu()) !== 1 || !$a->profileMenu()[0]->disabled || $a->tabs->items !== [] || $a->spaceName() !== 'Private' || $a->profiles->items !== []) {
                 throw new RuntimeException('Private window exposes persistent profile state');
             }
             $visit($a, 'site-check', 'Site 000000'); $visit($a, 'site-seed', 'Site 111111');
@@ -73,9 +73,10 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $b = $newPrivate($a); $visit($b, 'site-check', 'Site 000000'); $visit($b, 'local-seed', 'Site 001000');
             $countNormal = count($normal->tabs->items); $countB = count($b->tabs->items);
             $click('browser-new-tab', $a);
-            $wait(fn() => count($a->tabs->items) === 2, 'Private New Tab command routed to wrong window');
-            if (count($normal->tabs->items) !== $countNormal || count($b->tabs->items) !== $countB) { throw new RuntimeException('Private tab action changed another window'); }
+            $wait(fn() => $a->draftNewTab, 'Private New Tab command routed to wrong window');
+            if (count($normal->tabs->items) !== $countNormal || count($b->tabs->items) !== $countB || count($a->tabs->items) !== 1) { throw new RuntimeException('Private draft changed tab rows'); }
             $visit($a, 'site-check', 'Site 111111');
+            if (count($a->tabs->items) !== 2) { throw new RuntimeException('Submitted private URL did not create its own tab'); }
             $a->addressFocused = $b->addressFocused = false; $click('browser-address', $a);
             $wait(fn() => $a->addressFocused, 'Address command did not reach private owner');
             if ($b->addressFocused) { throw new RuntimeException('Address command leaked into other private window'); }

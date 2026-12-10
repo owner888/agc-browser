@@ -13,6 +13,7 @@ final class BrowserProfiles
     /** @var array<string,BrowserProfileRecord> */
     public array $items = [];
     private ?BrowserSpaces $spaces = null;
+    private ?BrowserSavedItems $savedItems = null;
 
     public function __construct(private readonly ModelContext $context)
     {
@@ -25,14 +26,15 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
+    public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
 
     public function name(?string $id): string
     {

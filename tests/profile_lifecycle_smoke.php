@@ -1,6 +1,6 @@
 <?php
 // Explicit macOS integration smoke; no actual user profile or GUI clicks.
-// php tests/profile_lifecycle_smoke.php ../myphp [named|private|permissions|auth|spaces]
+// php tests/profile_lifecycle_smoke.php ../myphp [named|private|permissions|auth|spaces|saved]
 // Builds a separate signed app with the real product classes and view.
 declare(strict_types=1);
 
@@ -12,12 +12,13 @@ if ($framework === false || !is_file($framework . '/bin/myphp') || PHP_OS_FAMILY
     throw new RuntimeException('Profile lifecycle smoke needs a local macOS arm64 MyPHP checkout');
 }
 $scenario = $argv[2] ?? 'named';
-if (!in_array($scenario, ['named', 'private', 'permissions', 'auth', 'spaces'], true)) { throw new RuntimeException('Unknown profile lifecycle scenario'); }
+if (!in_array($scenario, ['named', 'private', 'permissions', 'auth', 'spaces', 'saved'], true)) { throw new RuntimeException('Unknown profile lifecycle scenario'); }
 $private = $scenario === 'private';
 $permissions = $scenario === 'permissions';
 $auth = $scenario === 'auth';
 $spaces = $scenario === 'spaces';
-$title = match ($scenario) { 'private' => 'AGC Private Lifecycle Probe', 'permissions' => 'AGC Permission Lifecycle Probe', 'auth' => 'AGC Auth Lifecycle Probe', 'spaces' => 'AGC Spaces Lifecycle Probe', default => 'AGC Profile Lifecycle Probe' };
+$saved = $scenario === 'saved';
+$title = match ($scenario) { 'private' => 'AGC Private Lifecycle Probe', 'permissions' => 'AGC Permission Lifecycle Probe', 'auth' => 'AGC Auth Lifecycle Probe', 'spaces' => 'AGC Spaces Lifecycle Probe', 'saved' => 'AGC Saved Lifecycle Probe', default => 'AGC Profile Lifecycle Probe' };
 require $framework . '/src/autoload.php';
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
@@ -29,7 +30,7 @@ try {
     if (!mkdir($project . '/src', 0700, true) || !mkdir($data, 0700)) { throw new RuntimeException('Cannot create isolated scratch project'); }
     foreach (glob(__DIR__ . '/../src/*.php') ?: [] as $source) { copy($source, $project . '/src/' . basename($source)); }
     foreach (['boot.php', 'view.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
-    copy(__DIR__ . match ($scenario) { 'private' => '/private_lifecycle_app.php', 'permissions' => '/permission_lifecycle_app.php', 'auth' => '/auth_lifecycle_app.php', 'spaces' => '/spaces_lifecycle_app.php', default => '/profile_lifecycle_app.php' }, $project . '/app.php');
+    copy(__DIR__ . match ($scenario) { 'private' => '/private_lifecycle_app.php', 'permissions' => '/permission_lifecycle_app.php', 'auth' => '/auth_lifecycle_app.php', 'spaces' => '/spaces_lifecycle_app.php', 'saved' => '/saved_lifecycle_app.php', default => '/profile_lifecycle_app.php' }, $project . '/app.php');
     file_put_contents($project . '/myphp.json', json_encode(['name' => $title, 'identifier' => 'com.agc.browser.' . ($scenario === 'named' ? 'profile' : $scenario) . '-lifecycle-probe',
         'version' => '0.0.1', 'entry' => 'app.php', 'chromium' => true], JSON_THROW_ON_ERROR));
     Logger::info('Building separate profile lifecycle fixture', 'browser');
@@ -39,7 +40,7 @@ try {
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     if ($socket === false) { throw new RuntimeException('Cannot reserve loopback fixture port'); }
     $address = stream_socket_get_name($socket, false); fclose($socket);
-    $server = proc_open([PHP_BINARY, '-S', $address, $framework . '/tests/' . ($auth ? 'cef_auth_fixture.php' : ($permissions ? 'cef_permission_fixture.php' : 'cef_profile_fixture.php'))],
+    $server = proc_open([PHP_BINARY, '-S', $address, $framework . '/tests/' . ($auth ? 'cef_auth_fixture.php' : ($permissions ? 'cef_permission_fixture.php' : ($saved ? 'cef_navigation_fixture.php' : 'cef_profile_fixture.php')))],
         [0 => ['file', Cmd::NULL, 'r'], 1 => ['file', $root . '/http.log', 'w'], 2 => ['redirect', 1]], $pipes);
     if ($server === false) { throw new RuntimeException('Cannot start loopback fixture'); }
     register_shutdown_function(static function () use (&$server): void { if (is_resource($server)) { proc_terminate($server); proc_close($server); $server = null; } });
@@ -51,8 +52,8 @@ try {
     }
     if (!$ready) { throw new RuntimeException('Loopback fixture not ready'); }
     file_put_contents($data . '/app-settings', 'keep');
-    $phases = match ($scenario) { 'private' => ['private-in-session', 'private-restart'], 'permissions' => ['permission-seed', 'permission-restore'], 'auth' => ['auth'], 'spaces' => ['spaces-seed', 'spaces-restore'], default => ['seed-reset', 'verify-reset-delete', 'verify-delete'] };
-    $marker = match ($scenario) { 'private' => 'AGC private lifecycle ', 'permissions' => 'AGC permission lifecycle ', 'auth' => 'AGC auth lifecycle ', 'spaces' => 'AGC spaces lifecycle ', default => 'AGC profile lifecycle ' };
+    $phases = match ($scenario) { 'private' => ['private-in-session', 'private-restart'], 'permissions' => ['permission-seed', 'permission-restore'], 'auth' => ['auth'], 'spaces' => ['spaces-seed', 'spaces-restore'], 'saved' => ['saved-seed', 'saved-restore'], default => ['seed-reset', 'verify-reset-delete', 'verify-delete'] };
+    $marker = match ($scenario) { 'private' => 'AGC private lifecycle ', 'permissions' => 'AGC permission lifecycle ', 'auth' => 'AGC auth lifecycle ', 'spaces' => 'AGC spaces lifecycle ', 'saved' => 'AGC saved lifecycle ', default => 'AGC profile lifecycle ' };
     foreach ($phases as $phase) {
         $log = $root . '/' . $phase . '.log';
         $process = proc_open([$bundle . '/Contents/MacOS/' . $title, $data, 'http://' . $address . '/', $phase],
@@ -77,7 +78,7 @@ try {
         $ids = json_decode((string)file_get_contents($data . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
         $profileRoot = $data . '/userData/Chromium';
         $target = $profileRoot . '/profile-' . $ids['work'];
-        if ($private || $permissions || $auth || $spaces) {
+        if ($private || $permissions || $auth || $spaces || $saved) {
             if ((glob($profileRoot . '/profile-*') ?: []) !== [$target] || !is_dir($profileRoot . '/Default') || file_get_contents($data . '/app-settings') !== 'keep') {
                 throw new RuntimeException('Private window created unexpected profile storage');
             }

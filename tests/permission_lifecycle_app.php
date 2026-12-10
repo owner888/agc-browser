@@ -55,6 +55,8 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $visit($normal, 'blank', 'Permission fixture blank');
             $background = $normal->activeView(); $backgroundId = $normal->tabs->selection;
             $item = App::menu()->itemById('browser-new-tab'); Menu::clicked($item->uid, $normal->window);
+            $wait(fn() => $normal->draftNewTab, 'Cannot begin another tab');
+            $visit($normal, 'blank', 'Permission fixture blank');
             $wait(fn() => $normal->tabs->selection !== $backgroundId, 'Cannot select another tab');
             // Actual BrowserState handler on the now-hidden tab, not replaced.
             $background->page()->loadURL($url . 'notify');

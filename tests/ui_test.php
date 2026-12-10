@@ -32,25 +32,33 @@ foreach (['', 'default', 'office'] as $invalidName) {
     $refused = false; try { $loadedProfiles->create($invalidName); } catch (InvalidArgumentException) { $refused = true; }
     check($refused, 'invalid or duplicate profile name refused');
 }
+$modelTab = static function (BrowserState $state, string $url = 'https://example.com/'): string {
+    $id = $state->tabs->add($url, true, $state->activeProfile(), $state->spaces->selection); $state->selectionChanged(); return $id;
+};
 $profileState = new BrowserState($loadedProfiles);
-$defaultSpace = $profileState->spaces->selection; $profileState->openTab(); $defaultTab = $profileState->tabs->selection;
+$defaultSpace = $profileState->spaces->selection; $defaultTab = $modelTab($profileState);
 same('Personal', $profileState->spaceName(), 'existing default profile migrates to the initial Personal space');
-$profileState->switchProfile($work); $workSpace = $profileState->spaces->selection; $workTab = $profileState->tabs->selection;
-$profileState->openTab(); $workSecond = $profileState->tabs->selection;
+$profileState->switchProfile($work); $workSpace = $profileState->spaces->selection; $workTab = $modelTab($profileState);
+$profileState->openTab(); check($profileState->draftNewTab && count($profileState->visibleTabs()) === 1, 'New Tab starts a draft without a placeholder row');
+$workSecond = $modelTab($profileState);
 same([$work, $workSpace], [$profileState->tabs->active()['profileId'], $profileState->tabs->active()['spaceId']], 'Cmd+T inherits selected space and profile');
 same('Office', $profileState->spaceName(), 'profile menu creates first matching space');
 same([$workTab, $workSecond], array_column($profileState->visibleTabs(), 'id'), 'only active space tabs visible');
 $profileState->switchSpace($defaultSpace); same($defaultTab, $profileState->tabs->selection, 'space restores its own selected tab');
-$profileState->openTab(); $defaultSecond = $profileState->tabs->selection;
+$profileState->openTab(); $defaultSecond = $modelTab($profileState);
 same(null, $profileState->tabs->active()['profileId'], 'new default tab stays default');
 $shared = $profileState->spaces->create('Research', null); $profileState->switchSpace($shared);
-check($profileState->activeProfile() === null && count($profileState->visibleTabs()) === 1, 'two spaces can share profile but have separate tab sets');
+check($profileState->activeProfile() === null && $profileState->visibleTabs() === [], 'new shared-profile space has no placeholder tab');
+$modelTab($profileState);
+check(count($profileState->visibleTabs()) === 1, 'two spaces can share profile but have separate tab sets');
 $profileState->switchSpace($workSpace); same($workSecond, $profileState->tabs->selection, 'space switch restores its own last selection');
 $profileState->spaces->rename($workSpace, 'Office Space'); $profileState->setSpaceIcon($workSpace, 'briefcase');
 $restoredSpaces = BrowserProfiles::open($profileFile)->spaces();
 same([$workSpace, 'Office Space', $work, 'briefcase'], [$restoredSpaces->selection, $restoredSpaces->active()->name, $restoredSpaces->active()->profileId, $restoredSpaces->active()->icon], 'space stable ID/name/profile/icon and active selection persist');
 $profileState->switchSpace($defaultSpace); same($defaultSecond, $profileState->tabs->selection, 'default space remembers second tab');
+$deletedSaved = $profileState->saved->create($shared, \AgcBrowser\BrowserSavedItems::PINNED, 'https://example.org/', 'Research Pin');
 $profileState->removeConfirmedSpace($shared);
+check(!isset($profileState->saved->items[$deletedSaved]), 'space deletion also removes its saved destinations');
 check(!isset($profileState->spaces->items[$shared]) && !array_any($profileState->tabs->items, fn(array $t) => $t['spaceId'] === $shared), 'delete space closes only its tabs and keeps shared profile');
 $refused = false; try { $profileState->tabs->update($workTab, ['profileId' => $personal]); } catch (LogicException) { $refused = true; }
 check($refused && $profileState->tabs->items[$workTab]['profileId'] === $work, 'tab profile ownership is immutable');
@@ -70,6 +78,19 @@ check($addressNode !== null && $profileUI->rect($addressNode)[0] < 220, 'address
 $dock = $profileUI->byLabel('Personal');
 check($dock !== null && $profileUI->rect($dock)[1] > 680 && $profileUI->rect($dock)[0] < 220, 'space switcher sits in the bottom sidebar dock');
 $profileState->switchSpace($defaultSpace); $profileUI->frame(2);
+$profileState->tabs->titleChanged($defaultSecond, 'Favorite Example');
+$profileState->pinTab($defaultSecond, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$favoriteId = $profileState->tabs->items[$defaultSecond]['savedId'];
+$profileState->tabs->titleChanged($defaultTab, 'Pinned Example');
+$profileState->pinTab($defaultTab, \AgcBrowser\BrowserSavedItems::PINNED);
+$pinnedId = $profileState->tabs->items[$defaultTab]['savedId'];
+$profileUI->frame(3);
+check($profileState->visibleTabs() === [] && $profileUI->byLabel('Favorite Example') !== null && $profileUI->byText('Pinned Example') !== null, 'real favorite tile and pinned row replace ordinary tab duplicates');
+$reloadedSaved = BrowserProfiles::open($profileFile)->savedItems();
+same(['Favorite Example', 'Pinned Example'], [$reloadedSaved->get($favoriteId)->title, $reloadedSaved->get($pinnedId)->title], 'favorite and pinned IDs persist');
+$profileState->openSaved($favoriteId); same($defaultSecond, $profileState->tabs->selection, 'opening live favorite reuses existing tab');
+$profileState->closeTab($defaultTab); check(isset($profileState->saved->items[$pinnedId]) && $profileState->savedTag($pinnedId) === 'saved:' . $pinnedId, 'closing pinned page retains saved row');
+$profileState->removeSaved($favoriteId); same(null, $profileState->tabs->items[$defaultSecond]['savedId'], 'remove favorite keeps its live ordinary tab');
 $blocked = false;
 try { $loadedProfiles->applyNamedResetResult(new \MyPHP\Plugins\Chromium\NamedProfileResetResult($work, \MyPHP\Plugins\Chromium\Profile::newId(), true, true)); } catch (RuntimeException) { $blocked = true; }
 check($blocked && $loadedProfiles->name($work) === 'Office', 'profile identity cannot be deleted while a space references it');
@@ -89,10 +110,9 @@ unlink($profileFile);
 // before the first renderer. A real private context is tested in CEF smoke.
 $privateFixture = (new ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class))->newInstanceWithoutConstructor();
 $privateState = new BrowserState(BrowserProfiles::memory(), $privateFixture);
-$privateState->openTab();
 $privateUI = new Headless(Content::file(__DIR__ . '/../view.php', $privateState)->view, 1120, 760);
 $privateUI->frame(2);
-check($privateUI->byText('Private Browsing') !== null && $privateUI->byText('[Private] New Tab') !== null, 'private blank and sidebar clearly identify private browsing');
+check($privateUI->byText('Private Browsing') !== null && $privateState->spaceName() === 'Private' && $privateState->tabs->items === [], 'private blank and heading identify private browsing without placeholder tabs');
 check($privateState->profiles->items === [] && count($privateState->profileMenu()) === 1 && $privateState->profileMenu()[0]->disabled, 'private window does not expose persistent profile actions');
 $applicationMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
 same('CmdOrCtrl+Shift+N', $applicationMenu->itemById('browser-new-private')?->accelerator, 'native new private window shortcut');
@@ -214,8 +234,7 @@ check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible &&
 
 // Downloads have terminal monotonic state, independent from navigation.
 $downloadState = new BrowserState(BrowserProfiles::memory());
-$downloadState->openTab();
-$source = $downloadState->tabs->selection;
+$source = $modelTab($downloadState);
 $store = $downloadState->downloads;
 $store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096));
 same(1, $store->active($source), 'pending save is an active source download');
@@ -259,23 +278,18 @@ for ($i = 0; $i < FaviconCache::LIMIT; $i++) { $icons->put('https://fixture-' . 
 same(null, $icons->get('https://example.com:443'), 'favicon LRU bounds session cache');
 same($pixelIcon, $icons->get('https://fixture-' . (FaviconCache::LIMIT - 1) . '.invalid:443'), 'recent favicon remains');
 
-// Native New Tab is a real product action independent of the native window.
+// An idle empty Space has no tab or focused field. New Tab is an address
+// draft until a real URL is submitted, not a hidden/visible blank tab.
 $blank = new BrowserState(BrowserProfiles::memory());
-$blank->openTab();
-$firstBlank = $blank->tabs->selection;
-check($firstBlank !== '' && $blank->activeView() === null && $blank->addressFocused, 'startup logical tab needs no native Chromium page');
-$blank->navigate();
-same([$firstBlank], array_keys($blank->tabs->items), 'empty submit does not create another tab or WebView');
-$blank->openTab();
-$secondBlank = $blank->tabs->selection;
-check($secondBlank !== $firstBlank && $blank->activeView() === null, 'additional native blank tab needs no WebView');
-$blank->address = 'unsent draft';
-$blank->openTab(background: true);
-same([$secondBlank, 'unsent draft'], [$blank->tabs->selection, $blank->address], 'background blank tab preserves selection and draft');
-$blank->closeTab($secondBlank);
-check(!isset($blank->tabs->items[$secondBlank]) && $blank->activeView() === null, 'unloaded tab closes without a native page');
-foreach (array_keys($blank->tabs->items) as $id) { $blank->closeTab($id); }
-same([], $blank->tabs->items, 'all unallocated tabs can close');
+check($blank->tabs->items === [] && !$blank->addressFocused && $blank->activeView() === null, 'startup empty space has no logical placeholder');
+$blank->openTab(); $firstDraft = $blank->addressFieldId();
+check($blank->draftNewTab && $blank->addressFocused && $blank->tabs->items === [], 'New Tab starts native address focus only');
+$blank->navigate(); same([], $blank->tabs->items, 'empty submit creates no tab');
+$blank->openTab(); check($blank->addressFieldId() !== $firstDraft && $blank->tabs->items === [], 'repeated New Tab creates a fresh focus identity, not tabs');
+$blank->address = 'unsent draft'; $blank->openTab(background: true);
+same(['', 'unsent draft'], [$blank->tabs->selection, $blank->address], 'background empty action preserves draft');
+$blank->addressFocused = false; $blank->addressFocusChanged();
+check(!$blank->draftNewTab && $blank->address === '' && $blank->tabs->items === [], 'blur cancels unused draft');
 
 // New Tab is an explicit address focus action, even if the previous
 // binding was already true and the native request consumed by AppKit.
@@ -289,13 +303,14 @@ check($keys->rt->focus !== null && $keys->rt->focus !== $previousFocus && $keys-
 ($keys->rt->writeClipboard)('https://example.com/');
 $keys->input->push(['edit', 'paste']); $keys->frame();
 same('https://example.com/', $keyboard->address, 'new tab accepts Paste without clicking the address field');
-// A long previous navigation title may overflow the toolbar for one frame.
-$keyboard->tabs->titleChanged($keyboard->tabs->selection, str_repeat('Long webpage title ', 8));
+// A new address draft over an already selected page still reclaims focus.
+$keyboardTab = $modelTab($keyboard); $keyboard->tabs->titleChanged($keyboardTab, str_repeat('Long webpage title ', 8));
 $keyboard->addressFocused = false; $keys->frame(3);
 $keyboard->openTab(); $keys->frame(3);
 check($keys->rt->focus !== null && $keys->rt->nativeFocusRequest === $keys->rt->focus, 'new blank tab reclaims focus after toolbar width changes');
 ($keys->rt->writeClipboard)('https://example.org/'); $keys->input->push(['edit', 'paste']); $keys->frame();
-same('https://example.org/', $keyboard->address, 'new tab paste after long-title toolbar');
+same('https://example.org/', $keyboard->address, 'new tab paste over existing page');
+same([$keyboardTab], array_keys($keyboard->tabs->items), 'new draft does not create a placeholder row beside existing page');
 
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState(BrowserProfiles::memory());

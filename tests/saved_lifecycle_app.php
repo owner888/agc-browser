@@ -1,0 +1,99 @@
+<?php
+// Explicit sealed scratch-app favorites/pinned fixture, no real browsing data.
+declare(strict_types=1);
+
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserSavedItems, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
+
+require __DIR__ . '/boot.php';
+require __DIR__ . '/src/bootstrap.php';
+$root = realpath($argv[1] ?? ''); $url = $argv[2] ?? ''; $phase = $argv[3] ?? '';
+if (!App::isDev() || $root === false || basename($root) !== 'data' || !preg_match('/^agc-browser-profile-smoke-[a-f0-9]{16}$/D', basename(dirname($root)))
+    || !preg_match('~^http://127\.0\.0\.1:[0-9]+/$~D', $url) || !in_array($phase, ['saved-seed', 'saved-restore'], true)) { throw new RuntimeException('Invalid isolated saved destination fixture'); }
+$_SERVER['argv'] = [$argv[0]];
+App::setName('AGC Saved Lifecycle Probe');
+foreach ([PathName::UserData, PathName::Cache, PathName::Logs] as $name) {
+    $dir = $root . '/' . $name->value;
+    if (is_link($dir) || (!is_dir($dir) && !mkdir($dir, 0700))) { throw new RuntimeException('Cannot make isolated fixture directory'); }
+    App::setPath($name, $dir);
+}
+Logger::console(true); Logger::setLevel(Logger::INFO);
+$profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
+$browser = new BrowserApplication($profiles, true);
+App::setMenu($browser->menu());
+App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (!$browser->mayQuit()) { $event->cancel(); } });
+App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void {
+    try {
+        $wait = static function (Closure $done, string $failure): void {
+            $deadline = microtime(true) + 15;
+            while (!$done()) { if (microtime(true) >= $deadline) { throw new RuntimeException($failure); } App::sleep(0.025); }
+        };
+        $awaitPage = static function (BrowserState $state, string $target) use ($wait): void {
+            $wait(static function () use ($state, $target): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $target && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'MyPHP navigation fixture';
+            }, 'Saved destination page did not load');
+        };
+        $visit = static function (BrowserState $state, string $target) use ($awaitPage): void {
+            $state->address = $target; $state->navigate(); $awaitPage($state, $target);
+        };
+        $state = $browser->openRegular();
+        if ($phase === 'saved-seed') {
+            if ($state->tabs->items !== [] || $state->addressFocused) { throw new RuntimeException('Empty space starts with phantom tab or edit'); }
+            $personal = $state->spaces->selection;
+            $visit($state, $url); $first = $state->tabs->selection;
+            $wait(fn() => ($state->tabs->items[$first]['faviconPng'] ?? null) !== null, 'First actual icon not delivered');
+            $state->pinTab($first, BrowserSavedItems::FAVORITE); $favorite = $state->tabs->items[$first]['savedId'];
+            if ($favorite === null || $state->visibleTabs() !== [] || $state->saved->get($favorite)->favicon === null) { throw new RuntimeException('Favorite did not retain live identity/icon'); }
+            $icon1 = $state->saved->get($favorite)->favicon->bytes;
+            $state->openSaved($favorite); if ($state->tabs->selection !== $first || count($state->tabs->items) !== 1) { throw new RuntimeException('Favorite reopened duplicate live tab'); }
+            $state->openTab(); if (!$state->draftNewTab || count($state->tabs->items) !== 1) { throw new RuntimeException('New draft created placeholder'); }
+            $visit($state, $url . 'favicon-second'); $second = $state->tabs->selection;
+            $wait(fn() => ($png = $state->tabs->items[$second]['faviconPng'] ?? null) !== null && $png !== $icon1, 'Second distinct icon not delivered');
+            $pin = App::menu()->itemById('browser-pin-tab') ?? throw new RuntimeException('Missing Pin Tab menu');
+            Menu::clicked($pin->uid, $state->window);
+            $wait(fn() => ($state->tabs->items[$second]['savedId'] ?? null) !== null, 'Cmd+D pin did not reach selected tab');
+            $pinned = $state->tabs->items[$second]['savedId'];
+            $icon2 = $state->saved->get($pinned)->favicon->bytes;
+            $visit($state, $url);
+            $wait(fn() => ($state->tabs->items[$second]['faviconPng'] ?? null) === $icon1, 'Navigated live icon did not update');
+            if ($state->saved->get($pinned)->url !== $url . 'favicon-second' || $state->saved->get($pinned)->favicon->bytes !== $icon2) {
+                throw new RuntimeException('Pinned original URL/icon changed when live page navigated');
+            }
+            $state->closeTab($second);
+            if ($state->savedTag($pinned) !== 'saved:' . $pinned || !isset($state->saved->items[$pinned])) { throw new RuntimeException('Closing pinned tab removed destination'); }
+            $state->openSaved($pinned); $awaitPage($state, $url . 'favicon-second');
+            if ($state->tabs->selection === $second || $state->tabs->active()['savedId'] !== $pinned) { throw new RuntimeException('Pinned reopen did not get new live handle'); }
+            $work = $profiles->create('Work'); $state->switchProfile($work); $workSpace = $state->spaces->selection;
+            $visit($state, $url); $state->pinTab($state->tabs->selection, BrowserSavedItems::FAVORITE); $workFavorite = $state->tabs->active()['savedId'];
+            if (count($state->saved->inSpace($workSpace, BrowserSavedItems::FAVORITE)) !== 1 || $state->saved->get($favorite)->spaceId === $workSpace) { throw new RuntimeException('Saved destinations crossed space ownership'); }
+            $state->switchSpace($personal);
+            file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'favorite' => $favorite,
+                'pinned' => $pinned, 'workFavorite' => $workFavorite, 'icon1' => hash('sha256', $icon1), 'icon2' => hash('sha256', $icon2)], JSON_THROW_ON_ERROR));
+            Logger::info('AGC real favorite/pinned identity, original URLs and distinct icons verified', 'browser');
+        } else {
+            $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
+            $favorite = $ids['favorite']; $pinned = $ids['pinned'];
+            if ($state->tabs->items !== [] || count($state->saved->items) !== 3 || $state->spaces->selection !== $ids['personalSpace']
+                || hash('sha256', $state->saved->get($favorite)->favicon->bytes) !== $ids['icon1'] || hash('sha256', $state->saved->get($pinned)->favicon->bytes) !== $ids['icon2']) {
+                throw new RuntimeException('Saved destination metadata/icon did not persist');
+            }
+            $wait(fn() => $state->savedIcon($favorite) !== null && $state->savedIcon($pinned) !== null, 'Saved icons not decoded after restart');
+            $state->openSaved($favorite); $awaitPage($state, $url); $tab = $state->tabs->selection;
+            $state->openSaved($favorite); if ($state->tabs->selection !== $tab || count($state->tabs->items) !== 1) { throw new RuntimeException('Saved favorite duplicated after restart'); }
+            $state->tabs->selection = 'saved:' . $pinned; $state->selectionChanged(); $awaitPage($state, $url . 'favicon-second');
+            $active = $state->tabs->selection;
+            $state->moveSaved($pinned, BrowserSavedItems::FAVORITE); $state->removeSaved($pinned);
+            if (isset($state->saved->items[$pinned]) || ($state->tabs->items[$active]['savedId'] ?? null) !== null || count($state->visibleTabs()) !== 1) {
+                throw new RuntimeException('Unpin did not preserve ordinary live tab');
+            }
+            $state->switchSpace($ids['workSpace']);
+            if (count($state->saved->inSpace($ids['workSpace'], BrowserSavedItems::FAVORITE)) !== 1) { throw new RuntimeException('Wrong Work favorites'); }
+            $state->openSaved($ids['workFavorite']); $awaitPage($state, $url);
+            if ($state->tabs->active()['profileId'] !== $ids['work']) { throw new RuntimeException('Saved destination opened in wrong profile'); }
+            Logger::info('AGC saved metadata/icons restored and lazy reopen/Unpin verified', 'browser');
+        }
+        Logger::info('AGC saved lifecycle ' . $phase . ' passed', 'browser'); App::quit();
+    } catch (Throwable $e) { Logger::error('AGC saved lifecycle failed: ' . $e->getMessage(), 'browser'); App::quit(); }
+});
+App::run();

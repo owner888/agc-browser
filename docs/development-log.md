@@ -49,6 +49,7 @@
 | AGC-35 文件上传（M1.21b） | 网页 file input | CEF chooser 原先拒绝 | opt-in secure main-only、选择普通文件、system panel、token/校验、smoke-only click | **自动化已验证：** 真实 multipart 单/多 bytes、取消/非法/folder/迟答/关闭 0/0，804/131 签名，production 无测试 symbol；实际 picker 点击待验收。 |
 | AGC-36 Spaces/Nook shell（M2.1） | 1:1 参考布局/space & Profile | detail toolbar 固定、tab 全局 | 框架 sidebar toolbar/inset/visibility/contextMenu，Data spaces/菜单/懒导航 owner | **自动化已验证：** 签名双进程 spaces/回归、762/144/bench；本机截图/control 不可用，视觉对照待验收。 |
 | AGC-37 Nook 截图复修 | 顶部 » / 完整 URL / dock 差异 | 重复 reserve、仅 tail truncation | 紧凑 toolbar、head/middle、compact 地址/hover、选中底色 | **自动化已验证：** 723/148/bench、签名 Spaces/private；修后真实截图待对照。 |
+| AGC-38 收藏/固定与空态（M2.2a） | 新截图导航正常、空态 phantom/center；缺真实 saved | 旧 blank tab 语义、无 durable identity | draft URL 才建页、空态、Data saved URL/icon/native scroll/grid/pin | **自动化已验证：** 签名双进程 saved/全产品回归、766/157/bench；实窗 grid/folder/drag 待验收。 |
 
 ## 后续任务
 
