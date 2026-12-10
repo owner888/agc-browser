@@ -120,7 +120,7 @@ return function () {
                     ->contextMenu(...$folderMenu($row));
                 return $targeted ? $label->border($folderTint, 1.5) : $label;
             }
-            $loaded = $this->savedTab($id) !== null;
+            $loaded = $this->savedLoaded($id);
             $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
             if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
             return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
@@ -204,7 +204,7 @@ return function () {
                 $icon = $this->savedDisplayIcon($id);
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
                     ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
-                        ->frame(width: 20, height: 20)->opacity($this->savedTab($id) !== null ? 1 : 0.55))
+                        ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))

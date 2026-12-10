@@ -1022,6 +1022,11 @@ final class BrowserState
         foreach ($this->tabs->items as $tab) { if ($tab['savedId'] === $id) { return $tab['id']; } }
         return null;
     }
+    public function savedLoaded(string $id): bool
+    {
+        $live = $this->savedTab($id);
+        return $live !== null && (isset($this->views[$live]) || ($this->tabs->items[$live]['showWeb'] ?? false));
+    }
     public function savedTag(string $id): string { return $this->savedTab($id) ?? 'saved:' . $id; }
     public function savedActive(string $id): bool { return ($this->tabs->active()['savedId'] ?? null) === $id; }
     public function savedDisplayTitle(string $id): string
@@ -1062,7 +1067,7 @@ final class BrowserState
         $saved = $this->saved->items[$id] ?? null;
         if ($this->isPrivate() || $this->closed || $saved === null || $saved->spaceId !== $this->spaces->selection) { return; }
         $live = $this->savedTab($id);
-        if ($live !== null) { $this->closeTab($live); } else { $this->removeSaved($id); }
+        if ($live !== null && $this->savedLoaded($id)) { $this->closeTab($live); } else { if ($live !== null) { $this->closeTab($live); } $this->removeSaved($id); }
     }
     public function updateSavedMenu(bool $force = false): void
     {

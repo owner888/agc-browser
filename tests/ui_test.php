@@ -753,6 +753,11 @@ $pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::D
 $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
 $pState->unloadInactiveTabs();
 check($pState->tabs->items[$idleTab3]['showWeb'] && !$pState->tabs->items[$pTab]['showWeb'], 'background tab with active download is protected from unloading while other inactive tabs unload');
+$pinUnloadTab = $modelTab($pState, 'https://pin-unload.example/'); $pState->pinTab($pinUnloadTab, \AgcBrowser\BrowserSavedItems::PINNED);
+$pinUnloadSaved = $pState->tabs->items[$pinUnloadTab]['savedId'];
+check($pState->savedLoaded($pinUnloadSaved), 'live pinned tab reports loaded');
+$pState->unloadTab($pinUnloadTab);
+check(!$pState->savedLoaded($pinUnloadSaved), 'unloaded pinned tab reports unloaded so hover shows Close (x) instead of Unload (-)');
 same(15, BrowserProfiles::open($prefFile)->idleUnloadMinutes(), 'idleUnloadMinutes persists across reload');
 unset($pUI, $pState, $pReloaded, $privPref, $prefProfiles); unlink($prefFile);
 // Inline tab & folder rename, cross-section drag, and horizontal Space swipe.
