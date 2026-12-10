@@ -803,6 +803,41 @@ $m27->reorderFavorite($pinnedId, 0.0, 56.0);
 same(\AgcBrowser\BrowserSavedItems::PINNED, $m27->saved->get($pinnedId)->kind, 'dragging favorite tile downward moves to Pinned');
 $m27->endDragPinnedRow($pinnedId, 120.0);
 check(!isset($m27->saved->items[$pinnedId]) && $m27->tabs->items[$tOrd]['savedId'] === null, 'dragging pinned tab downward past bottom unpins while keeping live ordinary tab');
+
+// Nook v1.7 pointer-rect drag-and-drop: folder thirds (.before/.into/.after open-folder first child), Space Title, Favorites, and outside-sidebar cancel.
+$nookDrag = new BrowserState(BrowserProfiles::memory());
+$ndFolder = $nookDrag->createFolder(null, true, 'Works');
+$ndChild = $nookDrag->tabs->add('https://chatgpt.com/', true, null, $nookDrag->spaces->selection);
+$nookDrag->tabs->titleChanged($ndChild, 'ChatGPT');
+$nookDrag->pinTab($ndChild, \AgcBrowser\BrowserSavedItems::PINNED, $ndFolder);
+$ndRootPin = $nookDrag->tabs->add('https://grok.com/', true, null, $nookDrag->spaces->selection);
+$nookDrag->tabs->titleChanged($ndRootPin, 'Grok');
+$nookDrag->pinTab($ndRootPin, \AgcBrowser\BrowserSavedItems::PINNED, null);
+$ndRootSavedId = $nookDrag->tabs->items[$ndRootPin]['savedId'];
+$ndOrd = $nookDrag->tabs->add('https://news.ycombinator.com/', true, null, $nookDrag->spaces->selection);
+$nookDrag->tabs->titleChanged($ndOrd, 'HN');
+$nookDrag->recordDropRect('sidebar', [0.0, 0.0, 260.0, 720.0]);
+$nookDrag->recordDropRect('address-bar', [8.0, 28.0, 244.0, 36.0]);
+$nookDrag->recordDropRect('space-title', [8.0, 180.0, 244.0, 36.0]);
+$nookDrag->recordDropRect('new-tab', [8.0, 364.5, 244.0, 36.0]);
+$resolve = new \ReflectionMethod($nookDrag, 'resolvePointerDrop');
+$commit = new \ReflectionMethod($nookDrag, 'commitPointerDrop');
+$resolve->invoke($nookDrag, $ndOrd, 'ordinary', 100.0, 250.0); // top 1/3 of Works (246..284)
+same(['pinned', 'before', 0], [$nookDrag->dropTargetSection, $nookDrag->dropPlacement, $nookDrag->dropDepth], 'pointer in top third of folder targets .before');
+check($nookDrag->dropLineY !== null, 'pointer .before shows horizontal drop line');
+$resolve->invoke($nookDrag, $ndOrd, 'ordinary', 100.0, 265.0); // middle 1/3 of Works
+same(['folder', 'into', $ndFolder, null], [$nookDrag->dropTargetSection, $nookDrag->dropPlacement, $nookDrag->dropTargetFolderId, $nookDrag->dropLineY], 'pointer in middle third of folder targets .into without drop line');
+$resolve->invoke($nookDrag, $ndOrd, 'ordinary', 100.0, 280.0); // bottom 1/3 of open folder Works
+same(['pinned', 'after', 1], [$nookDrag->dropTargetSection, $nookDrag->dropPlacement, $nookDrag->dropDepth], 'pointer in bottom third of open folder indents drop line to child depth');
+$commit->invoke($nookDrag, $ndOrd, 'ordinary');
+$worksKids = $nookDrag->saved->children($nookDrag->spaces->selection, $ndFolder);
+same([$nookDrag->tabs->items[$ndOrd]['savedId'], $nookDrag->tabs->items[$ndChild]['savedId']], array_map(fn($r) => $r->savedId, $worksKids), 'dropping after open folder inserts as its first child');
+$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 100.0); // Favorites rect (72..172)
+same('favorite', $nookDrag->dropTargetSection, 'pointer over Favorites targets favorite zone');
+$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 100.0, 196.0); // Space Title rect (180..216)
+same('space-title', $nookDrag->dropTargetSection, 'pointer over Space Title targets space-title zone');
+$resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 420.0, 260.0); // outside sidebar
+same([null, null], [$nookDrag->dropTargetSection, $nookDrag->dropLineY], 'pointer outside sidebar clears drop target cleanly');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);

@@ -93,6 +93,14 @@ return function () {
     $dark = App::theme()->dark;
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
+    $trackPin = function (string $key, float $h) use ($sidebarWidth): \MyPHP\UI\Declarative\View {
+        return Representable(function (\MyPHP\UI\Context $c) use ($key, $h, $sidebarWidth): void {
+            $n = $c->spacer(0, 0);
+            if (($r = $c->runtime?->rectOf($n->id)) !== null) {
+                $this->recordDropRect($key, [8.0, $r[1] - $h / 2.0, max(1.0, $sidebarWidth - 16.0), $h]);
+            }
+        })->allowsHitTesting(false);
+    };
     $inlineRename = fn(string $id, string $symbol, Color|MyPHP\UI\Declarative\ColorValue $tint, float $indent = 0) => HStack(spacing: 8)(
         Image(systemName: $symbol)->font(Font::system(14, Weight::medium))->foregroundStyle($tint)->frame(width: 16, height: 16),
         TextField('Rename', text: $this->renameDraft)->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font(Font::system(13, Weight::medium))
@@ -106,19 +114,19 @@ return function () {
             /** @var BrowserSavedRecord $row */
             $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
             $isDragging = $this->draggingRowId === $id;
-            $targeted = $this->dropTargetFolderId === $id || $this->dropIndicatorId === $id;
+            $targeted = $this->dropTargetFolderId === $id;
             if ($row->kind === BrowserSavedItems::FOLDER) {
                 $open = $entry['open']; $count = $entry['count'];
                 if ($this->renamingId === $id) { return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent); }
                 return Label($row->title, systemImage: $open ? 'folder.fill' : 'folder')
                     ->id('saved-row-' . $id)->tag('folder:' . $id)->font(Font::system(13, Weight::medium))->tint($folderTint)
-                    ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.35 : 1)
+                    ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : 1)
                     ->border($targeted ? $folderTint : Color::clear, 1.5)
                     ->sidebarTrailing(fn(bool $hovered) => $hovered
                         ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
                         : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary))
                     ->gesture(DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height))
+                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                         ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
                     ->contextMenu(...$folderMenu($row));
             }
@@ -127,8 +135,7 @@ return function () {
             if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
             return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
                 ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
-                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.35 : ($loaded ? 1 : 0.55))
-                ->border($targeted ? $folderTint : Color::clear, 1.5)
+                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : ($loaded ? 1 : 0.55))
                 ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
                     if (!$hovered) {
                         if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
@@ -140,31 +147,41 @@ return function () {
                     );
                 })
                 ->gesture(DragGesture(minimumDistance: 4)
-                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height))
+                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
                 ->contextMenu(...$savedMenu($row));
         }),
+        $pinnedOutline === [] && !$this->isPrivate() && $this->draggingRowId !== null
+            ? Canvas(static function (GraphicsContext $g, CGSize $s) use ($folderTint): void {
+                if ($s->width <= 2 || $s->height <= 2) { return; }
+                $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
+                $g->stroke($p, with: Color::primary->opacity(0.38), lineWidth: 1);
+            })->frame(maxWidth: INF, height: 36)
+                ->background($this->dropTargetSection === 'pinned' ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(12)
+                ->padding(Edge::vertical, 2)->allowsHitTesting(false)
+            : null,
         $pinnedOutline === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
         Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(
+            $trackPin('new-tab', 36.0),
             Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer(),
             $this->newTabHovered ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary) : null,
         )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading))
             ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
             ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
             ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
-        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename, $folderTint) {
+        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename) {
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
-            $id = $row['id']; $isDragging = $this->draggingRowId === $id; $targeted = $this->dropIndicatorId === $id;
+            $id = $row['id']; $isDragging = $this->draggingRowId === $id;
             return Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
                 ->id('ord-row-' . $id)->tag($id)->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
-                ->opacity($isDragging ? 0.35 : ($row['showWeb'] ? 1 : 0.55))->border($targeted ? $folderTint : Color::clear, 1.5)
+                ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
                 ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
                     $key = 'close-' . $row['id'];
                     if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
                     return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
                 })
                 ->gesture(DragGesture(minimumDistance: 4)
-                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height))
+                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($id, $v->translation->height)))
                 ->contextMenu(
                     $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
@@ -180,6 +197,7 @@ return function () {
         ->offset(x: $this->spaceSwipeOffset)
         ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum, $phase));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction, $folderTint) {
+        $anyDrag = $this->draggingRowId !== null;
         $favTargeted = $this->dropTargetSection === 'favorite';
         if ($favorites === []) {
             if ($this->isPrivate()) { return null; }
@@ -190,11 +208,11 @@ return function () {
                     Text("Favorites keep your most\nused sites and apps close")->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.65))->multilineTextAlignment(TextAlignment::center),
                 ),
             )->padding(Edge::vertical, 16)->padding(Edge::horizontal, 12)->frame(maxWidth: INF)
-                ->background($favTargeted ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(12)
-                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $folderTint): void {
+                ->background($favTargeted ? Color::primary->opacity(0.1) : ($anyDrag ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
+                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $anyDrag, $folderTint): void {
                     if ($s->width <= 2 || $s->height <= 2) { return; }
                     $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
-                    $g->stroke($p, with: $favTargeted ? $folderTint : Color::secondary->opacity(0.35), lineWidth: $favTargeted ? 1.5 : 1);
+                    $g->stroke($p, with: $favTargeted ? $folderTint : ($anyDrag ? Color::primary->opacity(0.4) : Color::secondary->opacity(0.3)), lineWidth: $favTargeted ? 1.5 : 1);
                 })->allowsHitTesting(false));
         }
         // The reference grid limits columns to actual items and available width.
@@ -214,11 +232,11 @@ return function () {
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
                     ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
                         ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
-                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.35 : 1)
+                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($isDropTarget ? $folderTint : ($active ? $edge : Color::clear), lineWidth: 2)->allowsHitTesting(false))
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height))
+                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                         ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width, $v->translation->height)))
                     ->onHover(function (bool $inside) use ($id) {
                         if ($inside) { $this->hoveredFavorite = $id; }
@@ -247,6 +265,7 @@ return function () {
                 : Image(systemName: $this->spaceIcon())->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16));
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
+                $trackPin('address-bar', 36.0),
                 Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
                         $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->font(Font::system(11.5, Weight::regular))->foregroundStyle(Color::secondary) : null,
                         $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
@@ -266,6 +285,7 @@ return function () {
             VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
                 $favoriteGrid(),
                 HStack(spacing: 0)(
+                $trackPin('space-title', 36.0),
                 Button(action: fn() => App::later(fn() => $this->togglePinnedCollapsed()), label: HStack(spacing: 8)(
                     $spaceLeading,
                     Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
@@ -281,7 +301,7 @@ return function () {
                         action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol))))),
                     Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
                 )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
-            )->frame(height: 36)->padding(Edge::horizontal, 8)->background($this->spaceHeaderHovered ? Color::primary->opacity(0.045) : Color::clear)->cornerRadius(12)
+            )->frame(height: 36)->padding(Edge::horizontal, 8)->background($this->spaceHeaderHovered || $this->dropTargetSection === 'space-title' ? Color::primary->opacity(0.06) : Color::clear)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
                 ->contextMenu(
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
@@ -584,6 +604,7 @@ return function () {
     // Nook v1.7's CommandPalette and URLBarView have different metrics.
     return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
+        $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
         if ($this->themeEditorVisible && !$this->addressFocused) {
             $panel = $themePanel();
             return ZStack(alignment: Alignment::topLeading)(
@@ -639,9 +660,18 @@ return function () {
                 )->padding(Edge::horizontal, 8)->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)
                     ->offset(x: $nbX)->allowsHitTesting(false);
             }
+            $dragDropLine = null;
+            if ($this->draggingRowId !== null && $this->dropLineY !== null && $sidebarVisible) {
+                $indent = $this->dropDepth * 20.0;
+                $lineW = max(24.0, $sidebarWidth - 16.0 - $indent);
+                $dragDropLine = HStack(spacing: 0)(
+                    Circle()->stroke(Color::primary->opacity(0.75), 2)->frame(width: 6, height: 6),
+                    Capsule()->fill(Color::primary->opacity(0.75))->frame(maxWidth: INF, height: 2),
+                )->frame(width: $lineW, height: 6)->offset(x: 8.0 + $indent, y: $this->dropLineY - 3.0)->allowsHitTesting(false);
+            }
             $dragCard = null;
             if ($this->draggingRowId !== null && $this->dragCardTitle !== '' && ($this->dragX > 0 || $this->dragY > 0)) {
-                $cardW = min(220.0, max(140.0, $sidebarWidth - 16.0));
+                $cardW = max(140.0, $sidebarWidth - 16.0);
                 $dragCard = HStack(spacing: 8)(
                     ($this->dragCardIcon !== null
                         ? Image($this->dragCardIcon)->resizable()->scaledToFit()
@@ -651,14 +681,15 @@ return function () {
                     Spacer(),
                 )->padding(Edge::horizontal, 10)->frame(width: $cardW, height: 36)->background(Color::secondarySystemBackground)->cornerRadius(12)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.28), radius: 10, y: 4)->opacity(0.96)
-                    ->offset(x: max(4.0, $this->dragX - 36.0), y: max(4.0, $this->dragY - 18.0))->allowsHitTesting(false);
+                    ->shadow(Color::black->opacity(0.28), radius: 10, y: 4)->opacity(0.95)
+                    ->offset(x: max(4.0, $this->dragX - $this->dragGrabX), y: max(4.0, $this->dragY - $this->dragGrabY))->allowsHitTesting(false);
             }
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
                 $neighborOverlay === null ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
                     ->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
                     ->padding(Edge::top, 88)->allowsHitTesting(false),
+                $dragDropLine,
                 $dragCard,
                 VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
                     Spacer()->frame(height: 10),
