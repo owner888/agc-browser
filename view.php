@@ -168,12 +168,14 @@ return function () {
                 ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
             ->contextMenu(...$savedMenu($row));
     };
+    $sidebarHovered = $this->separatorHovered || ($this->window?->runtime !== null && $this->window->runtime->input->mouseInside
+        && $this->window->runtime->input->mouseX >= 0 && $this->window->runtime->input->mouseX <= $sidebarWidth);
     $sidebar = ListView(selection: $this->tabs->selection)(
         Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)($renderSavedRow),
-        // Nook SpaceSeparator: 14pt tall, full-width 1pt hairline (NookDesign.Surface.hairline), hover-only "↓ Clear" on trailing edge.
+        // Nook SpaceSeparator: 14pt tall, full-width 1pt hairline; trailing "↓ Clear" shows whenever the pointer is over the sidebar and inactive ordinary tabs exist.
         HStack(spacing: 6)(
             Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
-            $this->separatorHovered && $this->clearableOrdinaryTabs() !== [] ? Button(action: fn() => App::later(fn() => $this->clearInactiveOrdinaryTabs()), label: HStack(spacing: 3)(
+            $sidebarHovered && $this->clearableOrdinaryTabs() !== [] ? Button(action: fn() => App::later(fn() => $this->clearInactiveOrdinaryTabs()), label: HStack(spacing: 3)(
                 Image(systemName: 'arrow.down')->font(Font::system(10, Weight::medium)),
                 Text('Clear')->font(Font::system(11, Weight::medium)),
             )->foregroundStyle($this->clearHovered ? Color::primary : Color::secondary->opacity(0.75)))
