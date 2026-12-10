@@ -128,7 +128,7 @@ final class BrowserApplication
             ]),
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
-                new MenuItem('Enter Address', $this->action(fn(BrowserState $s) => $s->focusAddress()), 'CmdOrCtrl+L', id: 'browser-address'),
+                new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), 'CmdOrCtrl+L', id: 'browser-address'),
                 new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
                 new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),
                 new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),

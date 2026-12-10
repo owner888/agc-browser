@@ -26,11 +26,11 @@ final class BrowserState
     private array $views = [];
     public ?Window $window = null;
     public string $address = '', $error = '';
-    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false;
-    public bool $draftNewTab = false;
+    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false, $newTabHovered = false;
+    public bool $draftNewTab = false, $addressPalette = false;
     private int $draftGeneration = 0;
     private string $addressPrefill = '';
-    public ?string $addressChoice = null;
+    public ?string $addressChoice = null, $addressHoverChoice = null;
     private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
@@ -70,7 +70,7 @@ final class BrowserState
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
         if ($url === 'about:blank') {
-            if (!$background) { $this->beginAddress(true); }
+            if (!$background) { $this->beginAddress(true, true); }
             return;
         }
         if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; }
@@ -846,15 +846,18 @@ final class BrowserState
 
     public function focusAddress(): void
     {
-        if (!$this->addressFocused || $this->draftNewTab) { $this->beginAddress(false); }
+        if (!$this->addressFocused || $this->addressPalette) { $this->beginAddress(false, false); }
     }
 
-    private function beginAddress(bool $new): void
+    /** Nook's Open Command Bar (Cmd+L), separate from the clicked URL bar. */
+    public function openCommandBar(): void { $this->beginAddress($this->tabs->selection === '', true); }
+
+    private function beginAddress(bool $new, bool $palette): void
     {
-        $this->draftNewTab = $new;
+        $this->draftNewTab = $new; $this->addressPalette = $palette;
         ++$this->draftGeneration;
         $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
-        $this->addressChoice = null;
+        $this->addressChoice = $this->addressHoverChoice = null;
         $this->find->focused = false; $this->addressFocused = true;
     }
 
@@ -866,8 +869,8 @@ final class BrowserState
 
     public function dismissAddress(): void
     {
-        $this->addressFocused = false; $this->draftNewTab = false;
-        $this->addressChoice = null; $this->address = $this->tabs->displayAddress();
+        $this->addressFocused = false; $this->draftNewTab = false; $this->addressPalette = false;
+        $this->addressChoice = $this->addressHoverChoice = null; $this->address = $this->tabs->displayAddress();
     }
 
     /** Local suggestions only: this window's live tabs in the active Profile.
@@ -875,26 +878,34 @@ final class BrowserState
     public function addressSuggestions(): array
     {
         $typed = trim($this->address);
-        $initial = $typed === '' || (!$this->draftNewTab && $this->address === $this->addressPrefill);
-        $rows = [];
+        $initial = $typed === '' || (!$this->addressPalette && $this->address === $this->addressPrefill);
+        $rows = []; $lead = null;
         if (!$initial) {
-            $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => 'Open or Search', 'favicon' => null];
+            $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => 'Open or Search', 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
         }
         foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
-            if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)) { continue; }
+            if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)
+                || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { continue; }
             $url = $tab['pendingUrl'] ?? $tab['url'];
             if ($url === 'about:blank' || (!$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false)) { continue; }
-            $rows[] = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? 'Switch to Tab' : $this->spaces->get($tab['spaceId'])->name, 'favicon' => $tab['favicon']];
-            if (count($rows) >= 5) { break; }
+            $host = parse_url($url, PHP_URL_HOST) ?: '';
+            $row = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? 'Switch to Tab' : $this->spaces->get($tab['spaceId'])->name,
+                'host' => $host, 'symbol' => 'globe', 'favicon' => $tab['favicon']];
+            // For a new tab the command bar prioritizes an existing prefix
+            // match. Editing an existing URL must instead prioritize typed input.
+            if ($lead === null && $this->addressPalette && $this->draftNewTab && !$initial
+                && (mb_stripos($tab['title'], $typed) === 0 || mb_stripos($host, $typed) === 0)) { $lead = $row; }
+            elseif (count($rows) < ($this->addressPalette ? 5 : 6)) { $rows[] = $row; }
         }
-        return $rows;
+        if ($lead !== null) { array_unshift($rows, $lead); }
+        return array_slice($rows, 0, $this->addressPalette ? 5 : 6);
     }
 
     public function selectedAddressSuggestion(array $rows): ?string
     {
         $ids = array_column($rows, 'id');
         if (in_array($this->addressChoice, $ids, true)) { return $this->addressChoice; }
-        return $this->draftNewTab || ($this->address !== $this->addressPrefill && trim($this->address) !== '') ? ($ids[0] ?? null) : null;
+        return $this->addressPalette || ($this->address !== $this->addressPrefill && trim($this->address) !== '') ? ($ids[0] ?? null) : null;
     }
 
     public function moveAddressSuggestion(int $direction): void
@@ -911,7 +922,7 @@ final class BrowserState
         $id ??= $this->selectedAddressSuggestion($this->addressSuggestions());
         if ($id === null || $id === 'typed') { $this->navigate(); return; }
         $tab = $this->tabs->items[$id] ?? null;
-        if ($tab === null || $tab['profileId'] !== $this->activeProfile()) { return; }
+        if ($tab === null || $tab['profileId'] !== $this->activeProfile() || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { return; }
         $this->dismissAddress();
         if ($tab['spaceId'] !== $this->spaces->selection) { $this->switchSpace($tab['spaceId']); }
         if ($tab['spaceId'] !== $this->spaces->selection) { return; }
@@ -1093,7 +1104,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false;
-        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->draftNewTab = false;
+        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();
     }

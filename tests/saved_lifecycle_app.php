@@ -50,6 +50,10 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $state->openTab(); if (!$state->draftNewTab || count($state->tabs->items) !== 1) { throw new RuntimeException('New draft created placeholder'); }
             $visit($state, $url . 'favicon-second'); $second = $state->tabs->selection;
             $wait(fn() => ($png = $state->tabs->items[$second]['faviconPng'] ?? null) !== null && $png !== $icon1, 'Second distinct icon not delivered');
+            $command = App::menu()->itemById('browser-address') ?? throw new RuntimeException('Missing Open Command Bar menu');
+            Menu::clicked($command->uid, $state->window);
+            $wait(fn() => $state->addressFocused && $state->addressPalette && !$state->draftNewTab && $state->address === $url . 'favicon-second', 'Cmd+L did not open prefilled global command bar');
+            $state->dismissAddress();
             $newTab = App::menu()->itemById('browser-new-tab') ?? throw new RuntimeException('Missing New Tab menu');
             Menu::clicked($newTab->uid, $state->window);
             $wait(fn() => $state->addressFocused && $state->draftNewTab, 'New Tab menu did not open the address panel');

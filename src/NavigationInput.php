@@ -28,6 +28,13 @@ final class NavigationInput
         return $url;
     }
 
+    /** Presentation only; the strict URL parser still validates submission. */
+    public static function isAddress(string $input): bool
+    {
+        try { return self::url($input) !== 'about:blank'; }
+        catch (InvalidArgumentException) { return false; }
+    }
+
     /** Omnibox only: ordinary text is a Google search. No network work here. */
     public static function resolve(string $input): string
     {
