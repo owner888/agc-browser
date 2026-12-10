@@ -95,7 +95,7 @@ return function () {
     $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
     $trackPin = function (string $key, float $h) use ($sidebarWidth): \MyPHP\UI\Declarative\View {
         return Representable(function (\MyPHP\UI\Context $c) use ($key, $h, $sidebarWidth): void {
-            $n = $c->spacer(0, 0);
+            $n = $c->box(0, 0, 0);
             if (($r = $c->runtime?->rectOf($n->id)) !== null) {
                 $this->recordDropRect($key, [8.0, $r[1] - $h / 2.0, max(1.0, $sidebarWidth - 16.0), $h]);
             }
