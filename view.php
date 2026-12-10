@@ -206,7 +206,11 @@ return function () {
             $row = $item['tab'];
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
             $id = $row['id']; $isDragging = $this->draggingRowId === $id;
-            return Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
+            $multiSelected = isset($this->selectedTabIds[$id]);
+            $selCount = $this->selectedTabsCount();
+            $batchActive = $multiSelected && $selCount > 1;
+            $aboveCount = count($this->tabsAbove($id));
+            $rowView = Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
                 ->id('ord-row-' . $id)->tag($id)->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
                 ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
                 ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
@@ -218,14 +222,24 @@ return function () {
                     ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($id, $v->translation->height)))
                 ->contextMenu(
-                    $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
-                    $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
-                    $this->isPrivate() ? null : $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)),
-                    $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
-                    Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))),
-                    ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
-                    $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
-                    Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))));
+                    $batchActive && !$this->isPrivate() ? Button("Pin {$selCount} Selected Tabs", systemImage: 'pin', action: fn() => App::later(fn() => $this->pinSelectedTabs())) : null,
+                    $batchActive ? Button("Unload {$selCount} Selected Tabs", systemImage: 'moon.zzz', action: fn() => App::later(fn() => $this->unloadSelectedTabs())) : null,
+                    $batchActive ? Button("Close {$selCount} Selected Tabs", systemImage: 'xmark', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->closeSelectedTabs())) : null,
+                    $batchActive ? Button('Clear Selection', action: fn() => App::later(fn() => $this->clearTabSelection())) : null,
+                    !$batchActive && !$this->isPrivate() ? Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))) : null,
+                    !$batchActive && !$this->isPrivate() ? Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))) : null,
+                    !$batchActive && !$this->isPrivate() ? $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)) : null,
+                    !$batchActive && !$this->isPrivate() ? Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())) : null,
+                    !$batchActive ? Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))) : null,
+                    !$batchActive && ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
+                    Button($multiSelected ? 'Deselect Tab' : 'Select Tab', systemImage: $multiSelected ? 'checkmark.circle.fill' : 'circle', action: fn() => App::later(fn() => $this->toggleTabSelection($row['id']))),
+                    !$batchActive && $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
+                    !$batchActive && $aboveCount > 0 ? Button("Close Tabs Above ({$aboveCount})", action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
+                    !$batchActive ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))) : null);
+            if ($multiSelected) {
+                $rowView->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, 1.5)->allowsHitTesting(false));
+            }
+            return $rowView;
         }),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
         ->offset(x: $this->spaceSwipeOffset)
@@ -322,12 +336,22 @@ return function () {
                             ),
                         Spacer(),
                     ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->pointerStyle(\MyPHP\UI\Cursor::Text)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
-                !$this->addressFocused && $this->addressHovered && $web !== null ? Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))),
-                    label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
+                !$this->addressFocused && ($this->addressHovered || $this->siteSettingsVisible) && $this->currentHost() !== '' ? Button(action: fn() => App::later(fn() => $this->toggleSiteSettings()),
+                    label: Label('Site Settings', systemImage: 'switch.2'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Settings') : null,
                 !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
                 $trackPin('address-bar', 36.0),
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
+                ->overlay(GeometryReader(function (GeometryProxy $g): ?\MyPHP\UI\Declarative\View {
+                    if (!$this->loadingBarVisible) { return null; }
+                    $bw = max(8.0, $g->size[0] * max(0.0, min(1.0, $this->loadingProgress)));
+                    return HStack(spacing: 0)(
+                        Rectangle()->fill(LinearGradient([Color::accentColor->opacity(0.85), Color::cyan->opacity(0.6)], UnitPoint::leading, UnitPoint::trailing))
+                            ->frame(width: $bw, height: 2.5),
+                        Spacer(),
+                    )->frame(maxWidth: INF, height: 2.5)->id('loading-progress-bar');
+                })->frame(maxWidth: INF, height: 2.5)->allowsHitTesting(false), Alignment::bottomLeading)
+                ->clipShape(RoundedRectangle(cornerRadius: 12))
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
             ZStack(alignment: Alignment::topLeading)(
@@ -356,7 +380,32 @@ return function () {
             )->frame(maxWidth: INF, height: 36, alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0)),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
-    $detail = ($web === null || !($tab['showWeb'] ?? false)
+    $loadError = $tab['loadError'] ?? null;
+    $loadErrorView = $loadError === null ? null : VStack(spacing: 16)(
+        Spacer(),
+        Image(systemName: match ($loadError['kind']) {
+            'offline' => 'wifi.slash',
+            'certificate' => 'lock.slash.fill',
+            'hostNotFound' => 'globe.badge.chevron.backward',
+            default => 'exclamationmark.triangle',
+        })->font(Font::system(40, Weight::regular))
+            ->foregroundStyle($loadError['kind'] === 'certificate' ? Color::red : Color::secondary),
+        VStack(spacing: 6)(
+            Text(verbatim: $loadError['title'])->font(Font::title2)->bold(),
+            Text(verbatim: $loadError['message'])->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+            Text(verbatim: $loadError['host'] . ' · Error ' . $loadError['code'])->font(Font::caption)->foregroundStyle(Color::secondary->opacity(0.75)),
+        )->frame(maxWidth: 420),
+        HStack(spacing: 10)(
+            ($tab['url'] ?? 'about:blank') !== 'about:blank'
+                ? Button('Go Back', action: fn() => App::later(fn() => $this->leaveFailedLoad($tab['id'])))->buttonStyle(ButtonStyle::bordered)
+                : null,
+            Button('Try Again', action: fn() => App::later(fn() => $this->retryFailedLoad($tab['id'])))->buttonStyle(ButtonStyle::borderedProminent),
+        ),
+        Spacer(),
+    )->padding(32)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('load-error-view');
+    $detail = ($loadErrorView !== null
+            ? $loadErrorView
+            : ($web === null || !($tab['showWeb'] ?? false)
             ? ($this->isPrivate()
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
                 : RoundedRectangle(cornerRadius: 14)->fill(Color::primary->opacity(0.06))->padding(8)->frame(maxWidth: INF, maxHeight: INF))
@@ -379,7 +428,7 @@ return function () {
                     Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
                 )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
                 WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
-            ))->id($tab['id'] ?? 'empty')
+            )))->id($tab['id'] ?? 'empty')
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
@@ -659,8 +708,159 @@ return function () {
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
+        if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') {
+            $ssHost = $this->currentHost();
+            $ssZoom = (int)round(($this->tabs->active()['zoom'] ?? $this->savedZoomForHost($ssHost)) * 100);
+            $ssPerms = $this->siteSettingsPermissions;
+            $ssHasWeb = $this->activeView() !== null;
+            $ssDevOpen = $this->isDevToolsOpened();
+            $ssCard = VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                HStack(spacing: 6)(
+                    Image(systemName: $this->addressDisplay()['insecure'] ? 'lock.open.fill' : 'lock.fill')
+                        ->font(Font::system(12, Weight::medium))->foregroundStyle($this->addressDisplay()['insecure'] ? Color::orange : Color::secondary),
+                    Text(verbatim: $ssHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                    Spacer(),
+                ),
+                Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                HStack(spacing: 6)(
+                    Text('Zoom')->font(Font::system(12, Weight::medium)),
+                    Spacer(),
+                    Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::bordered)->disabled($ssZoom <= 50),
+                    Text(verbatim: $ssZoom . '%')->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 44),
+                    Button(action: fn() => App::later(fn() => $this->zoom(1)), label: Label('Zoom In', systemImage: 'plus'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::bordered)->disabled($ssZoom >= 200),
+                    $ssZoom !== 100 ? Button('Reset', action: fn() => App::later(fn() => $this->zoom(0)))->buttonStyle(ButtonStyle::borderless)->font(Font::system(11, Weight::medium)) : null,
+                ),
+                Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
+                    HStack()(
+                        Text('Permissions')->font(Font::system(12, Weight::semibold)),
+                        Spacer(),
+                        $ssHasWeb ? Button('Reset', action: fn() => App::later(fn() => $this->resetSiteSettingsPermissions()))->buttonStyle(ButtonStyle::borderless)->font(Font::system(11, Weight::medium)) : null,
+                    ),
+                    Each(['camera' => 'Camera', 'microphone' => 'Microphone', 'geolocation' => 'Location', 'notifications' => 'Notifications'])(fn(string $label, string $key) => HStack()(
+                        Text($label)->font(Font::system(12))->foregroundStyle(Color::secondary),
+                        Spacer(),
+                        Text(verbatim: ucfirst($ssPerms[$key] ?? 'Ask'))->font(Font::system(12, Weight::medium)),
+                    )),
+                ),
+                Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                HStack(spacing: 8)(
+                    Button($ssDevOpen ? 'Close Developer Tools' : 'Inspect / DevTools', systemImage: 'wrench.and.screwdriver',
+                        action: fn() => App::later(function (): void { $this->closeSiteSettings(); $this->toggleDevTools(); }))
+                        ->buttonStyle(ButtonStyle::bordered)->disabled(!$ssHasWeb),
+                ),
+                Button('Clear Cookies and Site Data…', role: ButtonRole::destructive,
+                    action: fn() => App::later(function (): void { $this->closeSiteSettings(); App::go($this->clearCurrentSiteData(...)); }))
+                    ->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium))->disabled(!$ssHasWeb),
+            )->padding(14)->frame(width: 280)->background(Color::secondarySystemBackground)->cornerRadius(14)
+                ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->id('site-settings-panel');
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeSiteSettings())->id('site-settings-dismiss'),
+                $ssCard->padding(Edge::leading, 12)->padding(Edge::top, 84),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeSiteSettings(); return KeyPressResult::handled; });
+        }
         if (!$this->addressFocused) {
-            if (!$sidebarVisible || $h <= 20) { return null; }
+            $toastView = $this->toast === null ? null : HStack(spacing: 8)(
+                Image(systemName: $this->toast['icon'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary)
+                    ->frame(width: 14, height: 14)->padding(4)->background(Color::primary->opacity(0.08))->cornerRadius(6),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                    Text(verbatim: $this->toast['text'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary),
+                    $this->toast['subtitle'] !== null ? Text(verbatim: $this->toast['subtitle'])->font(Font::caption)->foregroundStyle(Color::secondary) : null,
+                ),
+            )->padding(10)->background(Color::secondarySystemBackground)->cornerRadius(12)
+                ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                ->shadow(Color::black->opacity(0.22), radius: 10, y: 4)->allowsHitTesting(false)->id('toast-view');
+
+            if ($this->tabSwitcher !== null) {
+                $swItems = $this->tabSwitcher['items'];
+                $swIdx = $this->tabSwitcher['index'];
+                return ZStack(alignment: Alignment::center)(
+                    Rectangle()->fill(Color::black->opacity(0.18))->frame(maxWidth: INF, maxHeight: INF)
+                        ->onTapGesture(fn() => $this->cancelTabSwitcher())->id('tab-switcher-dismiss'),
+                    VStack(spacing: 10)(
+                        HStack(spacing: 8)(
+                            Each(array_keys($swItems))(function (int $i) use ($swItems, $swIdx, $folderTint) {
+                                $tid = $swItems[$i];
+                                $row = $this->tabs->items[$tid] ?? null;
+                                if ($row === null) { return null; }
+                                $sel = $i === $swIdx;
+                                $host = (string)(parse_url($row['pendingUrl'] ?? $row['url'], PHP_URL_HOST) ?? '');
+                                return VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                                    ZStack(alignment: Alignment::center)(
+                                        RoundedRectangle(cornerRadius: 8)->fill(Color::primary->opacity(0.06))->frame(width: 144, height: 76),
+                                        ($row['favicon'] !== null
+                                            ? Image($row['favicon'])->resizable()->scaledToFit()->frame(width: 28, height: 28)
+                                            : Image(systemName: 'globe')->font(Font::system(24, Weight::regular))->foregroundStyle(Color::secondary)),
+                                    ),
+                                    HStack(spacing: 6)(
+                                        ($row['favicon'] !== null
+                                            ? Image($row['favicon'])->resizable()->scaledToFit()->frame(width: 14, height: 14)
+                                            : Image(systemName: 'globe')->font(Font::system(12))->foregroundStyle(Color::secondary)),
+                                        VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                            Text(verbatim: $this->tabLabel($row))->font(Font::system(12, Weight::semibold))->lineLimit(1),
+                                            $host !== '' ? Text(verbatim: $host)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1) : null,
+                                        ),
+                                    ),
+                                )->padding(8)->frame(width: 160)->background($sel ? Color::primary->opacity(0.12) : Color::clear)->cornerRadius(12)
+                                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($sel ? $folderTint : Color::primary->opacity(0.08), $sel ? 2 : 1)->allowsHitTesting(false))
+                                    ->onTapGesture(fn() => $this->commitTabSwitcher($tid))->id('switcher-tile-' . $tid);
+                            }),
+                        ),
+                        HStack(spacing: 12)(
+                            Button('Cancel', action: fn() => $this->cancelTabSwitcher())->buttonStyle(ButtonStyle::bordered),
+                            Button('Switch Tab', action: fn() => $this->commitTabSwitcher())->buttonStyle(ButtonStyle::borderedProminent),
+                        ),
+                    )->padding(14)->background(Color::secondarySystemBackground)->cornerRadius(16)
+                        ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                        ->shadow(Color::black->opacity(0.32), radius: 20, y: 10)->id('tab-switcher-overlay'),
+                )->frame(maxWidth: INF, maxHeight: INF)
+                    ->onKeyPress(KeyEquivalent::escape, function () { $this->cancelTabSwitcher(); return KeyPressResult::handled; })
+                    ->onKeyPress(KeyEquivalent::return, function () { $this->commitTabSwitcher(); return KeyPressResult::handled; });
+            }
+
+            if (!$sidebarVisible) {
+                $hoverDrawer = !$this->hoverSidebarVisible ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                    HStack(spacing: 8)(
+                        Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => App::later(fn() => $this->toggleSidebar()), label: Label('Pin Sidebar', systemImage: 'sidebar.left'))
+                            ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Pin Sidebar'),
+                    )->padding(Edge::horizontal, 10)->padding(Edge::top, 10),
+                    Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(
+                        Image(systemName: 'plus')->font(Font::system(14, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer(),
+                    )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading))
+                        ->buttonStyle(ButtonStyle::plain)->foregroundStyle(Color::secondary),
+                    ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                        Each($this->visibleTabs(), id: 'id')(fn(array $tr) => Button(action: fn() => App::later(function () use ($tr): void {
+                            $this->tabs->selection = $tr['id']; $this->selectionChanged(); $this->setHoverSidebarVisible(false);
+                        }), label: HStack(spacing: 8)(
+                            ($tr['favicon'] !== null ? Image($tr['favicon'])->resizable()->scaledToFit()->frame(width: 14, height: 14) : Image(systemName: 'globe')->font(Font::system(13))->foregroundStyle(Color::secondary)),
+                            Text(verbatim: $this->tabLabel($tr))->font(Font::system(13, Weight::medium))->lineLimit(1),
+                            Spacer(),
+                        )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading))
+                            ->buttonStyle(ButtonStyle::plain)
+                            ->background($this->tabs->selection === $tr['id'] ? Color::primary->opacity(0.1) : Color::clear)->cornerRadius(8)),
+                    ))->frame(maxHeight: INF),
+                )->padding(Edge::bottom, 10)->frame(width: $sidebarWidth, height: max(120, $h - 16), alignment: Alignment::topLeading)
+                    ->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.28), radius: 16, x: 4, y: 4)
+                    ->padding(Edge::leading, 8)->padding(Edge::vertical, 8)
+                    ->onHover(function (bool $inside): void { if (!$inside && !$this->addressFocused) { $this->setHoverSidebarVisible(false); } })
+                    ->id('hover-sidebar-overlay');
+                return ZStack(alignment: Alignment::topLeading)(
+                    Rectangle()->fill(Color::clear)->frame(width: 10, height: max(20, $h))
+                        ->onHover(function (bool $inside): void { if ($inside) { $this->setHoverSidebarVisible(true); } })
+                        ->id('hover-sidebar-trigger'),
+                    $hoverDrawer,
+                    $toastView === null ? null : HStack()(Spacer(), $toastView)->padding(Edge::top, 16)->padding(Edge::trailing, 16)->allowsHitTesting(false),
+                )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+            }
+            if ($h <= 20) { return null; }
             $neighborOverlay = null;
             $neighborTop = 88.0;
             if (!$this->isPrivate() && $this->spaceSwipeNeighbor !== null && abs($this->spaceSwipeOffset) > 0.5 && isset($this->spaces->items[$this->spaceSwipeNeighbor])) {
@@ -753,6 +953,7 @@ return function () {
                         ->id('sidebar-resize'), Spacer()),
                     Spacer()->frame(height: 10),
                 )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
+                $toastView === null ? null : HStack()(Spacer(), $toastView)->padding(Edge::top, 16)->padding(Edge::trailing, 16)->allowsHitTesting(false),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
         $width = $palette ? min(765, max(200, $w - 20)) : min(440, max(240, $w - 32));

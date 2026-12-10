@@ -1040,6 +1040,143 @@ $diaCounts = $obState->importFromDia($diaFile);
 same(['spaces' => 0, 'favorites' => 1, 'pinned' => 0, 'folders' => 0, 'tabs' => 1, 'history' => 0], $diaCounts, 'Dia import restores favorites and window tabs');
 same('Import Browser Data…', $appMenu->itemById('browser-import-data')?->label, 'Import Browser Data menu item registered');
 
+// M3.4: LoadErrorView, PageLoadingProgressBar, ToastView, HoverSidebar, TabSwitcher (Ctrl+Tab), Close All Above, and Multi-Tab Selection.
+same('offline', BrowserTabs::classifyLoadError(-106, 'https://offline.example/')['kind'], 'ERR_INTERNET_DISCONNECTED classifies as offline');
+same('hostNotFound', BrowserTabs::classifyLoadError(-105, 'https://missing.example/')['kind'], 'ERR_NAME_NOT_RESOLVED classifies as hostNotFound');
+same('noAnswer', BrowserTabs::classifyLoadError(-118, 'https://timeout.example/')['kind'], 'ERR_CONNECTION_TIMED_OUT classifies as noAnswer');
+$certErr = BrowserTabs::classifyLoadError(-202, 'https://badcert.example/');
+same('certificate', $certErr['kind'], 'CEF -200..-219 classifies as certificate error');
+check(str_contains($certErr['message'], 'No exception was added'), 'certificate error message confirms strict TLS with no bypass');
+same('other', BrowserTabs::classifyLoadError(-300, 'https://err.example/', 'Invalid URL')['kind'], 'unknown CEF error classifies as other');
+
+$m34 = new BrowserState(BrowserProfiles::memory());
+$m34Sp = $m34->spaces->selection;
+$m34T1 = $m34->tabs->add('https://one.example/', true, null, $m34Sp);
+$m34->tabs->titleChanged($m34T1, 'One');
+$m34->selectionChanged();
+$m34T2 = $m34->tabs->add('https://two.example/', true, null, $m34Sp);
+$m34->tabs->titleChanged($m34T2, 'Two');
+$m34->selectionChanged();
+$m34T3 = $m34->tabs->add('https://three.example/', true, null, $m34Sp);
+$m34->tabs->titleChanged($m34T3, 'Three');
+$m34->selectionChanged();
+$m34UI = new Headless(Content::file(__DIR__ . '/../view.php', $m34)->view, 1120, 760);
+$m34UI->frame(3);
+
+// Native LoadErrorView renders on failed load and clears on leaveFailedLoad / beginNavigation.
+$m34->tabs->update($m34T3, ['loadError' => BrowserTabs::classifyLoadError(-105, 'https://missing.example/')]);
+$m34UI->frame(3);
+check($m34UI->byText('Site not found') !== null, 'active tab loadError mounts native LoadErrorView');
+check($m34UI->byText('Try Again') !== null && $m34UI->byText('Go Back') !== null, 'LoadErrorView exposes Try Again and Go Back when a committed page exists');
+$m34->leaveFailedLoad($m34T3);
+$m34UI->frame(3);
+check($m34->tabs->items[$m34T3]['loadError'] === null && $m34UI->byText('Site not found') === null, 'leaveFailedLoad dismisses LoadErrorView');
+$m34->tabs->update($m34T3, ['loadError' => BrowserTabs::classifyLoadError(-106, 'https://offline.example/')]);
+$m34->tabs->beginNavigation($m34T3, 'https://fresh.example/');
+check($m34->tabs->items[$m34T3]['loadError'] === null, 'beginNavigation clears prior loadError');
+
+// PageLoadingProgressBar mounts when loadingBarVisible is true and hides when false.
+$m34->loadingBarVisible = true; $m34->loadingProgress = 0.55;
+$m34UI->frame(3);
+check($m34->loadingBarVisible && $m34->loadingProgress === 0.55, 'loading progress bar renders cleanly while loading');
+$m34->loadingBarVisible = false; $m34->loadingProgress = 0.0;
+$m34UI->frame(3);
+check(!$m34->loadingBarVisible, 'loading progress bar hides when loading completes');
+
+// Global ToastView renders on showToast and clears on dismissToast.
+$m34->showToast('link', 'Copied URL');
+$m34UI->frame(3);
+check($m34UI->byText('Copied URL') !== null, 'showToast mounts global ToastView');
+$m34->dismissToast();
+$m34UI->frame(3);
+check($m34UI->byText('Copied URL') === null, 'dismissToast removes ToastView');
+
+// HoverSidebar trigger & overlay appear only when sidebar is hidden, and reset on toggleSidebar.
+check($m34UI->byLabel('Pin Sidebar') === null, 'hover sidebar overlay is hidden while sidebar is visible');
+$m34->toggleSidebar();
+$m34UI->frame(3);
+check(!$m34->hoverSidebarVisible && $m34UI->byLabel('Pin Sidebar') === null, 'hidden sidebar starts with hover drawer closed');
+$m34->setHoverSidebarVisible(true);
+$m34UI->frame(3);
+check($m34UI->byLabel('Pin Sidebar') !== null, 'hovering left edge reveals floating hover sidebar overlay');
+$m34->toggleSidebar();
+$m34UI->frame(3);
+check(!$m34->hoverSidebarVisible && $m34UI->byLabel('Pin Sidebar') === null, 'showing sidebar clears hover sidebar overlay');
+
+// Ctrl+Tab recent-tab switcher cycles MRU order, renders overlay, and commits or cancels cleanly.
+same([$m34T3, $m34T2, $m34T1], $m34->recentTabs(8), 'recentTabs returns MRU tab order newest-first');
+$m34->stepTabSwitcher(1);
+$m34UI->frame(3);
+check($m34->tabSwitcher !== null && $m34->tabSwitcher['index'] === 1 && $m34UI->byText('Switch Tab') !== null, 'Ctrl+Tab opens TabSwitcher overlay on second MRU tab');
+$m34->stepTabSwitcher(1);
+same(2, $m34->tabSwitcher['index'], 'repeated Ctrl+Tab advances highlight');
+$m34->stepTabSwitcher(-1);
+same(1, $m34->tabSwitcher['index'], 'Ctrl+Shift+Tab moves highlight backward');
+$m34->commitTabSwitcher();
+$m34UI->frame(3);
+same($m34T2, $m34->tabs->selection, 'commitTabSwitcher activates highlighted tab');
+check($m34->tabSwitcher === null && $m34UI->byText('Switch Tab') === null, 'commitTabSwitcher closes overlay');
+$m34->stepTabSwitcher(1);
+$m34->cancelTabSwitcher();
+same($m34T2, $m34->tabs->selection, 'cancelTabSwitcher keeps current tab active');
+
+// Multi-tab selection & batch operations + Close Tabs Above.
+$m34T4 = $m34->tabs->add('https://four.example/', false, null, $m34Sp);
+$m34->toggleTabSelection($m34T1);
+$m34->toggleTabSelection($m34T2);
+same(2, $m34->selectedTabsCount(), 'toggleTabSelection tracks multi-selected tabs');
+same(2, $m34->pinSelectedTabs(), 'pinSelectedTabs pins all selected ordinary tabs and clears selection');
+same(0, $m34->selectedTabsCount(), 'batch action clears multi-selection');
+check($m34->tabs->items[$m34T1]['savedId'] !== null && $m34->tabs->items[$m34T2]['savedId'] !== null, 'pinned tabs received savedId records');
+$m34T5 = $m34->tabs->add('https://five.example/', false, null, $m34Sp);
+$m34T6 = $m34->tabs->add('https://six.example/', true, null, $m34Sp);
+same([$m34T3, $m34T4, $m34T5], $m34->tabsAbove($m34T6), 'tabsAbove lists ordinary tabs above target');
+same(3, $m34->closeTabsAbove($m34T6), 'closeTabsAbove closes all ordinary tabs above target');
+check(!isset($m34->tabs->items[$m34T3]) && !isset($m34->tabs->items[$m34T4]) && !isset($m34->tabs->items[$m34T5]) && isset($m34->tabs->items[$m34T6]), 'closeTabsAbove keeps target tab intact');
+check($m34->canReopenClosedTab(), 'closeTabsAbove pushes closed tabs to reopen stack');
+same('Next Recent Tab', $appMenu->itemById('browser-next-recent-tab')?->label, 'Next Recent Tab menu item registered');
+same('Previous Recent Tab', $appMenu->itemById('browser-prev-recent-tab')?->label, 'Previous Recent Tab menu item registered');
+same('Toggle Developer Tools', $appMenu->itemById('browser-devtools')?->label, 'Toggle Developer Tools menu item registered');
+unset($m34UI, $m34);
+
+// M3.5: Per-domain persisted zoom (Nook ZoomManager ladder), Private zoom isolation, and Site Settings popover.
+same(0.9, BrowserState::nextZoomPreset(1.0, -1), 'zoom out from 100% steps to 90% (Nook ladder)');
+same(1.1, BrowserState::nextZoomPreset(1.0, 1), 'zoom in from 100% steps to 110%');
+same(1.0, BrowserState::nextZoomPreset(1.5, 0), 'zoom reset returns 100%');
+same(0.5, BrowserState::nextZoomPreset(0.5, -1), 'zoom out clamps at 50%');
+same(2.0, BrowserState::nextZoomPreset(2.0, 1), 'zoom in clamps at 200%');
+
+$zoomFile = sys_get_temp_dir() . '/agc-zoom-test-' . bin2hex(random_bytes(4)) . '.store';
+$zProfiles = BrowserProfiles::open($zoomFile);
+$m35 = new BrowserState($zProfiles);
+$zTab = $m35->tabs->add('https://docs.example/guide', true, null, $m35->spaces->selection);
+$m35->tabs->titleChanged($zTab, 'Docs');
+$m35->selectionChanged();
+$m35->zoom(1);
+same(1.1, $m35->tabs->items[$zTab]['zoom'], 'zoom(1) updates active tab zoom to 110%');
+same(1.1, $m35->savedZoomForHost('docs.example'), 'zoom(1) persists per-domain zoom for host');
+same(1.1, BrowserProfiles::open($zoomFile)->siteZoom('docs.example'), 'per-domain zoom survives store reload');
+$m35UI = new Headless(Content::file(__DIR__ . '/../view.php', $m35)->view, 1120, 760);
+$m35UI->frame(3);
+$m35->openSiteSettings();
+$m35UI->frame(3);
+check($m35->siteSettingsVisible && $m35UI->byText('110%') !== null && $m35UI->byText('Permissions') !== null && $m35UI->byText('Inspect / DevTools') !== null, 'Site Settings popover mounts host zoom, permissions and DevTools action');
+$m35->zoom(0);
+$m35UI->frame(3);
+same(1.0, BrowserProfiles::open($zoomFile)->siteZoom('docs.example'), 'resetting zoom to 100% clears stored non-default entry');
+check($m35UI->byText('100%') !== null, 'Site Settings popover reflects reset 100% zoom');
+$m35->closeSiteSettings();
+$m35UI->frame(3);
+check(!$m35->siteSettingsVisible && $m35UI->byText('Inspect / DevTools') === null, 'closeSiteSettings dismisses popover');
+// Private window zoom stays in memory only.
+$zPriv = new BrowserState($zProfiles, $privFixture);
+$zpTab = $zPriv->tabs->add('https://secret.example/', true, null, $zPriv->spaces->selection);
+$zPriv->selectionChanged();
+$zPriv->zoom(1);
+same(1.1, $zPriv->savedZoomForHost('secret.example'), 'private window remembers host zoom in memory');
+same(1.0, BrowserProfiles::open($zoomFile)->siteZoom('secret.example'), 'private window zoom never writes to persistent store');
+unset($m35UI, $m35, $zPriv, $zProfiles); @unlink($zoomFile);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

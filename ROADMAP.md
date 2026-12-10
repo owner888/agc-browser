@@ -95,28 +95,79 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.4 lazy tab session persistence, Reopen Closed Tab (Cmd+Shift+T) and Space/chrome shortcuts (Cmd+Opt+←/→, Ctrl+1..9, Cmd+S, Cmd+Shift+C): zero upfront CEF renderers on restore, private isolated. 267 checks, signed spaces/saved/private two-process 0/0.
 - [x] M2.5 per-profile local browsing history, searchable History sheet (Cmd+Y), Clear Browsing History and Command Palette history matching (private isolated, profile reset/delete clears history). 276 checks, signed spaces/named CEF 0/0.
 - [x] M2.6 Settings sheet (Cmd+,), configurable search engine (Google/DuckDuckGo/Bing/Kagi/Baidu), startup session-restore toggle, and bounded persistent download history (private isolated). 286 checks, signed spaces CEF 0/0.
-- [x] M3.1 background tab hibernation & manual unloading (`Unload Tab`, `View > Unload Inactive Tabs`, configurable `idleUnloadMinutes` in Settings, active-tab & active-download protection). 290 checks, signed spaces CEF 0/0 releasing live views and lazily reloading.
-- [x] M3.2 macOS Chromium locale pruning (`chromiumLocales`): `AGC Browser.app` reduced from 367.4 MB to 319.4 MB (-48.0 MB), strict deep codesign & signed spaces CEF 0/0 passed.
-- [x] M3.3 native Ed25519 + bsdiff updater plugin & conditional Arc-style UpdateCapsule (`Help > Check for Updates…`, Settings button, private hidden, dev builds never poll). 293 checks, 319.5 MB deep-signed build.
 - [x] M2.7 macOS UI polish: inline tab/folder rename (`Rename`/`Reset Tab Name`), cross-section drag (Ordinary↔Pinned/Folder, Pinned↔Favorites), and axis-locked horizontal trackpad Space swipe (`View::onScrollWheel`). 320 framework + 305 product checks, bench, signed spaces/saved CEF 0/0.
 - [x] M2.8 first-launch 4-stage Onboarding & real Arc/Safari/Dia data migration (`BrowserImporter`, safe URL filtering, `File > Import Browser Data…`). 316 checks, 35 files analyzed, native 2× GPU capture.
-- [ ] M3.4 production release qualification (Developer ID, notarization, live HTTPS update feed, at-rest encryption); M4 Windows/Linux Chromium.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.
 
 Gate: usable basic browser that restores its workspace after restart and isolates external content from native application privileges.
 
-## M3 — macOS beta
+## M3 — macOS beta (Nook v1.7.0 full feature parity & release qualification)
 
-- [ ] Split View, Peek, small external-link window, workspace themes, archive/restore and drag/reorder.
-- [ ] Profile separation and private windows; background tab eviction, protect active media/downloads/forms when detectable.
-- [ ] Content blocking, site settings, find, print, capture and accessibility.
-- [ ] Measure startup, switching, idle CPU, process-tree RSS, UI frame times and sustained usage with 1/10/50/100 tabs; compare same workloads with reference browsers.
-- [ ] Package and update budget: after runtime validation, measure installed and download bytes by architecture; evaluate locale/optional resources, compressed distribution and differential updates with regression tests. Preserve mandatory engine components and security updates.
-- M0 test baseline: 364.1 MiB installed, 156.4 MiB compressed ZIP; roughly 50 MiB locale data. Not a final product budget. Keep full CEF through M0/M1.
+Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspects Nook's lifecycle and interaction first, then implements independently on MyPHP + Chromium/CEF without copying GPL code or WebKit workarounds. Framework-side CEF/AppKit capabilities are coordinated in [MyPHP](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
-Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus and overlays.
+### Completed M3 items
+
+- [x] M3.1 background tab hibernation & manual unloading (`Unload Tab`, `View > Unload Inactive Tabs`, configurable `idleUnloadMinutes` in Settings, active-tab & active-download protection). 290 checks, signed spaces CEF 0/0 releasing live views and lazily reloading.
+- [x] M3.2 macOS Chromium locale pruning (`chromiumLocales`): `AGC Browser.app` reduced from 367.4 MB to 319.4 MB (-48.0 MB), strict deep codesign & signed spaces CEF 0/0 passed.
+- [x] M3.3 native Ed25519 + bsdiff updater plugin & conditional Arc-style UpdateCapsule (`Help > Check for Updates…`, Settings button, private hidden, dev builds never poll). 293 checks, 319.5 MB deep-signed build.
+
+### Phase A — Core Browser UX & Chrome Polish
+
+- [x] M3.4 core chrome & tab power features (PHP; ref: Nook v1.7.0 `LoadErrorView`, `PageLoadingProgressBar`, `ToastView`, `HoverSidebarManager`, `TabSwitcher`):
+  - Native load error page (`BrowserTabs::classifyLoadError` for offline/DNS/timeout/strict TLS `-200..-219`/generic, `Try Again` + conditional `Go Back`, no Return hijack, no cert bypass).
+  - Top page-loading progress bar on URL bar (`loadingBarVisible`/`loadingProgress`) and lightweight global Toast notifications (`showToast`/`dismissToast` wired to Copy URL, Clear Tabs, Unload, Pin/Unpin, Close Tabs Above, batch actions).
+  - Hover sidebar overlay (`#hover-sidebar-trigger` & `#hover-sidebar-overlay`) when sidebar is hidden, with Pin Sidebar action.
+  - `Control+Tab` / `Control+Shift+Tab` MRU recent-tab switcher overlay, multi-tab selection with batch Pin/Unload/Close, `Close Tabs Above` (with `Cmd+Shift+T` restore), `Cmd+.` Stop Loading; verified Collapse/Expand All Folders, Clear Inactive Tabs, and Space-title Pinned fold already wired.
+  - Verified: 398 headless checks (0 failed), 35 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Physical GUI/keyboard verification and M2.2c3 (per-Space appearance mode/haptics/1:1 visual gate) remain separate.
+- [x] M3.5 Site Settings, per-domain zoom & DevTools (MyPHP CEF + PHP; ref: Nook v1.7.0 `SiteSettingsButton`, `ZoomManager`):
+  - Address bar Site Settings popover (`switch.2`, `#site-settings-panel`): host + TLS lock state, live zoom controls (`-`/`+`/`Reset`), per-site permissions readout & reset, `Inspect / DevTools` toggle, and `Clear Cookies and Site Data…`.
+  - Per-domain persisted zoom (`BrowserPreferences::$siteZoomJson`, Nook 50%–200% zoom ladder with 90% first step down, only non-100% entries persisted, private windows isolated in memory, restored automatically on page commit).
+  - Native CEF DevTools in MyPHP (`host-macos.mm`: `myphp_cef_open_devtools`/`close_devtools`/`is_devtools_opened` + webpage context menu `Inspect Element`; `View > Toggle Developer Tools`, `Cmd+Opt+I`).
+  - Verified: 413 headless checks (0 failed), 35 PHP files analyzed, `host-macos.mm` compiled & signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Find-in-Page automatic scroll remains blocked on upstream CEF `#4372` (M160); physical DevTools window GUI check pending.
+- [ ] M3.6 Tab Archive, Library panel & Download UX (PHP + MyPHP Data; ref: Nook `SidebarMenuArchiveTab`, `LibraryOverlay`, `DownloadPreviewOverlay`):
+  - Manual archive & configurable auto-archive of stale ordinary tabs (persisted per profile/space, private excluded).
+  - Library overlay (swipe past first Space or toggle) unifying searchable Archive, History, Downloads and Spaces views.
+  - Download indicator badge, hover preview and Tidy Downloads auto-organization.
+
+### Phase B — Signature Windowing, Media & Page Tools
+
+- [ ] M3.7 Split View, Peek, External Mini Window & Link Preview (MyPHP multi-host + PHP; ref: Nook `SplitViewManager`, `PeekManager`, `ExternalMiniWindowManager`, `LinkPreviewCard`):
+  - Split View: two live CEF panes side-by-side in one window, draggable divider, swap/close pane, paired `SplitTabRow` in sidebar.
+  - Peek: Shift-click / external-link modal preview overlay over current tab, `Esc` dismiss, expand into full tab.
+  - External Mini Window: compact window for OS-dispatched external URLs with one-click move into Space.
+  - Shift-hover Link Preview card on web links.
+- [ ] M3.8 Media Controls, PiP, Print, Capture, PDF & Translate (MyPHP CEF/AppKit + PHP; ref: Nook `MediaControlsManager`, `PiPManager`, `SidebarPiPPanel`, `PDFControlsView`, `TranslateOfferView`):
+  - Global sidebar Media Controls bar (play/pause/mute/track, "Return to Tab") and active-media/form protection during tab hibernation.
+  - Picture-in-Picture floating player with seek bar/time, drag-to-sidebar dock, per-site sidebar video setting.
+  - Native Print (`Cmd+P`), full/portrait page capture, PDF viewer controls bar, and page translation offer.
+
+### Phase C — Routing, Customization, Content Blocking & Site Tweaks
+
+- [ ] M3.9 Air Traffic Control, Custom Search, Shortcuts & Launcher URL Scheme (PHP + MyPHP AppDelegate; ref: Nook `SiteRoutingManager`, `SiteSearchEditor`, `KeyboardShortcutManager`, `nook://`):
+  - Air Traffic Control: domain/subdomain routing rules opening matching links in target Space (plus Arc ATC rule import).
+  - Custom search engines and site-search keyword triggers in Settings.
+  - Customizable keyboard shortcuts UI and persistence.
+  - Opt-in launcher URL scheme (`agc-browser://open`, `search`, `space`, `reuse=1`; disabled by default in Settings > Links, `http`/`https` only).
+- [ ] M3.10 Built-in Ad & Tracker Blocker (MyPHP native filter engine / CEF request hook + PHP; ref: Nook `NookBlocker`, `adblock-rust`, `BlockedPageView`):
+  - Network-level request blocking + cosmetic element hiding rules, enabled by default with per-site allowlist.
+  - Filter list subscription management and remote rule updates without app rebuilds.
+  - Native Blocked Page view ("Proceed anyway") and redirect-page skipping on links.
+- [ ] M3.11 Boosts, Site Tweaks & Live Folders (MyPHP CEF isolated script/CSS injection + PHP; ref: Nook `BoostTweaks`, `NookTweaks`, GitHub PR live folder):
+  - Boosts: per-site user CSS/color/font/element-zap editor (strictly isolated in page world; zero PHP/native bridge).
+  - Optional Site Tweaks: YouTube (including SponsorBlock), Reddit, Facebook and social media image/video tweaks.
+  - Live Folders & Favorite preview cards (e.g. GitHub Pull Requests live folder and status badge).
+
+### Phase D — Benchmarks & Production Release Qualification
+
+- [ ] M3.12 performance benchmark & release qualification:
+  - Measure startup, tab/space switching, idle CPU, process-tree RSS, UI frame times and sustained usage with 1/10/50/100 tabs; compare against Nook, Chrome and Safari.
+  - Package & update budget: verify installed and delta-update bytes per architecture while preserving mandatory Chromium security components.
+  - Production macOS release gate: Developer ID signing, notarization, live HTTPS Ed25519+bsdiff update feed, audited at-rest encryption and durable keychain authorization.
+  - M0 test baseline: 364.1 MiB installed, 156.4 MiB compressed ZIP; M3.2 locale-pruned bundle: 319.4 MB installed.
+
+Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus/overlays, and full signed macOS beta release.
 
 ## M4 — Desktop parity
 
@@ -126,13 +177,15 @@ Gate: no sustained leak in repeated close/restore and long sessions; measured ba
 
 Gate: supported targets each pass browser, platform and package tests; no unverified parity claims.
 
-## M5 — Optional advanced features and mobile
+## M5 — Extensions, AI, Automation & Mobile
 
-- [ ] Assess extension compatibility and permission model; selected extension testing before store/install workflow.
-- [ ] Audited credential management/autofill; privacy model and opt-in sync; evaluate codec/DRM licensing and support.
-- [ ] iOS/iPadOS and Android companion using platform system WebViews, explicit capability limits and shared non-secret data.
+- [ ] M5.1 Browser Extensions (ref: Nook `ExtensionManager`): evaluate Chromium/CEF extension runtime and permission model; per-profile shared/separate extensions, per-extension private-window opt-in, permission consent sheet, and extension import step.
+- [ ] M5.2 AI Assistant, Tab Organizer & Look It Up (ref: Nook `AIManager`, `TabOrganizerManager`, `LookupManager`): opt-in AI sidebar chat (BYOK OpenAI-compatible / local providers, MCP client, Settings toggle), smart tab grouping, and Look It Up research view.
+- [ ] M5.3 Local DevMCP Server (ref: Nook `DevMCPServer`): opt-in localhost MCP server (disabled by default, explicit user consent/token) allowing coding agents to inspect and drive browser tabs safely.
+- [ ] M5.4 Credentials/Autofill, Opt-in Sync & Codecs: audited credential management/autofill, privacy-preserving opt-in sync, and codec/DRM licensing evaluation.
+- [ ] M5.5 Mobile Companion: iOS/iPadOS and Android companion using platform system WebViews, explicit capability limits and shared non-secret data.
 
-Gate: individual review and validation for each advanced feature.
+Gate: individual security review and acceptance validation for each advanced feature.
 
 ## Security and releases
 

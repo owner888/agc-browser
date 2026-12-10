@@ -6,7 +6,7 @@ namespace AgcBrowser;
 /** Pure tab model: stable identity, order and independent navigation state. */
 final class BrowserTabs
 {
-    /** @var array<string, array{id:string,spaceId:?string,profileId:?string,savedId:?string,title:string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,faviconOrigin:?string,favicon:?\MyPHP\UI\Image,faviconPng:?string}> */
+    /** @var array<string, array{id:string,spaceId:?string,profileId:?string,savedId:?string,sessionKey:string,title:string,customTitle:?string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,faviconOrigin:?string,favicon:?\MyPHP\UI\Image,faviconPng:?string,ordPos:?int,loadError:?array{code:int,kind:string,url:string,host:string,title:string,message:string}}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
@@ -15,9 +15,36 @@ final class BrowserTabs
     {
         $id = 'tab-' . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos];
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos, 'loadError' => null];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
+    }
+
+    /** Classify CEF/Chromium net error codes into user-facing native error page states (ref: Nook LoadErrorView).
+     * @return array{code:int,kind:string,url:string,host:string,title:string,message:string} */
+    public static function classifyLoadError(int $code, string $url, string $description = ''): array
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+        $hostStr = is_string($host) && $host !== '' ? $host : ($url !== '' ? $url : 'this site');
+        if ($code === -106) {
+            return ['code' => $code, 'kind' => 'offline', 'url' => $url, 'host' => $hostStr,
+                'title' => "You're offline", 'message' => 'Check your internet connection and try again.'];
+        }
+        if ($code === -105 || $code === -137) {
+            return ['code' => $code, 'kind' => 'hostNotFound', 'url' => $url, 'host' => $hostStr,
+                'title' => 'Site not found', 'message' => "AGC Browser couldn't find {$hostStr}. Check the address for typos."];
+        }
+        if (in_array($code, [-100, -101, -102, -103, -104, -109, -118, -138], true)) {
+            return ['code' => $code, 'kind' => 'noAnswer', 'url' => $url, 'host' => $hostStr,
+                'title' => "Site can't be reached", 'message' => "{$hostStr} didn't respond. The site may be temporarily down."];
+        }
+        if ($code <= -200 && $code > -220) {
+            return ['code' => $code, 'kind' => 'certificate', 'url' => $url, 'host' => $hostStr,
+                'title' => 'Connection is not private',
+                'message' => "{$hostStr}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added."];
+        }
+        $msg = trim($description) !== '' ? trim($description) : "Could not load {$hostStr} (error {$code}).";
+        return ['code' => $code, 'kind' => 'other', 'url' => $url, 'host' => $hostStr, 'title' => 'Page failed to load', 'message' => $msg];
     }
 
     public function active(): ?array { return $this->items[$this->selection] ?? null; }
@@ -38,7 +65,7 @@ final class BrowserTabs
     public function beginNavigation(string $id, string $url): void
     {
         if (!isset($this->items[$id])) { return; }
-        $changes = ['pendingUrl' => $url, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank'];
+        $changes = ['pendingUrl' => $url, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'loadError' => null];
         if ($this->items[$id]['titleIsFallback']) { $changes['title'] = self::fallbackTitle($url); }
         $this->update($id, $changes);
     }
@@ -60,6 +87,9 @@ final class BrowserTabs
     public function commit(string $id, string $url): void
     {
         $this->addressChanged($id, $url);
+        if ($url !== 'about:blank' && isset($this->items[$id]) && $this->items[$id]['loadError'] !== null) {
+            $this->update($id, ['loadError' => null]);
+        }
         if ($url === 'about:blank' && ($this->items[$id]['pendingUrl'] ?? null) === null) {
             $this->update($id, ['title' => 'New Tab', 'titleIsFallback' => true]);
         }

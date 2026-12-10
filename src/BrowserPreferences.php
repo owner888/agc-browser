@@ -24,4 +24,5 @@ final class BrowserPreferences
     public bool $restoreSession = true;
     public int $idleUnloadMinutes = 30;
     public bool $onboardingCompleted = false;
+    public string $siteZoomJson = '{}';
 }

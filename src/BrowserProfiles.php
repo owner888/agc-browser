@@ -87,6 +87,36 @@ final class BrowserProfiles
         $this->preferences()->onboardingCompleted = $done;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    /** @return array<string, float> persisted non-100% zoom factors keyed by lowercase host */
+    public function siteZoomLevels(): array
+    {
+        $raw = json_decode($this->preferences()->siteZoomJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $host => $val) {
+            if (is_string($host) && $host !== '' && (is_float($val) || is_int($val)) && $val >= 0.5 && $val <= 2.0 && abs((float)$val - 1.0) >= 0.005) {
+                $out[strtolower($host)] = (float)$val;
+            }
+        }
+        return $out;
+    }
+    public function siteZoom(string $host): float
+    {
+        $key = strtolower(trim($host));
+        return $key === '' ? 1.0 : ($this->siteZoomLevels()[$key] ?? 1.0);
+    }
+    public function setSiteZoom(string $host, float $factor): void
+    {
+        $key = strtolower(trim($host));
+        if ($key === '') { return; }
+        $clamped = max(0.5, min(2.0, round($factor, 2)));
+        $map = $this->siteZoomLevels();
+        if (abs($clamped - 1.0) < 0.005) { unset($map[$key]); }
+        else { $map[$key] = $clamped; }
+        if (count($map) > 500) { $map = array_slice($map, -500, null, true); }
+        $this->preferences()->siteZoomJson = json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

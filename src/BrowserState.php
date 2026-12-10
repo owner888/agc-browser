@@ -41,6 +41,26 @@ final class BrowserState
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false, $newTabHovered = false, $copiedLinkBadge = false;
+    /** @var ?array{icon:string,text:string,subtitle:?string} */
+    public ?array $toast = null;
+    private int $toastGen = 0;
+    public float $loadingProgress = 0.0;
+    public bool $loadingBarVisible = false;
+    private int $loadingBarGen = 0;
+    public bool $hoverSidebarVisible = false;
+    /** Nook ZoomManager zoom ladder: 50%..200% with 90% as first step down from 100%. */
+    public const ZOOM_PRESETS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
+    /** @var array<string, float> private-window-only host zoom levels (never written to disk) */
+    private array $privateZoomLevels = [];
+    public bool $siteSettingsVisible = false;
+    /** @var array<string, string> cached site permission states for Site Settings popover */
+    public array $siteSettingsPermissions = [];
+    /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
+    private array $recentTabIds = [];
+    /** @var ?array{items:list<string>,index:int} */
+    public ?array $tabSwitcher = null;
+    /** @var array<string,true> multi-selected ordinary tab IDs for batch actions */
+    public array $selectedTabIds = [];
     /** @var array<string,bool> per-Space collapsed state for the pinned section */
     public array $collapsedPinnedBySpace = [];
     public bool $draftNewTab = false, $addressPalette = false;
@@ -185,6 +205,269 @@ final class BrowserState
     {
         $this->visibility = $this->visibility === \NavigationSplitViewVisibility::detailOnly
             ? \NavigationSplitViewVisibility::all : \NavigationSplitViewVisibility::detailOnly;
+        if ($this->visibility !== \NavigationSplitViewVisibility::detailOnly) {
+            $this->hoverSidebarVisible = false;
+        }
+    }
+    public function setHoverSidebarVisible(bool $visible): void
+    {
+        if ($this->closed || $this->visibility !== \NavigationSplitViewVisibility::detailOnly) {
+            $this->hoverSidebarVisible = false;
+            return;
+        }
+        $this->hoverSidebarVisible = $visible;
+    }
+    public function showToast(string $icon, string $text, ?string $subtitle = null, float $duration = 2.2): void
+    {
+        if ($this->closed) { return; }
+        $this->toast = ['icon' => $icon, 'text' => $text, 'subtitle' => $subtitle];
+        $gen = ++$this->toastGen;
+        if ($this->window === null || $duration <= 0.0) { return; }
+        $weak = WeakReference::create($this);
+        App::after($duration, static function () use ($weak, $gen): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->toastGen === $gen) { $s->toast = null; }
+        });
+    }
+    public function dismissToast(): void
+    {
+        ++$this->toastGen;
+        $this->toast = null;
+    }
+    private function syncLoadingBar(bool $loading): void
+    {
+        $gen = ++$this->loadingBarGen;
+        if ($loading) {
+            $this->loadingBarVisible = true;
+            $this->loadingProgress = max(0.18, min(0.85, $this->loadingProgress > 0.0 ? $this->loadingProgress : 0.18));
+            if ($this->window === null) { return; }
+            $weak = WeakReference::create($this);
+            $tick = null;
+            $tick = static function () use ($weak, $gen, &$tick): void {
+                $s = $weak->get();
+                if ($s === null || $s->closed || $s->loadingBarGen !== $gen || !$s->loadingBarVisible) { return; }
+                if ($s->loadingProgress < 0.88) {
+                    $s->loadingProgress = min(0.88, $s->loadingProgress + (0.9 - $s->loadingProgress) * 0.22);
+                    App::after(0.18, $tick);
+                }
+            };
+            App::after(0.18, $tick);
+            return;
+        }
+        if (!$this->loadingBarVisible) {
+            $this->loadingProgress = 0.0;
+            return;
+        }
+        $this->loadingProgress = 1.0;
+        if ($this->window === null) {
+            $this->loadingBarVisible = false;
+            $this->loadingProgress = 0.0;
+            return;
+        }
+        $weak = WeakReference::create($this);
+        App::after(0.28, static function () use ($weak, $gen): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->loadingBarGen === $gen) {
+                $s->loadingBarVisible = false;
+                $s->loadingProgress = 0.0;
+            }
+        });
+    }
+    /** @return list<string> MRU tab IDs in this window (max $limit). */
+    public function recentTabs(int $limit = 8): array
+    {
+        $out = [];
+        $active = $this->tabs->selection;
+        if ($active !== '' && isset($this->tabs->items[$active])) { $out[] = $active; }
+        foreach ($this->recentTabIds as $id) {
+            if (isset($this->tabs->items[$id]) && !in_array($id, $out, true)) { $out[] = $id; }
+            if (count($out) >= $limit) { return $out; }
+        }
+        foreach ($this->visibleTabs() as $row) {
+            if (!in_array($row['id'], $out, true)) { $out[] = $row['id']; }
+            if (count($out) >= $limit) { return $out; }
+        }
+        return $out;
+    }
+    public function stepTabSwitcher(int $delta = 1): void
+    {
+        if ($this->closed) { return; }
+        if ($this->tabSwitcher !== null) {
+            $items = array_values(array_filter($this->tabSwitcher['items'], fn(string $id) => isset($this->tabs->items[$id])));
+            if (count($items) < 2) { $this->tabSwitcher = null; return; }
+            $count = count($items);
+            $idx = ($this->tabSwitcher['index'] + $delta + $count) % $count;
+            $this->tabSwitcher = ['items' => $items, 'index' => $idx];
+            return;
+        }
+        $items = $this->recentTabs(8);
+        if (count($items) < 2) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $count = count($items);
+        $idx = ($delta + $count) % $count;
+        $this->tabSwitcher = ['items' => $items, 'index' => $idx];
+    }
+    public function commitTabSwitcher(?string $tabId = null): void
+    {
+        if ($this->tabSwitcher === null) { return; }
+        $items = $this->tabSwitcher['items'];
+        $target = $tabId ?? ($items[$this->tabSwitcher['index']] ?? null);
+        $this->tabSwitcher = null;
+        if ($target === null || !isset($this->tabs->items[$target])) { return; }
+        $row = $this->tabs->items[$target];
+        if (!$this->isPrivate() && $row['spaceId'] !== null && $row['spaceId'] !== $this->spaces->selection && isset($this->spaces->items[$row['spaceId']])) {
+            $this->spaces->select($row['spaceId']);
+        }
+        $this->tabs->selection = $target;
+        $this->selectionChanged();
+    }
+    public function cancelTabSwitcher(): void
+    {
+        $this->tabSwitcher = null;
+    }
+    private function recordRecentTab(string $id): void
+    {
+        $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
+        array_unshift($this->recentTabIds, $id);
+        if (count($this->recentTabIds) > 32) { $this->recentTabIds = array_slice($this->recentTabIds, 0, 32); }
+    }
+    public function retryFailedLoad(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        $err = $tab['loadError'] ?? null;
+        if ($tab === null || $err === null) { return; }
+        $url = $err['url'] !== '' ? $err['url'] : $tab['url'];
+        $this->tabs->update($id, ['loadError' => null]);
+        if ($url !== '' && $url !== 'about:blank') {
+            try { $this->navigateTab($id, $url); }
+            catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function currentHost(): string
+    {
+        $url = $this->tabs->displayAddress();
+        if ($url === '') { return ''; }
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return ''; }
+        return strtolower((string)parse_url($url, PHP_URL_HOST));
+    }
+    public function savedZoomForHost(string $host): float
+    {
+        $key = strtolower(trim($host));
+        if ($key === '') { return 1.0; }
+        return $this->isPrivate() ? ($this->privateZoomLevels[$key] ?? 1.0) : $this->profiles->siteZoom($key);
+    }
+    public static function nextZoomPreset(float $current, int $direction): float
+    {
+        if ($direction === 0) { return 1.0; }
+        if ($direction > 0) {
+            foreach (self::ZOOM_PRESETS as $p) {
+                if ($p > $current + 0.01) { return $p; }
+            }
+            return 2.0;
+        }
+        foreach (array_reverse(self::ZOOM_PRESETS) as $p) {
+            if ($p < $current - 0.01) { return $p; }
+        }
+        return 0.5;
+    }
+    public function setSiteZoomFactor(float $factor): void
+    {
+        if ($this->closed || ($tab = $this->tabs->active()) === null) { return; }
+        $clamped = max(0.5, min(2.0, round($factor, 2)));
+        $view = $this->activeView();
+        if ($view !== null && !$view->isDestroyed()) {
+            try { $view->page()->setZoomFactor($clamped); }
+            catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        }
+        $this->tabs->update($tab['id'], ['zoom' => $clamped]);
+        $host = $this->currentHost();
+        if ($host !== '') {
+            if ($this->isPrivate()) {
+                if (abs($clamped - 1.0) < 0.005) { unset($this->privateZoomLevels[$host]); }
+                else { $this->privateZoomLevels[$host] = $clamped; }
+            } else {
+                $this->profiles->setSiteZoom($host, $clamped);
+            }
+        }
+        $this->showToast('magnifyingglass', 'Zoom ' . (int)round($clamped * 100) . '%');
+    }
+    private function applySavedZoom(string $id, string $url): void
+    {
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        if ($host === '') { return; }
+        $saved = $this->savedZoomForHost($host);
+        $view = $this->views[$id] ?? null;
+        if ($view !== null && !$view->isDestroyed()) {
+            try {
+                if (abs($view->page()->zoomFactor() - $saved) >= 0.01) { $view->page()->setZoomFactor($saved); }
+            } catch (Throwable) {}
+        }
+        $this->tabs->update($id, ['zoom' => $saved]);
+    }
+    public function openSiteSettings(): void
+    {
+        if ($this->closed || $this->currentHost() === '') { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->siteSettingsPermissions = [];
+        $view = $this->activeView();
+        $origin = FaviconCache::origin($this->tabs->displayAddress());
+        if ($view !== null && !$view->isDestroyed() && $origin !== null) {
+            try { $this->siteSettingsPermissions = $view->page()->sitePermissions($origin); }
+            catch (Throwable) {}
+        }
+        $this->siteSettingsVisible = true;
+    }
+    public function closeSiteSettings(): void
+    {
+        $this->siteSettingsVisible = false;
+    }
+    public function toggleSiteSettings(): void
+    {
+        if ($this->siteSettingsVisible) { $this->closeSiteSettings(); }
+        else { $this->openSiteSettings(); }
+    }
+    public function resetSiteSettingsPermissions(): void
+    {
+        $view = $this->activeView();
+        $origin = FaviconCache::origin($this->tabs->displayAddress());
+        if ($view === null || $view->isDestroyed() || $origin === null) { return; }
+        try {
+            $view->page()->resetSitePermissions($origin);
+            $this->siteSettingsPermissions = $view->page()->sitePermissions($origin);
+            $this->showToast('checkmark.shield', 'Site permissions reset');
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function isDevToolsOpened(): bool
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed()) { return false; }
+        try { return $view->page()->isDevToolsOpened(); }
+        catch (Throwable) { return false; }
+    }
+    public function toggleDevTools(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed()) { return; }
+        try {
+            $page = $view->page();
+            if ($page->isDevToolsOpened()) { $page->closeDevTools(); }
+            else { $page->openDevTools(); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function leaveFailedLoad(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null || ($tab['loadError'] ?? null) === null) { return; }
+        $this->tabs->update($id, ['loadError' => null]);
+        if ($tab['url'] === 'about:blank') {
+            $this->tabs->update($id, ['showWeb' => false]);
+        }
+        $this->syncAddress($id);
     }
     public function showHistory(): void
     {
@@ -448,6 +731,9 @@ final class BrowserState
             if ($id === $this->tabs->selection) { continue; }
             if ($this->unloadTab($id)) { ++$unloaded; }
         }
+        $this->showToast('moon.zzz', $unloaded > 0
+            ? 'Unloaded ' . $unloaded . ' inactive tab' . ($unloaded === 1 ? '' : 's')
+            : 'No inactive tabs to unload');
         return $unloaded;
     }
     /** Automatic hibernation for background tabs idle past the configured threshold. */
@@ -576,7 +862,93 @@ final class BrowserState
     public function clearInactiveOrdinaryTabs(): void
     {
         if ($this->closed) { return; }
-        foreach ($this->clearableOrdinaryTabs() as $id) { $this->closeTab($id); }
+        $ids = $this->clearableOrdinaryTabs();
+        foreach ($ids as $id) { $this->closeTab($id); }
+        if ($ids !== []) {
+            $n = count($ids);
+            $this->showToast('arrow.down.circle', 'Cleared ' . $n . ' tab' . ($n === 1 ? '' : 's'));
+        }
+    }
+    /** @return list<string> Ordinary tab IDs positioned above $tabId in the current space. */
+    public function tabsAbove(string $tabId): array
+    {
+        $above = [];
+        foreach ($this->ordinaryOutline() as $item) {
+            if ($item['type'] !== 'tab') { continue; }
+            $id = $item['tab']['id'];
+            if ($id === $tabId) { return $above; }
+            $above[] = $id;
+        }
+        return [];
+    }
+    public function closeTabsAbove(string $tabId): int
+    {
+        if ($this->closed) { return 0; }
+        $ids = $this->tabsAbove($tabId);
+        foreach ($ids as $id) { $this->closeTab($id); }
+        $n = count($ids);
+        if ($n > 0) { $this->showToast('xmark.circle', 'Closed ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        return $n;
+    }
+    public function toggleTabSelection(string $id): void
+    {
+        if (!isset($this->tabs->items[$id]) || $this->tabs->items[$id]['savedId'] !== null) { return; }
+        if (isset($this->selectedTabIds[$id])) { unset($this->selectedTabIds[$id]); }
+        else { $this->selectedTabIds[$id] = true; }
+    }
+    public function selectTabRange(string $fromId, string $toId): void
+    {
+        $ordered = [];
+        foreach ($this->ordinaryOutline() as $item) {
+            if ($item['type'] === 'tab') { $ordered[] = $item['tab']['id']; }
+        }
+        $a = array_search($fromId, $ordered, true);
+        $b = array_search($toId, $ordered, true);
+        if ($a === false || $b === false) { return; }
+        $lo = min($a, $b); $hi = max($a, $b);
+        for ($i = $lo; $i <= $hi; ++$i) { $this->selectedTabIds[$ordered[$i]] = true; }
+    }
+    public function clearTabSelection(): void { $this->selectedTabIds = []; }
+    public function selectedTabsCount(): int
+    {
+        $n = 0;
+        foreach (array_keys($this->selectedTabIds) as $id) {
+            if (isset($this->tabs->items[$id])) { ++$n; }
+        }
+        return $n;
+    }
+    public function closeSelectedTabs(): int
+    {
+        if ($this->closed) { return 0; }
+        $ids = array_values(array_filter(array_keys($this->selectedTabIds), fn(string $id) => isset($this->tabs->items[$id])));
+        $this->selectedTabIds = [];
+        foreach ($ids as $id) { $this->closeTab($id); }
+        $n = count($ids);
+        if ($n > 0) { $this->showToast('xmark.circle', 'Closed ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        return $n;
+    }
+    public function unloadSelectedTabs(): int
+    {
+        if ($this->closed) { return 0; }
+        $ids = array_values(array_filter(array_keys($this->selectedTabIds), fn(string $id) => isset($this->tabs->items[$id])));
+        $this->selectedTabIds = [];
+        $n = 0;
+        foreach ($ids as $id) { if ($this->unloadTab($id)) { ++$n; } }
+        if ($n > 0) { $this->showToast('moon.zzz', 'Unloaded ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        return $n;
+    }
+    public function pinSelectedTabs(string $kind = BrowserSavedItems::PINNED): int
+    {
+        if ($this->isPrivate() || $this->closed) { return 0; }
+        $ids = array_values(array_filter(array_keys($this->selectedTabIds), fn(string $id) => isset($this->tabs->items[$id]) && $this->tabs->items[$id]['url'] !== 'about:blank'));
+        $this->selectedTabIds = [];
+        $n = 0;
+        foreach ($ids as $id) {
+            $this->pinTab($id, $kind);
+            if (($this->tabs->items[$id]['savedId'] ?? null) !== null) { ++$n; }
+        }
+        if ($n > 0) { $this->showToast('pin', 'Pinned ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        return $n;
     }
     /** @param list<BrowserSavedRecord> $favorites @return list<array{id:string,row:?BrowserSavedRecord}> */
     public function favoriteGridItems(array $favorites): array
@@ -612,6 +984,7 @@ final class BrowserState
         if ($url === '') { return; }
         Clipboard::writeText($url);
         $this->copiedLinkBadge = true;
+        $this->showToast('link', 'Copied URL');
         $weak = WeakReference::create($this);
         App::after(1.5, static function () use ($weak): void {
             if (($s = $weak->get()) !== null) { $s->copiedLinkBadge = false; }
@@ -1258,8 +1631,15 @@ final class BrowserState
     public function togglePinCurrentTab(): void
     {
         if ($this->isPrivate() || ($row = $this->tabs->active()) === null) { return; }
-        if ($row['savedId'] !== null) { $this->removeSaved($row['savedId']); }
-        else { $this->pinTab($row['id'], BrowserSavedItems::PINNED); }
+        if ($row['savedId'] !== null) {
+            $this->removeSaved($row['savedId']);
+            $this->showToast('pin.slash', 'Unpinned tab');
+        } else {
+            $this->pinTab($row['id'], BrowserSavedItems::PINNED);
+            if (($this->tabs->items[$row['id']]['savedId'] ?? null) !== null) {
+                $this->showToast('pin', 'Pinned tab');
+            }
+        }
     }
     public function pinTab(string $tab, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
     {
@@ -1931,6 +2311,9 @@ final class BrowserState
             $this->tabs->selection = $next;
             $this->addressFocused = false;
             $this->draftNewTab = false;
+            $this->selectedTabIds = [];
+            $this->tabSwitcher = null;
+            $this->siteSettingsVisible = false;
             $this->selectionChanged();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -2322,11 +2705,16 @@ final class BrowserState
         }
         $tab = $this->tabs->active();
         if ($tab !== null) {
-            if ($this->tabVisibleInSpace($tab, $this->spaces->selection)) { $this->selectedBySpace[$this->spaces->selection] = $tab['id']; $this->touchTab($tab['id']); }
+            if ($this->tabVisibleInSpace($tab, $this->spaces->selection)) {
+                $this->selectedBySpace[$this->spaces->selection] = $tab['id'];
+                $this->touchTab($tab['id']);
+                $this->recordRecentTab($tab['id']);
+            }
             else { $this->tabs->selection = ''; } // never show a tab from another space
         }
         $this->draftNewTab = false;
         $this->address = $this->tabs->displayAddress();
+        $this->syncLoadingBar((bool)($this->tabs->active()['loading'] ?? false));
         $this->updateFindMenu(); $this->updateSavedMenu(); $this->updateClosedMenu();
         $this->ensureActiveLoaded();
         $this->persistSession();
@@ -2599,18 +2987,16 @@ final class BrowserState
 
     public function zoom(int $direction): void
     {
+        $tab = $this->tabs->active();
+        if ($tab === null) { return; }
         $view = $this->activeView();
-        if ($view === null) { return; }
-        try {
-            $page = $view->page();
-            $before = $page->zoomFactor();
-            if ($direction > 0) { $page->zoomIn(); }
-            elseif ($direction < 0) { $page->zoomOut(); }
-            else { $page->resetZoom(); }
-            $after = $page->zoomFactor();
-            $this->tabs->update($this->tabs->selection, ['zoom' => $after]);
-            Logger::debug(sprintf('Browser zoom command %d: %.1f%% -> %.1f%%', $direction, $before * 100, $after * 100), 'browser');
-        } catch (Throwable $e) { $this->report($e->getMessage()); }
+        $current = $tab['zoom'] ?? 1.0;
+        if ($view !== null && !$view->isDestroyed()) {
+            try { $current = $view->page()->zoomFactor(); } catch (Throwable) {}
+        }
+        $next = self::nextZoomPreset($current, $direction);
+        $this->setSiteZoomFactor($next);
+        Logger::debug(sprintf('Browser zoom command %d: %.1f%% -> %.1f%%', $direction, $current * 100, $next * 100), 'browser');
     }
 
     private function navigateHistory(string $action, ?string $id = null): void
@@ -2639,7 +3025,8 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id]);
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id]);
+            $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
@@ -2665,6 +3052,7 @@ final class BrowserState
     {
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
+        if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }
         $tab = $this->tabs->items[$id] ?? null;
         if ($tab !== null && !$this->isPrivate() && $url !== 'about:blank') {
             $this->history->recordVisit($tab['profileId'], $url, $tab['titleIsFallback'] ? '' : $tab['title']);
@@ -2693,6 +3081,7 @@ final class BrowserState
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
         $this->tabs->update($id, ['loading' => $loading, 'back' => $back, 'forward' => $forward]);
+        if ($this->tabs->selection === $id) { $this->syncLoadingBar($loading); }
         Logger::debug("Browser $id loading " . ($loading ? 'started' : 'ended'), 'browser');
     }
 
@@ -2721,13 +3110,13 @@ final class BrowserState
             $this->syncFavicon($id);
         }
         $this->tabs->update($id, ['loading' => $loading]);
+        if ($this->tabs->selection === $id) { $this->syncLoadingBar($loading); }
         $this->syncAddress($id);
         if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
-        if ($this->tabs->selection === $id) {
-            $code = $e->getCode();
-            // CEF M158 net error list: certificate failures -200..-219.
-            $this->report($code <= -200 && $code > -220 ? 'Secure connection refused: the website certificate could not be verified. No exception was added.' : $e->description);
-        }
+        $failedUrl = $e->url !== '' ? $e->url : ($this->tabs->items[$id]['pendingUrl'] ?? $this->tabs->items[$id]['url'] ?? '');
+        $classified = BrowserTabs::classifyLoadError($e->getCode(), $failedUrl, $e->description);
+        $this->tabs->update($id, ['loadError' => $classified]);
+        Logger::warn('Browser page load failed', 'browser');
     }
 
     /** Native Window::closed follows CEF page acknowledgements. Discard
@@ -2739,7 +3128,8 @@ final class BrowserState
         $this->persistSession();
         $this->closed = true;
         $this->window = null;
-        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = [];
+        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
