@@ -51,6 +51,7 @@
 | AGC-37 Nook 截图复修 | 顶部 » / 完整 URL / dock 差异 | 重复 reserve、仅 tail truncation | 紧凑 toolbar、head/middle、compact 地址/hover、选中底色 | **自动化已验证：** 723/148/bench、签名 Spaces/private；修后真实截图待对照。 |
 | AGC-38 收藏/固定与空态（M2.2a） | 新截图导航正常、空态 phantom/center；缺真实 saved | 旧 blank tab 语义、无 durable identity | draft URL 才建页、空态、Data saved URL/icon/native scroll/grid/pin | **自动化已验证：** 签名双进程 saved/全产品回归、766/157/bench；实窗 grid/folder/drag 待验收。 |
 | AGC-39 地址面板与四列收藏 | 开发者双图拒绝 inline edit | 缺 overlay palette、收藏宽度不一致 | 350pt panel/本地标签切换/236pt 四列/IME | **自动化与原生测试图通过：** 172 checks、真实签名 saved 双进程、合成 native GPU frame；实窗/主题后续。 |
+| AGC-40 搜索面板字体/图标 | 2× 实图 prompt 粗、magnifier 高 | 显式 symbol ×1.2/方框、输入字重丢失 | 框架 exact glyph/weight，按实图 header/rows/真实 info | **原生图与自动化通过：** 567/174、签名 saved、bench；前台/版本/主题待验。 |
 
 ## 后续任务
 

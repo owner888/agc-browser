@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord, BrowserSpaceRecord, BrowserSpaces, DownloadStore};
-use MyPHP\{App, DownloadStatus};
+use MyPHP\{App, Dialog, DownloadStatus, MessageOptions};
 
 return function () {
     $tab = $this->tabs->active();
@@ -23,8 +23,10 @@ return function () {
             label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
             ->disabled($web === null && !($tab['loading'] ?? false))->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
     ];
-    $address = fn() => TextField('Search or Enter URL', text: $this->address, prompt: 'Search or Enter URL…')
-        ->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font(Font::system(14, Weight::semibold))
+    // 13pt medium matches the supplied 2× reference's ~274px prompt;
+    // titles are semibold, not bold. Use explicit SF symbol point sizes.
+    $address = fn() => TextField('Search or Enter URL', text: $this->address, prompt: 'Search or Enter URL...')
+        ->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font(Font::system(13, Weight::medium))
         ->focused($this->addressFocused)->id($this->addressFieldId())
         ->onSubmit(fn() => App::later(fn() => $this->chooseAddressSuggestion()))
         ->onKeyPress(KeyEquivalent::upArrow, function () { $this->moveAddressSuggestion(-1); return KeyPressResult::handled; })
@@ -52,7 +54,7 @@ return function () {
             ->tag($this->savedTag($row->savedId))->contextMenu(...$savedMenu($row))),
         $pinned === [] ? null : Divider()->padding(Edge::vertical, 4),
         Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(Label('New Tab', systemImage: 'plus'), Spacer()))
-            ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::borderless)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->help('New Tab'),
+            ->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::borderless)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->help('New Tab'),
         Each($this->visibleTabs(), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
             ->tag($row['id'])->contextMenu(
                 $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
@@ -80,7 +82,7 @@ return function () {
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
                 Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 4)(
-                        $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
+                        $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->font(Font::system(12, Weight::regular))->foregroundStyle(Color::secondary)->frame(width: 15, height: 15) : null,
                         $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
                         $displayAddress['host'] === '' ? Text('Search or Enter URL…')->foregroundStyle(Color::secondary)->lineLimit(1)
                             : HStack(spacing: 0)(
@@ -88,14 +90,14 @@ return function () {
                                 $displayAddress['path'] === '' ? null : Text(verbatim: $displayAddress['path'])->lineLimit(1)->foregroundStyle(Color::secondary),
                             ),
                         Spacer(),
-                    ))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
+                    ))->font(Font::system(13, Weight::medium))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
                 !$this->addressFocused && $this->addressHovered && $web !== null ? Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))),
                     label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
             )->padding(Edge::horizontal, 8)->frame(height: 36)->background(Color::primary->opacity(0.12))->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
             HStack(spacing: 8)(
-                Text(verbatim: $this->spaceName())->bold()->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
+                Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
                 Spacer(),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
                     Button('Rename Space…', action: fn() => App::later(fn() => App::go($this->renameCurrentSpace(...)))),
@@ -184,26 +186,30 @@ return function () {
     if ($this->addressFocused) {
         // An in-window surface, not an inline TextField or a separate modal
         // window. The hit shield keeps interactions out of the native page.
-        $panel = VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-            HStack(spacing: 10)(
-                Image(systemName: 'magnifyingglass')->frame(width: 16, height: 16),
+        $panel = VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+            HStack(spacing: 12)(
+                Image(systemName: 'magnifyingglass')->font(Font::system(12, Weight::regular))->frame(width: 15, height: 16),
                 $address()->frame(maxWidth: INF),
-            )->padding(Edge::horizontal, 15)->frame(height: 44),
-            Each($suggestions, id: 'id')(function (array $row) use ($chosen) {
+                Button(action: fn() => App::later(fn() => App::go(fn() => Dialog::message(new MessageOptions(parent: $this->window,
+                    title: 'Address Search', message: 'Type a website address or search terms. Use ↑ / ↓ to choose an open tab, Return to open it, and Esc to dismiss. Suggestions stay in your current profile.')))),
+                    label: Image(systemName: 'info.circle')->font(Font::system(15, Weight::regular))->foregroundStyle(Color::secondary)->frame(width: 24, height: 24))
+                    ->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity(0.05))->cornerRadius(12)->accessibilityLabel('Address Search Help')->help('Address Search Help'),
+            )->padding(Edge::horizontal, 15)->frame(height: 34),
+            $suggestions === [] ? null : VStack(spacing: 4)(Each($suggestions, id: 'id')(function (array $row) use ($chosen) {
                 $selected = $chosen === $row['id'];
                 return Button(action: fn() => $this->chooseAddressSuggestion($row['id']), label: HStack(spacing: 8)(
-                    ($row['favicon'] !== null ? Image($row['favicon']) : Image(systemName: $row['id'] === 'typed' ? 'magnifyingglass' : 'globe')->foregroundStyle($selected ? Color::accentColor : Color::secondary))
-                        ->frame(width: 16, height: 16)->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.07))->cornerRadius(4),
+                    ($row['favicon'] !== null ? Image($row['favicon'])->resizable()->scaledToFit() : Image(systemName: $row['id'] === 'typed' ? 'magnifyingglass' : 'globe')->font(Font::system(12, Weight::regular))->foregroundStyle($selected ? Color::accentColor : Color::secondary))
+                        ->frame(width: 14, height: 14)->frame(width: 24, height: 24)->background($selected ? Color::white : Color::clear)->cornerRadius(4),
                     Text(verbatim: $row['title'])->lineLimit(1)->font(Font::system(13, Weight::semibold))->layoutPriority(1),
                     Spacer(),
-                    Text($row['detail'])->lineLimit(1)->foregroundStyle($selected ? Color::white : Color::secondary)->font(Font::system(13, Weight::semibold)),
-                    Image(systemName: 'arrow.right')->foregroundStyle($selected ? Color::accentColor : Color::secondary)->frame(width: 16, height: 16)
+                    Text($row['detail'])->lineLimit(1)->foregroundStyle($selected ? Color::white : Color::secondary)->font(Font::system(13, Weight::medium)),
+                    Image(systemName: 'arrow.right')->font(Font::system(13, Weight::semibold))->foregroundStyle($selected ? Color::accentColor : Color::secondary)->frame(width: 16, height: 16)
                         ->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.07))->cornerRadius(4),
                 )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 46))
                     ->buttonStyle(ButtonStyle::plain)->foregroundStyle($selected ? Color::white : Color::primary)
                     ->background($selected ? Color::accentColor : Color::clear)->cornerRadius(7)->accessibilityLabel($row['title'] . ' — ' . $row['detail']);
-            }),
-        )->padding(8)->frame(width: 350)->background(Color::background)->cornerRadius(12)
+            })),
+        )->padding(9)->frame(width: 350)->background(Color::background)->cornerRadius(12)
             ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::separator, lineWidth: 1)->allowsHitTesting(false))
             ->shadow(Color::black->opacity(0.32), radius: 16, y: 6)->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
     }

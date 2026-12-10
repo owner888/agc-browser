@@ -323,6 +323,9 @@ if ($panel !== null) {
     check($x < 20 && $y < 80 && $x + $w > 220 && $w >= 340, 'panel crosses the sidebar boundary at the address bar');
 }
 check($keys->byText('Switch to Tab') !== null, 'panel displays actual open tabs');
+$field = $keys->byLabel('Search or Enter URL');
+check($field !== null && $field->fontSize === 13.0 && \MyPHP\UI\Font::weight($field->edit->style) === 500, 'palette reference uses a 13pt medium address field');
+check($keys->byLabel('Address Search Help') !== null, 'palette has a real help action');
 $keyboard->address = 'Long webpage'; $keys->frame(3);
 $matches = $keyboard->addressSuggestions();
 same(['typed', $keyboardTab], array_column($matches, 'id'), 'typed input plus matching live tab only');
