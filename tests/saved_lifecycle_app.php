@@ -72,8 +72,11 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if ($state->saved->get($pinned)->url !== $url . 'favicon-second' || $state->saved->get($pinned)->favicon->bytes !== $icon2) {
                 throw new RuntimeException('Pinned original URL/icon changed when live page navigated');
             }
-            $state->closeTab($second);
-            if ($state->savedTag($pinned) !== 'saved:' . $pinned || !isset($state->saved->items[$pinned])) { throw new RuntimeException('Closing pinned tab removed destination'); }
+            if (!$state->savedHasLeftHome($pinned)) { throw new RuntimeException('Pinned drift not detected'); }
+            $state->resetSavedHome($pinned); $awaitPage($state, $url . 'favicon-second');
+            if ($state->savedHasLeftHome($pinned) || $state->tabs->selection !== $second || count($state->tabs->items) !== 2) { throw new RuntimeException('Pinned home reset failed or duplicated page'); }
+            $state->closeSavedRow($pinned);
+            if ($state->savedTag($pinned) !== 'saved:' . $pinned || !isset($state->saved->items[$pinned])) { throw new RuntimeException('Hover unload removed destination'); }
             $state->openSaved($pinned); $awaitPage($state, $url . 'favicon-second');
             if ($state->tabs->selection === $second || $state->tabs->active()['savedId'] !== $pinned) { throw new RuntimeException('Pinned reopen did not get new live handle'); }
             $work = $profiles->create('Work'); $state->switchProfile($work); $workSpace = $state->spaces->selection;
@@ -99,6 +102,13 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if (isset($state->saved->items[$pinned]) || ($state->tabs->items[$active]['savedId'] ?? null) !== null || count($state->visibleTabs()) !== 1) {
                 throw new RuntimeException('Unpin did not preserve ordinary live tab');
             }
+            // The same close affordance removes metadata only once a
+            // saved page has been unloaded. Exercise both actual handlers.
+            $state->pinTab($active, BrowserSavedItems::PINNED); $extra = $state->tabs->items[$active]['savedId'];
+            $state->closeSavedRow($extra);
+            if (isset($state->tabs->items[$active]) || !isset($state->saved->items[$extra])) { throw new RuntimeException('Loaded hover close did not unload'); }
+            $state->closeSavedRow($extra);
+            if (isset($state->saved->items[$extra])) { throw new RuntimeException('Unloaded hover close did not remove saved item'); }
             $state->switchSpace($ids['workSpace']);
             if (count($state->saved->inSpace($ids['workSpace'], BrowserSavedItems::FAVORITE)) !== 1) { throw new RuntimeException('Wrong Work favorites'); }
             $state->openSaved($ids['workFavorite']); $awaitPage($state, $url);

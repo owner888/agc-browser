@@ -55,6 +55,7 @@
 | AGC-41 Nook v1.7 基准 | 开发者明确实图为 Arc，先 Nook 源码 | shared panel 混合设计 | global centered/URL anchored、源码字号尺寸/预填 selection/sidebar260 | **原生测试图与自动化：** 442/180、签名 saved 菜单&CEF、bench；前台/其它功能另验。 |
 | AGC-42 Space theme/宽度 | 固定宽/neutral 与 Nook 不同 | 缺 theme Data/drag/custom chrome | 真实 puck/渐变/强度、width clamp/snap/hide/reset、通用 background/cursor | **自动化/原生图：** 785/203、签名 Spaces/saved 双进程、bench；mode/noise/preset/haptic/foreground 待验。 |
 | AGC-43 主题预设/纹理 | 只有单页、无dial | 缺 tone/periodic bitmap/Data | 27预设/灰阶/4cache tile/真实dial/通用Image tile | **自动化/原生图：** 812/218、签名 Spaces 双进程/bench；mode/wheel/haptic 待验。 |
+| AGC-44 hover close/loaded saved | 缺 trailing action、weighted title越界 | native row缺action/稳定ID/rich ellipsis | 36pt row/20pt action、真实reset/unload/remove、框架ellipsis | **自动化/原生图：** 813/230、签名 saved/Spaces、bench；physical hover/剩余交互另验。 |
 
 ## 后续任务
 

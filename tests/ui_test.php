@@ -507,4 +507,38 @@ $hashes = []; foreach (\AgcBrowser\BrowserTheme::TEXTURES as $kind) {
 same(4, count(array_unique($hashes)), 'four textures have distinct pixel data');
 $reopened->openThemeEditor(); $reopened->resetTheme(); same(null, $reopened->activeTheme(), 'reset restores native default background');
 unset($chrome, $themed, $reopened, $themeProfiles); unlink($themeFile);
+// Browser hover actions use real row hit regions and do not select the
+// row being closed. The saved identity stays while a live page unloads.
+$rows = new BrowserState(BrowserProfiles::memory());
+$first = $modelTab($rows, 'https://first.example/'); $rows->tabs->titleChanged($first, 'First Ordinary');
+$second = $modelTab($rows, 'https://second.example/'); $rows->tabs->titleChanged($second, 'Second Ordinary');
+$rowsUI = new Headless(Content::file(__DIR__ . '/../view.php', $rows)->view, 1120, 760);
+$rowsUI->frame(3);
+check($rowsUI->byLabel('Close: First Ordinary') === null, 'ordinary close hidden before hover');
+$rowsUI->hover(...$rowsUI->middle($rowsUI->byText('First Ordinary'))); $rowsUI->frame(3);
+check($rowsUI->byLabel('Close: First Ordinary') !== null, 'ordinary close appears on hovered row');
+$rowsUI->clickLabel('Close: First Ordinary'); \MyPHP\App::dispatch(); $rowsUI->frame(3);
+check(!isset($rows->tabs->items[$first]) && $rows->tabs->selection === $second, 'hover close removes only hovered unselected tab');
+$p = $modelTab($rows, 'https://pinned.example/home'); $rows->tabs->titleChanged($p, 'Pinned Home');
+$rows->pinTab($p, \AgcBrowser\BrowserSavedItems::PINNED); $savedId = $rows->tabs->items[$p]['savedId'];
+$rows->tabs->selection = $second; $rows->selectionChanged(); $rowsUI->frame(3);
+$rowsUI->hover(...$rowsUI->middle($rowsUI->byText('Pinned Home'))); $rowsUI->frame(3);
+check($rowsUI->byLabel('Unload: Pinned Home') !== null, 'loaded pinned row exposes unload');
+$pinNode = $rowsUI->byText('Pinned Home')->id;
+$rowsUI->clickLabel('Unload: Pinned Home'); \MyPHP\App::dispatch(); $rowsUI->frame(3);
+check(!isset($rows->tabs->items[$p]) && isset($rows->saved->items[$savedId]) && $rows->tabs->selection === $second, 'unload keeps saved destination and other selection');
+same($pinNode, $rowsUI->byText('Pinned Home')->id, 'saved row identity is stable through unload');
+$rowsUI->hover(...$rowsUI->middle($rowsUI->byText('Pinned Home'))); $rowsUI->frame(3);
+check($rowsUI->byLabel('Close: Pinned Home') !== null, 'unloaded pinned row exposes remove');
+$rowsUI->clickLabel('Close: Pinned Home'); \MyPHP\App::dispatch(); $rowsUI->frame(3);
+check(!isset($rows->saved->items[$savedId]) && $rows->tabs->selection === $second, 'closing unloaded row deletes saved metadata only');
+$f = $modelTab($rows, 'https://favorite.example/home'); $rows->tabs->titleChanged($f, 'Favorite Home');
+$rows->pinTab($f, \AgcBrowser\BrowserSavedItems::FAVORITE); $fid = $rows->tabs->items[$f]['savedId'];
+$rows->tabs->addressChanged($f, 'https://favorite.example/home/?q=1#part');
+check(!$rows->savedHasLeftHome($fid), 'query/fragment and trailing slash do not leave home');
+$rows->tabs->addressChanged($f, 'https://favorite.example:8443/home'); check($rows->savedHasLeftHome($fid), 'changed origin requires home reset');
+$rows->tabs->addressChanged($f, 'https://favorite.example/another'); $rows->tabs->titleChanged($f, 'Current Favorite'); $rowsUI->frame(3);
+check($rows->savedDisplayTitle($fid) === 'Current Favorite' && $rows->saved->get($fid)->title === 'Favorite Home', 'live label is distinct from saved title');
+$rowsUI->hover(...$rowsUI->middle($rowsUI->byLabel('Current Favorite'))); $rowsUI->frame(3);
+check($rowsUI->byLabel('Reset to Pinned URL: Current Favorite') !== null, 'favorite tile hover exposes real reset action when away from home');
 exit(empty($GLOBALS['failures']) ? 0 : 1);

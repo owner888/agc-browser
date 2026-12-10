@@ -46,8 +46,14 @@ return function () {
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Pin to Space' : 'Add to Favorites', action: fn() => App::later(fn() => $this->moveSaved($row->savedId,
             $row->kind === BrowserSavedItems::FAVORITE ? BrowserSavedItems::PINNED : BrowserSavedItems::FAVORITE))),
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Remove from Favorites' : 'Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
-        ($live = $this->savedTab($row->savedId)) !== null ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
+        $this->savedHasLeftHome($row->savedId) ? Button('Reset to Pinned URL', action: fn() => App::later(fn() => $this->resetSavedHome($row->savedId))) : null,
+        ($live = $this->savedTab($row->savedId)) !== null ? Button('Unload', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
     ];
+    $rowAction = fn(string $key, string $label, string $symbol, Closure $action, float $size = 20) => Button(action: fn() => App::later($action), label:
+        Image(systemName: $symbol)->font(Font::system($size === 14.0 ? 11 : 12, Weight::medium))->foregroundStyle(Color::primary)->frame(width: $size, height: $size))
+        ->buttonStyle(ButtonStyle::plain)->background($this->hoveredTabAction === $key ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(6)
+        ->onHover(function (bool $inside) use ($key) { if ($inside) { $this->hoveredTabAction = $key; } elseif ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } })
+        ->accessibilityLabel($label)->help($label)->id($key);
     // Nook v1.7 SidebarWidth.standard: four 55pt tiles, 8pt gaps/insets.
     // Browser-specific width; framework default HIG sidebar is unchanged.
     $sidebarWidth = $this->sidebarWidth;
@@ -55,9 +61,24 @@ return function () {
     $dark = App::theme()->dark;
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $sidebar = ListView(selection: $this->tabs->selection)(
-        Each($pinned, id: 'savedId')(fn(BrowserSavedRecord $row) => Label($row->title, systemImage: $this->savedIcon($row->savedId) === null ? 'globe' : null, image: $this->savedIcon($row->savedId))
-            ->tag($this->savedTag($row->savedId))->contextMenu(...$savedMenu($row))),
-        $pinned === [] ? null : Divider()->padding(Edge::vertical, 4),
+        Each($pinned, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction) {
+            $id = $row->savedId; $loaded = $this->savedTab($id) !== null;
+            $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
+            return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
+                ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
+                ->frame(height: 36)->cornerRadius(12)->opacity($loaded ? 1 : 0.55)
+                ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
+                    if (!$hovered) {
+                        if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
+                        return null;
+                    }
+                    return HStack(spacing: 0)(
+                        $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
+                        $rowAction('close-' . $id, ($loaded ? 'Unload: ' : 'Close: ') . $title, $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
+                    );
+                })->contextMenu(...$savedMenu($row));
+        }),
+        $pinned === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
         Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(
             Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer(),
             $this->newTabHovered ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary) : null,
@@ -65,25 +86,46 @@ return function () {
             ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
             ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab'),
         Each($this->visibleTabs(), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
-            ->tag($row['id'])->contextMenu(
+            ->tag($row['id'])->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
+            ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
+                $key = 'close-' . $row['id'];
+                if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
+                return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
+            })->contextMenu(
                 $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
                 $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
-    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark) {
+    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
         if ($favorites === []) { return null; }
         // The reference grid limits columns to actual items and available width.
         $width = $sidebarWidth - 2 * 8; $columns = min(4, count($favorites), max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($favorites) / $columns) * 48 + (ceil(count($favorites) / $columns) - 1) * 8;
-        $fill = $spaceTheme === null ? Color::primary->opacity(0.12) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
-        $selected = $spaceTheme === null ? $fill : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], 0xffffff, $dark ? 0.18 : 0.36));
-        $edge = $spaceTheme === null ? Color::accentColor : Color::rgb(\MyPHP\UI\Theme::mix($selected->value, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2));
+        $fill = $spaceTheme === null ? Color::primary->opacity(0.045) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
+        $selectedRGB = $spaceTheme === null ? 0 : \MyPHP\UI\Theme::mix($themeStops[0], 0xffffff, $dark ? 0.18 : 0.36);
+        $hoverFill = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : $selectedRGB, $dark ? 0.12 : 0.5));
+        $focused = $this->window?->isFocused() ?? true;
+        $selected = $spaceTheme === null ? Color::secondarySystemBackground : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
+        $edge = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
-            Each($favorites, id: 'savedId')(fn(BrowserSavedRecord $row) => Button(action: fn() => App::later(fn() => $this->openSaved($row->savedId)), label:
-                ($icon = $this->savedIcon($row->savedId)) !== null ? Image($icon)->frame(width: 24, height: 24) : Image(systemName: 'globe')->foregroundStyle(Color::secondary)->frame(width: 24, height: 24))
-                ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($this->savedActive($row->savedId) ? $selected : $fill)->cornerRadius(12)
-                ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($this->savedActive($row->savedId) ? $edge : Color::clear, lineWidth: 2))
-                ->accessibilityLabel($row->title)->help($row->title)->contextMenu(...$savedMenu($row))),
+            Each($favorites, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge) {
+                $id = $row->savedId; $title = $this->savedDisplayTitle($id); $active = $this->savedActive($id); $hover = $this->hoveredFavorite === $id;
+                $icon = $this->savedDisplayIcon($id);
+                $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
+                    ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
+                        ->frame(width: 20, height: 20)->opacity($this->savedTab($id) !== null ? 1 : 0.55))
+                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
+                    ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
+                    ->onHover(function (bool $inside) use ($id) {
+                        if ($inside) { $this->hoveredFavorite = $id; }
+                        elseif ($this->hoveredFavorite === $id) { $this->hoveredFavorite = null; if ($this->hoveredTabAction === 'tile-reset-' . $id) { $this->hoveredTabAction = null; } }
+                    });
+                if ($hover && $this->savedHasLeftHome($id)) {
+                    $tile->overlay($rowAction('tile-reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id), 14)->padding(2), Alignment::topTrailing);
+                }
+                return $tile;
+            }),
         )->frame(height: $height);
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.

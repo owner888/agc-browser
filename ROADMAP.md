@@ -90,7 +90,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.2c1 real Space gradient theme and resizable sidebar: color canvas/1–3 colors/wheel/swatches/intensity/reset; width 164–500/snap260/hide82/double reset, per-Space theme/regular width persisted, private isolated. 785/203, signed Spaces/saved two-process, native 2× fixture image, bench.
 - [x] M2.2c2 Nook-style three preset pages/gray tone and real texture dial: 27 swatches, four independently generated cached textures, click to cycle and rotary drag, diagonal gradient and persisted noise. 812/218, signed Spaces restart, 2× native capture/bench.
 - [ ] M2.2c3 appearance mode scope, exact P3/preset previews, wheel/accessible adjustment and snap haptics, foreground visual gate; no inactive placeholders.
-- [ ] M2.2d tab hover close, loaded/saved states; folders/reorder/drag and history/complete command palette subsequent.
+- [x] M2.2d tab hover close and loaded/saved states: 36pt rows/20pt trailing controls, ordinary X, loaded saved minus (unload), unloaded X (remove), actual reset to home on row/favorite, stable identity and clipped weighted title. 813/230, signed saved/Spaces two-process, native corrected image/bench.
+- [ ] M2.3 persistent nested folders, ordering and drag; rename/audio/multiselect/row motion/favorite glow, history/complete command palette subsequent.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.

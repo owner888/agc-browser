@@ -39,6 +39,7 @@ final class BrowserState
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
     public float $sidebarWidth = 260.0;
     public bool $sidebarResizeHovered = false;
+    public ?string $hoveredFavorite = null, $hoveredTabAction = null;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
@@ -341,6 +342,45 @@ final class BrowserState
     }
     public function savedTag(string $id): string { return $this->savedTab($id) ?? 'saved:' . $id; }
     public function savedActive(string $id): bool { return ($this->tabs->active()['savedId'] ?? null) === $id; }
+    public function savedDisplayTitle(string $id): string
+    {
+        $live = $this->savedTab($id);
+        return $live === null ? $this->saved->get($id)->title : $this->tabs->items[$live]['title'];
+    }
+    public function savedDisplayIcon(string $id): ?Image
+    {
+        $live = $this->savedTab($id);
+        return $live === null ? $this->savedIcon($id) : $this->tabs->items[$live]['favicon'];
+    }
+    /** Nook ignores query/fragment and trailing slash for the reset affordance.
+     * Keep origin identity stricter: a different scheme or port is not home. */
+    public function savedHasLeftHome(string $id): bool
+    {
+        $live = $this->savedTab($id); $saved = $this->saved->items[$id] ?? null;
+        if ($live === null || $saved === null) { return false; }
+        $tab = $this->tabs->items[$live]; $current = $tab['pendingUrl'] ?? $tab['url'];
+        if ($current === 'about:blank') { return false; }
+        $path = static fn(string $url) => rtrim((string)parse_url($url, PHP_URL_PATH), '/');
+        return FaviconCache::origin($current) !== FaviconCache::origin($saved->url) || $path($current) !== $path($saved->url);
+    }
+    public function resetSavedHome(string $id): void
+    {
+        $saved = $this->saved->items[$id] ?? null; $live = $this->savedTab($id);
+        if ($this->isPrivate() || $this->closed || $saved === null || $live === null || $saved->spaceId !== $this->spaces->selection) { return; }
+        App::go(function () use ($live, $saved): void {
+            if (($this->tabs->items[$live]['savedId'] ?? null) !== $saved->savedId) { return; }
+            try { $this->navigateTab($live, $saved->url); }
+            catch (Throwable $e) { $this->report($e->getMessage()); }
+        });
+    }
+    /** Loaded saved rows unload; an already unloaded row can be removed. */
+    public function closeSavedRow(string $id): void
+    {
+        $saved = $this->saved->items[$id] ?? null;
+        if ($this->isPrivate() || $this->closed || $saved === null || $saved->spaceId !== $this->spaces->selection) { return; }
+        $live = $this->savedTab($id);
+        if ($live !== null) { $this->closeTab($live); } else { $this->removeSaved($id); }
+    }
     public function updateSavedMenu(bool $force = false): void
     {
         if (!$force && $this->window !== null && Window::focused() !== $this->window) { return; }
