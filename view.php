@@ -208,8 +208,8 @@ return function () {
     if ($sidebarVisible) {
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
-                Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 4)(
-                        $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16) : null,
+                Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
+                        $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->font(Font::system(11.5, Weight::regular))->foregroundStyle(Color::secondary) : null,
                         $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
                         $displayAddress['host'] === '' ? Text('Search or Enter URL…')->foregroundStyle(Color::secondary)->lineLimit(1)
                             : HStack(spacing: 0)(
@@ -220,7 +220,7 @@ return function () {
                     ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
                 !$this->addressFocused && $this->addressHovered && $web !== null ? Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))),
                     label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
-            )->padding(Edge::horizontal, 8)->frame(height: 36)->background(Color::primary->opacity(0.12))->cornerRadius(12)
+            )->padding(Edge::horizontal, 10)->frame(height: 36)->background(Color::primary->opacity(0.12))->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
             HStack(spacing: 8)(
@@ -395,15 +395,17 @@ return function () {
         });
     $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
         ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();
-    // The background wrapper is stable even when the first theme is set.
-    // The explicit clear surface suppresses the default column fills only
-    // for custom chrome; texture is behind every interactive view.
-    if ($spaceTheme !== null) { $shell->background(Color::clear); }
-    $shell->background($spaceTheme === null ? EmptyView() : ZStack()(
-        LinearGradient(colors: array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops),
-            startPoint: $spaceTheme->colors > 1 ? UnitPoint::topLeading : UnitPoint::top,
-            endPoint: $spaceTheme->colors > 1 ? UnitPoint::bottomTrailing : UnitPoint::bottom),
-        $spaceTheme->grain > 0.001 ? $textureView($spaceTheme->texture, 0.4 * $spaceTheme->grain)->id('chrome-grain') : null,
+    // Unified window chrome across both sidebar and page gutter (like Nook/Arc):
+    // suppresses the 1pt split seam so the rounded page corner has no dark notch.
+    $defaultChrome = $dark ? [Color::rgb(0x28292c), Color::rgb(0x1f2023)] : [Color::rgb(0xeeeff2), Color::rgb(0xe5e7eb)];
+    $shell->background(Color::clear);
+    $shell->background(ZStack()(
+        LinearGradient(
+            colors: $spaceTheme !== null ? array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops) : $defaultChrome,
+            startPoint: $spaceTheme !== null && $spaceTheme->colors > 1 ? UnitPoint::topLeading : UnitPoint::top,
+            endPoint: $spaceTheme !== null && $spaceTheme->colors > 1 ? UnitPoint::bottomTrailing : UnitPoint::bottom,
+        ),
+        $spaceTheme !== null && $spaceTheme->grain > 0.001 ? $textureView($spaceTheme->texture, 0.4 * $spaceTheme->grain)->id('chrome-grain') : null,
     )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false));
     $themePanel = function () use ($dark, $textureView) {
         $draft = $this->themeDraft;
