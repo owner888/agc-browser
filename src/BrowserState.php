@@ -54,8 +54,8 @@ final class BrowserState
     private array $navigationRequests = [];
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
     public float $sidebarWidth = 260.0;
-    public bool $sidebarResizeHovered = false;
-    public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null, $dropTargetSection = null, $dropIndicatorId = null;
+    public bool $sidebarResizeHovered = false, $clearHovered = false;
+    public ?string $hoveredFavorite = null, $hoveredTabAction = null, $hoveredFolderId = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null, $dropTargetSection = null, $dropIndicatorId = null;
     public string $dropIndicatorSide = '', $dropPlacement = '', $dragCardTitle = '', $dragCardSymbol = 'globe';
     public ?Image $dragCardIcon = null;
     public ?float $dropLineY = null;
@@ -504,6 +504,43 @@ final class BrowserState
     public function isPinnedCollapsed(?string $spaceId = null): bool
     {
         return $this->collapsedPinnedBySpace[$spaceId ?? $this->spaces->selection] ?? false;
+    }
+    /** @return list<string> Ordinary tabs in the current space other than the active tab (Nook SpaceSeparator Clear). */
+    public function clearableOrdinaryTabs(): array
+    {
+        $active = $this->tabs->selection;
+        $out = [];
+        foreach ($this->visibleTabs() as $row) {
+            if ($row['id'] !== $active) { $out[] = $row['id']; }
+        }
+        return $out;
+    }
+    public function clearInactiveOrdinaryTabs(): void
+    {
+        if ($this->closed) { return; }
+        foreach ($this->clearableOrdinaryTabs() as $id) { $this->closeTab($id); }
+    }
+    /** @param list<BrowserSavedRecord> $favorites @return list<array{id:string,row:?BrowserSavedRecord}> */
+    public function favoriteGridItems(array $favorites): array
+    {
+        $previewing = $this->dropTargetSection === 'favorite' && $this->draggingRowId !== null && $this->dropIndex !== null;
+        if (!$previewing) {
+            return array_map(static fn(BrowserSavedRecord $r) => ['id' => $r->savedId, 'row' => $r], $favorites);
+        }
+        $dragged = null; $others = [];
+        foreach ($favorites as $r) {
+            if ($r->savedId === $this->draggingRowId) { $dragged = $r; }
+            else { $others[] = $r; }
+        }
+        $pos = max(0, min(count($others), (int)$this->dropIndex));
+        $insert = $dragged !== null ? ['id' => $dragged->savedId, 'row' => $dragged] : ['id' => '__fav_placeholder__', 'row' => null];
+        $out = [];
+        foreach ($others as $i => $r) {
+            if ($i === $pos) { $out[] = $insert; }
+            $out[] = ['id' => $r->savedId, 'row' => $r];
+        }
+        if ($pos >= count($others)) { $out[] = $insert; }
+        return $out;
     }
     public function togglePinnedCollapsed(): void
     {

@@ -838,6 +838,21 @@ $resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNE
 same('space-title', $nookDrag->dropTargetSection, 'pointer over Space Title targets space-title zone');
 $resolve->invoke($nookDrag, $ndRootSavedId, \AgcBrowser\BrowserSavedItems::PINNED, 420.0, 260.0); // outside sidebar
 same([null, null], [$nookDrag->dropTargetSection, $nookDrag->dropLineY], 'pointer outside sidebar clears drop target cleanly');
+
+// Nook SpaceSeparator "↓ Clear" closes inactive ordinary tabs while keeping the active tab; favoriteGridItems previews 1->2 split.
+$clr = new BrowserState(BrowserProfiles::memory());
+$c1 = $clr->tabs->add('https://one.example/', true, null, $clr->spaces->selection);
+$c2 = $clr->tabs->add('https://two.example/', true, null, $clr->spaces->selection);
+$c3 = $clr->tabs->add('https://three.example/', true, null, $clr->spaces->selection);
+$clr->tabs->selection = $c2;
+same([$c1, $c3], $clr->clearableOrdinaryTabs(), 'clearableOrdinaryTabs excludes active tab');
+$clr->clearInactiveOrdinaryTabs();
+same([$c2], array_map(fn($r) => $r['id'], $clr->visibleTabs()), 'clearInactiveOrdinaryTabs keeps only active tab');
+$clr->pinTab($c2, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$favList = $clr->saved->inSpace($clr->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$clr->draggingRowId = 'external-tab'; $clr->dropTargetSection = 'favorite'; $clr->dropIndex = 1;
+$previewItems = $clr->favoriteGridItems($favList);
+same([$favList[0]->savedId, '__fav_placeholder__'], array_map(fn($e) => $e['id'], $previewItems), 'dragging over 1 favorite previews 2 side-by-side tiles');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
