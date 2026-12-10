@@ -200,10 +200,19 @@ return function () {
                 )->padding(Edge::vertical, 6)),
             HStack()(Spacer(), Button('Done', action: fn() => $this->downloads->visible = false)),
         )->padding(16)->frame(width: 560, height: 360));
-    if ($spaceTheme !== null) {
-        $shell->background(LinearGradient(colors: array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops), startPoint: UnitPoint::top, endPoint: UnitPoint::bottom));
-    }
-    $themePanel = function () use ($dark) {
+    $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
+        ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();
+    // The background wrapper is stable even when the first theme is set.
+    // The explicit clear surface suppresses the default column fills only
+    // for custom chrome; texture is behind every interactive view.
+    if ($spaceTheme !== null) { $shell->background(Color::clear); }
+    $shell->background($spaceTheme === null ? EmptyView() : ZStack()(
+        LinearGradient(colors: array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops),
+            startPoint: $spaceTheme->colors > 1 ? UnitPoint::topLeading : UnitPoint::top,
+            endPoint: $spaceTheme->colors > 1 ? UnitPoint::bottomTrailing : UnitPoint::bottom),
+        $spaceTheme->grain > 0.001 ? $textureView($spaceTheme->texture, 0.4 * $spaceTheme->grain)->id('chrome-grain') : null,
+    )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false));
+    $themePanel = function () use ($dark, $textureView) {
         $draft = $this->themeDraft;
         if ($draft === null) { return null; }
         $w = 276; $h = 300;
@@ -235,13 +244,26 @@ return function () {
                         ->labelStyle(LabelStyle::iconOnly)->disabled($draft->colors === 1)->help($draft->complementary ? 'Complementary colors' : 'Analogous colors'),
                     Button(action: function () use ($draft) { ++$draft->colors; $this->commitTheme(); }, label: Label('Add Color', systemImage: 'plus'))->disabled($draft->colors >= 3)->labelStyle(LabelStyle::iconOnly)->help('Add color'),
                 )->font(Font::system(14, Weight::medium))->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::borderless)->padding(Edge::bottom, 8), Alignment::bottom),
-            HStack(spacing: 6)(Each(range(0, 8))(function (int $i) use ($dark) {
-                $angle = $i * 2 * M_PI / 9; $x = 0.5 + 0.4 * cos($angle); $y = 0.5 - 0.4 * sin($angle);
-                $sample = new \AgcBrowser\BrowserTheme($x, $y);
-                return Button(action: function () use ($x, $y) { $this->moveThemePoint($x, $y); $this->commitTheme(); }, label: Circle()->fill(Color::rgb($sample->puck($angle, $dark)))->frame(width: 24, height: 24))
-                    ->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Theme preset ' . ($i + 1));
-            })),
-            Slider($strength, title: 'Intensity', onEditingChanged: fn(bool $editing) => !$editing ? $this->commitTheme() : null)->labelsHidden(),
+            HStack(spacing: 2)(
+                Button(action: fn() => $this->changeThemePresetPage(-1), label: Image(systemName: 'chevron.left')->font(Font::system(13, Weight::semibold))->frame(width: 20, height: 20))
+                    ->buttonStyle(ButtonStyle::plain)->foregroundStyle(Color::secondary)->disabled($this->themePresetPage === 0)->accessibilityLabel('Previous presets'),
+                HStack(spacing: 4)(Each(range(0, 8))(fn(int $i) => Button(action: fn() => $this->chooseThemePreset($i),
+                    label: Circle()->fill(Color::rgb(\AgcBrowser\BrowserTheme::presets($this->themePresetPage)[$i]))
+                        ->overlay(Circle()->stroke(Color::primary->opacity(0.08), lineWidth: 1))->frame(width: 22, height: 22))
+                    ->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Theme preset ' . ($i + 1))))->id('presets-' . $this->themePresetPage),
+                Button(action: fn() => $this->changeThemePresetPage(1), label: Image(systemName: 'chevron.right')->font(Font::system(13, Weight::semibold))->frame(width: 20, height: 20))
+                    ->buttonStyle(ButtonStyle::plain)->foregroundStyle(Color::secondary)->disabled($this->themePresetPage === 2)->accessibilityLabel('Next presets'),
+            ),
+            HStack(spacing: 12)(
+                Slider($strength, title: 'Intensity', onEditingChanged: fn(bool $editing) => !$editing ? $this->commitTheme() : null)->labelsHidden(),
+                ZStack()(Circle()->fill(Color::primary->opacity(0.08)),
+                    $textureView($draft->texture, 1)->clipShape(Circle()),
+                    VStack(spacing: 0)(Capsule()->fill(Color::primary)->frame(width: 3, height: 8), Spacer())
+                        ->padding(Edge::top, 8)->frame(width: 56, height: 56)->rotationEffect(-135 + 270 * $draft->grain)->allowsHitTesting(false),
+                )->frame(width: 56, height: 56)->clipShape(Circle())->overlay(Circle()->stroke(Color::primary->opacity(0.08), lineWidth: 1)->allowsHitTesting(false))
+                    ->onTapGesture(fn() => $this->cycleThemeTexture())->gesture(DragGesture(minimumDistance: 4)->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragThemeGrain($v))->onEnded(fn() => $this->commitTheme()))
+                    ->accessibilityLabel('Theme texture')->accessibilityValue(ucfirst($draft->texture) . ', ' . round($draft->grain * 100) . ' percent')->help('Click to cycle texture; drag to adjust grain'),
+            ),
             HStack()(Button('Reset', action: fn() => $this->resetTheme()), Spacer(), Button('Done', action: fn() => $this->closeThemeEditor())),
         )->padding(12)->frame(width: 300)->background(Color::secondarySystemBackground)->cornerRadius(16)
             ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.08), lineWidth: 1)->allowsHitTesting(false))

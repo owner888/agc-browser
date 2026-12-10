@@ -49,7 +49,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
         if ($phase === 'spaces-seed') {
             $personal = $state->spaces->selection;
             if ($state->spaceName() !== 'Personal' || $state->activeProfile() !== null) { throw new RuntimeException('Invalid initial space'); }
-            $state->openThemeEditor(); $state->moveThemePoint(0.8, 0.23); $state->themeDraft->colors = 2; $state->themeDraft->intensity = 0.72; $state->commitTheme(); $state->closeThemeEditor();
+            $state->openThemeEditor(); $state->moveThemePoint(0.8, 0.23); $state->themeDraft->colors = 2; $state->themeDraft->intensity = 0.72; $state->themeDraft->texture = 'denim'; $state->setThemeGrain(0.45); $state->commitTheme(); $state->closeThemeEditor();
             $state->resizeSidebar(80, 100); $state->finishSidebarResize();
             $personalStops = $state->activeTheme()->stops(true);
             $visit($state, 'storage-seed', 'Site 001111'); $personalTab = $state->tabs->selection;
@@ -77,7 +77,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $select('Personal', $personal); $visit($state, 'site-check', 'Site 001111');
             $state->spaces->rename($workResearch, 'Work Research Renamed'); $state->setSpaceIcon($workResearch, 'briefcase'); $state->switchSpace($workResearch);
             if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Theme leaked into another Space or width changed on switch'); }
-            $state->openThemeEditor(); $state->moveThemePoint(0.1, 0.8); $state->themeDraft->colors = 3; $state->commitTheme(); $state->closeThemeEditor();
+            $state->openThemeEditor(); $state->changeThemePresetPage(2); $state->chooseThemePreset(4); $state->themeDraft->texture = 'tweed'; $state->setThemeGrain(0.25); $state->commitTheme(); $state->closeThemeEditor();
             file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'selectedSpace' => $workResearch,
                 'personalStops' => $personalStops, 'selectedStops' => $state->activeTheme()->stops(true)], JSON_THROW_ON_ERROR));
         } else {
@@ -86,12 +86,12 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                 || count($state->spaces->items) !== 3 || $state->tabs->items !== [] || $state->activeView() !== null) {
                 throw new RuntimeException('Saved space/selection did not restore, or session-only tabs were unexpectedly restored');
             }
-            if ($state->sidebarWidth !== 340.0 || $state->activeTheme()?->stops(true) !== $ids['selectedStops']) { throw new RuntimeException('Window width/selected theme did not persist across launch'); }
+            if ($state->sidebarWidth !== 340.0 || $state->activeTheme()?->stops(true) !== $ids['selectedStops'] || $state->activeTheme()?->tone !== 0.5 || $state->activeTheme()?->texture !== 'tweed' || $state->activeTheme()?->grain !== 0.25) { throw new RuntimeException('Window width/selected theme did not persist across launch'); }
             // Restored named space is empty until first real
             // navigation asynchronously prepares its saved profile.
             $visit($state, 'site-check', 'Site 001000');
             $select('Personal', $ids['personalSpace']); $visit($state, 'site-check', 'Site 001111');
-            if ($state->activeTheme()?->stops(true) !== $ids['personalStops']) { throw new RuntimeException('Personal theme did not survive named Space selection'); }
+            if ($state->activeTheme()?->stops(true) !== $ids['personalStops'] || $state->activeTheme()?->texture !== 'denim' || $state->activeTheme()?->grain !== 0.45) { throw new RuntimeException('Personal theme did not survive named Space selection'); }
             $select('Work', $ids['workSpace']); $visit($state, 'site-check', 'Site 001000');
             if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Unmodified Space inherited theme or lost width'); }
             $private = $browser->openPrivate();

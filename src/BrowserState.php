@@ -43,6 +43,7 @@ final class BrowserState
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
     public ?BrowserTheme $themeDraft = null;
+    public int $themePresetPage = 0;
     private string $themeSpace = '';
     private ?array $themeGrabOffset = null;
 
@@ -80,12 +81,14 @@ final class BrowserState
         $this->themeGrabOffset = null;
         $this->themeSpace = $this->spaces->selection;
         $this->themeDraft = $this->spaces->active()->theme() ?? new BrowserTheme();
-        $this->themePreview = false; $this->themeEditorVisible = true;
+        $this->themePreview = false; $this->themeEditorVisible = true; $this->themePresetPage = 0;
     }
     public function moveThemePoint(float $x, float $y): void
     {
         if (!$this->themeEditorVisible || $this->themeDraft === null || !is_finite($x) || !is_finite($y)) { return; }
-        $this->themeDraft->x = max(0, min(1, $x)); $this->themeDraft->y = max(0, min(1, $y));
+        $x = max(0, min(1, $x)); $y = max(0, min(1, $y));
+        if ($x !== $this->themeDraft->x || $y !== $this->themeDraft->y) { $this->themeDraft->tone = null; }
+        $this->themeDraft->x = $x; $this->themeDraft->y = $y;
         $this->themePreview = true;
     }
     public function dragThemePoint(\MyPHP\UI\Declarative\DragGestureValue $v, float $w, float $h): void
@@ -98,6 +101,32 @@ final class BrowserState
         }
         $this->moveThemePoint(($v->location->x + $this->themeGrabOffset[0] - 20) / ($w - 40), ($v->location->y + $this->themeGrabOffset[1] - 20) / ($h - 40));
     }
+    public function changeThemePresetPage(int $delta): void { $this->themePresetPage = max(0, min(2, $this->themePresetPage + $delta)); }
+    public function chooseThemePreset(int $index): void
+    {
+        if (!$this->themeEditorVisible || $this->themeDraft === null) { return; }
+        $this->themeDraft->applyPreset($this->themePresetPage, $index); $this->commitTheme();
+    }
+    public function cycleThemeTexture(): void
+    {
+        if (!$this->themeEditorVisible || $this->themeDraft === null) { return; }
+        $index = array_search($this->themeDraft->texture, BrowserTheme::TEXTURES, true);
+        $this->themeDraft->texture = BrowserTheme::TEXTURES[($index + 1) % count(BrowserTheme::TEXTURES)];
+        $this->commitTheme();
+    }
+    public function setThemeGrain(float $value): void
+    {
+        if (!$this->themeEditorVisible || $this->themeDraft === null || !is_finite($value)) { return; }
+        $this->themeDraft->grain = max(0, min(1, $value)); $this->themePreview = true;
+    }
+    public function dragThemeGrain(\MyPHP\UI\Declarative\DragGestureValue $v): void
+    {
+        $draft = $this->themeDraft;
+        if ($draft === null) { return; }
+        $angle = rad2deg(atan2($v->location->x - 28, 28 - $v->location->y));
+        $this->setThemeGrain(abs($angle) > 135 ? ($draft->grain > 0.5 ? 1 : 0) : ($angle + 135) / 270);
+    }
+
     public function commitTheme(): void
     {
         $this->themeGrabOffset = null;

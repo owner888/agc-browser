@@ -21,10 +21,13 @@ final class BrowserSpaceRecord
     public float $themeY = 0.5, $themeIntensity = 0.6;
     public int $themeColors = 1;
     public bool $themeComplementary = false;
+    public ?float $themeTone = null;
+    public float $themeGrain = 0.0;
+    public string $themeTexture = 'grain';
 
     public function theme(): ?BrowserTheme
     {
-        return $this->themeX === null ? null : new BrowserTheme($this->themeX, $this->themeY, $this->themeIntensity, $this->themeColors, $this->themeComplementary);
+        return $this->themeX === null ? null : new BrowserTheme($this->themeX, $this->themeY, $this->themeIntensity, $this->themeColors, $this->themeComplementary, $this->themeTone, $this->themeGrain, $this->themeTexture);
     }
 
     public function __construct(string $spaceId, string $name, ?string $profileId, int $position)

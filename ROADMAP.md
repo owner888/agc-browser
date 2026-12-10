@@ -88,7 +88,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.2b typography refinement: explicit native symbol size/weight/aspect, exact editable medium/semibold, measured 2× reference header/row geometry and working info button. 567/174, native synthetic screenshot, signed CEF; reference clarified as Arc by developer; superseded by the Nook source baseline below.
 - [x] M2.2b current Nook v1.7 source baseline: separate global Command Palette (765pt/17pt semibold) and sidebar URL editor (440pt/12pt medium), select-all on fresh focus, 260pt sidebar, adaptive favorites and 36pt New Tab. 442/180, native two-panel captures and signed CEF menu regression; foreground visual gate pending.
 - [x] M2.2c1 real Space gradient theme and resizable sidebar: color canvas/1–3 colors/wheel/swatches/intensity/reset; width 164–500/snap260/hide82/double reset, per-Space theme/regular width persisted, private isolated. 785/203, signed Spaces/saved two-process, native 2× fixture image, bench.
-- [ ] M2.2c2 Nook theme preset pages/tone, appearance mode scope, texture/noise dial and snap haptics; foreground visual gate, no inactive placeholders.
+- [x] M2.2c2 Nook-style three preset pages/gray tone and real texture dial: 27 swatches, four independently generated cached textures, click to cycle and rotary drag, diagonal gradient and persisted noise. 812/218, signed Spaces restart, 2× native capture/bench.
+- [ ] M2.2c3 appearance mode scope, exact P3/preset previews, wheel/accessible adjustment and snap haptics, foreground visual gate; no inactive placeholders.
 - [ ] M2.2d tab hover close, loaded/saved states; folders/reorder/drag and history/complete command palette subsequent.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.

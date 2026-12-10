@@ -23,7 +23,7 @@ unset($upgraded);
 // the immediately preceding Space schema, including its existing row.
 $db = \MyPHP\Plugins\Sqlite\Sqlite::open($legacyFile);
 $table = \MyPHP\Data\Schema::of(\AgcBrowser\BrowserSpaceRecord::class)->table;
-foreach (['themeX', 'themeY', 'themeIntensity', 'themeColors', 'themeComplementary'] as $column) { $db->execute('ALTER TABLE "' . $table . '" DROP COLUMN "' . $column . '"'); }
+foreach (['themeX', 'themeY', 'themeIntensity', 'themeColors', 'themeComplementary', 'themeTone', 'themeGrain', 'themeTexture'] as $column) { $db->execute('ALTER TABLE "' . $table . '" DROP COLUMN "' . $column . '"'); }
 $db->close(); unset($db);
 $upgraded = BrowserProfiles::open($legacyFile);
 same([$oldSpaceId, null, 260.0], [$upgraded->spaces()->selection, $upgraded->spaces()->active()->theme(), $upgraded->sidebarWidth()], 'previous Space table upgrades additively without replacing identity or applying theme');
@@ -464,7 +464,19 @@ same(2, $themed->spaces->active()->theme()->colors, 'companion color persisted')
 $chrome->clickLabel('Analogous colors'); $chrome->frame(3);
 check($themed->spaces->active()->theme()->complementary, 'color wheel switch persists complementary mode');
 $chrome->clickLabel('Theme preset 7'); $chrome->frame(3);
-check(abs($themed->activeTheme()->saturation() - 0.8) < 0.01, 'preset picks a real point');
+check($themed->activeTheme()->saturation() > 0 && $themed->activeTheme()->tone === null, 'pastel preset picks a real point');
+$chrome->clickLabel('Next presets'); $chrome->frame(3); same(1, $themed->themePresetPage, 'muted preset page');
+$chrome->clickLabel('Next presets'); $chrome->frame(3); same(2, $themed->themePresetPage, 'grayscale preset page');
+$chrome->clickLabel('Theme preset 1'); $chrome->frame(3); $lightGray = $themed->activeTheme()->stops(true);
+$chrome->clickLabel('Theme preset 9'); $chrome->frame(3);
+check($themed->activeTheme()->tone === 0.0 && $themed->activeTheme()->saturation() === 0.0 && $themed->activeTheme()->stops(true) !== $lightGray, 'black and white tones resolve differently at neutral puck');
+$chrome->clickLabel('Previous presets'); $chrome->frame(3); $chrome->clickLabel('Theme preset 8'); $chrome->frame(3);
+check($themed->activeTheme()->tone === null && $themed->activeTheme()->saturation() > 0, 'colored preset clears gray tone');
+$knob = $chrome->byLabel('Theme texture'); check($knob !== null, 'real noise knob');
+$chrome->clickOn($knob); $chrome->frame(3); same('sand', $themed->activeTheme()->texture, 'tap cycles actual texture');
+$knob = $chrome->byLabel('Theme texture'); [$kx, $ky, $kw, $kh] = $chrome->rect($knob);
+$chrome->press($kx + $kw / 2, $ky + 8); $chrome->drag($kx + $kw - 6, $ky + $kh / 2); $chrome->release($kx + $kw - 6, $ky + $kh / 2); $chrome->frame(3);
+check($themed->activeTheme()->grain > 0.75, 'rotating knob adjusts and persists chrome grain');
 $strength = $chrome->byLabel('Intensity');
 check($strength !== null, 'intensity is a native slider');
 if ($strength !== null) { [$sx, $sy, $sw, $sh] = $chrome->rect($strength); $chrome->click($sx + $sw * 0.25, $sy + $sh / 2); $chrome->frame(3); }
@@ -472,10 +484,27 @@ $themed->closeThemeEditor();
 check($themed->activeTheme()->intensity < 0.4, 'edited intensity persists on close'); $chrome->frame(3);
 $stops = $themed->activeTheme()->stops(true);
 check(count($stops) === 2 && $stops[0] !== $stops[1], 'two colors yield actual gradient stops');
+$countTiles = static function (\MyPHP\UI\Node $root): int {
+    $n = 0; $todo = [$root];
+    while ($todo !== []) { $node = array_pop($todo); if ($node->tileScale > 0) { ++$n; } foreach ($node->kids as $kid) { $todo[] = $kid; } }
+    return $n;
+};
+same(1, $countTiles($chrome->root), 'grain draws one tiled chrome view after editor closes');
+$previousGrain = $themed->activeTheme()->grain;
+$themed->openThemeEditor(); $themed->setThemeGrain(0); $themed->closeThemeEditor(); $chrome->frame(3);
+same(0, $countTiles($chrome->root), 'zero grain skips the chrome texture entirely');
+$themed->openThemeEditor(); $themed->setThemeGrain($previousGrain); $themed->closeThemeEditor(); $chrome->frame(3);
 $themed->switchSpace($otherSpace); same(null, $themed->activeTheme(), 'other Space retains its own default theme');
 $themed->switchSpace($themeSpace); same($stops, $themed->activeTheme()->stops(true), 'switching back restores saved gradient');
 $reopened = new BrowserState(BrowserProfiles::open($themeFile));
 same([324.0, $stops], [$reopened->sidebarWidth, $reopened->activeTheme()->stops(true)], 'width and Space theme survive reopening disk store');
+same([$themed->activeTheme()->texture, $themed->activeTheme()->grain], [$reopened->activeTheme()->texture, $reopened->activeTheme()->grain], 'noise texture and amount survive reopening');
+$hashes = []; foreach (\AgcBrowser\BrowserTheme::TEXTURES as $kind) {
+    $image = \AgcBrowser\BrowserThemeTexture::image($kind);
+    $hashes[] = hash('sha256', $image->pixels());
+    check($image === \AgcBrowser\BrowserThemeTexture::image($kind), 'noise tile is cached: ' . $kind);
+}
+same(4, count(array_unique($hashes)), 'four textures have distinct pixel data');
 $reopened->openThemeEditor(); $reopened->resetTheme(); same(null, $reopened->activeTheme(), 'reset restores native default background');
 unset($chrome, $themed, $reopened, $themeProfiles); unlink($themeFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);
