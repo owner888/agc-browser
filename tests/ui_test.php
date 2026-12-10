@@ -793,6 +793,19 @@ $m27->handleSidebarScroll(60.0, 0.0, true, false, 10.2);
 same($spB, $m27->spaces->selection, 'cooldown prevents double-switching within one swipe');
 $m27->handleSidebarScroll(-55.0, 0.0, true, false, 10.6);
 same($spA, $m27->spaces->selection, 'reverse horizontal swipe switches back after cooldown');
+// Space header click folds pinned section while keeping active pinned tab visible, and address bar hover shows Copy Link.
+$foldTab = $modelTab($m27, 'https://fold.example/'); $m27->tabs->titleChanged($foldTab, 'Folded Pin');
+$m27->pinTab($foldTab, \AgcBrowser\BrowserSavedItems::PINNED);
+$m27->tabs->selection = $tOrd; $m27->selectionChanged();
+$m27UI->frame(3);
+check($m27UI->byText('Folded Pin') !== null, 'pinned item visible before Space fold');
+$m27->togglePinnedCollapsed(); $m27UI->frame(3);
+check($m27->isPinnedCollapsed() && $m27UI->byText('Folded Pin') === null, 'folding Space hides unselected pinned items');
+$m27->tabs->selection = $foldTab; $m27->selectionChanged(); $m27UI->frame(3);
+check($m27UI->byText('Folded Pin') !== null, 'folded Space still shows currently selected pinned tab');
+$m27->togglePinnedCollapsed(); $m27UI->frame(3);
+$m27->addressHovered = true; $m27UI->frame(3);
+check($m27UI->byLabel('Copy Link') !== null, 'hovered address bar reveals Copy Link button');
 unset($m27UI, $m27);
 
 // First-launch Onboarding & real Arc / Safari / Dia data importers.

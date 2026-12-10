@@ -40,7 +40,9 @@ final class BrowserState
     private array $views = [];
     public ?Window $window = null;
     public string $address = '', $error = '';
-    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false, $newTabHovered = false;
+    public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false, $newTabHovered = false, $copiedLinkBadge = false;
+    /** @var array<string,bool> per-Space collapsed state for the pinned section */
+    public array $collapsedPinnedBySpace = [];
     public bool $draftNewTab = false, $addressPalette = false;
     private int $draftGeneration = 0;
     private string $addressPrefill = '';
@@ -473,10 +475,26 @@ final class BrowserState
         catch (Throwable) { Logger::warn('Browser could not persist download history', 'browser'); }
     }
 
+    public function isPinnedCollapsed(?string $spaceId = null): bool
+    {
+        return $this->collapsedPinnedBySpace[$spaceId ?? $this->spaces->selection] ?? false;
+    }
+    public function togglePinnedCollapsed(): void
+    {
+        $spaceId = $this->spaces->selection;
+        if ($this->isPrivate() || $this->saved->pinnedOutline($spaceId) === []) { return; }
+        $this->collapsedPinnedBySpace[$spaceId] = !$this->isPinnedCollapsed($spaceId);
+    }
     public function copyCurrentURL(): void
     {
         $url = $this->tabs->displayAddress();
-        if ($url !== '') { Clipboard::writeText($url); }
+        if ($url === '') { return; }
+        Clipboard::writeText($url);
+        $this->copiedLinkBadge = true;
+        $weak = WeakReference::create($this);
+        App::after(1.5, static function () use ($weak): void {
+            if (($s = $weak->get()) !== null) { $s->copiedLinkBadge = false; }
+        });
     }
 
     public function activeView(): ?WebView

@@ -12,7 +12,12 @@ return function () {
     $sidebarVisible = $this->visibility !== NavigationSplitViewVisibility::detailOnly;
     $spaceId = $this->spaces->selection;
     $favorites = $this->isPrivate() ? [] : $this->saved->inSpace($spaceId, BrowserSavedItems::FAVORITE);
-    $pinnedOutline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($spaceId);
+    $allPinnedOutline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($spaceId);
+    $pinnedCollapsed = $this->isPinnedCollapsed($spaceId);
+    $activeSavedId = $tab['savedId'] ?? null;
+    // A folded pinned section still shows its selected tab, as Nook/Arc do.
+    $pinnedOutline = !$pinnedCollapsed ? $allPinnedOutline
+        : array_values(array_filter($allPinnedOutline, static fn(array $e) => $e['row']->savedId === $activeSavedId));
     $folders = $this->isPrivate() ? [] : $this->saved->foldersInSpace($spaceId);
     $displayAddress = $this->addressDisplay();
     $navigation = fn() => [
@@ -220,6 +225,14 @@ return function () {
         return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {
+        $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
+        $hasPinned = $allPinnedOutline !== [];
+        $spaceDotColor = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
+        $spaceLeading = ($this->spaceHeaderHovered && $hasPinned)
+            ? Image(systemName: $pinnedCollapsed ? 'chevron.right' : 'chevron.down')->font(Font::system(12, Weight::semibold))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16)
+            : ($this->spaceIcon() === 'circle.fill'
+                ? Circle()->fill($spaceDotColor)->frame(width: 6, height: 6)->frame(width: 16, height: 16)
+                : Image(systemName: $this->spaceIcon())->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16));
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
                 Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
@@ -231,15 +244,22 @@ return function () {
                                 $displayAddress['path'] === '' ? null : Text(verbatim: $displayAddress['path'])->lineLimit(1)->foregroundStyle(Color::secondary),
                             ),
                         Spacer(),
-                    ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
+                    ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->pointerStyle(\MyPHP\UI\Cursor::Text)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
                 !$this->addressFocused && $this->addressHovered && $web !== null ? Button(action: fn() => App::later(fn() => App::go($this->showSitePermissions(...))),
                     label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
-            )->padding(Edge::horizontal, 10)->frame(height: 36)->background(Color::primary->opacity(0.12))->cornerRadius(12)
+                !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
+                    label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
+            )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
-            HStack(spacing: 8)(
-                Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
-                Spacer(),
+            HStack(spacing: 0)(
+                Button(action: fn() => App::later(fn() => $this->togglePinnedCollapsed()), label: HStack(spacing: 8)(
+                    $spaceLeading,
+                    Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
+                    Spacer(),
+                )->frame(maxWidth: INF, height: 36, alignment: Alignment::leading))
+                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)
+                    ->help($this->isPrivate() ? 'Private Browsing' : ($hasPinned ? 'Click to fold pinned tabs · Profile: ' . $this->profiles->name($this->activeProfile()) : 'Profile: ' . $this->profiles->name($this->activeProfile()))),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
                     Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
@@ -248,7 +268,8 @@ return function () {
                         action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol))))),
                     Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
                 )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
-            )->frame(height: 32)->padding(Edge::horizontal, 8)->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
+            )->frame(height: 36)->padding(Edge::horizontal, 8)->background($this->spaceHeaderHovered ? Color::primary->opacity(0.045) : Color::clear)->cornerRadius(12)
+                ->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
                 ->contextMenu(
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
