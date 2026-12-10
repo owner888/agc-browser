@@ -23,6 +23,9 @@ final class BrowserState
     public bool $historyVisible = false, $settingsVisible = false;
     public string $historyQuery = '', $searchEngine = 'google';
     public bool $restoreSession = true;
+    public int $idleUnloadMinutes = 30;
+    /** @var array<string,float> monotonic seconds when each tab was last active */
+    private array $tabLastActive = [];
     /** @var array<int,true> session download IDs already persisted to downloadHistory */
     private array $recordedDownloads = [];
     /** @var list<array{spaceId:?string,url:string,title:string}> newest last, capped at 50 */
@@ -65,6 +68,7 @@ final class BrowserState
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
+        $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
         if (!$this->isPrivate() && $this->restoreSession) {
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
@@ -200,6 +204,58 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try { $this->profiles->setRestoreSession($on); }
         catch (Throwable $e) { $this->restoreSession = $this->profiles->restoreSession(); $this->report($e->getMessage()); }
+    }
+    public function setIdleUnloadMinutes(int $minutes): void
+    {
+        if (!isset(BrowserPreferences::IDLE_UNLOAD_OPTIONS[$minutes])) { return; }
+        $this->idleUnloadMinutes = $minutes;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setIdleUnloadMinutes($minutes); }
+        catch (Throwable $e) { $this->idleUnloadMinutes = $this->profiles->idleUnloadMinutes(); $this->report($e->getMessage()); }
+    }
+    public function liveViewCount(): int { return count($this->views); }
+    public function isTabLoaded(string $id): bool { return isset($this->views[$id]); }
+    public function touchTab(string $id, ?float $now = null): void
+    {
+        if (isset($this->tabs->items[$id])) { $this->tabLastActive[$id] = $now ?? (hrtime(true) / 1e9); }
+    }
+    /** Releases a tab's CEF renderer while keeping its tab row, URL, title and saved identity intact. */
+    public function unloadTab(string $id): bool
+    {
+        if (!isset($this->tabs->items[$id]) || $this->downloads->active($id) > 0) { return false; }
+        $hadView = isset($this->views[$id]);
+        if ($hadView) {
+            ($this->views[$id] ?? null)?->destroy();
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
+        }
+        $wasShown = (bool)($this->tabs->items[$id]['showWeb'] ?? false);
+        if (!$hadView && !$wasShown) { return false; }
+        if ($this->find->visible && $this->find->tab === $id) { $this->closeFind(false); }
+        $this->tabs->update($id, ['showWeb' => false, 'loading' => false, 'back' => false, 'forward' => false]);
+        return true;
+    }
+    /** Unloads every non-selected live tab with no active downloads to reclaim memory. */
+    public function unloadInactiveTabs(): int
+    {
+        $unloaded = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            if ($id === $this->tabs->selection) { continue; }
+            if ($this->unloadTab($id)) { ++$unloaded; }
+        }
+        return $unloaded;
+    }
+    /** Automatic hibernation for background tabs idle past the configured threshold. */
+    public function hibernateIdleTabs(?float $now = null): int
+    {
+        if ($this->closed || $this->idleUnloadMinutes <= 0) { return 0; }
+        $cutoff = ($now ?? (hrtime(true) / 1e9)) - $this->idleUnloadMinutes * 60.0;
+        $unloaded = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            if ($id === $this->tabs->selection) { continue; }
+            $last = $this->tabLastActive[$id] ?? null;
+            if ($last !== null && $last <= $cutoff && $this->unloadTab($id)) { ++$unloaded; }
+        }
+        return $unloaded;
     }
     /** @return list<BrowserDownloadRecord> */
     public function pastDownloads(): array
@@ -433,6 +489,7 @@ final class BrowserState
         $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
             chromiumProfile: $this->tabs->items[$id]['profileId'], chromiumPrivate: $this->private));
         $this->views[$id] = $view;
+        $this->touchTab($id);
         $weak = WeakReference::create($this);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
@@ -1242,7 +1299,7 @@ final class BrowserState
         }
         $tab = $this->tabs->active();
         if ($tab !== null) {
-            if ($tab['spaceId'] === $this->spaces->selection) { $this->selectedBySpace[$tab['spaceId']] = $tab['id']; }
+            if ($tab['spaceId'] === $this->spaces->selection) { $this->selectedBySpace[$tab['spaceId']] = $tab['id']; $this->touchTab($tab['id']); }
             else { $this->tabs->selection = ''; } // never show a tab from another space
         }
         $this->draftNewTab = false;
@@ -1480,7 +1537,15 @@ final class BrowserState
 
     public function back(): void { $this->navigateHistory('back'); }
     public function forward(): void { $this->navigateHistory('forward'); }
-    public function reload(?string $id = null): void { $this->navigateHistory('reload', $id); }
+    public function reload(?string $id = null): void
+    {
+        $target = $id ?? $this->tabs->selection;
+        if ($target !== '' && !isset($this->views[$target]) && ($this->tabs->items[$target]['url'] ?? 'about:blank') !== 'about:blank') {
+            $this->ensureActiveLoaded();
+            return;
+        }
+        $this->navigateHistory('reload', $id);
+    }
     public function reloadIgnoringCache(): void { $this->navigateHistory('forceReload'); }
 
     public function stop(?string $id = null): void
@@ -1551,7 +1616,7 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id]);
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
@@ -1651,7 +1716,7 @@ final class BrowserState
         $this->persistSession();
         $this->closed = true;
         $this->window = null;
-        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = [];
+        $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

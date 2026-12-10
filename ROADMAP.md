@@ -95,7 +95,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.4 lazy tab session persistence, Reopen Closed Tab (Cmd+Shift+T) and Space/chrome shortcuts (Cmd+Opt+←/→, Ctrl+1..9, Cmd+S, Cmd+Shift+C): zero upfront CEF renderers on restore, private isolated. 267 checks, signed spaces/saved/private two-process 0/0.
 - [x] M2.5 per-profile local browsing history, searchable History sheet (Cmd+Y), Clear Browsing History and Command Palette history matching (private isolated, profile reset/delete clears history). 276 checks, signed spaces/named CEF 0/0.
 - [x] M2.6 Settings sheet (Cmd+,), configurable search engine (Google/DuckDuckGo/Bing/Kagi/Baidu), startup session-restore toggle, and bounded persistent download history (private isolated). 286 checks, signed spaces CEF 0/0.
-- [ ] M3 performance, tab hibernation/unloading, memory/CPU audit, bundle size & delta updates, and M4 Windows/Linux Chromium.
+- [x] M3.1 background tab hibernation & manual unloading (`Unload Tab`, `View > Unload Inactive Tabs`, configurable `idleUnloadMinutes` in Settings, active-tab & active-download protection). 290 checks, signed spaces CEF 0/0 releasing live views and lazily reloading.
+- [ ] M3.2 memory/CPU audit, bundle size optimization & delta updates; M4 Windows/Linux Chromium.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.

@@ -114,6 +114,17 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                 $page = $state->activeView()?->page();
                 return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001000';
             }, 'Work restored tab did not lazily load with Work profile storage');
+            if ($state->liveViewCount() < 2) { throw new RuntimeException('Expected multiple live CEF views before unloading inactive tabs'); }
+            $unloadMenu = App::menu()->itemById('browser-unload-inactive') ?? throw new RuntimeException('Missing Unload Inactive Tabs menu');
+            Menu::clicked($unloadMenu->uid, $state->window);
+            $wait(fn() => $state->liveViewCount() === 1, 'Unload Inactive Tabs menu did not release background CEF views');
+            // Re-selecting Personal lazily recreates its CEF view with preserved Default profile storage.
+            $select('Personal', $ids['personalSpace']);
+            $wait(static function () use ($state, $url): bool {
+                $page = $state->activeView()?->page();
+                return $page !== null && $page->url() === $url . 'site-check' && !$page->isLoading() && ($state->tabs->active()['title'] ?? '') === 'Site 001111';
+            }, 'Unloaded Personal tab did not lazily reload on re-selection');
+            $select('Work', $ids['workSpace']);
             if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Unmodified Space inherited theme or lost width'); }
             $private = $browser->openPrivate();
             if (!$private->isPrivate() || $private->spaceName() !== 'Private' || $private->tabs->items !== [] || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3 || $private->activeTheme() !== null || $private->sidebarWidth !== 260.0) {

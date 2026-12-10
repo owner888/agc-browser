@@ -147,6 +147,7 @@ return function () {
                 $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
                 $this->isPrivate() ? null : $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)),
                 $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
+                $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
@@ -347,6 +348,7 @@ return function () {
         ->sheet(isPresented: $this->settingsVisible, content: function () {
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->searchEngine, fn(string $v) => $this->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->restoreSession, fn(bool $v) => $this->setRestoreSession($v));
+            $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->idleUnloadMinutes, fn(int $v) => $this->setIdleUnloadMinutes($v));
             return VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
                 Text('Settings')->font(Font::title2)->bold(),
                 Form()(
@@ -355,6 +357,9 @@ return function () {
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),
                         ),
                         Toggle('Restore tabs on startup', isOn: $restoreBinding),
+                        Picker('Unload inactive tabs after', selection: $idleBinding)(
+                            ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), \AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS),
+                        ),
                         LabeledContent('Sidebar Width', (int)round($this->sidebarWidth) . ' pt'),
                     ),
                     $this->isPrivate() ? null : Section('Data')(

@@ -16,6 +16,7 @@ final class BrowserApplication
     private array $windows = [];
     private ?BrowserState $regular = null;
     private ?int $lastActive = null;
+    private bool $hibernationScheduled = false;
 
     public function __construct(private readonly BrowserProfiles $profiles, private readonly bool $fixture = false) {}
 
@@ -84,6 +85,19 @@ final class BrowserApplication
             $this->refreshMenus($this->active());
         });
         $this->refreshMenus($state);
+        $this->scheduleHibernation();
+    }
+
+    private function scheduleHibernation(): void
+    {
+        if ($this->hibernationScheduled) { return; }
+        $this->hibernationScheduled = true;
+        $tick = function () use (&$tick): void {
+            if ($this->windows === []) { $this->hibernationScheduled = false; return; }
+            foreach ($this->windows as $state) { $state->hibernateIdleTabs(); }
+            App::after(60.0, $tick);
+        };
+        App::after(60.0, $tick);
     }
 
     private function refreshMenus(?BrowserState $state): void
@@ -139,6 +153,7 @@ final class BrowserApplication
                 new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
                 new MenuItem('Reload Ignoring Cache', $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
                 new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop())),
+                new MenuItem('Unload Inactive Tabs', $this->action(fn(BrowserState $s) => $s->unloadInactiveTabs()), id: 'browser-unload-inactive'),
                 new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), 'CmdOrCtrl+Y', id: 'browser-history'),
                 new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
                 new MenuItem('Settings…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),

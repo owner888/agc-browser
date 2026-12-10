@@ -19,6 +19,8 @@ final class BrowserPreferences
     ];
     public string $key = 'browser';
     public float $sidebarWidth = 260.0;
+    public const IDLE_UNLOAD_OPTIONS = [0 => 'Never', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours'];
     public string $searchEngine = 'google';
     public bool $restoreSession = true;
+    public int $idleUnloadMinutes = 30;
 }

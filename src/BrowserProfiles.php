@@ -46,7 +46,8 @@ final class BrowserProfiles
             try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
         } else {
             if (count($rows) !== 1 || $rows[0]->key !== 'browser' || !is_finite($rows[0]->sidebarWidth) || $rows[0]->sidebarWidth < 164 || $rows[0]->sidebarWidth > 500
-                || !isset(BrowserPreferences::SEARCH_ENGINES[$rows[0]->searchEngine])) {
+                || !isset(BrowserPreferences::SEARCH_ENGINES[$rows[0]->searchEngine])
+                || !isset(BrowserPreferences::IDLE_UNLOAD_OPTIONS[$rows[0]->idleUnloadMinutes])) {
                 throw new RuntimeException('Invalid browser preferences');
             }
             $row = $rows[0];
@@ -71,6 +72,13 @@ final class BrowserProfiles
     public function setRestoreSession(bool $on): void
     {
         $this->preferences()->restoreSession = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function idleUnloadMinutes(): int { return $this->preferences()->idleUnloadMinutes; }
+    public function setIdleUnloadMinutes(int $minutes): void
+    {
+        if (!isset(BrowserPreferences::IDLE_UNLOAD_OPTIONS[$minutes])) { throw new \InvalidArgumentException('Invalid idle unload interval'); }
+        $this->preferences()->idleUnloadMinutes = $minutes;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
 
