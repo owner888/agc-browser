@@ -927,6 +927,15 @@ $shared->switchSpace($sp1);
 same($ytTab, $shared->tabs->selection, 'switching back to Space 1 restores YouTube selection');
 $shared->switchSpace($sp2);
 same($bdTab, $shared->tabs->selection, 'switching from Space 1 to Space 2 restores Baidu selection');
+
+// Diagonal horizontal Space swipe + post-release momentum must never leak dy to vertical ScrollView.
+$sw = new BrowserState(BrowserProfiles::memory());
+$sw->spaces->create('Second', null);
+check($sw->handleSidebarScroll(1.2, 1.0, true, false, 1, 10.00), 'initial small diagonal jitter with dx is absorbed before axis lock');
+check($sw->handleSidebarScroll(6.0, 2.0, true, false, 4, 10.02), 'diagonal horizontal swipe locks horizontal');
+check($sw->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.04), 'horizontal swipe end is consumed');
+check($sw->handleSidebarScroll(1.0, 3.0, true, true, 0, 10.06), 'post-release diagonal momentum after horizontal swipe is swallowed');
+check(!$sw->handleSidebarScroll(0.0, 8.0, true, false, 1, 11.00), 'new vertical scroll gesture is not swallowed');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);

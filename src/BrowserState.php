@@ -86,7 +86,8 @@ final class BrowserState
     public ?string $spaceSwipeNeighbor = null;
     public int $spaceSwipeSide = 0;
     private int $spaceSwipeToken = 0, $spaceSwipeAxis = 0;
-    private float $spaceSwipeRaw = 0.0;
+    private bool $spaceSwipeWasHoriz = false;
+    private float $spaceSwipeRaw = 0.0, $spaceSwipeAccumX = 0.0, $spaceSwipeAccumY = 0.0;
     private bool $spaceSwipeAdopted = false;
     /** @var list<array{0:float,1:float}> [time, rawPosition] samples over the last 0.1s (Nook PlatformPageView) */
     private array $spaceSwipeSamples = [];
@@ -825,7 +826,8 @@ final class BrowserState
     public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0, ?float $now = null): bool
     {
         if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1) { return false; }
-        if ($momentum) { return $this->spaceSwipeAxis === 1; }
+        // Swallow diagonal momentum after a horizontal Space swipe ends so vertical list never nudges/bounces.
+        if ($momentum) { return $this->spaceSwipeAxis === 1 || $this->spaceSwipeWasHoriz; }
         $t = $now ?? (hrtime(true) / 1e9);
         $keys = array_keys($this->spaces->items);
         $selIdx = array_search($this->spaces->selection, $keys, true);
@@ -833,8 +835,14 @@ final class BrowserState
         $w = max(164.0, $this->sidebarWidth);
         $maxPos = (count($keys) - 1) * $w;
 
+        if ($phase === 128) { // NSEventPhaseMayBegin
+            $this->spaceSwipeAxis = 0; $this->spaceSwipeWasHoriz = false;
+            $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
+            return false;
+        }
         if ($phase === 1) { // NSEventPhaseBegan
-            $this->spaceSwipeAxis = 0;
+            $this->spaceSwipeAxis = 0; $this->spaceSwipeWasHoriz = false;
+            $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
             $this->spaceSwipeAdopted = abs($this->spaceSwipeOffset) > 0.5;
             $this->spaceSwipeRaw = $selIdx * $w - $this->spaceSwipeOffset;
             $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
@@ -843,19 +851,30 @@ final class BrowserState
         if ($phase === 8 || $phase === 16) { // Ended / Cancelled
             $wasHoriz = $this->spaceSwipeAxis === 1;
             $this->spaceSwipeAxis = 0;
+            $this->spaceSwipeWasHoriz = $wasHoriz;
+            $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
             if ($wasHoriz) { $this->finishSpaceSwipe($phase === 16); return true; }
             return false;
         }
         if ($phase === 0 && $t - $this->spaceSwipeLast > 0.25) {
-            $this->spaceSwipeAxis = 0;
+            $this->spaceSwipeAxis = 0; $this->spaceSwipeWasHoriz = false;
+            $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
             $this->spaceSwipeAdopted = false;
             $this->spaceSwipeRaw = $selIdx * $w;
             $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
         }
         if ($this->spaceSwipeAxis === -1) { return false; }
         if ($this->spaceSwipeAxis === 0) {
-            if (abs($dy) > abs($dx) * 1.15 && abs($dy) >= 2.0) { $this->spaceSwipeAxis = -1; return false; }
-            if (abs($dx) <= abs($dy) * 1.15 || abs($dx) < 0.2) { return false; }
+            $this->spaceSwipeAccumX += abs($dx);
+            $this->spaceSwipeAccumY += abs($dy);
+            if ($this->spaceSwipeAccumY >= 6.0 && $this->spaceSwipeAccumY > $this->spaceSwipeAccumX * 1.15) {
+                $this->spaceSwipeAxis = -1;
+                return false;
+            }
+            if ($this->spaceSwipeAccumX < 2.0 || $this->spaceSwipeAccumX <= $this->spaceSwipeAccumY * 1.15) {
+                // While axis is undecided on a trackpad gesture, absorb small diagonal jitter if horizontal is present.
+                return $precise && abs($dx) > 0.0 && $this->spaceSwipeAccumX >= $this->spaceSwipeAccumY * 0.5;
+            }
             $this->spaceSwipeAxis = 1;
             if ($phase === 0) {
                 $this->spaceSwipeRaw = $selIdx * $w - $this->spaceSwipeOffset;
