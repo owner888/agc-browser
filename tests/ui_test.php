@@ -819,7 +819,7 @@ $nookDrag->tabs->titleChanged($ndOrd, 'HN');
 $nookDrag->recordDropRect('sidebar', [0.0, 0.0, 260.0, 720.0]);
 $nookDrag->recordDropRect('address-bar', [8.0, 46.0, 244.0, 36.0]);
 $nookDrag->recordDropRect('space-title', [8.0, 198.0, 244.0, 36.0]);
-$nookDrag->recordDropRect('new-tab', [8.0, 382.5, 244.0, 36.0]);
+$nookDrag->recordDropRect('new-tab', [8.0, 387.5, 244.0, 36.0]);
 $resolve = new \ReflectionMethod($nookDrag, 'resolvePointerDrop');
 $commit = new \ReflectionMethod($nookDrag, 'commitPointerDrop');
 $resolve->invoke($nookDrag, $ndOrd, 'ordinary', 100.0, 250.0); // top 1/3 of Works (246..284)
@@ -884,8 +884,8 @@ same($fkIcon, $favKeep->savedDisplayIcon($fkSaved), 'savedDisplayIcon keeps pers
 // Nook TabTree .tabs interleaving: dragging a Pinned folder between two ordinary tabs below New Tab preserves exact mixed order, and dragging back up restores FOLDER.
 $ndOrdA = $nookDrag->tabs->add('https://alpha.example/', true, null, $nookDrag->spaces->selection);
 $ndOrdB = $nookDrag->tabs->add('https://beta.example/', true, null, $nookDrag->spaces->selection);
-// ordTopY = 382.5 + 30.5 = 413.0 -> Tab A is 413..451, Tab B is 451..489 -> y=445 is bottom half of Tab A (.after Tab A = between A and B).
-$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER, 100.0, 445.0);
+// ordTopY = 387.5 + 30.5 = 418.0 -> Tab A is 418..456, Tab B is 456..494 -> y=450 is bottom half of Tab A (.after Tab A = between A and B).
+$resolve->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER, 100.0, 450.0);
 same(['ordinary', 'after'], [$nookDrag->dropTargetSection, $nookDrag->dropPlacement], 'dragging folder onto bottom half of Tab A targets between Tab A and Tab B');
 $commit->invoke($nookDrag, $ndFolder, \AgcBrowser\BrowserSavedItems::FOLDER);
 same(\AgcBrowser\BrowserSavedItems::TAB_FOLDER, $nookDrag->saved->get($ndFolder)->kind, 'dropping folder below New Tab converts it to TAB_FOLDER');

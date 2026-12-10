@@ -1378,7 +1378,7 @@ final class BrowserState
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = 0; $this->dropPlacement = 'before';
                 return true;
             }
-            $pinnedTopY = $ntR[1] - 22.5 - count($outline) * $stride;
+            $pinnedTopY = $ntR[1] - 27.5 - count($outline) * $stride;
             $relY = max(0.0, $py - $pinnedTopY);
             if ($relY >= count($outline) * $stride) {
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = count($outline); $this->dropPlacement = 'before';

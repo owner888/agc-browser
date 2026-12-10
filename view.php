@@ -170,31 +170,31 @@ return function () {
     };
     $sidebar = ListView(selection: $this->tabs->selection)(
         Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)($renderSavedRow),
-        // Nook SpaceSeparator: full-width hairline rule; trailing "↓ Clear" appears on hover when inactive ordinary tabs exist.
+        // Nook SpaceSeparator: 14pt tall, full-width 1pt hairline (NookDesign.Surface.hairline), hover-only "↓ Clear" on trailing edge.
         HStack(spacing: 6)(
-            Divider()->frame(maxWidth: INF, height: 1),
+            Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
             $this->separatorHovered && $this->clearableOrdinaryTabs() !== [] ? Button(action: fn() => App::later(fn() => $this->clearInactiveOrdinaryTabs()), label: HStack(spacing: 3)(
                 Image(systemName: 'arrow.down')->font(Font::system(10, Weight::medium)),
                 Text('Clear')->font(Font::system(11, Weight::medium)),
             )->foregroundStyle($this->clearHovered ? Color::primary : Color::secondary->opacity(0.75)))
                 ->buttonStyle(ButtonStyle::plain)->onHover(fn(bool $inside) => $this->clearHovered = $inside)->help('Clear Inactive Tabs') : null,
-        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->frame(maxWidth: INF, height: 20)
+        )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 14)
             ->onHover(fn(bool $inside) => $this->separatorHovered = $inside),
         // Nook SpaceView: when Pinned is empty during a drag, reuse the New Tab slot in-place so the tab list never shifts.
         $pinnedOutline === [] && !$this->isPrivate() && $this->draggingRowId !== null
             ? HStack(spacing: 0)(
-                $trackPin('new-tab', 36.0),
                 Canvas(static function (GraphicsContext $g, CGSize $s): void {
                     if ($s->width <= 2 || $s->height <= 2) { return; }
                     $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
                     $g->stroke($p, with: Color::primary->opacity(0.4), lineWidth: 1);
                 })->frame(maxWidth: INF, height: 36),
+                $trackPin('new-tab', 36.0),
             )->background($this->dropTargetSection === 'pinned' ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(12)
                 ->padding(Edge::vertical, 2)->allowsHitTesting(false)
             : Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(
-                $trackPin('new-tab', 36.0),
                 Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer(),
                 $this->newTabHovered ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary) : null,
+                $trackPin('new-tab', 36.0),
             )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading))
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
@@ -310,7 +310,6 @@ return function () {
                 : Image(systemName: $this->spaceIcon())->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16));
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
-                $trackPin('address-bar', 36.0),
                 Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
                         $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->font(Font::system(11.5, Weight::regular))->foregroundStyle(Color::secondary) : null,
                         $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
@@ -325,6 +324,7 @@ return function () {
                     label: Label('Site Permissions', systemImage: 'slider.horizontal.3'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Permissions') : null,
                 !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
+                $trackPin('address-bar', 36.0),
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
