@@ -79,19 +79,24 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if ($state->savedTag($pinned) !== 'saved:' . $pinned || !isset($state->saved->items[$pinned])) { throw new RuntimeException('Hover unload removed destination'); }
             $state->openSaved($pinned); $awaitPage($state, $url . 'favicon-second');
             if ($state->tabs->selection === $second || $state->tabs->active()['savedId'] !== $pinned) { throw new RuntimeException('Pinned reopen did not get new live handle'); }
+            $folder = $state->createFolder(null, true, 'Docs');
+            $nested = $state->createFolder($folder, null, 'Specs');
+            if ($folder === null || $nested === null) { throw new RuntimeException('Failed to create nested folders'); }
+            $state->moveSaved($pinned, BrowserSavedItems::PINNED, $nested);
             $work = $profiles->create('Work'); $state->switchProfile($work); $workSpace = $state->spaces->selection;
             $visit($state, $url); $state->pinTab($state->tabs->selection, BrowserSavedItems::FAVORITE); $workFavorite = $state->tabs->active()['savedId'];
             if (count($state->saved->inSpace($workSpace, BrowserSavedItems::FAVORITE)) !== 1 || $state->saved->get($favorite)->spaceId === $workSpace) { throw new RuntimeException('Saved destinations crossed space ownership'); }
             $state->switchSpace($personal);
             file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'favorite' => $favorite,
-                'pinned' => $pinned, 'workFavorite' => $workFavorite, 'icon1' => hash('sha256', $icon1), 'icon2' => hash('sha256', $icon2)], JSON_THROW_ON_ERROR));
-            Logger::info('AGC real favorite/pinned identity, original URLs and distinct icons verified', 'browser');
+                'pinned' => $pinned, 'folder' => $folder, 'nested' => $nested, 'workFavorite' => $workFavorite, 'icon1' => hash('sha256', $icon1), 'icon2' => hash('sha256', $icon2)], JSON_THROW_ON_ERROR));
+            Logger::info('AGC real favorite/pinned identity, nested folders, original URLs and distinct icons verified', 'browser');
         } else {
             $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
-            $favorite = $ids['favorite']; $pinned = $ids['pinned'];
-            if ($state->tabs->items !== [] || count($state->saved->items) !== 3 || $state->spaces->selection !== $ids['personalSpace']
+            $favorite = $ids['favorite']; $pinned = $ids['pinned']; $folder = $ids['folder']; $nested = $ids['nested'];
+            if ($state->tabs->items !== [] || count($state->saved->items) !== 5 || $state->spaces->selection !== $ids['personalSpace']
+                || $state->saved->get($nested)->parentId !== $folder || $state->saved->get($pinned)->parentId !== $nested
                 || hash('sha256', $state->saved->get($favorite)->favicon->bytes) !== $ids['icon1'] || hash('sha256', $state->saved->get($pinned)->favicon->bytes) !== $ids['icon2']) {
-                throw new RuntimeException('Saved destination metadata/icon did not persist');
+                throw new RuntimeException('Saved destination/folder metadata or icon did not persist');
             }
             $wait(fn() => $state->savedIcon($favorite) !== null && $state->savedIcon($pinned) !== null, 'Saved icons not decoded after restart');
             $state->openSaved($favorite); $awaitPage($state, $url); $tab = $state->tabs->selection;
@@ -104,11 +109,15 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             }
             // The same close affordance removes metadata only once a
             // saved page has been unloaded. Exercise both actual handlers.
-            $state->pinTab($active, BrowserSavedItems::PINNED); $extra = $state->tabs->items[$active]['savedId'];
+            $state->pinTab($active, BrowserSavedItems::PINNED, $nested); $extra = $state->tabs->items[$active]['savedId'];
             $state->closeSavedRow($extra);
             if (isset($state->tabs->items[$active]) || !isset($state->saved->items[$extra])) { throw new RuntimeException('Loaded hover close did not unload'); }
-            $state->closeSavedRow($extra);
-            if (isset($state->saved->items[$extra])) { throw new RuntimeException('Unloaded hover close did not remove saved item'); }
+            $state->openSaved($extra); $awaitPage($state, $url . 'favicon-second');
+            $liveInsideFolder = $state->tabs->selection;
+            $state->removeSaved($folder);
+            if (isset($state->saved->items[$folder]) || isset($state->saved->items[$nested]) || isset($state->saved->items[$extra]) || isset($state->tabs->items[$liveInsideFolder])) {
+                throw new RuntimeException('Deleting folder did not remove subtree and close live CEF tab');
+            }
             $state->switchSpace($ids['workSpace']);
             if (count($state->saved->inSpace($ids['workSpace'], BrowserSavedItems::FAVORITE)) !== 1) { throw new RuntimeException('Wrong Work favorites'); }
             $state->openSaved($ids['workFavorite']); $awaitPage($state, $url);

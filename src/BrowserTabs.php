@@ -108,4 +108,35 @@ final class BrowserTabs
         $remaining = array_keys(array_filter($this->items, static fn(array $row) => $row['spaceId'] === $space));
         $this->selection = $remaining[min($index, count($remaining) - 1)] ?? '';
     }
+
+    /** Reorder $id within its Space's ordinary tabs, placing it after $afterId (null = first). */
+    public function reorder(string $id, ?string $afterId): void
+    {
+        $target = $this->items[$id] ?? null;
+        if ($target === null || $target['savedId'] !== null || $id === $afterId) { return; }
+        $space = $target['spaceId'];
+        $siblings = array_values(array_filter($this->items, static fn(array $r) => $r['spaceId'] === $space && $r['savedId'] === null && $r['id'] !== $id));
+        if ($afterId === null) {
+            array_unshift($siblings, $target);
+        } else {
+            $idx = array_find_key($siblings, static fn(array $r) => $r['id'] === $afterId);
+            if ($idx === null) { return; }
+            array_splice($siblings, $idx + 1, 0, [$target]);
+        }
+        $next = []; $placed = false;
+        foreach ($this->items as $k => $row) {
+            if ($row['spaceId'] === $space && $row['savedId'] === null) {
+                if (!$placed) {
+                    foreach ($siblings as $s) { $next[$s['id']] = $s; }
+                    $placed = true;
+                }
+                continue;
+            }
+            $next[$k] = $row;
+        }
+        if (!$placed) {
+            foreach ($siblings as $s) { $next[$s['id']] = $s; }
+        }
+        $this->items = $next;
+    }
 }

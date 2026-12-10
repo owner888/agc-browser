@@ -39,7 +39,7 @@ final class BrowserState
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
     public float $sidebarWidth = 260.0;
     public bool $sidebarResizeHovered = false;
-    public ?string $hoveredFavorite = null, $hoveredTabAction = null;
+    public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
@@ -189,14 +189,24 @@ final class BrowserState
     public function tabLabel(array $row): string { return $this->isPrivate() ? '[Private] ' . $row['title'] : $row['title']; }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */
-    public function openTab(string $url = 'about:blank', bool $background = false): void
+    public function openTab(string $url = 'about:blank', bool $background = false, ?string $folderId = null): void
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
         if ($url === 'about:blank') {
-            if (!$background) { $this->beginAddress(true, true); }
+            if (!$background) { $this->beginAddress(true, true, $folderId); }
             return;
         }
-        if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; }
+        $targetFolder = !$background ? ($folderId ?? $this->draftFolderId) : $folderId;
+        if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null; }
+        if ($targetFolder !== null && !$this->isPrivate()) {
+            try {
+                $url = NavigationInput::url($url);
+                $savedId = $this->saved->create($this->spaces->selection, BrowserSavedItems::PINNED, $url, $url, null, $targetFolder);
+                $this->saved->toggleFolder($targetFolder, true);
+                $this->addTab($url, $background, $this->spaces->selection, $savedId);
+                return;
+            } catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        }
         $this->addTab($url, $background, $this->spaces->selection);
     }
 
@@ -397,14 +407,19 @@ final class BrowserState
         if ($row['savedId'] !== null) { $this->removeSaved($row['savedId']); }
         else { $this->pinTab($row['id'], BrowserSavedItems::PINNED); }
     }
-    public function pinTab(string $tab, string $kind): void
+    public function pinTab(string $tab, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
         try {
             $row = $this->tabs->items[$tab] ?? throw new \RuntimeException('Tab is closed.');
             if ($row['spaceId'] !== $this->spaces->selection || $row['url'] === 'about:blank') { throw new \RuntimeException('Open a website before pinning it.'); }
-            if ($row['savedId'] !== null) { $this->saved->move($row['savedId'], $kind); return; }
-            $id = $this->saved->create($row['spaceId'], $kind, $row['url'], $row['title'], $row['faviconPng']);
+            if ($row['savedId'] !== null) {
+                $this->saved->move($row['savedId'], $kind, $parentId, $afterId);
+                if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
+                return;
+            }
+            $id = $this->saved->create($row['spaceId'], $kind, $row['url'], $row['title'], $row['faviconPng'], $parentId, $afterId);
+            if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
             $this->tabs->update($tab, ['savedId' => $id]);
             if ($row['favicon'] !== null) { $this->savedImages[$id] = $row['favicon']; }
             $this->updateSavedMenu();
@@ -416,28 +431,152 @@ final class BrowserState
         try {
             $row = $this->saved->get($id);
             if ($row->spaceId !== $this->spaces->selection) { throw new \RuntimeException('Saved destination belongs to another space.'); }
-            $this->draftNewTab = false; $this->addressFocused = false;
+            if ($row->kind === BrowserSavedItems::FOLDER) { $this->saved->toggleFolder($id); return; }
+            $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null;
             $live = $this->savedTab($id);
             if ($live !== null) { $this->tabs->selection = $live; $this->selectionChanged(); return; }
             $this->addTab($row->url, false, $row->spaceId, $id);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
-    public function moveSaved(string $id, string $kind): void
+    public function moveSaved(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        try { if ($this->saved->get($id)->spaceId === $this->spaces->selection) { $this->saved->move($id, $kind); } }
-        catch (Throwable $e) { $this->report($e->getMessage()); }
+        try {
+            if ($this->saved->get($id)->spaceId === $this->spaces->selection) {
+                $this->saved->move($id, $kind, $parentId, $afterId);
+                if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
+            }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function removeSaved(string $id): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
         try {
-            if ($this->saved->get($id)->spaceId !== $this->spaces->selection) { return; }
-            $this->saved->remove($id); unset($this->savedImages[$id]);
-            $live = $this->savedTab($id);
-            if ($live !== null) { $this->tabs->update($live, ['savedId' => null]); }
+            $target = $this->saved->get($id);
+            if ($target->spaceId !== $this->spaces->selection) { return; }
+            $isFolder = $target->kind === BrowserSavedItems::FOLDER;
+            $removed = $this->saved->remove($id);
+            foreach ($removed as $rid) {
+                unset($this->savedImages[$rid]);
+                $live = $this->savedTab($rid);
+                if ($live !== null) {
+                    if ($isFolder) { $this->closeTab($live); }
+                    else { $this->tabs->update($live, ['savedId' => null]); }
+                }
+            }
             $this->updateSavedMenu();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function createFolder(?string $parentId = null, string|bool|null $afterId = true, string $title = 'New Folder'): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        try { return $this->saved->createFolder($this->spaces->selection, $title, $parentId, $afterId); }
+        catch (Throwable $e) { $this->report($e->getMessage()); return null; }
+    }
+    public function promptRenameFolder(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
+        $row = $this->saved->items[$id] ?? null;
+        if ($row === null || $row->kind !== BrowserSavedItems::FOLDER || $row->spaceId !== $this->spaces->selection) { return; }
+        $name = Dialog::prompt($this->window, 'Rename Folder', $row->title);
+        if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        try { $this->saved->renameFolder($id, $name); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function toggleFolder(string $id, ?bool $open = null): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try {
+            if (($this->saved->items[$id]->spaceId ?? null) === $this->spaces->selection) { $this->saved->toggleFolder($id, $open); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function setAllFoldersOpen(bool $open): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->saved->setAllFoldersOpen($this->spaces->selection, $open); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function alphabetizeFolder(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try {
+            if (($this->saved->items[$id]->spaceId ?? null) === $this->spaces->selection) { $this->saved->alphabetizeFolder($id); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function reorderFavorite(string $id, float $dx): void
+    {
+        if ($this->isPrivate() || $this->closed || !is_finite($dx)) { return; }
+        $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+        $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
+        if ($idx === null || count($favs) <= 1) { return; }
+        $steps = (int)round($dx / 56.0);
+        if ($steps === 0) { return; }
+        $target = max(0, min(count($favs) - 1, $idx + $steps));
+        if ($target === $idx) { return; }
+        $others = array_values(array_filter($favs, static fn(BrowserSavedRecord $r) => $r->savedId !== $id));
+        $afterId = $target === 0 ? null : $others[$target - 1]->savedId;
+        $this->moveSaved($id, BrowserSavedItems::FAVORITE, null, $afterId);
+    }
+    public function dragPinnedRow(string $id, float $dy): void
+    {
+        if ($this->isPrivate() || $this->closed || !is_finite($dy)) { return; }
+        $this->draggingRowId = $id;
+        $outline = $this->saved->pinnedOutline($this->spaces->selection);
+        $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
+        if ($idx === null) { $this->dropTargetFolderId = null; return; }
+        $steps = (int)round($dy / 38.0);
+        $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
+        $targetRow = $outline[$targetIdx]['row'];
+        $offset = $dy - ($targetIdx - $idx) * 38.0;
+        if ($targetRow->savedId !== $id && $targetRow->kind === BrowserSavedItems::FOLDER && abs($offset) <= 12.0
+            && !in_array($id, $this->saved->folderChain($targetRow->savedId) ?? [], true)) {
+            $this->dropTargetFolderId = $targetRow->savedId;
+        } else {
+            $this->dropTargetFolderId = null;
+        }
+    }
+    public function endDragPinnedRow(string $id, float $dy): void
+    {
+        $dropFolder = $this->dropTargetFolderId;
+        $this->draggingRowId = $this->dropTargetFolderId = null;
+        if ($this->isPrivate() || $this->closed || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
+        $moving = $this->saved->items[$id];
+        if ($dropFolder !== null && $dropFolder !== $id && isset($this->saved->items[$dropFolder])) {
+            $this->moveSaved($id, $moving->kind, $dropFolder, true);
+            return;
+        }
+        $outline = $this->saved->pinnedOutline($this->spaces->selection);
+        $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
+        if ($idx === null || count($outline) <= 1) { return; }
+        $steps = (int)round($dy / 38.0);
+        if ($steps === 0) { return; }
+        $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
+        if ($targetIdx === $idx) { return; }
+        $targetRow = $outline[$targetIdx]['row'];
+        if (in_array($id, $this->saved->folderChain($targetRow->savedId) ?? [], true) || $targetRow->savedId === $id) { return; }
+        $destParent = $targetRow->parentId;
+        $siblings = array_values(array_filter($this->saved->children($this->spaces->selection, $destParent), static fn(BrowserSavedRecord $r) => $r->savedId !== $id));
+        if ($steps > 0) {
+            $afterId = $targetRow->savedId;
+        } else {
+            $sibIdx = array_find_key($siblings, static fn(BrowserSavedRecord $r) => $r->savedId === $targetRow->savedId);
+            $afterId = ($sibIdx === null || $sibIdx === 0) ? null : $siblings[$sibIdx - 1]->savedId;
+        }
+        $this->moveSaved($id, $moving->kind, $destParent, $afterId);
+    }
+    public function reorderOrdinaryTab(string $id, float $dy): void
+    {
+        if ($this->closed || !is_finite($dy) || !isset($this->tabs->items[$id])) { return; }
+        $tabs = $this->visibleTabs();
+        $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
+        if ($idx === null || count($tabs) <= 1) { return; }
+        $steps = (int)round($dy / 38.0);
+        if ($steps === 0) { return; }
+        $target = max(0, min(count($tabs) - 1, $idx + $steps));
+        if ($target === $idx) { return; }
+        $others = array_values(array_filter($tabs, static fn(array $r) => $r['id'] !== $id));
+        $afterId = $target === 0 ? null : $others[$target - 1]['id'];
+        $this->tabs->reorder($id, $afterId);
     }
 
     private function newTabRequested(string $source, string $url, bool $background): void
@@ -891,6 +1030,12 @@ final class BrowserState
 
     public function selectionChanged(): void
     {
+        if (str_starts_with($this->tabs->selection, 'folder:')) {
+            $id = substr($this->tabs->selection, 7);
+            $this->tabs->selection = $this->selectedBySpace[$this->spaces->selection] ?? '';
+            $this->toggleFolder($id);
+            return;
+        }
         if (str_starts_with($this->tabs->selection, 'saved:')) {
             $id = substr($this->tabs->selection, 6); $this->tabs->selection = ''; $this->openSaved($id); return;
         }
@@ -1015,10 +1160,10 @@ final class BrowserState
     /** Nook's Open Command Bar (Cmd+L), separate from the clicked URL bar. */
     public function openCommandBar(): void { $this->beginAddress($this->tabs->selection === '', true); }
 
-    private function beginAddress(bool $new, bool $palette): void
+    private function beginAddress(bool $new, bool $palette, ?string $folderId = null): void
     {
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
-        $this->draftNewTab = $new; $this->addressPalette = $palette;
+        $this->draftNewTab = $new; $this->addressPalette = $palette; $this->draftFolderId = $new ? $folderId : null;
         ++$this->draftGeneration;
         $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
         $this->addressChoice = $this->addressHoverChoice = null;
@@ -1033,7 +1178,7 @@ final class BrowserState
 
     public function dismissAddress(): void
     {
-        $this->addressFocused = false; $this->draftNewTab = false; $this->addressPalette = false;
+        $this->addressFocused = false; $this->draftNewTab = false; $this->addressPalette = false; $this->draftFolderId = null;
         $this->addressChoice = $this->addressHoverChoice = null; $this->address = $this->tabs->displayAddress();
     }
 

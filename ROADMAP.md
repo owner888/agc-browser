@@ -91,7 +91,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.2c2 Nook-style three preset pages/gray tone and real texture dial: 27 swatches, four independently generated cached textures, click to cycle and rotary drag, diagonal gradient and persisted noise. 812/218, signed Spaces restart, 2× native capture/bench.
 - [ ] M2.2c3 appearance mode scope, exact P3/preset previews, wheel/accessible adjustment and snap haptics, foreground visual gate; no inactive placeholders.
 - [x] M2.2d tab hover close and loaded/saved states: 36pt rows/20pt trailing controls, ordinary X, loaded saved minus (unload), unloaded X (remove), actual reset to home on row/favorite, stable identity and clipped weighted title. 813/230, signed saved/Spaces two-process, native corrected image/bench.
-- [ ] M2.3 persistent nested folders, ordering and drag; rename/audio/multiselect/row motion/favorite glow, history/complete command palette subsequent.
+- [x] M2.3 persistent nested folders and drag reordering: additive folder tree (max depth 5, cycle guard, collapse/expand, alphabetize, subtree delete closing live CEF tabs), 20pt indent, theme-tinted icons, pointer drag reorder for favorites/pinned/ordinary tabs and drop-into-folder. 845/248, signed saved/Spaces two-process 0/0, native 2× capture/bench.
+- [ ] M2.4 Spaces swipe/auto-hide, tab session persistence, inline rename/audio/multiselect/cross-section drag, history/complete command palette subsequent.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.

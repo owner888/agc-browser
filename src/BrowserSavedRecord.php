@@ -12,6 +12,8 @@ final class BrowserSavedRecord
 {
     use PersistentModel;
     public ?Blob $favicon = null;
+    public ?string $parentId = null;
+    public bool $open = true;
 
     public function __construct(
         public string $savedId,
@@ -20,5 +22,10 @@ final class BrowserSavedRecord
         public string $url,
         public string $title,
         public int $position,
-    ) {}
+        ?string $parentId = null,
+        bool $open = true,
+    ) {
+        $this->parentId = $parentId;
+        $this->open = $open;
+    }
 }

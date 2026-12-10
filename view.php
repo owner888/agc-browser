@@ -12,7 +12,8 @@ return function () {
     $sidebarVisible = $this->visibility !== NavigationSplitViewVisibility::detailOnly;
     $spaceId = $this->spaces->selection;
     $favorites = $this->isPrivate() ? [] : $this->saved->inSpace($spaceId, BrowserSavedItems::FAVORITE);
-    $pinned = $this->isPrivate() ? [] : $this->saved->inSpace($spaceId, BrowserSavedItems::PINNED);
+    $pinnedOutline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($spaceId);
+    $folders = $this->isPrivate() ? [] : $this->saved->foldersInSpace($spaceId);
     $displayAddress = $this->addressDisplay();
     $navigation = fn() => [
         Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'arrow.left'))
@@ -41,14 +42,39 @@ return function () {
         Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button('Use ' . $profile->name,
             action: fn() => App::later(fn() => App::go(fn() => $this->createSpace($profile->storeId))))),
     )->labelStyle(LabelStyle::iconOnly)->help('New Space');
+    $addToFolderMenu = function (Closure $move, ?string $currentParent = null, ?string $selfId = null) use ($folders) {
+        if ($folders === []) { return null; }
+        $chain = $selfId === null ? [] : ($this->saved->folderChain($selfId) ?? []);
+        return Menu('Add to Folder', systemImage: 'folder.badge.plus')(
+            ...array_map(fn(array $f) => Button(str_repeat('   ', $f['depth']) . $f['row']->title, systemImage: 'folder.fill',
+                action: fn() => App::later(fn() => $move($f['row']->savedId)))
+                ->disabled($currentParent === $f['row']->savedId || $selfId === $f['row']->savedId || in_array($selfId, $this->saved->folderChain($f['row']->savedId) ?? [], true) || in_array($f['row']->savedId, $chain, true)),
+                $folders),
+        );
+    };
     $savedMenu = fn(BrowserSavedRecord $row) => [
         Button('Open', action: fn() => App::later(fn() => $this->openSaved($row->savedId))),
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Pin to Space' : 'Add to Favorites', action: fn() => App::later(fn() => $this->moveSaved($row->savedId,
             $row->kind === BrowserSavedItems::FAVORITE ? BrowserSavedItems::PINNED : BrowserSavedItems::FAVORITE))),
+        $row->kind === BrowserSavedItems::FAVORITE ? null : $addToFolderMenu(fn(string $fid) => $this->moveSaved($row->savedId, BrowserSavedItems::PINNED, $fid), $row->parentId, $row->savedId),
+        $row->kind === BrowserSavedItems::FAVORITE ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($row->parentId, $row->savedId))),
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Remove from Favorites' : 'Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
         $this->savedHasLeftHome($row->savedId) ? Button('Reset to Pinned URL', action: fn() => App::later(fn() => $this->resetSavedHome($row->savedId))) : null,
         ($live = $this->savedTab($row->savedId)) !== null ? Button('Unload', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
     ];
+    $folderMenu = function (BrowserSavedRecord $folder) use ($folders) {
+        $id = $folder->savedId; $depth = $this->saved->folderDepth($id);
+        return [
+            Button('Rename Folder', systemImage: 'pencil', action: fn() => App::later(fn() => App::go(fn() => $this->promptRenameFolder($id)))),
+            Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(fn() => $this->openTab(folderId: $id))),
+            Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($folder->parentId, $id))),
+            Button('New Folder Inside', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($id, null)))->disabled($depth + 1 >= BrowserSavedItems::MAX_FOLDER_DEPTH),
+            Button('Alphabetize Tabs', systemImage: 'textformat.abc', action: fn() => App::later(fn() => $this->alphabetizeFolder($id))),
+            Button('Collapse All Folders', systemImage: 'rectangle.compress.vertical', action: fn() => App::later(fn() => $this->setAllFoldersOpen(false)))->disabled($folders === []),
+            Button('Expand All Folders', systemImage: 'rectangle.expand.vertical', action: fn() => App::later(fn() => $this->setAllFoldersOpen(true)))->disabled($folders === []),
+            Button('Delete Folder', systemImage: 'trash', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->removeSaved($id))),
+        ];
+    };
     $rowAction = fn(string $key, string $label, string $symbol, Closure $action, float $size = 20) => Button(action: fn() => App::later($action), label:
         Image(systemName: $symbol)->font(Font::system($size === 14.0 ? 11 : 12, Weight::medium))->foregroundStyle(Color::primary)->frame(width: $size, height: $size))
         ->buttonStyle(ButtonStyle::plain)->background($this->hoveredTabAction === $key ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(6)
@@ -60,13 +86,30 @@ return function () {
     $spaceTheme = $this->activeTheme();
     $dark = App::theme()->dark;
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
+    $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
     $sidebar = ListView(selection: $this->tabs->selection)(
-        Each($pinned, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction) {
-            $id = $row->savedId; $loaded = $this->savedTab($id) !== null;
+        Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)(function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint) {
+            /** @var BrowserSavedRecord $row */
+            $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
+            if ($row->kind === BrowserSavedItems::FOLDER) {
+                $open = $entry['open']; $count = $entry['count']; $targeted = $this->dropTargetFolderId === $id;
+                $label = Label($row->title, systemImage: $open ? 'folder.fill' : 'folder')
+                    ->id('saved-row-' . $id)->tag('folder:' . $id)->font(Font::system(13, Weight::medium))->tint($folderTint)
+                    ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)
+                    ->sidebarTrailing(fn(bool $hovered) => $hovered
+                        ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
+                        : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary))
+                    ->gesture(DragGesture(minimumDistance: 4)
+                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height))
+                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
+                    ->contextMenu(...$folderMenu($row));
+                return $targeted ? $label->border($folderTint, 1.5) : $label;
+            }
+            $loaded = $this->savedTab($id) !== null;
             $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
             return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
                 ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
-                ->frame(height: 36)->cornerRadius(12)->opacity($loaded ? 1 : 0.55)
+                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($loaded ? 1 : 0.55)
                 ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
                     if (!$hovered) {
                         if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
@@ -76,24 +119,34 @@ return function () {
                         $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
                         $rowAction('close-' . $id, ($loaded ? 'Unload: ' : 'Close: ') . $title, $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
                     );
-                })->contextMenu(...$savedMenu($row));
+                })
+                ->gesture(DragGesture(minimumDistance: 4)
+                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height))
+                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
+                ->contextMenu(...$savedMenu($row));
         }),
-        $pinned === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
+        $pinnedOutline === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
         Button(action: fn() => App::later(fn() => $this->openTab()), label: HStack(spacing: 8)(
             Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer(),
             $this->newTabHovered ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary) : null,
         )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading))
             ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
-            ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab'),
+            ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
+            ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
         Each($this->visibleTabs(), id: 'id')(fn(array $row) => Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
             ->tag($row['id'])->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
             ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
                 $key = 'close-' . $row['id'];
                 if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
                 return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
-            })->contextMenu(
+            })
+            ->gesture(DragGesture(minimumDistance: 4)
+                ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($row['id'], $v->translation->height)))
+            ->contextMenu(
                 $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
                 $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
+                $this->isPrivate() ? null : $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)),
+                $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
@@ -117,6 +170,8 @@ return function () {
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
+                    ->gesture(DragGesture(minimumDistance: 4)
+                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width)))
                     ->onHover(function (bool $inside) use ($id) {
                         if ($inside) { $this->hoveredFavorite = $id; }
                         elseif ($this->hoveredFavorite === $id) { $this->hoveredFavorite = null; if ($this->hoveredTabAction === 'tile-reset-' . $id) { $this->hoveredTabAction = null; } }
@@ -154,6 +209,7 @@ return function () {
                 Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
                 Spacer(),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
+                    Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                     Button('Rename Space…', action: fn() => App::later(fn() => App::go($this->renameCurrentSpace(...)))),
                     Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(BrowserSpaces::ICONS[$symbol], systemImage: $symbol,
@@ -161,7 +217,10 @@ return function () {
                     Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
                 )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
             )->frame(height: 32)->padding(Edge::horizontal, 8)->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
-                ->contextMenu($this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()))->id('space-header'),
+                ->contextMenu(
+                    $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
+                    $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
+                )->id('space-header'),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)

@@ -541,4 +541,83 @@ $rows->tabs->addressChanged($f, 'https://favorite.example/another'); $rows->tabs
 check($rows->savedDisplayTitle($fid) === 'Current Favorite' && $rows->saved->get($fid)->title === 'Favorite Home', 'live label is distinct from saved title');
 $rowsUI->hover(...$rowsUI->middle($rowsUI->byLabel('Current Favorite'))); $rowsUI->frame(3);
 check($rowsUI->byLabel('Reset to Pinned URL: Current Favorite') !== null, 'favorite tile hover exposes real reset action when away from home');
+
+// Persistent folders, nested folders (max depth 5), alphabetize, and drag reordering.
+$folderFile = tempnam(sys_get_temp_dir(), 'agc-folders-');
+unlink($folderFile);
+$folderProfiles = BrowserProfiles::open($folderFile);
+$fState = new BrowserState($folderProfiles);
+$space = $fState->spaces->selection;
+$f1 = $fState->createFolder(null, true, 'Projects');
+$f2 = $fState->createFolder($f1, null, 'Frontend');
+$f3 = $fState->createFolder($f2, null, 'Components');
+$f4 = $fState->createFolder($f3, null, 'Buttons');
+$f5 = $fState->createFolder($f4, null, 'Primary');
+check($f1 !== null && $f5 !== null && $fState->saved->folderDepth($f5) === 4 && $fState->saved->folderHeight($f1) === 5, '5 levels of nested folders allowed');
+same(null, $fState->createFolder($f5, null, 'Too Deep'), '6th folder nesting level rejected per Nook maxFolderDepth = 5');
+check($fState->showError, 'rejected nesting reports user-facing error'); $fState->showError = false;
+$subTab = $modelTab($fState, 'https://button.example/'); $fState->tabs->titleChanged($subTab, 'Button Spec');
+$fState->pinTab($subTab, \AgcBrowser\BrowserSavedItems::PINNED, $f5);
+$subSaved = $fState->tabs->items[$subTab]['savedId'];
+same(5, $fState->saved->folderDepth($subSaved), 'pinned tab allowed inside 5th level folder');
+
+// Cycle guard: cannot move $f1 into its descendant $f3.
+$fState->moveSaved($f1, \AgcBrowser\BrowserSavedItems::FOLDER, $f3);
+same(null, $fState->saved->get($f1)->parentId, 'cycle move rejected');
+check($fState->showError, 'cycle move reports user-facing error'); $fState->showError = false;
+
+// Add sibling tabs and a subfolder into $f1 and test Nook's alphabetize (folders first, then tabs by title).
+$tZ = $modelTab($fState, 'https://z.example/'); $fState->tabs->titleChanged($tZ, 'Zebra Docs'); $fState->pinTab($tZ, \AgcBrowser\BrowserSavedItems::PINNED, $f1);
+$tA = $modelTab($fState, 'https://a.example/'); $fState->tabs->titleChanged($tA, 'Alpha Docs'); $fState->pinTab($tA, \AgcBrowser\BrowserSavedItems::PINNED, $f1);
+$fSubB = $fState->createFolder($f1, true, 'Backend');
+$fState->alphabetizeFolder($f1);
+$kids1 = array_map(fn($r) => $r->title, $fState->saved->children($space, $f1));
+same(['Backend', 'Frontend', 'Alpha Docs', 'Zebra Docs'], $kids1, 'alphabetize sorts folders first then tabs case-insensitively');
+
+// UI rendering of folders, 20pt indentation per depth, collapse/expand without losing active tab selection.
+$ord1 = $modelTab($fState, 'https://ord1.example/'); $fState->tabs->titleChanged($ord1, 'Ord One');
+$ord2 = $modelTab($fState, 'https://ord2.example/'); $fState->tabs->titleChanged($ord2, 'Ord Two');
+$fState->tabs->selection = $ord1; $fState->selectionChanged();
+$fUI = new Headless(Content::file(__DIR__ . '/../view.php', $fState)->view, 1120, 760);
+$fUI->frame(3);
+$projNode = $fUI->byText('Projects'); $backNode = $fUI->byText('Backend'); $compNode = $fUI->byText('Components');
+check($projNode !== null && $backNode !== null && $compNode !== null, 'nested folders render in sidebar outline');
+check($fUI->rect($backNode)[0] >= $fUI->rect($projNode)[0] + 19 && $fUI->rect($compNode)[0] >= $fUI->rect($backNode)[0] + 19, 'nested folders indent by 20pt per depth level');
+
+// Clicking a folder row toggles collapse/expand and keeps $ord1 selected.
+$fUI->clickText('Projects'); $fUI->frame(3);
+check(!$fState->saved->get($f1)->open && $fUI->byText('Backend') === null && $fState->tabs->selection === $ord1, 'clicking folder row collapses it and preserves active tab selection');
+$fUI->clickText('Projects'); $fUI->frame(3);
+check($fState->saved->get($f1)->open && $fUI->byText('Backend') !== null, 'clicking collapsed folder expands it again');
+
+// Drag reordering: ordinary tabs, favorites, and pinned items.
+[$ox, $oy] = $fUI->middle($fUI->byText('Ord One'));
+$fUI->press($ox, $oy); $fUI->drag($ox, $oy + 45); $fUI->release($ox, $oy + 45); $fUI->frame(3);
+same([$ord2, $ord1], array_column($fState->visibleTabs(), 'id'), 'pointer drag reorders ordinary tabs');
+
+$favA = $modelTab($fState, 'https://fa.example/'); $fState->tabs->titleChanged($favA, 'Fav A'); $fState->pinTab($favA, \AgcBrowser\BrowserSavedItems::FAVORITE); $favAId = $fState->tabs->items[$favA]['savedId'];
+$favB = $modelTab($fState, 'https://fb.example/'); $fState->tabs->titleChanged($favB, 'Fav B'); $fState->pinTab($favB, \AgcBrowser\BrowserSavedItems::FAVORITE); $favBId = $fState->tabs->items[$favB]['savedId'];
+$fUI->frame(3);
+[$fx, $fy] = $fUI->middle($fUI->byLabel('Fav A'));
+$fUI->press($fx, $fy); $fUI->drag($fx + 65, $fy); $fUI->release($fx + 65, $fy); $fUI->frame(3);
+same([$favBId, $favAId], array_map(fn($r) => $r->savedId, $fState->saved->inSpace($space, \AgcBrowser\BrowserSavedItems::FAVORITE)), 'pointer drag reorders favorite tiles');
+
+// Dragging a pinned tab onto a folder drops it into that folder.
+$rootPin = $modelTab($fState, 'https://rootpin.example/'); $fState->tabs->titleChanged($rootPin, 'Root Pinned');
+$fState->pinTab($rootPin, \AgcBrowser\BrowserSavedItems::PINNED); $rootPinSaved = $fState->tabs->items[$rootPin]['savedId'];
+$fState->setAllFoldersOpen(false); $fUI->frame(3);
+$fState->dragPinnedRow($rootPinSaved, -38.0);
+same($f1, $fState->dropTargetFolderId, 'dragging over folder targets it');
+$fState->endDragPinnedRow($rootPinSaved, -38.0);
+same($f1, $fState->saved->get($rootPinSaved)->parentId, 'releasing over folder moves pinned item inside it and opens folder');
+
+// Reopen store from disk and verify folder tree, open states, and order persisted.
+$reopenedFolders = new BrowserState(BrowserProfiles::open($folderFile));
+same(['Backend', 'Frontend', 'Alpha Docs', 'Zebra Docs', 'Root Pinned'], array_map(fn($r) => $r->title, $reopenedFolders->saved->children($space, $f1)), 'folder children and order survive disk reload');
+same([$favBId, $favAId], array_map(fn($r) => $r->savedId, $reopenedFolders->saved->inSpace($space, \AgcBrowser\BrowserSavedItems::FAVORITE)), 'favorite drag order survives disk reload');
+
+// Deleting a folder closes live tabs inside its subtree and removes all descendant records.
+$fState->removeSaved($f1);
+check(!isset($fState->saved->items[$f1]) && !isset($fState->saved->items[$f5]) && !isset($fState->saved->items[$subSaved]) && !isset($fState->tabs->items[$subTab]), 'deleting folder removes subtree and closes live tabs inside it');
+unset($fUI, $fState, $reopenedFolders, $folderProfiles); unlink($folderFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);
