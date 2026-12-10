@@ -259,7 +259,9 @@ return function () {
             Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint, $favSpring, $favOrderKey) {
                 if ($entry['row'] === null) {
                     return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))
-                        ->frame(maxWidth: INF, height: 48)->id('fav-tile-placeholder')->animation($favSpring, value: $favOrderKey)->allowsHitTesting(false);
+                        ->frame(maxWidth: INF, height: 48)->id('fav-tile-placeholder')
+                        ->transition(\MyPHP\UI\Declarative\AnyTransition::scale(0.85))
+                        ->animation($favSpring, value: $favOrderKey)->allowsHitTesting(false);
                 }
                 /** @var BrowserSavedRecord $row */
                 $row = $entry['row'];
@@ -271,7 +273,7 @@ return function () {
                         ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
-                    ->id('fav-tile-' . $id)->animation($favSpring, value: $favOrderKey)
+                    ->id('fav-tile-' . $id)->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($favSpring, value: $favOrderKey)
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
                         ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
