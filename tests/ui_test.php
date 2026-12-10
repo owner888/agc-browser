@@ -705,5 +705,37 @@ same('CmdOrCtrl+Y', $appMenu->itemById('browser-history')?->accelerator, 'Histor
 $privHist = new BrowserState(BrowserProfiles::open($histFile), $privFixture);
 same([], $privHist->historyEntries(), 'private window exposes no browsing history');
 unset($hUI, $hState, $hReloaded, $privHist, $hProfiles); unlink($histFile);
+
+// Settings (search engine, restoreSession) and persistent download history.
+same('https://duckduckgo.com/?q=myphp%20native', NavigationInput::resolve('myphp native', 'duckduckgo'), 'DuckDuckGo search engine template');
+same('https://kagi.com/search?q=myphp', NavigationInput::resolve('myphp', 'kagi'), 'Kagi search engine template');
+same('https://example.com/path', NavigationInput::resolve('example.com/path', 'duckduckgo'), 'explicit URL still bypasses search engine');
+$prefFile = tempnam(sys_get_temp_dir(), 'agc-prefs-');
+unlink($prefFile);
+$prefProfiles = BrowserProfiles::open($prefFile);
+$pState = new BrowserState($prefProfiles);
+$pState->setSearchEngine('duckduckgo');
+$pState->setRestoreSession(false);
+$pTab = $modelTab($pState, 'https://kept.example/'); $pState->persistSession();
+$pState->downloadProgressed($pTab, new DownloadProgress(7, DownloadStatus::AwaitingDestination, 'https://example.com/report.pdf', '/tmp/report.pdf', 'report.pdf', 0, 1024));
+$pState->downloadProgressed($pTab, new DownloadProgress(7, DownloadStatus::Completed, 'https://example.com/report.pdf', '/tmp/report.pdf', 'report.pdf', 1024, 1024, 0, true));
+// Duplicate terminal event must not create duplicate history row.
+$pState->downloadProgressed($pTab, new DownloadProgress(7, DownloadStatus::Completed, 'https://example.com/report.pdf', '/tmp/report.pdf', 'report.pdf', 1024, 1024, 0, true));
+same(1, count($pState->pastDownloads()), 'completed download persisted once');
+$pState->showSettings();
+$pUI = new Headless(function (\MyPHP\UI\Context $c) use ($pState): void { $c->disableAnimations(); (Content::file(__DIR__ . '/../view.php', $pState)->view)($c); }, 1120, 760);
+$pUI->frame(3);
+check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== null && $pUI->byText('Restore tabs on startup') !== null, 'Settings sheet renders General form controls');
+same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
+$pReloaded = new BrowserState(BrowserProfiles::open($prefFile));
+same(['duckduckgo', false, []], [$pReloaded->searchEngine, $pReloaded->restoreSession, $pReloaded->tabs->items], 'search engine and restoreSession=false persist across restart');
+same('report.pdf', $pReloaded->pastDownloads()[0]->name ?? null, 'download history survives disk reload');
+$pReloaded->clearDownloadHistory();
+same([], $pReloaded->pastDownloads(), 'clearDownloadHistory empties persisted downloads');
+$privPref = new BrowserState(BrowserProfiles::open($prefFile), $privFixture);
+$privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::AwaitingDestination, 'https://example.com/secret.pdf', '/tmp/secret.pdf', 'secret.pdf', 0, 100));
+$privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::Completed, 'https://example.com/secret.pdf', '/tmp/secret.pdf', 'secret.pdf', 100, 100, 0, true));
+same([], $privPref->pastDownloads(), 'private window never records or exposes persistent download history');
+unset($pUI, $pState, $pReloaded, $privPref, $prefProfiles); unlink($prefFile);
 unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu); unlink($sessionFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

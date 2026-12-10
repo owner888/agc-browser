@@ -10,6 +10,15 @@ use MyPHP\Data\{Model, PersistentModel, Unique};
 final class BrowserPreferences
 {
     use PersistentModel;
+    public const SEARCH_ENGINES = [
+        'google' => ['label' => 'Google', 'template' => 'https://www.google.com/search?q={q}'],
+        'duckduckgo' => ['label' => 'DuckDuckGo', 'template' => 'https://duckduckgo.com/?q={q}'],
+        'bing' => ['label' => 'Bing', 'template' => 'https://www.bing.com/search?q={q}'],
+        'kagi' => ['label' => 'Kagi', 'template' => 'https://kagi.com/search?q={q}'],
+        'baidu' => ['label' => 'Baidu', 'template' => 'https://www.baidu.com/s?wd={q}'],
+    ];
     public string $key = 'browser';
     public float $sidebarWidth = 260.0;
+    public string $searchEngine = 'google';
+    public bool $restoreSession = true;
 }

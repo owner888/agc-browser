@@ -141,6 +141,7 @@ final class BrowserApplication
                 new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop())),
                 new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), 'CmdOrCtrl+Y', id: 'browser-history'),
                 new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
+                new MenuItem('Settings…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
                 MenuItem::separator(),
                 new MenuItem('Find in Page…', $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
                 new MenuItem('Find Next', $this->action(fn(BrowserState $s) => $s->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),

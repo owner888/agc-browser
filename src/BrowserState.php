@@ -19,8 +19,12 @@ final class BrowserState
     public readonly BrowserSavedItems $saved;
     public readonly BrowserSessionTabs $sessionTabs;
     public readonly BrowserHistory $history;
-    public bool $historyVisible = false;
-    public string $historyQuery = '';
+    public readonly BrowserDownloadHistory $downloadHistory;
+    public bool $historyVisible = false, $settingsVisible = false;
+    public string $historyQuery = '', $searchEngine = 'google';
+    public bool $restoreSession = true;
+    /** @var array<int,true> session download IDs already persisted to downloadHistory */
+    private array $recordedDownloads = [];
     /** @var list<array{spaceId:?string,url:string,title:string}> newest last, capped at 50 */
     private array $closedTabs = [];
     /** @var array<string,Image> decoded saved destination icons */
@@ -57,9 +61,11 @@ final class BrowserState
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history();
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory();
         $this->sidebarWidth = $profiles->sidebarWidth();
-        if (!$this->isPrivate()) {
+        $this->searchEngine = $profiles->searchEngine();
+        $this->restoreSession = $profiles->restoreSession();
+        if (!$this->isPrivate() && $this->restoreSession) {
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
                 $profileId = $this->spaces->items[$row->spaceId]->profileId;
@@ -170,6 +176,70 @@ final class BrowserState
             detail: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.',
             buttons: ['Cancel', 'Clear History'], defaultButton: 0, cancelButton: 0));
         if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
+    }
+
+    public function showSettings(): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyVisible = false;
+        $this->settingsVisible = true;
+    }
+    public function setSearchEngine(string $engine): void
+    {
+        if (!isset(BrowserPreferences::SEARCH_ENGINES[$engine])) { return; }
+        $this->searchEngine = $engine;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setSearchEngine($engine); }
+        catch (Throwable $e) { $this->searchEngine = $this->profiles->searchEngine(); $this->report($e->getMessage()); }
+    }
+    public function setRestoreSession(bool $on): void
+    {
+        $this->restoreSession = $on;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setRestoreSession($on); }
+        catch (Throwable $e) { $this->restoreSession = $this->profiles->restoreSession(); $this->report($e->getMessage()); }
+    }
+    /** @return list<BrowserDownloadRecord> */
+    public function pastDownloads(): array
+    {
+        return $this->isPrivate() ? [] : $this->downloadHistory->ordered();
+    }
+    public function removeDownloadHistory(string $recordId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->downloadHistory->remove($recordId); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function clearDownloadHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->downloadHistory->clear(); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function revealPastDownload(string $recordId): void
+    {
+        if ($this->isPrivate()) { return; }
+        $row = $this->downloadHistory->items[$recordId] ?? null;
+        if ($row !== null && $row->status === 'completed' && $row->quarantined && is_file($row->path)) {
+            Shell::showItemInFolder($row->path);
+        }
+    }
+    public function downloadProgressed(string $tab, DownloadProgress $e): void
+    {
+        $this->downloads->update($tab, $e);
+        if ($this->isPrivate() || $e->status->active() || isset($this->recordedDownloads[$e->id])) { return; }
+        $row = $this->downloads->items[$e->id] ?? null;
+        if ($row === null) { return; }
+        $this->recordedDownloads[$e->id] = true;
+        $status = match ($row['status']) {
+            DownloadStatus::Completed => 'completed',
+            DownloadStatus::Canceled => 'canceled',
+            default => 'interrupted',
+        };
+        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined']); }
+        catch (Throwable) { Logger::warn('Browser could not persist download history', 'browser'); }
     }
 
     public function copyCurrentURL(): void
@@ -382,7 +452,7 @@ final class BrowserState
             if ($state === null) { $e->preventDefault(); return; }
             $state->chooseDownload($id, $e);
         });
-        $view->page()->on('downloadProgress', static function (DownloadProgress $e) use ($weak, $id): void { $weak->get()?->downloads->update($id, $e); });
+        $view->page()->on('downloadProgress', static function (DownloadProgress $e) use ($weak, $id): void { $weak->get()?->downloadProgressed($id, $e); });
         Logger::debug("Browser $id Chromium page created on first navigation", 'browser');
         return $view;
     }
@@ -1395,7 +1465,7 @@ final class BrowserState
         $draft = $this->address; $id = $this->tabs->selection; $new = $this->draftNewTab || $id === '';
         App::go(function () use ($draft, $id, $new): void {
             try {
-                $url = NavigationInput::resolve($draft);
+                $url = NavigationInput::resolve($draft, $this->searchEngine);
                 if ($new) {
                     if ($url !== 'about:blank') { $this->openTab($url); }
                     return;
@@ -1584,8 +1654,8 @@ final class BrowserState
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
-        $this->downloads->items = []; $this->downloads->visible = false;
-        $this->historyVisible = false; $this->historyQuery = '';
+        $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
+        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false;
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();

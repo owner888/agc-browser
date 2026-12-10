@@ -35,19 +35,20 @@ final class NavigationInput
         catch (InvalidArgumentException) { return false; }
     }
 
-    /** Omnibox only: ordinary text is a Google search. No network work here. */
-    public static function resolve(string $input): string
+    /** Omnibox only: ordinary text uses the configured search engine. No network work here. */
+    public static function resolve(string $input, string $searchEngine = 'google'): string
     {
         $text = trim($input);
         if ($text === '' || $text === 'about:blank') { return 'about:blank'; }
         if (preg_match('/[\x00-\x1f\x7f]/', $text)) { throw new InvalidArgumentException('Remove control characters from the address or search.'); }
         // Explicit URLs, host-like input and credential-shaped input are
-        // validated locally, even if malformed. Do not send them to Google.
+        // validated locally, even if malformed. Do not send them to a search engine.
         if (preg_match('/^[A-Za-z][A-Za-z0-9+.-]*:/', $text) || str_starts_with($text, '/') || str_starts_with($text, '\\')
             || (!str_contains($text, ' ') && (str_contains($text, '@') || self::looksLikeHost($text)))) {
             return self::url($text);
         }
-        return 'https://www.google.com/search?q=' . rawurlencode($text);
+        $template = BrowserPreferences::SEARCH_ENGINES[$searchEngine]['template'] ?? BrowserPreferences::SEARCH_ENGINES['google']['template'];
+        return str_replace('{q}', rawurlencode($text), $template);
     }
 
     private static function hostPort(string $text): bool

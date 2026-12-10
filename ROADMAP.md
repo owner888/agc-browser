@@ -94,7 +94,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.3 persistent nested folders and drag reordering: additive folder tree (max depth 5, cycle guard, collapse/expand, alphabetize, subtree delete closing live CEF tabs), 20pt indent, theme-tinted icons, pointer drag reorder for favorites/pinned/ordinary tabs and drop-into-folder. 845/248, signed saved/Spaces two-process 0/0, native 2× capture/bench.
 - [x] M2.4 lazy tab session persistence, Reopen Closed Tab (Cmd+Shift+T) and Space/chrome shortcuts (Cmd+Opt+←/→, Ctrl+1..9, Cmd+S, Cmd+Shift+C): zero upfront CEF renderers on restore, private isolated. 267 checks, signed spaces/saved/private two-process 0/0.
 - [x] M2.5 per-profile local browsing history, searchable History sheet (Cmd+Y), Clear Browsing History and Command Palette history matching (private isolated, profile reset/delete clears history). 276 checks, signed spaces/named CEF 0/0.
-- [ ] M2.6 settings center & configurable search engine, persistent download history; Spaces swipe/auto-hide, inline rename/audio/multiselect/cross-section drag, inline autofill subsequent.
+- [x] M2.6 Settings sheet (Cmd+,), configurable search engine (Google/DuckDuckGo/Bing/Kagi/Baidu), startup session-restore toggle, and bounded persistent download history (private isolated). 286 checks, signed spaces CEF 0/0.
+- [ ] M3 performance, tab hibernation/unloading, memory/CPU audit, bundle size & delta updates, and M4 Windows/Linux Chromium.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.

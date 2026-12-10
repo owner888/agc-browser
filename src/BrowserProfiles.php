@@ -16,6 +16,7 @@ final class BrowserProfiles
     private ?BrowserSavedItems $savedItems = null;
     private ?BrowserSessionTabs $sessionTabs = null;
     private ?BrowserHistory $history = null;
+    private ?BrowserDownloadHistory $downloadHistory = null;
     private ?BrowserPreferences $preferences = null;
 
     public function __construct(private readonly ModelContext $context)
@@ -29,11 +30,11 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     private function preferences(): BrowserPreferences
@@ -44,7 +45,8 @@ final class BrowserProfiles
             $row = new BrowserPreferences(); $this->context->insert($row);
             try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
         } else {
-            if (count($rows) !== 1 || $rows[0]->key !== 'browser' || !is_finite($rows[0]->sidebarWidth) || $rows[0]->sidebarWidth < 164 || $rows[0]->sidebarWidth > 500) {
+            if (count($rows) !== 1 || $rows[0]->key !== 'browser' || !is_finite($rows[0]->sidebarWidth) || $rows[0]->sidebarWidth < 164 || $rows[0]->sidebarWidth > 500
+                || !isset(BrowserPreferences::SEARCH_ENGINES[$rows[0]->searchEngine])) {
                 throw new RuntimeException('Invalid browser preferences');
             }
             $row = $rows[0];
@@ -58,11 +60,25 @@ final class BrowserProfiles
         $this->preferences()->sidebarWidth = $width;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function searchEngine(): string { return $this->preferences()->searchEngine; }
+    public function setSearchEngine(string $engine): void
+    {
+        if (!isset(BrowserPreferences::SEARCH_ENGINES[$engine])) { throw new \InvalidArgumentException('Unknown search engine'); }
+        $this->preferences()->searchEngine = $engine;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function restoreSession(): bool { return $this->preferences()->restoreSession; }
+    public function setRestoreSession(bool $on): void
+    {
+        $this->preferences()->restoreSession = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
     public function sessionTabs(): BrowserSessionTabs { $this->spaces(); return $this->sessionTabs ??= new BrowserSessionTabs($this->context); }
     public function history(): BrowserHistory { return $this->history ??= new BrowserHistory($this->context); }
+    public function downloadHistory(): BrowserDownloadHistory { return $this->downloadHistory ??= new BrowserDownloadHistory($this->context); }
 
     public function name(?string $id): string
     {
