@@ -853,6 +853,25 @@ $favList = $clr->saved->inSpace($clr->spaces->selection, \AgcBrowser\BrowserSave
 $clr->draggingRowId = 'external-tab'; $clr->dropTargetSection = 'favorite'; $clr->dropIndex = 1;
 $previewItems = $clr->favoriteGridItems($favList);
 same([$favList[0]->savedId, '__fav_placeholder__'], array_map(fn($e) => $e['id'], $previewItems), 'dragging over 1 favorite previews 2 side-by-side tiles');
+
+// Regression: dragging an ordinary tab in an empty-pinned space must NOT flip ListView or stick draggingRowId.
+$emptyPin = new BrowserState(BrowserProfiles::memory());
+$epTab = $emptyPin->tabs->add('https://www.google.com/', true, null, $emptyPin->spaces->selection);
+$emptyPin->tabs->titleChanged($epTab, 'Google');
+$epH = new \MyPHP\Tests\Headless(Content::file(dirname(__DIR__) . '/view.php', $emptyPin)->view, 1200, 720);
+$epH->frame(3);
+$epAddr = $epH->byText('www.google.com');
+$epSpace = $epH->byText('Personal');
+check($epAddr->x < 40 && $epSpace->x < 50, 'address bar host and space title stay left-aligned');
+$epRow = $epH->byText('Google');
+[$ex, $ey] = $epH->middle($epRow);
+$epH->press($ex, $ey);
+$epH->drag($ex, $ey - 10);
+$epH->drag($ex, $ey - 80);
+same($epTab, $emptyPin->draggingRowId, 'dragging tab in empty-pinned space stays active without flipping ListView');
+$epH->release($ex, $ey - 80);
+$epH->frame(3);
+same([null, 1], [$emptyPin->draggingRowId, count($emptyPin->saved->items)], 'releasing drag in empty-pinned space pins tab and clears drag state cleanly');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);

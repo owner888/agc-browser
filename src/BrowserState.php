@@ -1236,6 +1236,7 @@ final class BrowserState
             if (($this->saved->items[$id]->spaceId ?? null) === $this->spaces->selection) { $this->saved->alphabetizeFolder($id); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    public function cancelDrag(): void { $this->clearDragIndicators(); }
     private function clearDragIndicators(): void
     {
         $this->draggingRowId = $this->dropTargetFolderId = $this->dropTargetSection = $this->dropIndicatorId = null;

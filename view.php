@@ -5,6 +5,11 @@ use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord, BrowserSpaceRecord, Brows
 use MyPHP\{App, DownloadStatus};
 
 return function () {
+    if ($this->draggingRowId !== null && $this->window?->runtime !== null && !$this->window->runtime->input->mouseDown) {
+        App::later(function (): void {
+            if ($this->draggingRowId !== null && $this->window?->runtime !== null && !$this->window->runtime->input->mouseDown) { $this->cancelDrag(); }
+        });
+    }
     $tab = $this->tabs->active();
     $web = $this->activeView();
     // Reference Nook's sidebar-first chrome: navigation beside the lights,
