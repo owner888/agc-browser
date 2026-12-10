@@ -257,7 +257,11 @@ return function () {
     $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
-        ->bottomAccessory(fn() => HStack(spacing: 4)(
+        ->bottomAccessory(fn() => VStack(spacing: 6)(
+            $this->updateVersion !== '' && !$this->isPrivate()
+                ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(fn() => $this->checkForUpdates()))
+                : null,
+            HStack(spacing: 4)(
             Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))
                 ->labelStyle(LabelStyle::iconOnly)->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
             $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
@@ -281,7 +285,7 @@ return function () {
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
             $this->isPrivate() ? null : $newSpace(),
-        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless))
+        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)))
         ->sheet(isPresented: $this->downloads->visible, content: function () {
             $past = $this->pastDownloads();
             $empty = $this->downloads->items === [] && $past === [];
@@ -366,6 +370,7 @@ return function () {
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
                         Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...)))),
                         Button('Clear Download History', action: fn() => $this->clearDownloadHistory()),
+                        Button('Check for Updates…', action: fn() => App::later(fn() => $this->checkForUpdates())),
                     ),
                 )->frame(maxWidth: INF, maxHeight: INF),
                 HStack()(Spacer(), Button('Done', action: fn() => $this->settingsVisible = false)),

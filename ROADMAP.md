@@ -97,7 +97,8 @@ Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium 
 - [x] M2.6 Settings sheet (Cmd+,), configurable search engine (Google/DuckDuckGo/Bing/Kagi/Baidu), startup session-restore toggle, and bounded persistent download history (private isolated). 286 checks, signed spaces CEF 0/0.
 - [x] M3.1 background tab hibernation & manual unloading (`Unload Tab`, `View > Unload Inactive Tabs`, configurable `idleUnloadMinutes` in Settings, active-tab & active-download protection). 290 checks, signed spaces CEF 0/0 releasing live views and lazily reloading.
 - [x] M3.2 macOS Chromium locale pruning (`chromiumLocales`): `AGC Browser.app` reduced from 367.4 MB to 319.4 MB (-48.0 MB), strict deep codesign & signed spaces CEF 0/0 passed.
-- [ ] M3.3 delta updates & production Developer ID/notarization/encryption qualification; M4 Windows/Linux Chromium.
+- [x] M3.3 native Ed25519 + bsdiff updater plugin & conditional Arc-style UpdateCapsule (`Help > Check for Updates…`, Settings button, private hidden, dev builds never poll). 293 checks, 319.5 MB deep-signed build.
+- [ ] M3.4 production release qualification (Developer ID, notarization, live HTTPS update feed, at-rest encryption); M4 Windows/Linux Chromium.
 - [ ] Tab and space session restoration, history, downloads, settings, search engine using MyPHP Data.
 - [ ] Stable tab/workspace IDs, reliable persistence, secure external-page policy and explicit permissions; restore only session state supported by the engine.
 - [ ] Signed macOS package, real GUI interaction and browser integration checks.

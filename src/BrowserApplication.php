@@ -180,6 +180,8 @@ final class BrowserApplication
             ]),
             new MenuItem(role: 'windowMenu'),
             new MenuItem(role: 'helpMenu', submenu: [
+                new MenuItem('Check for Updates…', $this->action(fn(BrowserState $s) => $s->checkForUpdates()), id: 'browser-check-updates'),
+                MenuItem::separator(),
                 new MenuItem('Share Crash Report…', $this->action(fn(BrowserState $s) => $s->shareCrashReport(), true)),
             ]),
         ]);

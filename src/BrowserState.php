@@ -21,9 +21,10 @@ final class BrowserState
     public readonly BrowserHistory $history;
     public readonly BrowserDownloadHistory $downloadHistory;
     public bool $historyVisible = false, $settingsVisible = false;
-    public string $historyQuery = '', $searchEngine = 'google';
+    public string $historyQuery = '', $searchEngine = 'google', $updateVersion = '';
     public bool $restoreSession = true;
     public int $idleUnloadMinutes = 30;
+    private ?\Closure $unsubscribeUpdater = null;
     /** @var array<string,float> monotonic seconds when each tab was last active */
     private array $tabLastActive = [];
     /** @var array<int,true> session download IDs already persisted to downloadHistory */
@@ -69,6 +70,14 @@ final class BrowserState
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
         $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
+        if (!$this->isPrivate() && \MyPHP\Plugins\Updater\Updater::isActive()) {
+            $this->updateVersion = \MyPHP\Plugins\Updater\Updater::availableVersion();
+            $weak = WeakReference::create($this);
+            $this->unsubscribeUpdater = \MyPHP\Plugins\Updater\Updater::onChange(static function () use ($weak): void {
+                $s = $weak->get();
+                if ($s !== null && !$s->closed) { $s->updateVersion = \MyPHP\Plugins\Updater\Updater::availableVersion(); }
+            });
+        }
         if (!$this->isPrivate() && $this->restoreSession) {
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
@@ -182,6 +191,11 @@ final class BrowserState
         if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
     }
 
+    public function checkForUpdates(): void
+    {
+        if ($this->closed || !\MyPHP\Plugins\Updater\Updater::isActive()) { return; }
+        \MyPHP\Plugins\Updater\Updater::checkForUpdates();
+    }
     public function showSettings(): void
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
@@ -1721,6 +1735,7 @@ final class BrowserState
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
         $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false;
+        if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();

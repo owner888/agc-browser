@@ -727,6 +727,11 @@ $pUI = new Headless(function (\MyPHP\UI\Context $c) use ($pState): void { $c->di
 $pUI->frame(3);
 check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== null && $pUI->byText('Restore tabs on startup') !== null, 'Settings sheet renders General form controls');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
+check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
+check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');
+$pState->settingsVisible = false; $pState->updateVersion = '0.2.0'; $pUI->frame(3);
+check($pUI->byLabel('New Version Available') !== null, 'UpdateCapsule renders in sidebar bottom accessory when an update version is available');
+$pState->updateVersion = ''; $pUI->frame(2);
 $pReloaded = new BrowserState(BrowserProfiles::open($prefFile));
 same(['duckduckgo', false, []], [$pReloaded->searchEngine, $pReloaded->restoreSession, $pReloaded->tabs->items], 'search engine and restoreSession=false persist across restart');
 same('report.pdf', $pReloaded->pastDownloads()[0]->name ?? null, 'download history survives disk reload');

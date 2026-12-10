@@ -62,6 +62,7 @@
 | AGC-48 设置中心与持久化下载历史（M2.6） | 搜索引擎写死 Google、下载仅会话态 | 缺设置弹窗、偏好字段与下载历史表 | 5 种搜索引擎与启动恢复开关、Cmd+, 设置弹窗、200 条下载历史（隐私隔离） | **自动化/真实 CEF：** 286 检查、34 文件静态分析、签名 spaces 0/0；M3 优化后续。 |
 | AGC-49 后台标签休眠与卸载（M3.1） | 后台空闲标签持续占用 CEF 渲染进程 | 缺标签卸载与空闲休眠策略 | unloadTab/unloadInactiveTabs/hibernateIdleTabs（保护当前页与活动下载）、60s 巡检与设置项 | **自动化/真实 CEF：** 290 检查、签名 spaces 0/0（实测释放后台 CEF 视图并懒重开）；包体优化后续。 |
 | AGC-50 Chromium 语言包裁剪（M3.2） | 打包包含 220 个 .lproj（51 MB） | 缺按需裁剪配置 | myphp.json chromiumLocales 仅保留 en/en_GB/zh_CN/zh_TW | **实测验证：** 367.4 MB → 319.4 MB（-48 MB）、深层签名与真实 CEF spaces 双进程 0/0 通过。 |
+| AGC-51 原生差分更新与 UpdateCapsule（M3.3） | 缺少应用内更新检查与侧栏更新胶囊 | 未接入 Updater 插件 | Native Ed25519+bsdiff 插件、Help/Settings 检查入口、条件式 UpdateCapsule | **自动化/签名包：** 293 检查、34 文件静态分析、319.5 MB 深层签名通过；正式签名/公证/线上 feed 待发版验收。 |
 
 ## 后续任务
 

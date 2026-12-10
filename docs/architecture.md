@@ -371,6 +371,10 @@ M3.2 — macOS Chromium bundle locale pruning (`chromiumLocales`). Audited the 3
 
 Evidence: 392 framework checks (`build` 279 + `cef_sdk` 113 including `CefSdk::pruneLocales` retention and invalid-code rejection). Actual macOS arm64 signed `AGC Browser.app` shrank from 367.4 MB to 319.4 MB (-48.0 MB / -13.1%) with `codesign --verify --deep --strict` passing; real signed CEF `spaces` two-process lifecycle smoke built with pruned locales (319.4 MB) passed 0/0. Further binary/resource stripping, delta updates and M4 Windows/Linux Chromium remain subsequent.
 
+M3.3 — In-app native updater and Arc-style UpdateCapsule integration. Wired MyPHP's native Ed25519 + bsdiff updater plugin (`MyPHP\Plugins\Updater\Native\Native::plugin()`) in `app.php`; development builds never check in the background. `BrowserState` subscribes to `Updater::onChange()` (unsubscribing on `windowClosed()`) and exposes `checkForUpdates()` via `Help > Check for Updates…` and the Settings sheet. When a real newer version is reported by the updater in a regular window, `UpdateCapsule` appears in the sidebar `bottomAccessory` above the Space dock (hidden when no update is available; never shown in Private windows). No fake feed URL or signing key is embedded; production Ed25519 key, HTTPS feed, Developer ID signing and notarization remain release gates.
+
+Evidence: 293 product headless checks (Check for Updates menu item, UpdateCapsule hidden when empty and rendered when an update version is available), 34 PHP files static analysis clean, and signed macOS arm64 `AGC Browser.app` (319.5 MB) passed `codesign --verify --deep --strict`. End-to-end signed bsdiff delta update against a live HTTPS feed and M4 Windows/Linux Chromium remain subsequent.
+
 Reliability side task: debug preview explicitly starts MyPHP CrashReporter
 before App::run/CEF, local only. Per-process locked marker, PHP exception/fatal
 and next-launch matching macOS .ips sanitized frame projection, bounded

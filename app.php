@@ -35,6 +35,8 @@ $browser = new BrowserApplication(BrowserProfiles::open(App::path(PathName::User
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
 if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true, shareEndpoint: 'https://api.agccam.com/api/crash-report')); }
+// Native Ed25519 + bsdiff updater plugin; dev builds never check in the background.
+App::use(\MyPHP\Plugins\Updater\Native\Native::plugin());
 // Native menu accelerators also work when the Chromium page has focus.
 App::setMenu($browser->menu());
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (!$browser->mayQuit()) { $event->cancel(); } });
