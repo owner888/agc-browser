@@ -29,6 +29,8 @@ final class BrowserState
     public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false;
     public bool $draftNewTab = false;
     private int $draftGeneration = 0;
+    private string $addressPrefill = '';
+    public ?string $addressChoice = null;
     private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
@@ -68,7 +70,7 @@ final class BrowserState
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
         if ($url === 'about:blank') {
-            if (!$background) { $this->draftNewTab = true; ++$this->draftGeneration; $this->address = ''; $this->find->focused = false; $this->addressFocused = true; }
+            if (!$background) { $this->beginAddress(true); }
             return;
         }
         if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; }
@@ -844,14 +846,76 @@ final class BrowserState
 
     public function focusAddress(): void
     {
-        if (!$this->addressFocused || $this->draftNewTab) { $this->address = $this->tabs->displayAddress(); }
-        $this->draftNewTab = false;
+        if (!$this->addressFocused || $this->draftNewTab) { $this->beginAddress(false); }
+    }
+
+    private function beginAddress(bool $new): void
+    {
+        $this->draftNewTab = $new;
+        ++$this->draftGeneration;
+        $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
+        $this->addressChoice = null;
         $this->find->focused = false; $this->addressFocused = true;
     }
-    public function addressFieldId(): string { return $this->draftNewTab ? 'new-address-' . $this->draftGeneration : 'address-' . ($this->tabs->selection ?: 'empty'); }
+
+    public function addressFieldId(): string { return 'address-' . $this->draftGeneration; }
     public function addressFocusChanged(): void
     {
-        if (!$this->addressFocused && $this->draftNewTab) { $this->draftNewTab = false; $this->address = $this->tabs->displayAddress(); }
+        if (!$this->addressFocused) { $this->dismissAddress(); }
+    }
+
+    public function dismissAddress(): void
+    {
+        $this->addressFocused = false; $this->draftNewTab = false;
+        $this->addressChoice = null; $this->address = $this->tabs->displayAddress();
+    }
+
+    /** Local suggestions only: this window's live tabs in the active Profile.
+     * A draft is never sent to a suggestion service or another profile. */
+    public function addressSuggestions(): array
+    {
+        $typed = trim($this->address);
+        $initial = $typed === '' || (!$this->draftNewTab && $this->address === $this->addressPrefill);
+        $rows = [];
+        if (!$initial) {
+            $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => 'Open or Search', 'favicon' => null];
+        }
+        foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
+            if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)) { continue; }
+            $url = $tab['pendingUrl'] ?? $tab['url'];
+            if ($url === 'about:blank' || (!$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false)) { continue; }
+            $rows[] = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? 'Switch to Tab' : $this->spaces->get($tab['spaceId'])->name, 'favicon' => $tab['favicon']];
+            if (count($rows) >= 5) { break; }
+        }
+        return $rows;
+    }
+
+    public function selectedAddressSuggestion(array $rows): ?string
+    {
+        $ids = array_column($rows, 'id');
+        if (in_array($this->addressChoice, $ids, true)) { return $this->addressChoice; }
+        return $this->draftNewTab || ($this->address !== $this->addressPrefill && trim($this->address) !== '') ? ($ids[0] ?? null) : null;
+    }
+
+    public function moveAddressSuggestion(int $direction): void
+    {
+        $rows = $this->addressSuggestions();
+        if ($rows === []) { return; }
+        $index = array_search($this->selectedAddressSuggestion($rows), array_column($rows, 'id'), true);
+        $this->addressChoice = $rows[max(0, min(count($rows) - 1, ($index === false ? -1 : $index) + $direction))]['id'];
+    }
+
+    public function chooseAddressSuggestion(?string $id = null): void
+    {
+        if (!$this->addressFocused) { return; }
+        $id ??= $this->selectedAddressSuggestion($this->addressSuggestions());
+        if ($id === null || $id === 'typed') { $this->navigate(); return; }
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null || $tab['profileId'] !== $this->activeProfile()) { return; }
+        $this->dismissAddress();
+        if ($tab['spaceId'] !== $this->spaces->selection) { $this->switchSpace($tab['spaceId']); }
+        if ($tab['spaceId'] !== $this->spaces->selection) { return; }
+        $this->tabs->selection = $id; $this->selectionChanged();
     }
 
     public function navigate(): void

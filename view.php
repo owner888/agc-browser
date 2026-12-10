@@ -23,8 +23,15 @@ return function () {
             label: ($tab['loading'] ?? false) ? Label('Stop', systemImage: 'xmark') : Label('Reload', systemImage: 'arrow.clockwise'))
             ->disabled($web === null && !($tab['loading'] ?? false))->help(($tab['loading'] ?? false) ? 'Stop Loading' : 'Reload'),
     ];
-    $address = fn() => TextField('Address', text: $this->address, prompt: 'Search or enter address')
-        ->labelsHidden()->focused($this->addressFocused)->id($this->addressFieldId())->onSubmit(fn() => App::later(fn() => $this->navigate()));
+    $address = fn() => TextField('Search or Enter URL', text: $this->address, prompt: 'Search or Enter URL…')
+        ->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font(Font::system(14, Weight::semibold))
+        ->focused($this->addressFocused)->id($this->addressFieldId())
+        ->onSubmit(fn() => App::later(fn() => $this->chooseAddressSuggestion()))
+        ->onKeyPress(KeyEquivalent::upArrow, function () { $this->moveAddressSuggestion(-1); return KeyPressResult::handled; })
+        ->onKeyPress(KeyEquivalent::downArrow, function () { $this->moveAddressSuggestion(1); return KeyPressResult::handled; })
+        ->onKeyPress(KeyEquivalent::escape, function () { $this->dismissAddress(); return KeyPressResult::handled; });
+    $suggestions = $this->addressFocused ? $this->addressSuggestions() : [];
+    $chosen = $this->selectedAddressSuggestion($suggestions);
     $newSpace = fn() => Menu('New Space', systemImage: 'plus')(
         Button('Use Default Profile', action: fn() => App::later(fn() => App::go(fn() => $this->createSpace(null)))),
         Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button('Use ' . $profile->name,
@@ -37,6 +44,9 @@ return function () {
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Remove from Favorites' : 'Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
         ($live = $this->savedTab($row->savedId)) !== null ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
     ];
+    // Reference browser chrome uses 4 × 49pt favorites, 8pt gaps and
+    // 8pt side insets. This is a product width, not a framework HIG change.
+    $sidebarWidth = 236;
     $sidebar = ListView(selection: $this->tabs->selection)(
         Each($pinned, id: 'savedId')(fn(BrowserSavedRecord $row) => Label($row->title, systemImage: $this->savedIcon($row->savedId) === null ? 'globe' : null, image: $this->savedIcon($row->savedId))
             ->tag($this->savedTag($row->savedId))->contextMenu(...$savedMenu($row))),
@@ -48,12 +58,11 @@ return function () {
                 $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
                 $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
-    )->navigationSplitViewColumnWidth(220)->toolbar(...($sidebarVisible ? $navigation() : []));
-    $favoriteGrid = function () use ($favorites, $savedMenu) {
+    )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
+    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth) {
         if ($favorites === []) { return null; }
-        // Nook's max four columns / 48pt tiles / 8pt gaps; the framework's
-        // standard 220pt sidebar fits three at this inset.
-        $width = 220 - 2 * 8; $columns = min(4, count($favorites), max(1, (int)floor(($width + 8) / (48 + 8))));
+        // Keep the grid's columns stable even with just one favorite.
+        $width = $sidebarWidth - 2 * 8; $columns = min(4, max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($favorites) / $columns) * 48 + (ceil(count($favorites) / $columns) - 1) * 8;
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
             Each($favorites, id: 'savedId')(fn(BrowserSavedRecord $row) => Button(action: fn() => App::later(fn() => $this->openSaved($row->savedId)), label:
@@ -70,8 +79,7 @@ return function () {
     if ($sidebarVisible) {
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
-                $this->addressFocused ? $address()->frame(maxWidth: INF)
-                    : Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 4)(
+                Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 4)(
                         $displayAddress['host'] === '' ? Image(systemName: 'magnifyingglass')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
                         $displayAddress['insecure'] ? Image(systemName: 'lock.open.fill')->foregroundStyle(Color::secondary)->frame(width: 13, height: 13) : null,
                         $displayAddress['host'] === '' ? Text('Search or Enter URL…')->foregroundStyle(Color::secondary)->lineLimit(1)
@@ -87,8 +95,6 @@ return function () {
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
             HStack(spacing: 8)(
-                $this->spaceIcon() === 'circle.fill' ? Circle()->fill(Color::accentColor)->frame(width: 6, height: 6)->frame(width: 16)
-                    : Image(systemName: $this->spaceIcon())->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
                 Text(verbatim: $this->spaceName())->bold()->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
                 Spacer(),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
@@ -127,10 +133,10 @@ return function () {
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
-        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), $address()->frame(width: 300),
+        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), Button(action: fn() => $this->focusAddress(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),
             Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))->disabled($tab === null)->help('Close Tab')]);
     }
-    return NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
+    $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
         ->bottomAccessory(fn() => HStack(spacing: 4)(
@@ -174,4 +180,37 @@ return function () {
                 )->padding(Edge::vertical, 6)),
             HStack()(Spacer(), Button('Done', action: fn() => $this->downloads->visible = false)),
         )->padding(16)->frame(width: 560, height: 360));
+    $panel = null;
+    if ($this->addressFocused) {
+        // An in-window surface, not an inline TextField or a separate modal
+        // window. The hit shield keeps interactions out of the native page.
+        $panel = VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+            HStack(spacing: 10)(
+                Image(systemName: 'magnifyingglass')->frame(width: 16, height: 16),
+                $address()->frame(maxWidth: INF),
+            )->padding(Edge::horizontal, 15)->frame(height: 44),
+            Each($suggestions, id: 'id')(function (array $row) use ($chosen) {
+                $selected = $chosen === $row['id'];
+                return Button(action: fn() => $this->chooseAddressSuggestion($row['id']), label: HStack(spacing: 8)(
+                    ($row['favicon'] !== null ? Image($row['favicon']) : Image(systemName: $row['id'] === 'typed' ? 'magnifyingglass' : 'globe')->foregroundStyle($selected ? Color::accentColor : Color::secondary))
+                        ->frame(width: 16, height: 16)->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.07))->cornerRadius(4),
+                    Text(verbatim: $row['title'])->lineLimit(1)->font(Font::system(13, Weight::semibold))->layoutPriority(1),
+                    Spacer(),
+                    Text($row['detail'])->lineLimit(1)->foregroundStyle($selected ? Color::white : Color::secondary)->font(Font::system(13, Weight::semibold)),
+                    Image(systemName: 'arrow.right')->foregroundStyle($selected ? Color::accentColor : Color::secondary)->frame(width: 16, height: 16)
+                        ->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.07))->cornerRadius(4),
+                )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 46))
+                    ->buttonStyle(ButtonStyle::plain)->foregroundStyle($selected ? Color::white : Color::primary)
+                    ->background($selected ? Color::accentColor : Color::clear)->cornerRadius(7)->accessibilityLabel($row['title'] . ' — ' . $row['detail']);
+            }),
+        )->padding(8)->frame(width: 350)->background(Color::background)->cornerRadius(12)
+            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::separator, lineWidth: 1)->allowsHitTesting(false))
+            ->shadow(Color::black->opacity(0.32), radius: 16, y: 6)->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
+    }
+    // Keep the overlay wrapper even when closed: the split view's lifecycle,
+    // selection and native page IDs must not change when opening the panel.
+    return $shell->overlay(ZStack(alignment: Alignment::topLeading)(
+        $panel === null ? null : Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->id('address-dismiss'),
+        $panel?->padding(Edge::leading, 8)->padding(Edge::top, 40)->id('address-panel'),
+    )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading), Alignment::topLeading);
 };

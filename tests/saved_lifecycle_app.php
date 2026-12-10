@@ -50,6 +50,14 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $state->openTab(); if (!$state->draftNewTab || count($state->tabs->items) !== 1) { throw new RuntimeException('New draft created placeholder'); }
             $visit($state, $url . 'favicon-second'); $second = $state->tabs->selection;
             $wait(fn() => ($png = $state->tabs->items[$second]['faviconPng'] ?? null) !== null && $png !== $icon1, 'Second distinct icon not delivered');
+            $newTab = App::menu()->itemById('browser-new-tab') ?? throw new RuntimeException('Missing New Tab menu');
+            Menu::clicked($newTab->uid, $state->window);
+            $wait(fn() => $state->addressFocused && $state->draftNewTab, 'New Tab menu did not open the address panel');
+            App::sleep(0.15);
+            if (!in_array($first, array_column($state->addressSuggestions(), 'id'), true)) { throw new RuntimeException('Live page not suggested'); }
+            $state->chooseAddressSuggestion($first); $awaitPage($state, $url);
+            if ($state->addressFocused || count($state->tabs->items) !== 2) { throw new RuntimeException('Choosing palette result did not reuse live page'); }
+            $state->openTab(); $state->chooseAddressSuggestion($second); $awaitPage($state, $url . 'favicon-second');
             $pin = App::menu()->itemById('browser-pin-tab') ?? throw new RuntimeException('Missing Pin Tab menu');
             Menu::clicked($pin->uid, $state->window);
             $wait(fn() => ($state->tabs->items[$second]['savedId'] ?? null) !== null, 'Cmd+D pin did not reach selected tab');

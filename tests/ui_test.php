@@ -311,6 +311,60 @@ check($keys->rt->focus !== null && $keys->rt->nativeFocusRequest === $keys->rt->
 ($keys->rt->writeClipboard)('https://example.org/'); $keys->input->push(['edit', 'paste']); $keys->frame();
 same('https://example.org/', $keyboard->address, 'new tab paste over existing page');
 same([$keyboardTab], array_keys($keyboard->tabs->items), 'new draft does not create a placeholder row beside existing page');
+$keyboard->dismissAddress(); $keys->frame(3);
+$secondTab = $modelTab($keyboard, 'https://second.example/');
+$keyboard->tabs->titleChanged($secondTab, 'Second Tab');
+$keys->frame(3);
+$keyboard->openTab(); $keys->frame(3);
+$panel = $keys->byLabel('Address Search Panel');
+check($panel !== null, 'New Tab opens an address search overlay');
+if ($panel !== null) {
+    [$x, $y, $w, $hPanel] = $keys->rect($panel);
+    check($x < 20 && $y < 80 && $x + $w > 220 && $w >= 340, 'panel crosses the sidebar boundary at the address bar');
+}
+check($keys->byText('Switch to Tab') !== null, 'panel displays actual open tabs');
+$keyboard->address = 'Long webpage'; $keys->frame(3);
+$matches = $keyboard->addressSuggestions();
+same(['typed', $keyboardTab], array_column($matches, 'id'), 'typed input plus matching live tab only');
+$keyboard->moveAddressSuggestion(1); $keys->frame(2);
+same($keyboardTab, $keyboard->selectedAddressSuggestion($matches), 'arrow selects the existing tab');
+$keyboard->chooseAddressSuggestion(); $keys->frame(3);
+same($keyboardTab, $keyboard->tabs->selection, 'accepting a tab switches without creating a renderer');
+check(!$keyboard->addressFocused && count($keyboard->tabs->items) === 2, 'selection closes the overlay without duplicate tabs');
+$keyboard->openTab(); $keys->frame(3);
+$keys->clickLabel('Second Tab — Switch to Tab'); $keys->frame(3);
+same($secondTab, $keyboard->tabs->selection, 'clicking a result row switches tab');
+$keyboard->openTab(); $keys->frame(3);
+$keys->click(650, 400); $keys->frame(3);
+check(!$keyboard->addressFocused && !$keyboard->draftNewTab, 'outside click dismisses the overlay');
+$otherSpace = $keyboard->spaces->create('Shared Space', null);
+$otherTab = $keyboard->tabs->add('https://shared.example/', false, null, $otherSpace);
+$keyboard->tabs->titleChanged($otherTab, 'Shared website');
+$privateProfile = $keyboard->profiles->create('Separate Profile');
+$privateSpace = $keyboard->spaces->create('Separated Space', $privateProfile);
+$privateTab = $keyboard->tabs->add('https://separate.example/', false, $privateProfile, $privateSpace);
+$keyboard->openTab(); $keys->frame(3);
+$rows = array_column($keyboard->addressSuggestions(), 'detail', 'id');
+same('Shared Space', $rows[$otherTab] ?? null, 'same-profile other Space tab is labeled with its Space name');
+check(!isset($rows[$privateTab]), 'palette does not expose other profiles');
+$keyboard->chooseAddressSuggestion($privateTab);
+check($keyboard->addressFocused && $keyboard->spaces->selection !== $privateSpace, 'stale foreign profile result is refused');
+$keyboard->chooseAddressSuggestion($otherTab); $keys->frame(3);
+same([$otherSpace, $otherTab], [$keyboard->spaces->selection, $keyboard->tabs->selection], 'Space result selects its owner and live tab');
+$keyboard->openTab(); $keys->frame(3);
+$keys->input->textKey(\MyPHP\UI\Key::ESCAPE, '', 0); $keys->frame(3);
+check(!$keyboard->addressFocused, 'Escape dismisses the address panel');
+
+$gridState = new BrowserState(BrowserProfiles::memory());
+for ($i = 1; $i <= 5; ++$i) {
+    $id = $modelTab($gridState, "https://tile$i.example/");
+    $gridState->tabs->titleChanged($id, 'Tile ' . $i);
+    $gridState->pinTab($id, \AgcBrowser\BrowserSavedItems::FAVORITE);
+}
+$gridUI = new Headless(Content::file(__DIR__ . '/../view.php', $gridState)->view, 1120, 760);
+$gridUI->frame(3);
+$r1 = $gridUI->rect($gridUI->byLabel('Tile 1')); $r4 = $gridUI->rect($gridUI->byLabel('Tile 4')); $r5 = $gridUI->rect($gridUI->byLabel('Tile 5'));
+check(abs($r1[1] - $r4[1]) < 1 && $r4[0] > $r1[0] + 140 && $r5[1] > $r1[1] + 40, 'reference grid fits four favorite tiles on the first row');
 
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState(BrowserProfiles::memory());
