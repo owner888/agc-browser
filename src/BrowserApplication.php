@@ -95,6 +95,7 @@ final class BrowserApplication
             foreach (['find-open', 'find-close', 'find-next', 'find-previous'] as $id) { App::menu()?->itemById($id)?->setEnabled(false); }
         }
         App::menu()?->itemById('profile-reset-all')?->setEnabled($state !== null && !$state->isPrivate());
+        App::menu()?->itemById('clear-browsing-history')?->setEnabled($state !== null && !$state->isPrivate());
         App::menu()?->itemById('clear-site-data')?->setEnabled($state !== null);
         App::menu()?->itemById('site-permissions')?->setEnabled($state !== null);
     }
@@ -138,6 +139,7 @@ final class BrowserApplication
                 new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
                 new MenuItem('Reload Ignoring Cache', $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
                 new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop())),
+                new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), 'CmdOrCtrl+Y', id: 'browser-history'),
                 new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
                 MenuItem::separator(),
                 new MenuItem('Find in Page…', $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
@@ -155,6 +157,7 @@ final class BrowserApplication
             new MenuItem('Privacy', submenu: [
                 new MenuItem('Site Permissions…', $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
                 new MenuItem('Clear Current Site Data…', $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
+                new MenuItem('Clear Browsing History…', $this->action(fn(BrowserState $s) => $s->confirmClearHistory(), true), disabled: true, id: 'clear-browsing-history'),
                 MenuItem::separator(),
                 new MenuItem('Reset All Browser Profiles and Quit…', $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),
                 new MenuItem('Cancel Pending Profile Reset', $this->action(fn(BrowserState $s) => $s->cancelProfileReset()), disabled: true, id: 'profile-reset-cancel'),

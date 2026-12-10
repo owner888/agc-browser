@@ -58,6 +58,7 @@
 | AGC-44 hover close/loaded saved | 缺 trailing action、weighted title越界 | native row缺action/稳定ID/rich ellipsis | 36pt row/20pt action、真实reset/unload/remove、框架ellipsis | **自动化/原生图：** 813/230、签名 saved/Spaces、bench；physical hover/剩余交互另验。 |
 | AGC-45 嵌套文件夹与拖拽排序（M2.3） | 缺少持久化嵌套文件夹与拖拽排序 | 保存项为扁平结构，标签行缺缩进/拖拽，Button 提升拖拽丢起点 | 5层嵌套文件夹/环路保护/字母排序/子树删除、拖拽重排与移入、框架起点修复 | **自动化/原生图：** 845/248、签名 saved/Spaces 双进程 0/0、2× 原生图/bench；行内重命名/跨区拖拽另验。 |
 | AGC-46 标签会话懒恢复与快捷键（M2.4） | 重启丢失普通标签、缺重新打开与空间快捷键 | 无会话表与已关闭栈 | BrowserSessionRecord 懒恢复、50条已关闭栈（Cmd+Shift+T）、Space/侧栏/复制快捷键 | **自动化/真实 CEF：** 267 检查、签名 spaces/saved/private 双进程 0/0；滑动/自动隐藏/历史后续。 |
+| AGC-47 本地浏览历史与命令面板匹配（M2.5） | 缺按 Profile 隔离的本地历史、历史面板与命令面板匹配 | 无历史表与本地检索 | BrowserHistoryRecord（2000/Profile）、Cmd+Y 搜索/单删/清空、命令面板匹配 | **自动化/真实 CEF：** 276 检查、签名 spaces/named 0/0；远程建议/设置中心后续。 |
 
 ## 后续任务
 

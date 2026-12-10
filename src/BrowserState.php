@@ -18,6 +18,9 @@ final class BrowserState
     public readonly BrowserSpaces $spaces;
     public readonly BrowserSavedItems $saved;
     public readonly BrowserSessionTabs $sessionTabs;
+    public readonly BrowserHistory $history;
+    public bool $historyVisible = false;
+    public string $historyQuery = '';
     /** @var list<array{spaceId:?string,url:string,title:string}> newest last, capped at 50 */
     private array $closedTabs = [];
     /** @var array<string,Image> decoded saved destination icons */
@@ -54,7 +57,7 @@ final class BrowserState
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs();
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history();
         $this->sidebarWidth = $profiles->sidebarWidth();
         if (!$this->isPrivate()) {
             foreach ($this->sessionTabs->ordered() as $row) {
@@ -123,6 +126,52 @@ final class BrowserState
         $this->visibility = $this->visibility === \NavigationSplitViewVisibility::detailOnly
             ? \NavigationSplitViewVisibility::all : \NavigationSplitViewVisibility::detailOnly;
     }
+    public function showHistory(): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyQuery = '';
+        $this->historyVisible = true;
+    }
+    /** @return list<BrowserHistoryRecord> */
+    public function historyEntries(): array
+    {
+        return $this->isPrivate() ? [] : $this->history->search($this->activeProfile(), $this->historyQuery, 100);
+    }
+    public function openHistoryEntry(string $entryId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $entry = $this->history->items[$entryId] ?? null;
+        if ($entry === null || $entry->profileId !== $this->activeProfile()) { return; }
+        $this->historyVisible = false;
+        $this->openTab($entry->url);
+    }
+    public function deleteHistoryEntry(string $entryId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $entry = $this->history->items[$entryId] ?? null;
+        if ($entry === null || $entry->profileId !== $this->activeProfile()) { return; }
+        try { $this->history->delete($entryId); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function clearCurrentProfileHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->history->clearProfile($this->activeProfile()); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function confirmClearHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
+        $name = $this->profiles->name($this->activeProfile());
+        $r = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Browsing History?',
+            message: 'Remove saved local history for profile ' . $name . '?',
+            detail: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.',
+            buttons: ['Cancel', 'Clear History'], defaultButton: 0, cancelButton: 0));
+        if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
+    }
+
     public function copyCurrentURL(): void
     {
         $url = $this->tabs->displayAddress();
@@ -1276,12 +1325,14 @@ final class BrowserState
         if (!$initial) {
             $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => 'Open or Search', 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
         }
+        $seenUrls = [];
         foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
             if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)
                 || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { continue; }
             $url = $tab['pendingUrl'] ?? $tab['url'];
             if ($url === 'about:blank' || (!$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false)) { continue; }
             $host = parse_url($url, PHP_URL_HOST) ?: '';
+            $seenUrls[$url] = true;
             $row = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? 'Switch to Tab' : $this->spaces->get($tab['spaceId'])->name,
                 'host' => $host, 'symbol' => 'globe', 'favicon' => $tab['favicon']];
             // For a new tab the command bar prioritizes an existing prefix
@@ -1290,8 +1341,18 @@ final class BrowserState
                 && (mb_stripos($tab['title'], $typed) === 0 || mb_stripos($host, $typed) === 0)) { $lead = $row; }
             elseif (count($rows) < ($this->addressPalette ? 5 : 6)) { $rows[] = $row; }
         }
+        $limit = $this->addressPalette ? 5 : 6;
+        if (!$initial && !$this->isPrivate() && count($rows) < $limit) {
+            foreach ($this->history->search($this->activeProfile(), $typed, $limit) as $entry) {
+                if (isset($seenUrls[$entry->url])) { continue; }
+                $host = parse_url($entry->url, PHP_URL_HOST) ?: '';
+                $rows[] = ['id' => 'history:' . $entry->entryId, 'title' => $entry->title, 'detail' => $host !== '' ? $host : $entry->url,
+                    'host' => $host, 'symbol' => 'clock', 'favicon' => null];
+                if (count($rows) >= $limit) { break; }
+            }
+        }
         if ($lead !== null) { array_unshift($rows, $lead); }
-        return array_slice($rows, 0, $this->addressPalette ? 5 : 6);
+        return array_slice($rows, 0, $limit);
     }
 
     public function selectedAddressSuggestion(array $rows): ?string
@@ -1314,6 +1375,13 @@ final class BrowserState
         if (!$this->addressFocused) { return; }
         $id ??= $this->selectedAddressSuggestion($this->addressSuggestions());
         if ($id === null || $id === 'typed') { $this->navigate(); return; }
+        if (str_starts_with($id, 'history:')) {
+            $entry = $this->history->items[substr($id, 8)] ?? null;
+            if ($entry === null || $this->isPrivate() || $entry->profileId !== $this->activeProfile()) { return; }
+            $this->address = $entry->url;
+            $this->navigate();
+            return;
+        }
         $tab = $this->tabs->items[$id] ?? null;
         if ($tab === null || $tab['profileId'] !== $this->activeProfile() || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { return; }
         $this->dismissAddress();
@@ -1428,14 +1496,22 @@ final class BrowserState
     private function titled(string $id, string $title): void
     {
         $this->tabs->titleChanged($id, $title);
-        if (($this->tabs->items[$id]['savedId'] ?? null) === null) { $this->persistSession(); }
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab !== null && !$this->isPrivate() && $tab['url'] !== 'about:blank') {
+            $this->history->updateTitle($tab['profileId'], $tab['url'], $title);
+        }
+        if (($tab['savedId'] ?? null) === null) { $this->persistSession(); }
     }
 
     private function navigated(string $id, string $url): void
     {
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
-        if (($this->tabs->items[$id]['savedId'] ?? null) === null) { $this->persistSession(); }
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab !== null && !$this->isPrivate() && $url !== 'about:blank') {
+            $this->history->recordVisit($tab['profileId'], $url, $tab['titleIsFallback'] ? '' : $tab['title']);
+        }
+        if (($tab['savedId'] ?? null) === null) { $this->persistSession(); }
         if ($this->find->visible && $this->find->tab === $id) {
             $this->find->invalidate();
             $this->updateFindMenu();
@@ -1509,6 +1585,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false;
+        $this->historyVisible = false; $this->historyQuery = '';
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();

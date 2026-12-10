@@ -300,7 +300,31 @@ return function () {
                     $row['status'] === DownloadStatus::Completed ? Button('Show in Finder', action: fn() => App::later(fn() => $this->revealDownload($row['id'])))->disabled(!$row['quarantined'])->id('reveal') : null,
                 )->padding(Edge::vertical, 6)),
             HStack()(Spacer(), Button('Done', action: fn() => $this->downloads->visible = false)),
-        )->padding(16)->frame(width: 560, height: 360));
+        )->padding(16)->frame(width: 560, height: 360))
+        ->sheet(isPresented: $this->historyVisible, content: function () {
+            $entries = $this->historyEntries();
+            return VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                HStack()(
+                    Text('History')->font(Font::title2)->bold(),
+                    Spacer(),
+                    $this->isPrivate() ? null : Button('Clear History', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...))))->disabled($entries === []),
+                ),
+                $this->isPrivate()
+                    ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Browsing history is not recorded in private windows.')
+                    : VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                        TextField('Search history', text: $this->historyQuery, prompt: 'Search history…')->labelsHidden(),
+                        $entries === [] ? ContentUnavailableView('No History', systemImage: 'clock', description: 'Visited pages in this profile appear here.')
+                            : ListView($entries, id: 'entryId')(fn(\AgcBrowser\BrowserHistoryRecord $entry) => HStack(spacing: 10)(
+                                Button(action: fn() => App::later(fn() => $this->openHistoryEntry($entry->entryId)), label: VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                    Text(verbatim: $entry->title)->font(Font::system(13, Weight::medium))->lineLimit(1),
+                                    Text(verbatim: $entry->url)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
+                                )->frame(maxWidth: INF, alignment: Alignment::leading))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, alignment: Alignment::leading),
+                                Button(action: fn() => App::later(fn() => $this->deleteHistoryEntry($entry->entryId)), label: Image(systemName: 'xmark')->font(Font::system(12, Weight::medium)))->buttonStyle(ButtonStyle::borderless)->accessibilityLabel('Delete history: ' . $entry->title)->help('Remove from History'),
+                            )->padding(Edge::vertical, 4)),
+                    )->frame(maxWidth: INF, maxHeight: INF),
+                HStack()(Spacer(), Button('Done', action: fn() => $this->historyVisible = false)),
+            )->padding(16)->frame(width: 600, height: 420);
+        });
     $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
         ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();
     // The background wrapper is stable even when the first theme is set.
@@ -407,16 +431,16 @@ return function () {
             )->padding(Edge::horizontal, $palette ? 8 : 16)->padding(Edge::vertical, $palette ? 8 : 0)->frame(height: $palette ? null : 50),
             $suggestions === [] ? null : Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 0.5)->padding(Edge::horizontal, $palette ? 0 : 10),
             $suggestions === [] ? null : VStack(spacing: $palette ? 5 : 0)(Each($suggestions, id: 'id')(function (array $row) use ($chosen, $palette) {
-                $selected = $chosen === $row['id']; $typed = $row['id'] === 'typed';
+                $selected = $chosen === $row['id']; $typed = $row['id'] === 'typed'; $isHist = str_starts_with($row['id'], 'history:');
                 $icon = $row['favicon'] !== null ? Image($row['favicon'])->resizable()->scaledToFit() : Image(systemName: $row['symbol'])->font(Font::system(13, Weight::regular))->foregroundStyle(Color::secondary);
                 $label = $palette ? HStack(spacing: 9)(
                     $icon->frame(width: 14, height: 14)->frame(width: 24, height: 24)->background($typed ? Color::clear : Color::primary->opacity(0.045))->cornerRadius(4),
                     Text(verbatim: $row['title'])->font(Font::system(13, Weight::semibold))->lineLimit(1)->layoutPriority(1), Spacer(),
-                    $typed ? null : HStack(spacing: 10)(
+                    $typed ? null : ($isHist ? Text(verbatim: $row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1) : HStack(spacing: 10)(
                         Text($row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
                         Image(systemName: 'arrow.right')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16)
                             ->frame(width: 24, height: 24)->background(Color::primary->opacity(0.045))->cornerRadius(4),
-                    ),
+                    )),
                 ) : HStack(spacing: 12)(
                     $icon->frame(width: 20, height: 20),
                     Text(verbatim: $row['title'])->font(Font::system(12, Weight::medium))->lineLimit(1)->layoutPriority(1),

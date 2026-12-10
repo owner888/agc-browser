@@ -666,5 +666,44 @@ same('CmdOrCtrl+S', $appMenu->itemById('browser-toggle-sidebar')?->accelerator, 
 $privFixture = (new ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class))->newInstanceWithoutConstructor();
 $privSession = new BrowserState(BrowserProfiles::open($sessionFile), $privFixture);
 same([], $privSession->tabs->items, 'private window does not load persisted session tabs');
+
+// Per-profile browsing history, command palette matching, search/delete/clear, and private isolation.
+$histFile = tempnam(sys_get_temp_dir(), 'agc-history-');
+unlink($histFile);
+$hProfiles = BrowserProfiles::open($histFile);
+$hWork = $hProfiles->create('WorkHist');
+$hState = new BrowserState($hProfiles);
+$hDefaultSpace = $hState->spaces->selection;
+$hState->history->recordVisit(null, 'https://docs.myphp.ai/guide', 'MyPHP Guide');
+$hState->history->recordVisit(null, 'https://docs.myphp.ai/guide', 'MyPHP Guide');
+$hState->history->recordVisit(null, 'https://example.org/notes', 'Notes Reference');
+$hState->history->recordVisit($hWork, 'https://work.internal/board', 'Work Sprint Board');
+// Palette matches only active profile's history and prioritizes visit count / title match.
+$hState->openTab(); $hState->address = 'MyPHP';
+$hSugs = $hState->addressSuggestions();
+same(['typed', 'history:' . $hState->history->search(null, 'MyPHP', 1)[0]->entryId], array_column($hSugs, 'id'), 'command palette suggests matching local history entry');
+$hState->address = 'Sprint';
+same(['typed'], array_column($hState->addressSuggestions(), 'id'), 'history suggestions do not leak across profiles');
+$hState->dismissAddress();
+// History sheet renders searchable entries and deletes single entry.
+$hState->showHistory();
+$hUI = new Headless(function (\MyPHP\UI\Context $c) use ($hState): void { $c->disableAnimations(); (Content::file(__DIR__ . '/../view.php', $hState)->view)($c); }, 1120, 760);
+$hUI->frame(3);
+check($hUI->byText('MyPHP Guide') !== null && $hUI->byText('Notes Reference') !== null && $hUI->byText('Work Sprint Board') === null, 'history sheet shows only active profile entries');
+$hState->historyQuery = 'Notes'; $hUI->frame(3);
+check($hUI->byText('Notes Reference') !== null && $hUI->byText('MyPHP Guide') === null, 'history sheet filters by search query');
+$hUI->clickLabel('Delete history: Notes Reference'); \MyPHP\App::dispatch(); $hUI->frame(3);
+same(1, count($hState->history->search(null, '', 10)), 'deleting one history entry removes only that entry');
+// Reload from disk and verify visit count & per-profile isolation persisted.
+$hReloaded = BrowserProfiles::open($histFile)->history();
+same([2, 1], [$hReloaded->search(null, '', 10)[0]->visitCount, count($hReloaded->search($hWork, '', 10))], 'history visit counts and profile isolation survive disk reload');
+// Clear active profile history keeps other profile intact.
+$hState->clearCurrentProfileHistory();
+same([0, 1], [count($hState->history->search(null, '', 10)), count($hState->history->search($hWork, '', 10))], 'clearing active profile history preserves other profiles');
+same('CmdOrCtrl+Y', $appMenu->itemById('browser-history')?->accelerator, 'History shortcut Cmd+Y registered');
+// Private window exposes no history.
+$privHist = new BrowserState(BrowserProfiles::open($histFile), $privFixture);
+same([], $privHist->historyEntries(), 'private window exposes no browsing history');
+unset($hUI, $hState, $hReloaded, $privHist, $hProfiles); unlink($histFile);
 unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu); unlink($sessionFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

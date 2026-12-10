@@ -119,7 +119,13 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if (!$private->isPrivate() || $private->spaceName() !== 'Private' || $private->tabs->items !== [] || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3 || $private->activeTheme() !== null || $private->sidebarWidth !== 260.0) {
                 throw new RuntimeException('Private space entered persisted catalog or loaded regular session');
             }
+            $defaultHistBefore = count($state->history->search(null, '', 50));
+            $workHistBefore = count($state->history->search($ids['work'], '', 50));
+            if ($defaultHistBefore < 1 || $workHistBefore < 1) { throw new RuntimeException('Real CEF visits did not persist per-profile history'); }
             $visit($private, 'site-check', 'Site 000000');
+            if ($private->historyEntries() !== [] || count($state->history->search(null, '', 50)) !== $defaultHistBefore || count($state->history->search($ids['work'], '', 50)) !== $workHistBefore) {
+                throw new RuntimeException('Private visit leaked into persistent browsing history');
+            }
             $private->window->close(); $wait(fn() => $private->window === null, 'Private space close not acknowledged');
         }
         Logger::info('AGC spaces lifecycle ' . $phase . ' passed', 'browser'); App::quit();
