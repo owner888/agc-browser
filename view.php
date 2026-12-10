@@ -135,8 +135,8 @@ return function () {
                         ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
                         : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.75)),
                 )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)
-                    ->background($targeted ? Color::primary->opacity(0.1) : ($fHover ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
-                    ->border($targeted ? $folderTint : Color::clear, 1.5)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : 1)
+                    ->background($targeted ? Color::primary->opacity(0.14) : ($fHover ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
+                    ->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : 1)
                     ->id('saved-row-' . $id)->onTapGesture(fn() => $this->openSaved($id))
                     ->onHover(function (bool $inside) use ($id) {
                         if ($inside) { $this->hoveredFolderId = $id; }
@@ -229,17 +229,17 @@ return function () {
         if ($favorites === []) {
             if ($this->isPrivate()) { return null; }
             return VStack(spacing: 8)(
-                Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle($favTargeted ? $folderTint : Color::secondary),
+                Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle($favTargeted ? Color::primary : Color::secondary),
                 VStack(spacing: 2)(
                     Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle($favTargeted ? Color::primary : Color::secondary),
                     Text("Favorites keep your most\nused sites and apps close")->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.65))->multilineTextAlignment(TextAlignment::center),
                 ),
             )->padding(Edge::vertical, 16)->padding(Edge::horizontal, 12)->frame(maxWidth: INF)
                 ->background($favTargeted ? Color::primary->opacity(0.1) : ($anyDrag ? Color::primary->opacity(0.05) : Color::clear))->cornerRadius(12)
-                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $anyDrag, $folderTint): void {
+                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $anyDrag): void {
                     if ($s->width <= 2 || $s->height <= 2) { return; }
                     $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
-                    $g->stroke($p, with: $favTargeted ? $folderTint : ($anyDrag ? Color::primary->opacity(0.4) : Color::secondary->opacity(0.3)), lineWidth: $favTargeted ? 1.5 : 1);
+                    $g->stroke($p, with: $favTargeted ? Color::primary->opacity(0.5) : ($anyDrag ? Color::primary->opacity(0.4) : Color::secondary->opacity(0.3)), lineWidth: 1);
                 })->allowsHitTesting(false));
         }
         // Nook PinnedGrid: live preview inserts a placeholder slot or reorders tiles in-place,
@@ -258,20 +258,19 @@ return function () {
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
             Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint, $favSpring, $favOrderKey) {
                 if ($entry['row'] === null) {
-                    return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.12))
-                        ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, lineWidth: 1.5)->allowsHitTesting(false))
+                    return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))
                         ->frame(maxWidth: INF, height: 48)->id('fav-tile-placeholder')->animation($favSpring, value: $favOrderKey)->allowsHitTesting(false);
                 }
                 /** @var BrowserSavedRecord $row */
                 $row = $entry['row'];
                 $id = $row->savedId; $title = $this->savedDisplayTitle($id); $active = $this->savedActive($id); $hover = $this->hoveredFavorite === $id;
                 $icon = $this->savedDisplayIcon($id);
-                $isDragging = $this->draggingRowId === $id; $isDropTarget = $this->dropIndicatorId === $id;
+                $isDragging = $this->draggingRowId === $id;
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
                     ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
                         ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
-                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($isDropTarget ? $folderTint : ($active ? $edge : Color::clear), lineWidth: 2)->allowsHitTesting(false))
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->id('fav-tile-' . $id)->animation($favSpring, value: $favOrderKey)
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
@@ -290,8 +289,7 @@ return function () {
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.
         $maxHeight = 3 * 48 + 2 * 8;
-        $out = $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
-        return $out->overlay(RoundedRectangle(cornerRadius: 12)->stroke($favTargeted ? $folderTint : Color::clear, lineWidth: 1.5)->allowsHitTesting(false));
+        return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
@@ -718,7 +716,7 @@ return function () {
                     Text(verbatim: $this->dragCardTitle)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
                     Spacer(),
                 )->padding(Edge::horizontal, 10)->frame(width: $cardW, height: 36)->background(Color::secondarySystemBackground)->cornerRadius(12)
-                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, 1)->allowsHitTesting(false))
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                     ->shadow(Color::black->opacity(0.28), radius: 10, y: 4)->opacity(0.95)
                     ->offset(x: max(4.0, $this->dragX - $this->dragGrabX), y: max(4.0, $this->dragY - $this->dragGrabY))->allowsHitTesting(false);
             }
