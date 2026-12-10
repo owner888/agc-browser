@@ -63,8 +63,10 @@ final class BrowserState
     public int $onboardingStage = 0;
     public string $importSource = 'arc', $importSummary = '';
     public float $spaceSwipeOffset = 0.0;
-    private int $spaceSwipeToken = 0;
-    private float $spaceSwipeAccum = 0.0, $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
+    public ?string $spaceSwipeNeighbor = null;
+    public int $spaceSwipeSide = 0;
+    private int $spaceSwipeToken = 0, $spaceSwipeAxis = 0;
+    private float $spaceSwipeLastDx = 0.0, $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
@@ -676,37 +678,121 @@ final class BrowserState
         $this->persistSession();
     }
 
-    /** Horizontal two-finger trackpad swipe over the sidebar tracks live and slides smoothly into the next/previous Space. */
-    public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, ?float $now = null): bool
+    /** Returns the adjacent Space ID without wrapping (null at first/last Space for rubber-band). */
+    private function adjacentSpaceId(int $delta): ?string
     {
-        if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1 || $momentum) { return false; }
-        if (abs($dx) <= abs($dy) * 1.4 || abs($dx) < 0.5) { return false; }
+        $keys = array_keys($this->spaces->items);
+        $idx = array_search($this->spaces->selection, $keys, true);
+        if ($idx === false) { return null; }
+        return $keys[$idx + $delta] ?? null;
+    }
+
+    /** Continuous 0..1 selection progress for bottom Space dots (follows live swipe like Nook SpacesList). */
+    public function spaceDotProgress(string $spaceId): float
+    {
+        $p = $this->spaceSwipeNeighbor !== null ? min(1.0, abs($this->spaceSwipeOffset) / max(1.0, $this->sidebarWidth)) : 0.0;
+        if ($spaceId === $this->spaces->selection) { return 1.0 - $p; }
+        if ($spaceId === $this->spaceSwipeNeighbor) { return $p; }
+        return 0.0;
+    }
+
+    /** True Nook-style 1:1 horizontal trackpad Space pager with axis-lock, edge rubber-band, and ease-out settle. */
+    public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0, ?float $now = null): bool
+    {
+        if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1) { return false; }
+        if ($momentum) { return $this->spaceSwipeAxis === 1; }
         $t = $now ?? (hrtime(true) / 1e9);
-        if ($t < $this->spaceSwipeCooldown) { return true; }
-        if ($t - $this->spaceSwipeLast > 0.35) { $this->spaceSwipeAccum = 0.0; }
-        $this->spaceSwipeLast = $t;
-        $this->spaceSwipeAccum += $dx;
-        if (abs($this->spaceSwipeAccum) >= 48.0) {
-            $dir = $this->spaceSwipeAccum > 0 ? 1 : -1;
-            $this->spaceSwipeAccum = 0.0;
-            $this->spaceSwipeCooldown = $t + 0.35;
-            $this->switchAdjacentSpace($dir);
-            $this->spaceSwipeOffset = $dir * 44.0;
-            $this->scheduleSwipeSettle(0.02);
-            return true;
+        if ($phase === 1) { // NSEventPhaseBegan
+            $this->spaceSwipeAxis = 0; $this->spaceSwipeLastDx = 0.0; ++$this->spaceSwipeToken;
         }
-        $this->spaceSwipeOffset = max(-44.0, min(44.0, -$this->spaceSwipeAccum * 0.7));
-        $this->scheduleSwipeSettle(0.18);
+        if ($phase === 8 || $phase === 16) { // Ended / Cancelled
+            $wasHoriz = $this->spaceSwipeAxis === 1;
+            $this->spaceSwipeAxis = 0;
+            if ($wasHoriz) { $this->finishSpaceSwipe($t); return true; }
+            return false;
+        }
+        if ($phase === 0 && $t - $this->spaceSwipeLast > 0.25) { $this->spaceSwipeAxis = 0; }
+        if ($this->spaceSwipeAxis === -1) { return false; } // locked vertical for this gesture
+        if ($this->spaceSwipeAxis === 0) {
+            if (abs($dy) > abs($dx) * 1.15 && abs($dy) >= 2.0) { $this->spaceSwipeAxis = -1; return false; }
+            if (abs($dx) <= abs($dy) * 1.15 || abs($dx) < 0.5) { return false; }
+            if ($t < $this->spaceSwipeCooldown) { return true; }
+            $this->spaceSwipeAxis = 1; ++$this->spaceSwipeToken;
+        }
+        $this->spaceSwipeLast = $t;
+        $this->spaceSwipeLastDx = $dx;
+        $w = max(164.0, $this->sidebarWidth);
+        $next = $this->spaceSwipeOffset - $dx;
+        $dir = $next < 0 ? 1 : ($next > 0 ? -1 : 0);
+        $neighbor = $dir === 0 ? null : $this->adjacentSpaceId($dir);
+        if ($neighbor === null && $dir !== 0) {
+            // Rubber-band at first/last Space.
+            $this->spaceSwipeOffset = max(-68.0, min(68.0, $this->spaceSwipeOffset - $dx * 0.3));
+            $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
+        } else {
+            $this->spaceSwipeOffset = max(-$w, min($w, $next));
+            $this->spaceSwipeNeighbor = $neighbor;
+            $this->spaceSwipeSide = $dir;
+        }
+        if ($phase === 0) {
+            // Mouse wheel / synthetic scroll without phase: settle shortly after events stop.
+            $tok = ++$this->spaceSwipeToken; $weak = WeakReference::create($this);
+            App::after(0.12, static function () use ($weak, $tok): void {
+                $s = $weak->get();
+                if ($s !== null && !$s->closed && $s->spaceSwipeToken === $tok) { $s->spaceSwipeAxis = 0; $s->finishSpaceSwipe(); }
+            });
+        }
         return true;
     }
-    private function scheduleSwipeSettle(float $delay): void
+
+    public function finishSpaceSwipe(?float $now = null): void
     {
+        $w = max(164.0, $this->sidebarWidth);
+        $offset = $this->spaceSwipeOffset;
+        $neighbor = $this->spaceSwipeNeighbor;
+        $side = $this->spaceSwipeSide;
+        $flick = $this->spaceSwipeLastDx * $side >= 10.0;
+        $this->spaceSwipeLastDx = 0.0;
+        if ($neighbor !== null && (abs($offset) >= $w * 0.25 || ($flick && abs($offset) >= 16.0))) {
+            $prev = $this->spaces->selection;
+            $this->spaceSwipeCooldown = ($now ?? (hrtime(true) / 1e9)) + 0.25;
+            $this->switchSpace($neighbor);
+            // Keep the old Space sliding smoothly out while the new Space glides into x = 0.
+            $this->spaceSwipeNeighbor = $prev;
+            $this->spaceSwipeSide = -$side;
+            $this->spaceSwipeOffset = $offset + $side * $w;
+            $this->animateSpaceSettle(0.22);
+            return;
+        }
+        $this->animateSpaceSettle(0.20);
+    }
+
+    private function animateSpaceSettle(float $duration): void
+    {
+        $start = $this->spaceSwipeOffset;
+        if (abs($start) < 0.5) {
+            $this->spaceSwipeOffset = 0.0; $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
+            $this->window?->invalidate();
+            return;
+        }
         $tok = ++$this->spaceSwipeToken;
+        $t0 = hrtime(true) / 1e9;
         $weak = WeakReference::create($this);
-        App::after($delay, static function () use ($weak, $tok): void {
+        $step = static function () use (&$step, $weak, $tok, $start, $t0, $duration): void {
             $s = $weak->get();
-            if ($s !== null && !$s->closed && $s->spaceSwipeToken === $tok) { $s->spaceSwipeOffset = 0.0; $s->window?->invalidate(); }
-        });
+            if ($s === null || $s->closed || $s->spaceSwipeToken !== $tok) { $step = null; return; }
+            $u = min(1.0, ((hrtime(true) / 1e9) - $t0) / $duration);
+            $ease = 1.0 - (1.0 - $u) ** 3; // smooth cubic ease-out
+            $s->spaceSwipeOffset = $start * (1.0 - $ease);
+            if ($u >= 1.0) {
+                $s->spaceSwipeOffset = 0.0; $s->spaceSwipeNeighbor = null; $s->spaceSwipeSide = 0;
+                $step = null;
+            } else {
+                App::after(0.016, $step);
+            }
+            $s->window?->invalidate();
+        };
+        App::after(0.016, $step);
     }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */

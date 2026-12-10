@@ -172,7 +172,7 @@ return function () {
         }),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
         ->offset(x: $this->spaceSwipeOffset)
-        ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum));
+        ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum, $phase));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
         if ($favorites === []) {
             if ($this->isPrivate()) { return null; }
@@ -276,7 +276,7 @@ return function () {
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                 )->id('space-header'),
-            )->offset(x: $this->spaceSwipeOffset)->animation(\MyPHP\UI\Animation::easeOut(0.20), value: $this->spaceSwipeOffset),
+            )->offset(x: $this->spaceSwipeOffset),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)
@@ -328,14 +328,15 @@ return function () {
                     $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - $size * $count) / ($count - 1)));
                     $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
                         $selected = $this->spaces->selection === $space->spaceId;
+                        $p = $this->spaceDotProgress($space->spaceId);
                         $theme = $selected ? $spaceTheme : $space->theme();
                         $color = $theme !== null ? Color::rgb($theme->accent()) : ($selected ? Color::accentColor : Color::secondary);
-                        $dot = $selected ? 8 : 6;
-                        $dotColor = $selected ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary) : Color::secondary->opacity(0.55);
+                        $dot = 6.0 + 2.0 * $p;
+                        $dotColor = $p > 0.5 ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary) : Color::secondary->opacity(0.55 + 0.35 * $p);
                         return Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
                             $size < 22 || $space->icon === 'circle.fill'
                                 ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
-                                : Image(systemName: $space->icon)->foregroundStyle($selected ? $color : Color::secondary->opacity(0.65))->frame(width: $selected ? 15 : 13, height: $selected ? 15 : 13))
+                                : Image(systemName: $space->icon)->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))->frame(width: 13.0 + 2.0 * $p, height: 13.0 + 2.0 * $p))
                             ->frame(width: $size, height: 28)->background(Color::clear)
                             ->accessibilityLabel($space->name)->help($space->name);
                     }))->buttonStyle(ButtonStyle::borderless);
@@ -582,17 +583,67 @@ return function () {
         }
         if (!$this->addressFocused) {
             if (!$sidebarVisible || $h <= 20) { return null; }
+            $neighborOverlay = null;
+            if (!$this->isPrivate() && $this->spaceSwipeNeighbor !== null && abs($this->spaceSwipeOffset) > 0.5 && isset($this->spaces->items[$this->spaceSwipeNeighbor])) {
+                $nb = $this->spaces->items[$this->spaceSwipeNeighbor];
+                $nbId = $nb->spaceId;
+                $nbTheme = $nb->theme();
+                $nbAccent = $nbTheme !== null ? Color::rgb($nbTheme->accent()) : Color::accentColor;
+                $nbFavs = $this->saved->inSpace($nbId, BrowserSavedItems::FAVORITE);
+                $nbPinned = $this->saved->pinnedOutline($nbId);
+                $nbTabs = array_values(array_filter($this->tabs->items, static fn(array $r) => $r['spaceId'] === $nbId && $r['savedId'] === null));
+                $nbFavView = $nbFavs === [] ? VStack(spacing: 8)(
+                    Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle(Color::secondary),
+                    Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary),
+                )->padding(Edge::vertical, 16)->frame(maxWidth: INF)->border(Color::secondary->opacity(0.3), 1)->cornerRadius(12)
+                    : LazyVGrid(columns: array_fill(0, min(4, count($nbFavs), max(1, (int)floor(($sidebarWidth - 8) / 56))), GridItem::flexible(minimum: 48)), spacing: 8)(
+                        Each(array_slice($nbFavs, 0, 8), id: 'savedId')(fn(BrowserSavedRecord $fr) => ZStack()(
+                            ($ic = $this->savedIcon($fr->savedId)) !== null ? Image($ic)->resizable()->scaledToFit()->frame(width: 20, height: 20) : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary)->frame(width: 20, height: 20),
+                        )->frame(maxWidth: INF, height: 48)->background(Color::primary->opacity(0.06))->cornerRadius(12)),
+                    )->frame(height: ceil(min(8, count($nbFavs)) / max(1, min(4, count($nbFavs)))) * 56 - 8);
+                $nbX = $this->spaceSwipeOffset + $this->spaceSwipeSide * $sidebarWidth;
+                $neighborOverlay = VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                    $nbFavView,
+                    HStack(spacing: 8)(
+                        $nb->icon === 'circle.fill' ? Circle()->fill($nbAccent)->frame(width: 6, height: 6)->frame(width: 16, height: 16)
+                            : Image(systemName: $nb->icon)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
+                        Text(verbatim: $nb->name)->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
+                        Spacer(),
+                    )->frame(height: 36)->padding(Edge::horizontal, 8),
+                    array_map(fn(array $e) => HStack(spacing: 8)(
+                        Image(systemName: $e['row']->kind === BrowserSavedItems::FOLDER ? ($e['open'] ? 'folder.fill' : 'folder') : 'globe')
+                            ->font(Font::system(14, Weight::medium))->foregroundStyle($e['row']->kind === BrowserSavedItems::FOLDER ? $nbAccent : Color::secondary)->frame(width: 16, height: 16),
+                        Text(verbatim: $e['row']->title)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                        Spacer(),
+                    )->padding(Edge::leading, 8 + $e['depth'] * 20)->frame(height: 36), array_slice($nbPinned, 0, 12)),
+                    $nbPinned === [] ? null : Divider()->frame(height: 1)->padding(Edge::vertical, 4),
+                    HStack(spacing: 8)(Image(systemName: 'plus')->font(Font::system(16, Weight::medium)), Text('New Tab')->font(Font::system(13, Weight::medium)), Spacer())
+                        ->foregroundStyle(Color::secondary)->padding(Edge::horizontal, 8)->frame(height: 36),
+                    array_map(fn(array $tr) => HStack(spacing: 8)(
+                        Image(systemName: 'globe')->font(Font::system(14, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
+                        Text(verbatim: $this->tabLabel($tr))->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                        Spacer(),
+                    )->padding(Edge::horizontal, 8)->frame(height: 36), array_slice($nbTabs, 0, 8)),
+                    Spacer(),
+                )->padding(Edge::horizontal, 8)->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)
+                    ->offset(x: $nbX)->allowsHitTesting(false);
+            }
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
-            return VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
-                Spacer()->frame(height: 10),
-                HStack(spacing: 0)(Spacer()->frame(width: $sidebarWidth - 4),
-                Rectangle()->fill(Color::clear)->frame(width: 8, height: $h - 20)
-                    ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->sidebarResizeHovered ? $indicator : Color::clear)->frame(width: 2, height: $h - 20)->allowsHitTesting(false))
-                    ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)->onHover(fn(bool $inside) => $this->sidebarResizeHovered = $inside)
-                    ->gesture(DragGesture(minimumDistance: 3)->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->resizeSidebar($v->translation->width, $v->velocity->width))->onEnded(fn() => $this->finishSidebarResize()))
-                    ->onTapGesture(fn() => $this->resetSidebarWidth(), count: 2)->accessibilityLabel('Resize Sidebar')
-                    ->id('sidebar-resize'), Spacer()),
-                Spacer()->frame(height: 10),
+            return ZStack(alignment: Alignment::topLeading)(
+                $neighborOverlay === null ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
+                    ->frame(width: $sidebarWidth, height: max(0, $h - 134), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
+                    ->padding(Edge::top, 88)->allowsHitTesting(false),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
+                    Spacer()->frame(height: 10),
+                    HStack(spacing: 0)(Spacer()->frame(width: $sidebarWidth - 4),
+                    Rectangle()->fill(Color::clear)->frame(width: 8, height: $h - 20)
+                        ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->sidebarResizeHovered ? $indicator : Color::clear)->frame(width: 2, height: $h - 20)->allowsHitTesting(false))
+                        ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)->onHover(fn(bool $inside) => $this->sidebarResizeHovered = $inside)
+                        ->gesture(DragGesture(minimumDistance: 3)->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->resizeSidebar($v->translation->width, $v->velocity->width))->onEnded(fn() => $this->finishSidebarResize()))
+                        ->onTapGesture(fn() => $this->resetSidebarWidth(), count: 2)->accessibilityLabel('Resize Sidebar')
+                        ->id('sidebar-resize'), Spacer()),
+                    Spacer()->frame(height: 10),
+                )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
         $width = $palette ? min(765, max(200, $w - 20)) : min(440, max(240, $w - 32));

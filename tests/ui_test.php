@@ -784,15 +784,28 @@ $m27->reorderFavorite($pinnedId, 0.0, 56.0);
 same(\AgcBrowser\BrowserSavedItems::PINNED, $m27->saved->get($pinnedId)->kind, 'dragging favorite tile downward moves to Pinned');
 $m27->endDragPinnedRow($pinnedId, 120.0);
 check(!isset($m27->saved->items[$pinnedId]) && $m27->tabs->items[$tOrd]['savedId'] === null, 'dragging pinned tab downward past bottom unpins while keeping live ordinary tab');
-// Horizontal swipe Space switching: vertical scroll ignored, horizontal past 48pt switches Space with cooldown.
-check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
-$m27->handleSidebarScroll(25.0, 2.0, true, false, 10.1);
-$m27->handleSidebarScroll(25.0, 1.0, true, false, 10.15);
-same($spB, $m27->spaces->selection, 'horizontal swipe over sidebar switches to next Space');
-$m27->handleSidebarScroll(60.0, 0.0, true, false, 10.2);
-same($spB, $m27->spaces->selection, 'cooldown prevents double-switching within one swipe');
-$m27->handleSidebarScroll(-55.0, 0.0, true, false, 10.6);
-same($spA, $m27->spaces->selection, 'reverse horizontal swipe switches back after cooldown');
+// Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
+check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
+// Rubber-band past first Space (swiping right when already on first Space).
+$m27->handleSidebarScroll(-40.0, 0.0, true, false, 1, 10.1);
+check($m27->spaceSwipeOffset > 0 && $m27->spaceSwipeOffset < 20 && $m27->spaceSwipeNeighbor === null, 'edge pull applies rubber-band resistance without wrapping');
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.12);
+$m27->spaceSwipeOffset = 0.0;
+// Swipe left 1:1 toward second Space ($spB).
+$m27->handleSidebarScroll(40.0, 1.0, true, false, 1, 10.2);
+$m27->handleSidebarScroll(50.0, 1.0, true, false, 4, 10.22);
+same([$spB, 1, -90.0], [$m27->spaceSwipeNeighbor, $m27->spaceSwipeSide, $m27->spaceSwipeOffset], 'live horizontal swipe tracks 1:1 pixel offset and reveals neighbor Space');
+check($m27->spaceDotProgress($spB) > 0.3 && $m27->spaceDotProgress($spA) < 0.7, 'bottom Space dots interpolate continuously during swipe');
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.24);
+same($spB, $m27->spaces->selection, 'releasing swipe past threshold commits to neighbor Space');
+check($m27->spaceSwipeNeighbor === $spA && $m27->spaceSwipeOffset > 0, 'committed swipe retains outgoing Space for smooth settle slide');
+$m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
+// Swipe right back to $spA after cooldown.
+$m27->handleSidebarScroll(-90.0, 0.0, true, false, 1, 10.7);
+$m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.72);
+same($spA, $m27->spaces->selection, 'reverse swipe returns to previous Space');
+$m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
 // Space header click folds pinned section while keeping active pinned tab visible, and address bar hover shows Copy Link.
 $foldTab = $modelTab($m27, 'https://fold.example/'); $m27->tabs->titleChanged($foldTab, 'Folded Pin');
 $m27->pinTab($foldTab, \AgcBrowser\BrowserSavedItems::PINNED);
