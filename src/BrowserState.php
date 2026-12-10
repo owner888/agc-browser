@@ -946,6 +946,9 @@ final class BrowserState
             if ($this->isPrivate() && $profileId !== null) { throw new \LogicException('Private tabs cannot use a persistent profile'); }
             $this->profiles->name($profileId); // unknown named identities never fall back to Default
             $id = $this->tabs->add('about:blank', !$background, $profileId, $spaceId, $savedId);
+            if ($savedId !== null && ($seed = $this->savedIcon($savedId)) !== null) {
+                $this->tabs->update($id, ['favicon' => $seed, 'faviconPng' => $this->saved->items[$savedId]->favicon?->bytes]);
+            }
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
             if ($url === 'about:blank') { return; }
             if ($savedId === null) { $this->tabs->update($id, ['pendingUrl' => $url]); $this->persistSession(); }
@@ -1026,7 +1029,11 @@ final class BrowserState
         if ($origin === $tab['faviconOrigin']) { return; }
         $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
         $key = FaviconCache::scoped($tab['profileId'], $origin);
-        $this->tabs->update($id, ['faviconOrigin' => $origin, 'favicon' => $this->favicons->get($key), 'faviconPng' => $this->favicons->png($key)]);
+        $cached = $this->favicons->get($key); $png = $this->favicons->png($key);
+        if ($cached === null && $tab['savedId'] !== null && ($saved = $this->saved->items[$tab['savedId']] ?? null) !== null && FaviconCache::origin($saved->url) === $origin) {
+            $cached = $this->savedIcon($tab['savedId']); $png = $saved->favicon?->bytes;
+        }
+        $this->tabs->update($id, ['faviconOrigin' => $origin, 'favicon' => $cached, 'faviconPng' => $png]);
     }
 
     private function faviconChanged(string $id, string $url, string $png): void
@@ -1094,7 +1101,7 @@ final class BrowserState
     public function savedDisplayIcon(string $id): ?Image
     {
         $live = $this->savedTab($id);
-        return $live === null ? $this->savedIcon($id) : $this->tabs->items[$live]['favicon'];
+        return ($live !== null ? $this->tabs->items[$live]['favicon'] : null) ?? $this->savedIcon($id);
     }
     /** Nook ignores query/fragment and trailing slash for the reset affordance.
      * Keep origin identity stricter: a different scheme or port is not home. */

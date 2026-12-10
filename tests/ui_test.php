@@ -872,6 +872,14 @@ same($epTab, $emptyPin->draggingRowId, 'dragging tab in empty-pinned space stays
 $epH->release($ex, $ey - 80);
 $epH->frame(3);
 same([null, 1], [$emptyPin->draggingRowId, count($emptyPin->saved->items)], 'releasing drag in empty-pinned space pins tab and clears drag state cleanly');
+
+// Regression: clicking an unloaded Favorite/Pinned item keeps its persisted favicon while the live tab is still loading.
+$favKeep = new BrowserState(BrowserProfiles::memory());
+$fkIcon = \MyPHP\UI\Image::fromPixels(1, 1, "\x11\x22\x33\xff");
+$fkSaved = $favKeep->saved->create($favKeep->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://baidu.com/', 'Baidu');
+(new \ReflectionProperty($favKeep, 'savedImages'))->setValue($favKeep, [$fkSaved => $fkIcon]);
+$fkLive = $favKeep->tabs->add('about:blank', true, null, $favKeep->spaces->selection, $fkSaved);
+same($fkIcon, $favKeep->savedDisplayIcon($fkSaved), 'savedDisplayIcon keeps persisted favicon while live tab has not loaded a new icon yet');
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
