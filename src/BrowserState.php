@@ -66,9 +66,11 @@ final class BrowserState
     public ?string $spaceSwipeNeighbor = null;
     public int $spaceSwipeSide = 0;
     private int $spaceSwipeToken = 0, $spaceSwipeAxis = 0;
-    /** @var list<array{0:float,1:float}> recent [dx, time] samples over the last 100ms for velocity/acceleration */
+    private float $spaceSwipeRaw = 0.0;
+    private bool $spaceSwipeAdopted = false;
+    /** @var list<array{0:float,1:float}> [time, rawPosition] samples over the last 0.1s (Nook PlatformPageView) */
     private array $spaceSwipeSamples = [];
-    private float $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
+    private float $spaceSwipeLast = 0.0;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
     public bool $themeEditorVisible = false, $themePreview = false;
@@ -698,106 +700,144 @@ final class BrowserState
         return 0.0;
     }
 
-    /** True Nook-style 1:1 horizontal trackpad Space pager with 100ms velocity window, momentum projection and critically damped spring settle. */
+    /** Arc/Nook rubber-band curve (PlatformPageView+macOS.swift): asymptotic 255pt cap past ends. */
+    private static function spaceRubberBand(float $raw, float $upper): float
+    {
+        $clamped = min(max($raw, 0.0), $upper);
+        $over = abs($raw - $clamped);
+        if ($over <= 0.0) { return $raw; }
+        return $clamped + ($raw < $clamped ? -1.0 : 1.0) * 255.0 * (1.0 - 1.0 / ($over * 0.15 / 255.0 + 1.0));
+    }
+
+    /** Nook PlatformPageView+macOS.swift exact constants: 0.5x delta, 0.1s velocity window, 5pt/s fling, 0.25s critically damped spring. */
     public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0, ?float $now = null): bool
     {
         if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1) { return false; }
         if ($momentum) { return $this->spaceSwipeAxis === 1; }
         $t = $now ?? (hrtime(true) / 1e9);
+        $keys = array_keys($this->spaces->items);
+        $selIdx = array_search($this->spaces->selection, $keys, true);
+        if ($selIdx === false) { return false; }
+        $w = max(164.0, $this->sidebarWidth);
+        $maxPos = (count($keys) - 1) * $w;
+
         if ($phase === 1) { // NSEventPhaseBegan
-            $this->spaceSwipeAxis = 0; $this->spaceSwipeSamples = []; ++$this->spaceSwipeToken;
+            $this->spaceSwipeAxis = 0;
+            $this->spaceSwipeAdopted = abs($this->spaceSwipeOffset) > 0.5;
+            $this->spaceSwipeRaw = $selIdx * $w - $this->spaceSwipeOffset;
+            $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
+            ++$this->spaceSwipeToken;
         }
         if ($phase === 8 || $phase === 16) { // Ended / Cancelled
             $wasHoriz = $this->spaceSwipeAxis === 1;
             $this->spaceSwipeAxis = 0;
-            if ($wasHoriz) { $this->finishSpaceSwipe($t); return true; }
+            if ($wasHoriz) { $this->finishSpaceSwipe($phase === 16); return true; }
             return false;
         }
-        if ($phase === 0 && $t - $this->spaceSwipeLast > 0.25) { $this->spaceSwipeAxis = 0; $this->spaceSwipeSamples = []; }
+        if ($phase === 0 && $t - $this->spaceSwipeLast > 0.25) {
+            $this->spaceSwipeAxis = 0;
+            $this->spaceSwipeAdopted = false;
+            $this->spaceSwipeRaw = $selIdx * $w;
+            $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
+        }
         if ($this->spaceSwipeAxis === -1) { return false; }
         if ($this->spaceSwipeAxis === 0) {
             if (abs($dy) > abs($dx) * 1.15 && abs($dy) >= 2.0) { $this->spaceSwipeAxis = -1; return false; }
             if (abs($dx) <= abs($dy) * 1.15 || abs($dx) < 0.2) { return false; }
-            if ($t < $this->spaceSwipeCooldown) { return true; }
-            $this->spaceSwipeAxis = 1; ++$this->spaceSwipeToken;
+            $this->spaceSwipeAxis = 1;
+            if ($phase === 0) {
+                $this->spaceSwipeRaw = $selIdx * $w - $this->spaceSwipeOffset;
+                $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
+            }
+            ++$this->spaceSwipeToken;
         }
         $this->spaceSwipeLast = $t;
-        $this->spaceSwipeSamples[] = [$dx, $t];
-        $cutoff = $t - 0.10; // NookDesign.Motion.libraryVelocityWindow = 0.1s
-        while (count($this->spaceSwipeSamples) > 1 && $this->spaceSwipeSamples[0][1] < $cutoff) {
+        // PlatformPageView+macOS.swift: raw += scrollingDeltaX * -0.5 (our $dx is -scrollingDeltaX).
+        $this->spaceSwipeRaw += $dx * 0.5;
+        $this->spaceSwipeSamples[] = [$t, $this->spaceSwipeRaw];
+        while (count($this->spaceSwipeSamples) > 1 && ($t - $this->spaceSwipeSamples[0][0]) > 0.1) {
             array_shift($this->spaceSwipeSamples);
         }
-        $w = max(164.0, $this->sidebarWidth);
-        $next = $this->spaceSwipeOffset - $dx;
-        $dir = $next < 0 ? 1 : ($next > 0 ? -1 : 0);
-        $neighbor = $dir === 0 ? null : $this->adjacentSpaceId($dir);
-        if ($neighbor === null && $dir !== 0) {
-            $this->spaceSwipeOffset = max(-68.0, min(68.0, $this->spaceSwipeOffset - $dx * 0.3));
-            $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
+        $shown = self::spaceRubberBand($this->spaceSwipeRaw, $maxPos);
+        $this->spaceSwipeOffset = $selIdx * $w - $shown;
+        if ($shown < $selIdx * $w && $selIdx > 0) {
+            $this->spaceSwipeNeighbor = $keys[$selIdx - 1]; $this->spaceSwipeSide = -1;
+        } elseif ($shown > $selIdx * $w && $selIdx + 1 < count($keys)) {
+            $this->spaceSwipeNeighbor = $keys[$selIdx + 1]; $this->spaceSwipeSide = 1;
         } else {
-            $this->spaceSwipeOffset = max(-$w, min($w, $next));
-            $this->spaceSwipeNeighbor = $neighbor;
-            $this->spaceSwipeSide = $dir;
+            $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
         }
         if ($phase === 0) {
             $tok = ++$this->spaceSwipeToken; $weak = WeakReference::create($this);
             App::after(0.10, static function () use ($weak, $tok): void {
                 $s = $weak->get();
-                if ($s !== null && !$s->closed && $s->spaceSwipeToken === $tok) { $s->spaceSwipeAxis = 0; $s->finishSpaceSwipe(); }
+                if ($s !== null && !$s->closed && $s->spaceSwipeToken === $tok) { $s->spaceSwipeAxis = 0; $s->finishSpaceSwipe(false); }
             });
         }
         return true;
     }
 
-    /** Instantaneous horizontal velocity in points/second (same sign as spaceSwipeOffset). */
+    /** Points/second over the last 100ms of raw strip positions (PlatformPageView+macOS.swift). */
     public function spaceSwipeVelocity(): float
     {
-        if ($this->spaceSwipeSamples === []) { return 0.0; }
-        $sumDx = 0.0;
-        foreach ($this->spaceSwipeSamples as [$d, $_]) { $sumDx += $d; }
-        $span = max(0.016, array_last($this->spaceSwipeSamples)[1] - $this->spaceSwipeSamples[0][1]);
-        return max(-2400.0, min(2400.0, -$sumDx / $span));
+        if (count($this->spaceSwipeSamples) < 2) { return 0.0; }
+        [$t0, $p0] = $this->spaceSwipeSamples[0];
+        [$t1, $p1] = array_last($this->spaceSwipeSamples);
+        $elapsed = $t1 - $t0;
+        if ($elapsed <= 0.0 || $elapsed >= 0.1) { return 0.0; }
+        return ($p1 - $p0) / $elapsed;
     }
 
-    public function finishSpaceSwipe(?float $now = null): void
+    public function finishSpaceSwipe(bool $cancelled = false): void
     {
+        $keys = array_keys($this->spaces->items);
+        $count = count($keys);
+        $selIdx = array_search($this->spaces->selection, $keys, true);
+        if ($selIdx === false || $count <= 1) { return; }
         $w = max(164.0, $this->sidebarWidth);
-        $offset = $this->spaceSwipeOffset;
-        $neighbor = $this->spaceSwipeNeighbor;
-        $side = $this->spaceSwipeSide;
-        $velocity = $this->spaceSwipeVelocity();
+        $raw = $this->spaceSwipeRaw;
+        $velocity = $cancelled ? 0.0 : $this->spaceSwipeVelocity();
         $this->spaceSwipeSamples = [];
-        // Momentum projection: where the swipe would naturally coast in ~180ms.
-        $projected = $offset + $velocity * 0.18;
-        $shouldCommit = $neighbor !== null && (
-            abs($offset) >= $w * 0.35
-            || (-$side * $projected >= $w * 0.45 && -$side * $velocity >= 180.0)
-        );
-        if ($shouldCommit) {
-            $prev = $this->spaces->selection;
-            $this->spaceSwipeCooldown = ($now ?? (hrtime(true) / 1e9)) + 0.18;
-            $this->switchSpace($neighbor);
-            $this->spaceSwipeNeighbor = $prev;
-            $this->spaceSwipeSide = -$side;
-            $this->spaceSwipeOffset = $offset + $side * $w;
-            $this->animateSpaceSpring($velocity);
-            return;
+
+        if ($cancelled || $raw < 0.0) {
+            $target = $cancelled ? $selIdx : 0;
+        } else {
+            $floor = min((int)floor($raw / $w), $count - 1);
+            if (abs($velocity) >= 5.0) { // PlatformPageView.flingVelocity = 5
+                $pick = $this->spaceSwipeAdopted ? $floor + ($velocity > 0 ? 1 : -1) : ($velocity > 0 ? $floor + 1 : $floor);
+            } else {
+                $pick = (int)round($raw / $w);
+            }
+            $target = min(max($pick, $floor - 1, 0), $floor + 1, $count - 1);
         }
-        $this->animateSpaceSpring($velocity);
+        $targetPos = $target * $w;
+        // Carry the flick into the spring only when it heads for the target.
+        if (($velocity >= 0.0) === ($targetPos < $raw)) { $velocity = 0.0; }
+
+        $changed = $target !== $selIdx;
+        if ($changed) {
+            $prev = $this->spaces->selection;
+            $this->switchSpace($keys[$target]);
+            $this->spaceSwipeNeighbor = $prev;
+            $this->spaceSwipeSide = $selIdx < $target ? -1 : 1;
+        }
+        $this->spaceSwipeOffset = $targetPos - self::spaceRubberBand($raw, ($count - 1) * $w);
+        $this->spaceSwipeRaw = $targetPos;
+        $this->animateSpaceSpring(-$velocity);
     }
 
     /** Critically damped spring matching NookDesign.Motion.pageSettle (response: 0.25, dampingFraction: 1). */
     private function animateSpaceSpring(float $v0): void
     {
         $x0 = $this->spaceSwipeOffset;
-        if (abs($x0) < 0.5 && abs($v0) < 5.0) {
+        if (abs($x0) < 0.1 && abs($v0) < 1.0) {
             $this->spaceSwipeOffset = 0.0; $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
             $this->window?->invalidate();
             return;
         }
         $tok = ++$this->spaceSwipeToken;
         $t0 = hrtime(true) / 1e9;
-        $omega = 2.0 * M_PI / 0.25; // response = 0.25s, dampingFraction = 1
+        $omega = 2.0 * M_PI / 0.25;
         $weak = WeakReference::create($this);
         $step = static function () use (&$step, $weak, $tok, $x0, $v0, $t0, $omega): void {
             $s = $weak->get();
@@ -806,16 +846,16 @@ final class BrowserState
             $decay = exp(-$omega * $dt);
             $x = ($x0 + ($v0 + $omega * $x0) * $dt) * $decay;
             $v = ($v0 - $omega * ($v0 + $omega * $x0) * $dt) * $decay;
-            if ($dt >= 0.45 || (abs($x) < 0.4 && abs($v) < 8.0)) {
+            if ($dt >= 0.6 || (abs($x) < 0.1 && abs($v) < 1.0)) {
                 $s->spaceSwipeOffset = 0.0; $s->spaceSwipeNeighbor = null; $s->spaceSwipeSide = 0;
                 $step = null;
             } else {
                 $s->spaceSwipeOffset = $x;
-                App::after(0.016, $step);
+                App::after(0.008, $step);
             }
             $s->window?->invalidate();
         };
-        App::after(0.016, $step);
+        App::after(0.008, $step);
     }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */

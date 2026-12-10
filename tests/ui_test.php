@@ -789,30 +789,30 @@ check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->space
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
 // Rubber-band past first Space (swiping right when already on first Space).
 $m27->handleSidebarScroll(-40.0, 0.0, true, false, 1, 10.1);
-check($m27->spaceSwipeOffset > 0 && $m27->spaceSwipeOffset < 20 && $m27->spaceSwipeNeighbor === null, 'edge pull applies rubber-band resistance without wrapping');
+check($m27->spaceSwipeOffset > 0 && $m27->spaceSwipeOffset < 4 && $m27->spaceSwipeNeighbor === null, 'edge pull applies Arc/Nook rubber-band resistance without wrapping');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.12);
 $m27->spaceSwipeOffset = 0.0;
-// Swipe left 1:1 toward second Space ($spB).
-$m27->handleSidebarScroll(40.0, 1.0, true, false, 1, 10.2);
-$m27->handleSidebarScroll(50.0, 1.0, true, false, 4, 10.22);
-same([$spB, 1, -90.0], [$m27->spaceSwipeNeighbor, $m27->spaceSwipeSide, $m27->spaceSwipeOffset], 'live horizontal swipe tracks 1:1 pixel offset and reveals neighbor Space');
+// Swipe left toward second Space ($spB) with Nook's 0.5x stride (180 delta -> -90pt offset).
+$m27->handleSidebarScroll(80.0, 1.0, true, false, 1, 10.2);
+$m27->handleSidebarScroll(100.0, 1.0, true, false, 4, 10.22);
+same([$spB, 1, -90.0], [$m27->spaceSwipeNeighbor, $m27->spaceSwipeSide, $m27->spaceSwipeOffset], 'live horizontal swipe uses Nook 0.5x stride and reveals neighbor Space');
 check($m27->spaceDotProgress($spB) > 0.3 && $m27->spaceDotProgress($spA) < 0.7, 'bottom Space dots interpolate continuously during swipe');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.24);
-same($spB, $m27->spaces->selection, 'releasing swipe past threshold commits to neighbor Space');
+same($spB, $m27->spaces->selection, 'releasing swipe commits to neighbor Space');
 check($m27->spaceSwipeNeighbor === $spA && $m27->spaceSwipeOffset > 0, 'committed swipe retains outgoing Space for smooth settle slide');
 $m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
-// Short slow drag below threshold snaps back to $spB.
-$m27->handleSidebarScroll(-20.0, 0.0, true, false, 1, 10.6);
+// Slow drag released at rest (elapsed >= 0.1s -> velocity 0) below 50% snaps back to $spB.
+$m27->handleSidebarScroll(-40.0, 0.0, true, false, 1, 10.6);
 $m27->handleSidebarScroll(-4.0, 0.0, true, false, 4, 10.75);
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.76);
-same($spB, $m27->spaces->selection, 'slow short drag below threshold snaps back without switching');
+same($spB, $m27->spaces->selection, 'slow drag below 50% snaps back without switching');
 $m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
-// Fast flick (only 28pt travel in 25ms -> ~1120pt/s) commits via velocity projection back to $spA.
+// Fast flick (Nook flingVelocity = 5pt/s) commits back to $spA.
 $m27->handleSidebarScroll(-14.0, 0.0, true, false, 1, 11.0);
 $m27->handleSidebarScroll(-14.0, 0.0, true, false, 4, 11.025);
-check($m27->spaceSwipeVelocity() > 800, 'sliding velocity window computes true pt/s velocity');
+check($m27->spaceSwipeVelocity() < -200, 'sliding velocity window computes true pt/s velocity');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 11.03);
-same($spA, $m27->spaces->selection, 'fast flick commits Space switch via momentum projection');
+same($spA, $m27->spaces->selection, 'fast flick commits Space switch per Nook target rule');
 $m27->spaceSwipeOffset = 0.0; $m27->spaceSwipeNeighbor = null; $m27->spaceSwipeSide = 0;
 // Space header click folds pinned section while keeping active pinned tab visible, and address bar hover shows Copy Link.
 $foldTab = $modelTab($m27, 'https://fold.example/'); $m27->tabs->titleChanged($foldTab, 'Folded Pin');
