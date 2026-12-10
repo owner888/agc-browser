@@ -7,7 +7,10 @@ use MyPHP\{App, DownloadStatus};
 return function () {
     if ($this->draggingRowId !== null && $this->window?->runtime !== null && !$this->window->runtime->input->mouseDown) {
         App::later(function (): void {
-            if ($this->draggingRowId !== null && $this->window?->runtime !== null && !$this->window->runtime->input->mouseDown) { $this->cancelDrag(); }
+            if ($this->draggingRowId !== null && $this->window?->runtime !== null && !$this->window->runtime->input->mouseDown) {
+                $this->cancelDrag();
+                $this->window->runtime->invalidate();
+            }
         });
     }
     $tab = $this->tabs->active();
