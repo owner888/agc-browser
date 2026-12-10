@@ -14,6 +14,7 @@ final class BrowserProfiles
     public array $items = [];
     private ?BrowserSpaces $spaces = null;
     private ?BrowserSavedItems $savedItems = null;
+    private ?BrowserPreferences $preferences = null;
 
     public function __construct(private readonly ModelContext $context)
     {
@@ -26,11 +27,34 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+    }
+
+    private function preferences(): BrowserPreferences
+    {
+        if ($this->preferences !== null) { return $this->preferences; }
+        $rows = $this->context->fetch(new FetchDescriptor(BrowserPreferences::class));
+        if ($rows === []) {
+            $row = new BrowserPreferences(); $this->context->insert($row);
+            try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+        } else {
+            if (count($rows) !== 1 || $rows[0]->key !== 'browser' || !is_finite($rows[0]->sidebarWidth) || $rows[0]->sidebarWidth < 164 || $rows[0]->sidebarWidth > 500) {
+                throw new RuntimeException('Invalid browser preferences');
+            }
+            $row = $rows[0];
+        }
+        return $this->preferences = $row;
+    }
+    public function sidebarWidth(): float { return $this->preferences()->sidebarWidth; }
+    public function setSidebarWidth(float $width): void
+    {
+        if (!is_finite($width) || $width < 164 || $width > 500) { throw new \InvalidArgumentException('Invalid sidebar width'); }
+        $this->preferences()->sidebarWidth = $width;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }

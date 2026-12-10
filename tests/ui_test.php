@@ -17,6 +17,16 @@ $legacyId = \MyPHP\Plugins\Chromium\Profile::newId();
 $legacyContext->insert(new \AgcBrowser\BrowserProfileRecord($legacyId, 'Existing Profile')); $legacyContext->save(); unset($legacyContext);
 $upgraded = BrowserProfiles::open($legacyFile);
 same(['Existing Profile', 'Personal', null], [$upgraded->name($legacyId), $upgraded->spaces()->active()->name, $upgraded->spaces()->active()->profileId], 'M1 profile metadata retained by additive space schema');
+$oldSpaceId = $upgraded->spaces()->selection;
+unset($upgraded);
+// Remove only the new theme columns from the isolated fixture to reproduce
+// the immediately preceding Space schema, including its existing row.
+$db = \MyPHP\Plugins\Sqlite\Sqlite::open($legacyFile);
+$table = \MyPHP\Data\Schema::of(\AgcBrowser\BrowserSpaceRecord::class)->table;
+foreach (['themeX', 'themeY', 'themeIntensity', 'themeColors', 'themeComplementary'] as $column) { $db->execute('ALTER TABLE "' . $table . '" DROP COLUMN "' . $column . '"'); }
+$db->close(); unset($db);
+$upgraded = BrowserProfiles::open($legacyFile);
+same([$oldSpaceId, null, 260.0], [$upgraded->spaces()->selection, $upgraded->spaces()->active()->theme(), $upgraded->sidebarWidth()], 'previous Space table upgrades additively without replacing identity or applying theme');
 unset($upgraded); unlink($legacyFile);
 
 // Named profile identities persist independently from their display names;
@@ -416,4 +426,56 @@ same('https://example.com/final', $state->address, 'unfocused address follows ac
 same(['host' => 'example.com', 'path' => '/final', 'insecure' => false], $state->addressDisplay(), 'compact secure host and path are separate');
 $state->tabs->addressChanged($left, 'http://localhost:8765/fixture?q=1');
 same(['host' => 'localhost:8765', 'path' => '/fixture', 'insecure' => true], $state->addressDisplay(), 'non-default port and insecure marker retained, query not displayed');
+// Theme metadata and window-level width defaults are independent of the
+// selected Space and Chromium profile. Use a real disk store and reopen it.
+$themeFile = tempnam(sys_get_temp_dir(), 'agc-theme-');
+unlink($themeFile);
+$themeProfiles = BrowserProfiles::open($themeFile);
+$themed = new BrowserState($themeProfiles);
+$themeSpace = $themed->spaces->selection;
+$otherSpace = $themed->spaces->create('Other Theme', null);
+$chrome = new Headless(Content::file(__DIR__ . '/../view.php', $themed)->view, 1120, 760);
+$chrome->frame(3);
+$handle = $chrome->byLabel('Resize Sidebar');
+check($handle !== null && $themed->sidebarWidth === 260.0, 'source default sidebar and real resize handle');
+[$hx, $hy, $hw, $hh] = $chrome->rect($handle);
+check(abs($hx + $hw / 2 - 260) < 2, 'resize handle overlaps sidebar seam: ' . json_encode([$hx, $hy, $hw, $hh]));
+$chrome->press($hx + $hw / 2, $hy + 150); $chrome->drag($hx + $hw / 2 + 70, $hy + 150); $chrome->release($hx + $hw / 2 + 70, $hy + 150); $chrome->frame(3);
+check(abs($themed->sidebarWidth - 330) < 2, 'pointer drag changes actual sidebar width');
+same($themed->sidebarWidth, $themeProfiles->sidebarWidth(), 'completed drag persists width');
+$handle = $chrome->byLabel('Resize Sidebar');
+$chrome->clickOn($handle, clicks: 2); $chrome->frame(3);
+same(260.0, $themed->sidebarWidth, 'double-click resize handle resets standard width');
+$themed->resizeSidebar(10, 0); same(260.0, $themed->sidebarWidth, 'slow drag remains snapped at standard');
+$themed->resizeSidebar(10, 80); same(270.0, $themed->sidebarWidth, 'fast drag leaves snap');
+$themed->resizeSidebar(400, 80); same(500.0, $themed->sidebarWidth, 'max width clamp');
+$themed->resizeSidebar(-220, -80); same(\NavigationSplitViewVisibility::detailOnly, $themed->visibility, 'drag below 82 hides sidebar');
+same(260.0, $themed->sidebarWidth, 'hide keeps original width for reopen');
+$themed->visibility = \NavigationSplitViewVisibility::all;
+$themed->resizeSidebar(64, 100); $themed->finishSidebarResize();
+$themed->openThemeEditor(); $chrome->frame(3);
+check($chrome->byLabel('Theme color canvas') !== null && $themed->activeTheme() === null, 'editor displays real color canvas without modifying neutral space on open');
+$canvas = $chrome->byLabel('Theme color canvas');
+[$cx, $cy, $cw, $ch] = $chrome->rect($canvas);
+$chrome->press($cx + $cw / 2, $cy + $ch / 2); $chrome->drag($cx + $cw * 0.8, $cy + $ch * 0.25); $chrome->release($cx + $cw * 0.8, $cy + $ch * 0.25); $chrome->frame(3);
+check($themed->activeTheme() !== null && $themed->activeTheme()->saturation() > 0.5, 'dragging hue puck applies a real persisted theme');
+$chrome->clickLabel('Add Color'); $chrome->frame(3);
+same(2, $themed->spaces->active()->theme()->colors, 'companion color persisted');
+$chrome->clickLabel('Analogous colors'); $chrome->frame(3);
+check($themed->spaces->active()->theme()->complementary, 'color wheel switch persists complementary mode');
+$chrome->clickLabel('Theme preset 7'); $chrome->frame(3);
+check(abs($themed->activeTheme()->saturation() - 0.8) < 0.01, 'preset picks a real point');
+$strength = $chrome->byLabel('Intensity');
+check($strength !== null, 'intensity is a native slider');
+if ($strength !== null) { [$sx, $sy, $sw, $sh] = $chrome->rect($strength); $chrome->click($sx + $sw * 0.25, $sy + $sh / 2); $chrome->frame(3); }
+$themed->closeThemeEditor();
+check($themed->activeTheme()->intensity < 0.4, 'edited intensity persists on close'); $chrome->frame(3);
+$stops = $themed->activeTheme()->stops(true);
+check(count($stops) === 2 && $stops[0] !== $stops[1], 'two colors yield actual gradient stops');
+$themed->switchSpace($otherSpace); same(null, $themed->activeTheme(), 'other Space retains its own default theme');
+$themed->switchSpace($themeSpace); same($stops, $themed->activeTheme()->stops(true), 'switching back restores saved gradient');
+$reopened = new BrowserState(BrowserProfiles::open($themeFile));
+same([324.0, $stops], [$reopened->sidebarWidth, $reopened->activeTheme()->stops(true)], 'width and Space theme survive reopening disk store');
+$reopened->openThemeEditor(); $reopened->resetTheme(); same(null, $reopened->activeTheme(), 'reset restores native default background');
+unset($chrome, $themed, $reopened, $themeProfiles); unlink($themeFile);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

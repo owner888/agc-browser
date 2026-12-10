@@ -50,7 +50,10 @@ return function () {
     ];
     // Nook v1.7 SidebarWidth.standard: four 55pt tiles, 8pt gaps/insets.
     // Browser-specific width; framework default HIG sidebar is unchanged.
-    $sidebarWidth = 260;
+    $sidebarWidth = $this->sidebarWidth;
+    $spaceTheme = $this->activeTheme();
+    $dark = App::theme()->dark;
+    $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $sidebar = ListView(selection: $this->tabs->selection)(
         Each($pinned, id: 'savedId')(fn(BrowserSavedRecord $row) => Label($row->title, systemImage: $this->savedIcon($row->savedId) === null ? 'globe' : null, image: $this->savedIcon($row->savedId))
             ->tag($this->savedTag($row->savedId))->contextMenu(...$savedMenu($row))),
@@ -67,16 +70,19 @@ return function () {
                 $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))))),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []));
-    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth) {
+    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark) {
         if ($favorites === []) { return null; }
         // The reference grid limits columns to actual items and available width.
         $width = $sidebarWidth - 2 * 8; $columns = min(4, count($favorites), max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($favorites) / $columns) * 48 + (ceil(count($favorites) / $columns) - 1) * 8;
+        $fill = $spaceTheme === null ? Color::primary->opacity(0.12) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
+        $selected = $spaceTheme === null ? $fill : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], 0xffffff, $dark ? 0.18 : 0.36));
+        $edge = $spaceTheme === null ? Color::accentColor : Color::rgb(\MyPHP\UI\Theme::mix($selected->value, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2));
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
             Each($favorites, id: 'savedId')(fn(BrowserSavedRecord $row) => Button(action: fn() => App::later(fn() => $this->openSaved($row->savedId)), label:
                 ($icon = $this->savedIcon($row->savedId)) !== null ? Image($icon)->frame(width: 24, height: 24) : Image(systemName: 'globe')->foregroundStyle(Color::secondary)->frame(width: 24, height: 24))
-                ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background(Color::primary->opacity(0.12))->cornerRadius(12)
-                ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($this->savedActive($row->savedId) ? Color::accentColor : Color::clear, lineWidth: 2))
+                ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($this->savedActive($row->savedId) ? $selected : $fill)->cornerRadius(12)
+                ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($this->savedActive($row->savedId) ? $edge : Color::clear, lineWidth: 2))
                 ->accessibilityLabel($row->title)->help($row->title)->contextMenu(...$savedMenu($row))),
         )->frame(height: $height);
         // Beyond three tile rows, scroll the dock so tabs stay reachable
@@ -106,12 +112,14 @@ return function () {
                 Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->lineLimit(1)->help($this->isPrivate() ? 'Private Browsing' : 'Profile: ' . $this->profiles->name($this->activeProfile())),
                 Spacer(),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
+                    Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                     Button('Rename Space…', action: fn() => App::later(fn() => App::go($this->renameCurrentSpace(...)))),
                     Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(BrowserSpaces::ICONS[$symbol], systemImage: $symbol,
                         action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol))))),
                     Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
                 )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
-            )->frame(height: 32)->padding(Edge::horizontal, 8)->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)->id('space-header'),
+            )->frame(height: 32)->padding(Edge::horizontal, 8)->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
+                ->contextMenu($this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()))->id('space-header'),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)
@@ -151,19 +159,23 @@ return function () {
             Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: 'arrow.down.circle'))
                 ->labelStyle(LabelStyle::iconOnly)->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
             $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
-                : GeometryReader(function (GeometryProxy $g) {
-                    // Nook/Arc dock geometry: 4pt gaps, 8...24pt icons,
+                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
+                    // Nook dock geometry: 4pt gaps, 8...24pt icons,
                     // scroll horizontally once the floor no longer fits.
                     $count = count($this->spaces->items); $width = max(0.0, $g->size[0]);
                     $size = min(24.0, max(8.0, ($width - 4 * max(0, $count - 1)) / max(1, $count)));
                     $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - $size * $count) / ($count - 1)));
-                    $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(fn(BrowserSpaceRecord $space) =>
-                        Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
+                    $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
+                        $selected = $this->spaces->selection === $space->spaceId;
+                        $theme = $selected ? $spaceTheme : $space->theme();
+                        $color = $theme !== null ? Color::rgb($theme->accent()) : ($selected ? Color::accentColor : Color::secondary);
+                        return Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
                             $size < 22 || $space->icon === 'circle.fill'
-                                ? Circle()->fill($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 7, height: 7)
-                                : Image(systemName: $space->icon)->foregroundStyle($this->spaces->selection === $space->spaceId ? Color::accentColor : Color::secondary)->frame(width: 14, height: 14))
-                            ->frame(width: $size, height: 28)->background($this->spaces->selection === $space->spaceId ? Color::primary->opacity(0.10) : Color::clear)
-                            ->cornerRadius(6)->accessibilityLabel($space->name)->help($space->name)))->buttonStyle(ButtonStyle::borderless);
+                                ? Circle()->fill($color)->frame(width: 7, height: 7)
+                                : Image(systemName: $space->icon)->foregroundStyle($color)->frame(width: 14, height: 14))
+                            ->frame(width: $size, height: 28)->background($selected ? Color::primary->opacity(0.10) : Color::clear)
+                            ->cornerRadius(6)->accessibilityLabel($space->name)->help($space->name);
+                    }))->buttonStyle(ButtonStyle::borderless);
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
             $this->isPrivate() ? null : $newSpace(),
@@ -188,11 +200,80 @@ return function () {
                 )->padding(Edge::vertical, 6)),
             HStack()(Spacer(), Button('Done', action: fn() => $this->downloads->visible = false)),
         )->padding(16)->frame(width: 560, height: 360));
+    if ($spaceTheme !== null) {
+        $shell->background(LinearGradient(colors: array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops), startPoint: UnitPoint::top, endPoint: UnitPoint::bottom));
+    }
+    $themePanel = function () use ($dark) {
+        $draft = $this->themeDraft;
+        if ($draft === null) { return null; }
+        $w = 276; $h = 300;
+        $strength = new \MyPHP\UI\Declarative\Binding(fn() => $draft->intensity, function (float $v) use ($draft) { $draft->intensity = $v; $this->themePreview = true; });
+        return VStack(spacing: 12)(
+            ZStack(alignment: Alignment::topLeading)(
+                RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.045))->frame(width: $w, height: $h),
+                Canvas(static function (GraphicsContext $g, CGSize $s): void {
+                    static $dots = null;
+                    if ($dots === null) {
+                        $dots = new \MyPHP\UI\Path();
+                        for ($y = 3.5; $y < 300; $y += 7) { for ($x = 3.5; $x < 276; $x += 7) { $dots->circle($x, $y, 0.75); } }
+                    }
+                    $g->fill($dots, with: Color::primary->opacity(0.14));
+                })->frame(width: $w, height: $h)->drawingGroup()->allowsHitTesting(false),
+                ...array_map(function (array $point, int $i) use ($draft, $dark, $w, $h) {
+                    $s = $i === 0 ? 40 : 28;
+                    return Circle()->fill(Color::rgb($draft->puck($draft->hues()[$i], $dark)))
+                        ->overlay(Circle()->stroke(Color::white, lineWidth: 4))->frame(width: $s, height: $s)
+                        ->shadow(Color::black->opacity(0.25), radius: 4, y: 1)
+                        ->padding(Edge::leading, 20 + $point[0] * ($w - 40) - $s / 2)->padding(Edge::top, 20 + $point[1] * ($h - 40) - $s / 2)->allowsHitTesting(false)->id('puck-' . $i);
+                }, $draft->points(), array_keys($draft->points())),
+            )->frame(width: $w, height: $h)->cornerRadius(12)->gesture(DragGesture(minimumDistance: 0)
+                ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragThemePoint($v, $w, $h))->onEnded(fn() => $this->commitTheme()))
+                ->accessibilityLabel('Theme color canvas')->overlay(HStack(spacing: 16)(
+                    Button(action: function () use ($draft) { --$draft->colors; $this->commitTheme(); }, label: Label('Remove Color', systemImage: 'minus'))->disabled($draft->colors <= 1)->labelStyle(LabelStyle::iconOnly)->help('Remove color'),
+                    Button(action: function () use ($draft) { $draft->complementary = !$draft->complementary; $this->commitTheme(); },
+                        label: Label($draft->complementary ? 'Complementary colors' : 'Analogous colors', systemImage: $draft->complementary ? 'circle.righthalf.filled' : 'circle.lefthalf.filled'))
+                        ->labelStyle(LabelStyle::iconOnly)->disabled($draft->colors === 1)->help($draft->complementary ? 'Complementary colors' : 'Analogous colors'),
+                    Button(action: function () use ($draft) { ++$draft->colors; $this->commitTheme(); }, label: Label('Add Color', systemImage: 'plus'))->disabled($draft->colors >= 3)->labelStyle(LabelStyle::iconOnly)->help('Add color'),
+                )->font(Font::system(14, Weight::medium))->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::borderless)->padding(Edge::bottom, 8), Alignment::bottom),
+            HStack(spacing: 6)(Each(range(0, 8))(function (int $i) use ($dark) {
+                $angle = $i * 2 * M_PI / 9; $x = 0.5 + 0.4 * cos($angle); $y = 0.5 - 0.4 * sin($angle);
+                $sample = new \AgcBrowser\BrowserTheme($x, $y);
+                return Button(action: function () use ($x, $y) { $this->moveThemePoint($x, $y); $this->commitTheme(); }, label: Circle()->fill(Color::rgb($sample->puck($angle, $dark)))->frame(width: 24, height: 24))
+                    ->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Theme preset ' . ($i + 1));
+            })),
+            Slider($strength, title: 'Intensity', onEditingChanged: fn(bool $editing) => !$editing ? $this->commitTheme() : null)->labelsHidden(),
+            HStack()(Button('Reset', action: fn() => $this->resetTheme()), Spacer(), Button('Done', action: fn() => $this->closeThemeEditor())),
+        )->padding(12)->frame(width: 300)->background(Color::secondarySystemBackground)->cornerRadius(16)
+            ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.08), lineWidth: 1)->allowsHitTesting(false))
+            ->shadow(Color::black->opacity(0.16), radius: 32, y: 12)->onTapGesture(static function () {})->accessibilityLabel('Edit Theme Color');
+    };
     // Keep the overlay wrapper and root geometry stable even when closed.
     // Nook v1.7's CommandPalette and URLBarView have different metrics.
-    return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen) {
-        if (!$this->addressFocused) { return null; }
+    return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme) {
         [$w, $h] = $g->size;
+        if ($this->themeEditorVisible && !$this->addressFocused) {
+            $panel = $themePanel();
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeThemeEditor())->id('theme-dismiss'),
+                ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
+                    ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
+        if (!$this->addressFocused) {
+            if (!$sidebarVisible || $h <= 20) { return null; }
+            $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
+            return VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
+                Spacer()->frame(height: 10),
+                HStack(spacing: 0)(Spacer()->frame(width: $sidebarWidth - 4),
+                Rectangle()->fill(Color::clear)->frame(width: 8, height: $h - 20)
+                    ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->sidebarResizeHovered ? $indicator : Color::clear)->frame(width: 2, height: $h - 20)->allowsHitTesting(false))
+                    ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)->onHover(fn(bool $inside) => $this->sidebarResizeHovered = $inside)
+                    ->gesture(DragGesture(minimumDistance: 3)->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->resizeSidebar($v->translation->width, $v->velocity->width))->onEnded(fn() => $this->finishSidebarResize()))
+                    ->onTapGesture(fn() => $this->resetSidebarWidth(), count: 2)->accessibilityLabel('Resize Sidebar')
+                    ->id('sidebar-resize'), Spacer()),
+                Spacer()->frame(height: 10),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
         $width = $palette ? min(765, max(200, $w - 20)) : min(440, max(240, $w - 32));
         $radius = $palette ? 24 : 15;
         $panel = VStack(alignment: HorizontalAlignment::leading, spacing: $palette ? 6 : 0)(

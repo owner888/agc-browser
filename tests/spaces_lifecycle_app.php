@@ -49,6 +49,9 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
         if ($phase === 'spaces-seed') {
             $personal = $state->spaces->selection;
             if ($state->spaceName() !== 'Personal' || $state->activeProfile() !== null) { throw new RuntimeException('Invalid initial space'); }
+            $state->openThemeEditor(); $state->moveThemePoint(0.8, 0.23); $state->themeDraft->colors = 2; $state->themeDraft->intensity = 0.72; $state->commitTheme(); $state->closeThemeEditor();
+            $state->resizeSidebar(80, 100); $state->finishSidebarResize();
+            $personalStops = $state->activeTheme()->stops(true);
             $visit($state, 'storage-seed', 'Site 001111'); $personalTab = $state->tabs->selection;
             $research = $state->spaces->create('Research', null); $state->switchSpace($research);
             $visit($state, 'site-check', 'Site 001111'); $researchTab = $state->tabs->selection;
@@ -73,20 +76,26 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if (isset($state->spaces->items[$research]) || isset($state->tabs->items[$researchTab])) { throw new RuntimeException('Space deletion did not close only its tabs'); }
             $select('Personal', $personal); $visit($state, 'site-check', 'Site 001111');
             $state->spaces->rename($workResearch, 'Work Research Renamed'); $state->setSpaceIcon($workResearch, 'briefcase'); $state->switchSpace($workResearch);
-            file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'selectedSpace' => $workResearch], JSON_THROW_ON_ERROR));
+            if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Theme leaked into another Space or width changed on switch'); }
+            $state->openThemeEditor(); $state->moveThemePoint(0.1, 0.8); $state->themeDraft->colors = 3; $state->commitTheme(); $state->closeThemeEditor();
+            file_put_contents($root . '/ids.json', json_encode(['work' => $work, 'personalSpace' => $personal, 'workSpace' => $workSpace, 'selectedSpace' => $workResearch,
+                'personalStops' => $personalStops, 'selectedStops' => $state->activeTheme()->stops(true)], JSON_THROW_ON_ERROR));
         } else {
             $ids = json_decode((string)file_get_contents($root . '/ids.json'), true, flags: JSON_THROW_ON_ERROR);
             if ($state->spaces->selection !== $ids['selectedSpace'] || $state->spaceName() !== 'Work Research Renamed' || $state->spaceIcon() !== 'briefcase' || $state->activeProfile() !== $ids['work']
                 || count($state->spaces->items) !== 3 || $state->tabs->items !== [] || $state->activeView() !== null) {
                 throw new RuntimeException('Saved space/selection did not restore, or session-only tabs were unexpectedly restored');
             }
+            if ($state->sidebarWidth !== 340.0 || $state->activeTheme()?->stops(true) !== $ids['selectedStops']) { throw new RuntimeException('Window width/selected theme did not persist across launch'); }
             // Restored named space is empty until first real
             // navigation asynchronously prepares its saved profile.
             $visit($state, 'site-check', 'Site 001000');
             $select('Personal', $ids['personalSpace']); $visit($state, 'site-check', 'Site 001111');
+            if ($state->activeTheme()?->stops(true) !== $ids['personalStops']) { throw new RuntimeException('Personal theme did not survive named Space selection'); }
             $select('Work', $ids['workSpace']); $visit($state, 'site-check', 'Site 001000');
+            if ($state->activeTheme() !== null || $state->sidebarWidth !== 340.0) { throw new RuntimeException('Unmodified Space inherited theme or lost width'); }
             $private = $browser->openPrivate();
-            if (!$private->isPrivate() || $private->spaceName() !== 'Private' || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3) {
+            if (!$private->isPrivate() || $private->spaceName() !== 'Private' || count($private->spaces->items) !== 1 || count($state->spaces->items) !== 3 || $private->activeTheme() !== null || $private->sidebarWidth !== 260.0) {
                 throw new RuntimeException('Private space entered persisted catalog');
             }
             $visit($private, 'site-check', 'Site 000000');

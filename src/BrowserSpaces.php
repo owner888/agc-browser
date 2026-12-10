@@ -23,6 +23,7 @@ final class BrowserSpaces
                 throw new RuntimeException('Invalid saved browser space metadata');
             }
             $this->requireProfile($row->profileId);
+            $row->theme(); // reject corrupt custom theme metadata on load
             if ($row->selected) {
                 if ($this->selection !== '') { throw new RuntimeException('Multiple saved active spaces'); }
                 $this->selection = $row->spaceId;
@@ -101,6 +102,16 @@ final class BrowserSpaces
     {
         if (!isset(self::ICONS[$symbol])) { throw new \InvalidArgumentException('Unknown space icon'); }
         $this->get($id)->icon = $symbol; $this->save();
+    }
+
+    public function setTheme(string $id, ?BrowserTheme $theme): void
+    {
+        $row = $this->get($id);
+        if ($theme !== null) { $theme = new BrowserTheme($theme->x, $theme->y, $theme->intensity, $theme->colors, $theme->complementary); }
+        $row->themeX = $theme?->x; $row->themeY = $theme?->y ?? 0.5;
+        $row->themeIntensity = $theme?->intensity ?? 0.6; $row->themeColors = $theme?->colors ?? 1;
+        $row->themeComplementary = $theme?->complementary ?? false;
+        $this->save();
     }
 
     /** Removes metadata only; the owning BrowserState must close its tabs first. */

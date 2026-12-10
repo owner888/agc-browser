@@ -37,11 +37,20 @@ final class BrowserState
     /** @var array<string,int> navigation generation while a named context initializes */
     private array $navigationRequests = [];
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
+    public float $sidebarWidth = 260.0;
+    public bool $sidebarResizeHovered = false;
+    private ?float $sidebarDragStart = null;
+    private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
+    public bool $themeEditorVisible = false, $themePreview = false;
+    public ?BrowserTheme $themeDraft = null;
+    private string $themeSpace = '';
+    private ?array $themeGrabOffset = null;
 
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
         $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems();
+        $this->sidebarWidth = $profiles->sidebarWidth();
     }
 
     public function activeView(): ?WebView
@@ -59,6 +68,90 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try { $this->spaces->setIcon($id, $symbol); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    public function activeTheme(): ?BrowserTheme
+    {
+        if ($this->isPrivate()) { return null; }
+        return $this->themePreview && $this->themeSpace === $this->spaces->selection ? $this->themeDraft : $this->spaces->active()->theme();
+    }
+    public function openThemeEditor(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->dismissAddress();
+        $this->themeGrabOffset = null;
+        $this->themeSpace = $this->spaces->selection;
+        $this->themeDraft = $this->spaces->active()->theme() ?? new BrowserTheme();
+        $this->themePreview = false; $this->themeEditorVisible = true;
+    }
+    public function moveThemePoint(float $x, float $y): void
+    {
+        if (!$this->themeEditorVisible || $this->themeDraft === null || !is_finite($x) || !is_finite($y)) { return; }
+        $this->themeDraft->x = max(0, min(1, $x)); $this->themeDraft->y = max(0, min(1, $y));
+        $this->themePreview = true;
+    }
+    public function dragThemePoint(\MyPHP\UI\Declarative\DragGestureValue $v, float $w, float $h): void
+    {
+        if ($this->themeDraft === null || $w <= 40 || $h <= 40) { return; }
+        if ($this->themeGrabOffset === null) {
+            $dx = 20 + $this->themeDraft->x * ($w - 40) - $v->startLocation->x;
+            $dy = 20 + $this->themeDraft->y * ($h - 40) - $v->startLocation->y;
+            $this->themeGrabOffset = hypot($dx, $dy) <= 20 ? [$dx, $dy] : [0.0, 0.0];
+        }
+        $this->moveThemePoint(($v->location->x + $this->themeGrabOffset[0] - 20) / ($w - 40), ($v->location->y + $this->themeGrabOffset[1] - 20) / ($h - 40));
+    }
+    public function commitTheme(): void
+    {
+        $this->themeGrabOffset = null;
+        if ($this->isPrivate() || $this->themeDraft === null || !isset($this->spaces->items[$this->themeSpace])) { return; }
+        try { $this->spaces->setTheme($this->themeSpace, $this->themeDraft); $this->themePreview = false; }
+        catch (Throwable $e) { $this->themePreview = false; $this->report($e->getMessage()); }
+    }
+    public function closeThemeEditor(): void
+    {
+        if ($this->themePreview) { $this->commitTheme(); }
+        $this->themeEditorVisible = false; $this->themeDraft = null; $this->themeSpace = '';
+    }
+    public function resetTheme(): void
+    {
+        if ($this->isPrivate() || !isset($this->spaces->items[$this->themeSpace])) { return; }
+        try { $this->spaces->setTheme($this->themeSpace, null); $this->themePreview = false; $this->closeThemeEditor(); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** Nook's desktop geometry: clamp 164...500, hide under 82, and
+     * stick to 260 within 14pt until movement leaves the snap. */
+    public function resizeSidebar(float $delta, float $velocity): void
+    {
+        if ($this->visibility === \NavigationSplitViewVisibility::detailOnly || !is_finite($delta) || !is_finite($velocity)) { return; }
+        if ($this->sidebarDragStart === null) {
+            $this->sidebarDragStart = $this->sidebarWidth;
+            $this->sidebarSnapped = abs($this->sidebarWidth - 260) < 0.001; $this->sidebarReleasedSnap = false;
+        }
+        $raw = $this->sidebarDragStart + $delta;
+        if ($raw < 82) {
+            $this->sidebarWidth = $this->sidebarDragStart; $this->finishSidebarResize();
+            $this->sidebarResizeHovered = false; $this->visibility = \NavigationSplitViewVisibility::detailOnly;
+            return;
+        }
+        $width = min(500, max(164, $raw));
+        if (abs($raw - 260) > 14) { $this->sidebarSnapped = $this->sidebarReleasedSnap = false; }
+        elseif ($this->sidebarSnapped) {
+            if (abs($velocity) >= 50 && ($raw - 260) * $velocity > 0) { $this->sidebarSnapped = false; $this->sidebarReleasedSnap = true; }
+            else { $width = 260; }
+        } elseif (!$this->sidebarReleasedSnap) { $width = 260; $this->sidebarSnapped = true; }
+        $this->sidebarWidth = $width;
+    }
+    public function finishSidebarResize(): void
+    {
+        if ($this->sidebarDragStart === null) { return; }
+        $this->sidebarDragStart = null;
+        try { $this->profiles->setSidebarWidth($this->sidebarWidth); }
+        catch (Throwable $e) { $this->sidebarWidth = $this->profiles->sidebarWidth(); $this->report($e->getMessage()); }
+    }
+    public function resetSidebarWidth(): void
+    {
+        $this->sidebarDragStart = $this->sidebarWidth; $this->sidebarWidth = 260; $this->finishSidebarResize();
+    }
+
     public function visibleTabs(): array
     {
         return array_values(array_filter($this->tabs->items, fn(array $row) => $row['spaceId'] === $this->spaces->selection && $row['savedId'] === null));
@@ -340,6 +433,7 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
         try {
             $this->spaces->get($id);
+            if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
             $old = $this->tabs->active();
             if ($old !== null && $old['spaceId'] === $this->spaces->selection) {
                 $this->selectedBySpace[$old['spaceId']] = $old['id'];
@@ -854,6 +948,7 @@ final class BrowserState
 
     private function beginAddress(bool $new, bool $palette): void
     {
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
         $this->draftNewTab = $new; $this->addressPalette = $palette;
         ++$this->draftGeneration;
         $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
@@ -1098,6 +1193,8 @@ final class BrowserState
      * private state regardless of any callbacks still holding this object. */
     public function windowClosed(): void
     {
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->finishSidebarResize();
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = [];
