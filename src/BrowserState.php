@@ -62,6 +62,8 @@ final class BrowserState
     public bool $onboardingVisible = false;
     public int $onboardingStage = 0;
     public string $importSource = 'arc', $importSummary = '';
+    public float $spaceSwipeOffset = 0.0;
+    private int $spaceSwipeToken = 0;
     private float $spaceSwipeAccum = 0.0, $spaceSwipeLast = 0.0, $spaceSwipeCooldown = 0.0;
     private ?float $sidebarDragStart = null;
     private bool $sidebarSnapped = false, $sidebarReleasedSnap = false;
@@ -674,7 +676,7 @@ final class BrowserState
         $this->persistSession();
     }
 
-    /** Horizontal two-finger trackpad swipe over the sidebar switches Spaces (axis-locked, cooldown-guarded). */
+    /** Horizontal two-finger trackpad swipe over the sidebar tracks live and slides smoothly into the next/previous Space. */
     public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, ?float $now = null): bool
     {
         if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1 || $momentum) { return false; }
@@ -689,8 +691,22 @@ final class BrowserState
             $this->spaceSwipeAccum = 0.0;
             $this->spaceSwipeCooldown = $t + 0.35;
             $this->switchAdjacentSpace($dir);
+            $this->spaceSwipeOffset = $dir * 44.0;
+            $this->scheduleSwipeSettle(0.02);
+            return true;
         }
+        $this->spaceSwipeOffset = max(-44.0, min(44.0, -$this->spaceSwipeAccum * 0.7));
+        $this->scheduleSwipeSettle(0.18);
         return true;
+    }
+    private function scheduleSwipeSettle(float $delay): void
+    {
+        $tok = ++$this->spaceSwipeToken;
+        $weak = WeakReference::create($this);
+        App::after($delay, static function () use ($weak, $tok): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->spaceSwipeToken === $tok) { $s->spaceSwipeOffset = 0.0; $s->window?->invalidate(); }
+        });
     }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */

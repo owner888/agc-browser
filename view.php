@@ -171,6 +171,7 @@ return function () {
                     Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))));
         }),
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
+        ->offset(x: $this->spaceSwipeOffset)
         ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
         if ($favorites === []) {
@@ -251,8 +252,9 @@ return function () {
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
-            $favoriteGrid(),
-            HStack(spacing: 0)(
+            VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                $favoriteGrid(),
+                HStack(spacing: 0)(
                 Button(action: fn() => App::later(fn() => $this->togglePinnedCollapsed()), label: HStack(spacing: 8)(
                     $spaceLeading,
                     Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
@@ -274,6 +276,7 @@ return function () {
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                 )->id('space-header'),
+            )->offset(x: $this->spaceSwipeOffset)->animation(\MyPHP\UI\Animation::easeOut(0.20), value: $this->spaceSwipeOffset),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)
