@@ -778,11 +778,25 @@ $m27->tabs->titleChanged($tOrd, 'Updated Page Title');
 same('My Custom Tab', $m27->tabLabel($m27->tabs->items[$tOrd]), 'custom tab name overrides page title updates');
 $m27->resetTabName($tOrd);
 same('Updated Page Title', $m27->tabLabel($m27->tabs->items[$tOrd]), 'resetTabName restores live page title');
-// Cross-section drag: ordinary tab dragged upward pins into folder, pinned dragged up promotes to favorite, favorite dragged down returns to pinned, pinned dragged down unpins.
+// Cross-section drag + live drag indicators: ordinary tab dragged upward into folder or Favorites, pinned into Favorites or unpinned, favorite into Pinned.
+$m27->dragOrdinaryTab($tOrd, -180.0);
+same([$tOrd, 'favorite'], [$m27->draggingRowId, $m27->dropTargetSection], 'dragging ordinary tab far upward targets Favorites live');
+$m27->reorderOrdinaryTab($tOrd, -180.0);
+$favFromOrd = $m27->tabs->items[$tOrd]['savedId'];
+check($favFromOrd !== null && $m27->saved->get($favFromOrd)->kind === \AgcBrowser\BrowserSavedItems::FAVORITE && $m27->draggingRowId === null, 'releasing ordinary tab over Favorites promotes it and clears indicators');
+$m27->dragFavorite($favFromOrd, 0.0, 56.0);
+same('pinned', $m27->dropTargetSection, 'dragging favorite downward highlights Pinned target');
+$m27->reorderFavorite($favFromOrd, 0.0, 56.0);
+same(\AgcBrowser\BrowserSavedItems::PINNED, $m27->saved->get($favFromOrd)->kind, 'favorite dragged downward becomes Pinned');
+$m27->removeSaved($favFromOrd);
+$m27->dragOrdinaryTab($tOrd, -90.0);
+same([$m27Folder, 'folder'], [$m27->dropTargetFolderId, $m27->dropTargetSection], 'dragging ordinary tab over folder highlights folder live');
 $m27->reorderOrdinaryTab($tOrd, -90.0);
 $pinnedId = $m27->tabs->items[$tOrd]['savedId'];
 check($pinnedId !== null && $m27->saved->get($pinnedId)->parentId === $m27Folder, 'dragging ordinary tab upward onto folder pins it inside that folder');
 $m27->moveSaved($pinnedId, \AgcBrowser\BrowserSavedItems::PINNED, null, null);
+$m27->dragPinnedRow($pinnedId, -60.0);
+same('favorite', $m27->dropTargetSection, 'dragging pinned tab upward highlights Favorites target');
 $m27->endDragPinnedRow($pinnedId, -60.0);
 same(\AgcBrowser\BrowserSavedItems::FAVORITE, $m27->saved->get($pinnedId)->kind, 'dragging pinned tab upward past top promotes to Favorites');
 $m27->reorderFavorite($pinnedId, 0.0, 56.0);

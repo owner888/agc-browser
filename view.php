@@ -105,12 +105,15 @@ return function () {
         Each($pinnedOutline, id: fn(array $entry) => $entry['row']->savedId)(function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
             /** @var BrowserSavedRecord $row */
             $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
+            $isDragging = $this->draggingRowId === $id;
+            $targeted = $this->dropTargetFolderId === $id || $this->dropIndicatorId === $id;
             if ($row->kind === BrowserSavedItems::FOLDER) {
-                $open = $entry['open']; $count = $entry['count']; $targeted = $this->dropTargetFolderId === $id;
+                $open = $entry['open']; $count = $entry['count'];
                 if ($this->renamingId === $id) { return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent); }
-                $label = Label($row->title, systemImage: $open ? 'folder.fill' : 'folder')
+                return Label($row->title, systemImage: $open ? 'folder.fill' : 'folder')
                     ->id('saved-row-' . $id)->tag('folder:' . $id)->font(Font::system(13, Weight::medium))->tint($folderTint)
-                    ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)
+                    ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.35 : 1)
+                    ->border($targeted ? $folderTint : Color::clear, 1.5)
                     ->sidebarTrailing(fn(bool $hovered) => $hovered
                         ? Menu('Folder Actions', systemImage: 'ellipsis.circle.fill')(...$folderMenu($row))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Folder Actions')
                         : Text((string)$count)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary))
@@ -118,14 +121,14 @@ return function () {
                         ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow($id, $v->translation->height))
                         ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow($id, $v->translation->height)))
                     ->contextMenu(...$folderMenu($row));
-                return $targeted ? $label->border($folderTint, 1.5) : $label;
             }
             $loaded = $this->savedLoaded($id);
             $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
             if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
             return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
                 ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
-                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($loaded ? 1 : 0.55)
+                ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.35 : ($loaded ? 1 : 0.55))
+                ->border($targeted ? $folderTint : Color::clear, 1.5)
                 ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
                     if (!$hovered) {
                         if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) { $this->hoveredTabAction = null; }
@@ -149,17 +152,20 @@ return function () {
             ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
             ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
             ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
-        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename) {
+        Each($this->visibleTabs(), id: 'id')(function (array $row) use ($rowAction, $addToFolderMenu, $inlineRename, $folderTint) {
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
+            $id = $row['id']; $isDragging = $this->draggingRowId === $id; $targeted = $this->dropIndicatorId === $id;
             return Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
-                ->tag($row['id'])->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)->opacity($row['showWeb'] ? 1 : 0.55)
+                ->id('ord-row-' . $id)->tag($id)->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
+                ->opacity($isDragging ? 0.35 : ($row['showWeb'] ? 1 : 0.55))->border($targeted ? $folderTint : Color::clear, 1.5)
                 ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
                     $key = 'close-' . $row['id'];
                     if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
                     return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
                 })
                 ->gesture(DragGesture(minimumDistance: 4)
-                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($row['id'], $v->translation->height)))
+                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height))
+                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($id, $v->translation->height)))
                 ->contextMenu(
                     $this->isPrivate() ? null : Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))),
                     $this->isPrivate() ? null : Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))),
@@ -173,20 +179,22 @@ return function () {
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
         ->offset(x: $this->spaceSwipeOffset)
         ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum, $phase));
-    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
+    $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction, $folderTint) {
+        $favTargeted = $this->dropTargetSection === 'favorite';
         if ($favorites === []) {
             if ($this->isPrivate()) { return null; }
             return VStack(spacing: 8)(
-                Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle(Color::secondary),
+                Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle($favTargeted ? $folderTint : Color::secondary),
                 VStack(spacing: 2)(
-                    Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary),
+                    Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle($favTargeted ? Color::primary : Color::secondary),
                     Text("Favorites keep your most\nused sites and apps close")->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.65))->multilineTextAlignment(TextAlignment::center),
                 ),
             )->padding(Edge::vertical, 16)->padding(Edge::horizontal, 12)->frame(maxWidth: INF)
-                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s): void {
+                ->background($favTargeted ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(12)
+                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $folderTint): void {
                     if ($s->width <= 2 || $s->height <= 2) { return; }
                     $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
-                    $g->stroke($p, with: Color::secondary->opacity(0.35), lineWidth: 1);
+                    $g->stroke($p, with: $favTargeted ? $folderTint : Color::secondary->opacity(0.35), lineWidth: $favTargeted ? 1.5 : 1);
                 })->allowsHitTesting(false));
         }
         // The reference grid limits columns to actual items and available width.
@@ -199,16 +207,18 @@ return function () {
         $selected = $spaceTheme === null ? Color::secondarySystemBackground : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
         $edge = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
-            Each($favorites, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge) {
+            Each($favorites, id: 'savedId')(function (BrowserSavedRecord $row) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint) {
                 $id = $row->savedId; $title = $this->savedDisplayTitle($id); $active = $this->savedActive($id); $hover = $this->hoveredFavorite === $id;
                 $icon = $this->savedDisplayIcon($id);
+                $isDragging = $this->draggingRowId === $id; $isDropTarget = $this->dropIndicatorId === $id;
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
                     ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
                         ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
-                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)
-                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
+                    ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.35 : 1)
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($isDropTarget ? $folderTint : ($active ? $edge : Color::clear), lineWidth: 2)->allowsHitTesting(false))
                     ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
+                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height))
                         ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width, $v->translation->height)))
                     ->onHover(function (bool $inside) use ($id) {
                         if ($inside) { $this->hoveredFavorite = $id; }
@@ -223,7 +233,8 @@ return function () {
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.
         $maxHeight = 3 * 48 + 2 * 8;
-        return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
+        $out = $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
+        return $out->overlay(RoundedRectangle(cornerRadius: 12)->stroke($favTargeted ? $folderTint : Color::clear, lineWidth: 1.5)->allowsHitTesting(false));
     };
     if ($sidebarVisible) {
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);

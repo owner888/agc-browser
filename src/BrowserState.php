@@ -55,7 +55,8 @@ final class BrowserState
     public \NavigationSplitViewVisibility $visibility = \NavigationSplitViewVisibility::all;
     public float $sidebarWidth = 260.0;
     public bool $sidebarResizeHovered = false;
-    public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null;
+    public ?string $hoveredFavorite = null, $hoveredTabAction = null, $draftFolderId = null, $draggingRowId = null, $dropTargetFolderId = null, $dropTargetSection = null, $dropIndicatorId = null;
+    public string $dropIndicatorSide = '';
     public ?string $renamingId = null;
     public string $renameDraft = '';
     public bool $renameFocused = false;
@@ -1181,8 +1182,34 @@ final class BrowserState
             if (($this->saved->items[$id]->spaceId ?? null) === $this->spaces->selection) { $this->saved->alphabetizeFolder($id); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    private function clearDragIndicators(): void
+    {
+        $this->draggingRowId = $this->dropTargetFolderId = $this->dropTargetSection = $this->dropIndicatorId = null;
+        $this->dropIndicatorSide = '';
+    }
+    public function dragFavorite(string $id, float $dx, float $dy): void
+    {
+        if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy)) { return; }
+        $this->draggingRowId = $id; $this->dropTargetFolderId = null;
+        if ($dy >= 44.0 && abs($dy) > abs($dx)) {
+            $this->dropTargetSection = 'pinned'; $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
+            return;
+        }
+        $favs = $this->saved->inSpace($this->spaces->selection, BrowserSavedItems::FAVORITE);
+        $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
+        $steps = (int)round($dx / 56.0);
+        if ($idx === null || $steps === 0 || count($favs) <= 1) {
+            $this->dropTargetSection = 'favorite'; $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
+            return;
+        }
+        $target = max(0, min(count($favs) - 1, $idx + $steps));
+        $this->dropTargetSection = 'favorite';
+        $this->dropIndicatorId = $target === $idx ? null : $favs[$target]->savedId;
+        $this->dropIndicatorSide = $steps > 0 ? 'after' : 'before';
+    }
     public function reorderFavorite(string $id, float $dx, float $dy = 0.0): void
     {
+        $this->clearDragIndicators();
         if ($this->isPrivate() || $this->closed || !is_finite($dx) || !is_finite($dy)) { return; }
         // Cross-section drag: dragging a favorite tile downward moves it into Pinned.
         if ($dy >= 44.0 && abs($dy) > abs($dx)) {
@@ -1202,26 +1229,36 @@ final class BrowserState
     }
     public function dragPinnedRow(string $id, float $dy): void
     {
-        if ($this->isPrivate() || $this->closed || !is_finite($dy)) { return; }
-        $this->draggingRowId = $id;
+        if ($this->isPrivate() || $this->closed || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
+        $this->draggingRowId = $id; $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
+        $moving = $this->saved->items[$id];
         $outline = $this->saved->pinnedOutline($this->spaces->selection);
         $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
-        if ($idx === null) { $this->dropTargetFolderId = null; return; }
+        if ($idx === null) { $this->dropTargetSection = null; return; }
         $steps = (int)round($dy / 38.0);
+        if ($moving->kind === BrowserSavedItems::PINNED) {
+            if ($idx + $steps < 0 && $dy <= -48.0) { $this->dropTargetSection = 'favorite'; return; }
+            if ($idx + $steps >= count($outline) && $dy >= 48.0) { $this->dropTargetSection = 'ordinary'; return; }
+        }
         $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
         $targetRow = $outline[$targetIdx]['row'];
         $offset = $dy - ($targetIdx - $idx) * 38.0;
         if ($targetRow->savedId !== $id && $targetRow->kind === BrowserSavedItems::FOLDER && abs($offset) <= 12.0
             && !in_array($id, $this->saved->folderChain($targetRow->savedId) ?? [], true)) {
+            $this->dropTargetSection = 'folder';
             $this->dropTargetFolderId = $targetRow->savedId;
-        } else {
-            $this->dropTargetFolderId = null;
+            return;
+        }
+        $this->dropTargetSection = 'pinned';
+        if ($targetIdx !== $idx && $targetRow->savedId !== $id && !in_array($id, $this->saved->folderChain($targetRow->savedId) ?? [], true)) {
+            $this->dropIndicatorId = $targetRow->savedId;
+            $this->dropIndicatorSide = $steps > 0 ? 'after' : 'before';
         }
     }
     public function endDragPinnedRow(string $id, float $dy): void
     {
         $dropFolder = $this->dropTargetFolderId;
-        $this->draggingRowId = $this->dropTargetFolderId = null;
+        $this->clearDragIndicators();
         if ($this->isPrivate() || $this->closed || !is_finite($dy) || !isset($this->saved->items[$id])) { return; }
         $moving = $this->saved->items[$id];
         if ($dropFolder !== null && $dropFolder !== $id && isset($this->saved->items[$dropFolder])) {
@@ -1232,18 +1269,9 @@ final class BrowserState
         $idx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
         if ($idx === null) { return; }
         $steps = (int)round($dy / 38.0);
-        // Cross-section drags for pinned tabs (not folders):
-        // - upward past top of pinned section -> promote to Favorites
-        // - downward past bottom of pinned section (over divider/New Tab) -> unpin to ordinary tab
         if ($moving->kind === BrowserSavedItems::PINNED) {
-            if ($idx + $steps < 0 && $dy <= -48.0) {
-                $this->moveSaved($id, BrowserSavedItems::FAVORITE);
-                return;
-            }
-            if ($idx + $steps >= count($outline) && $dy >= 48.0) {
-                $this->removeSaved($id);
-                return;
-            }
+            if ($idx + $steps < 0 && $dy <= -48.0) { $this->moveSaved($id, BrowserSavedItems::FAVORITE); return; }
+            if ($idx + $steps >= count($outline) && $dy >= 48.0) { $this->removeSaved($id); return; }
         }
         if (count($outline) <= 1 || $steps === 0) { return; }
         $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
@@ -1260,17 +1288,56 @@ final class BrowserState
         }
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
     }
+    public function dragOrdinaryTab(string $id, float $dy): void
+    {
+        if ($this->closed || !is_finite($dy) || !isset($this->tabs->items[$id])) { return; }
+        $this->draggingRowId = $id; $this->dropTargetFolderId = $this->dropIndicatorId = null; $this->dropIndicatorSide = '';
+        $tabs = $this->visibleTabs();
+        $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
+        if ($idx === null) { $this->dropTargetSection = null; return; }
+        $steps = (int)round($dy / 38.0);
+        if (!$this->isPrivate() && ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank' && $idx + $steps < -1 && $dy <= -56.0) {
+            $outline = $this->saved->pinnedOutline($this->spaces->selection);
+            $above = abs($idx + $steps) - 2;
+            if ($above >= count($outline) + 1) {
+                $this->dropTargetSection = 'favorite';
+                return;
+            }
+            $pinIdx = count($outline) - 1 - $above;
+            if ($pinIdx >= 0 && $pinIdx < count($outline) && $outline[$pinIdx]['row']->kind === BrowserSavedItems::FOLDER) {
+                $this->dropTargetSection = 'folder';
+                $this->dropTargetFolderId = $outline[$pinIdx]['row']->savedId;
+            } else {
+                $this->dropTargetSection = 'pinned';
+            }
+            return;
+        }
+        $this->dropTargetSection = 'ordinary';
+        if (count($tabs) > 1 && $steps !== 0) {
+            $target = max(0, min(count($tabs) - 1, $idx + $steps));
+            if ($target !== $idx) {
+                $this->dropIndicatorId = $tabs[$target]['id'];
+                $this->dropIndicatorSide = $steps > 0 ? 'after' : 'before';
+            }
+        }
+    }
     public function reorderOrdinaryTab(string $id, float $dy): void
     {
+        $targetSec = $this->dropTargetSection;
+        $this->clearDragIndicators();
         if ($this->closed || !is_finite($dy) || !isset($this->tabs->items[$id])) { return; }
         $tabs = $this->visibleTabs();
         $idx = array_find_key($tabs, static fn(array $r) => $r['id'] === $id);
         if ($idx === null) { return; }
         $steps = (int)round($dy / 38.0);
-        // Cross-section drag: dragging an ordinary tab upward past New Tab / divider pins it (or drops into a folder).
+        // Cross-section drag: upward into Favorites, Folder, or Pinned section.
         if (!$this->isPrivate() && $idx + $steps < -1 && $dy <= -56.0 && ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank') {
             $outline = $this->saved->pinnedOutline($this->spaces->selection);
-            $above = abs($idx + $steps) - 2; // rows above the New Tab + divider gap
+            $above = abs($idx + $steps) - 2;
+            if ($targetSec === 'favorite' || $above >= count($outline) + 1) {
+                $this->pinTab($id, BrowserSavedItems::FAVORITE);
+                return;
+            }
             $pinIdx = count($outline) - 1 - $above;
             if ($pinIdx >= 0 && $pinIdx < count($outline) && $outline[$pinIdx]['row']->kind === BrowserSavedItems::FOLDER) {
                 $this->pinTab($id, BrowserSavedItems::PINNED, $outline[$pinIdx]['row']->savedId);
@@ -2177,7 +2244,7 @@ final class BrowserState
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
-        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->cancelRename();
+        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;
