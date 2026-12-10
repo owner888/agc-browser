@@ -168,7 +168,21 @@ return function () {
     )->navigationSplitViewColumnWidth($sidebarWidth)->toolbar(...($sidebarVisible ? $navigation() : []))
         ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum) => $this->handleSidebarScroll($dx, $dy, $precise, $momentum));
     $favoriteGrid = function () use ($favorites, $savedMenu, $sidebarWidth, $spaceTheme, $themeStops, $dark, $rowAction) {
-        if ($favorites === []) { return null; }
+        if ($favorites === []) {
+            if ($this->isPrivate()) { return null; }
+            return VStack(spacing: 8)(
+                Image(systemName: 'star.circle.fill')->font(Font::system(20, Weight::regular))->foregroundStyle(Color::secondary),
+                VStack(spacing: 2)(
+                    Text('Drag to add Favorites')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary),
+                    Text("Favorites keep your most\nused sites and apps close")->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.65))->multilineTextAlignment(TextAlignment::center),
+                ),
+            )->padding(Edge::vertical, 16)->padding(Edge::horizontal, 12)->frame(maxWidth: INF)
+                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s): void {
+                    if ($s->width <= 2 || $s->height <= 2) { return; }
+                    $p = \MyPHP\UI\Path::rect(0.5, 0.5, $s->width - 1, $s->height - 1, 12)->dash(0, 6, 4);
+                    $g->stroke($p, with: Color::secondary->opacity(0.35), lineWidth: 1);
+                })->allowsHitTesting(false));
+        }
         // The reference grid limits columns to actual items and available width.
         $width = $sidebarWidth - 2 * 8; $columns = min(4, count($favorites), max(1, (int)floor(($width + 8) / (48 + 8))));
         $height = ceil(count($favorites) / $columns) * 48 + (ceil(count($favorites) / $columns) - 1) * 8;
@@ -292,12 +306,14 @@ return function () {
                         $selected = $this->spaces->selection === $space->spaceId;
                         $theme = $selected ? $spaceTheme : $space->theme();
                         $color = $theme !== null ? Color::rgb($theme->accent()) : ($selected ? Color::accentColor : Color::secondary);
+                        $dot = $selected ? 8 : 6;
+                        $dotColor = $selected ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary) : Color::secondary->opacity(0.55);
                         return Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
                             $size < 22 || $space->icon === 'circle.fill'
-                                ? Circle()->fill($color)->frame(width: 7, height: 7)
-                                : Image(systemName: $space->icon)->foregroundStyle($color)->frame(width: 14, height: 14))
-                            ->frame(width: $size, height: 28)->background($selected ? Color::primary->opacity(0.10) : Color::clear)
-                            ->cornerRadius(6)->accessibilityLabel($space->name)->help($space->name);
+                                ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
+                                : Image(systemName: $space->icon)->foregroundStyle($selected ? $color : Color::secondary->opacity(0.65))->frame(width: $selected ? 15 : 13, height: $selected ? 15 : 13))
+                            ->frame(width: $size, height: 28)->background(Color::clear)
+                            ->accessibilityLabel($space->name)->help($space->name);
                     }))->buttonStyle(ButtonStyle::borderless);
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
