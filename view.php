@@ -330,7 +330,7 @@ return function () {
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
-            VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+            ZStack(alignment: Alignment::topLeading)(
                 HStack(spacing: 0)(
                 $trackPin('space-title', 36.0),
                 HStack(spacing: 8)(
@@ -347,13 +347,13 @@ return function () {
                         action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol))))),
                     Button('Delete Space…', action: fn() => App::later(fn() => App::go($this->deleteCurrentSpace(...))))->disabled(count($this->spaces->items) <= 1),
                 )->labelStyle(LabelStyle::iconOnly)->help('Space Actions'),
-            )->frame(height: 36)->padding(Edge::horizontal, 8)->background($this->spaceHeaderHovered || $this->dropTargetSection === 'space-title' ? Color::primary->opacity(0.06) : Color::clear)->cornerRadius(12)
+            )->padding(Edge::horizontal, 8)->frame(height: 36)->background($this->spaceHeaderHovered || $this->dropTargetSection === 'space-title' ? Color::primary->opacity(0.06) : Color::clear)->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
                 ->contextMenu(
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
-                )->id('space-header'),
-            )->offset(x: $this->spaceSwipeOffset)->clipShape(RoundedRectangle(cornerRadius: 0)),
+                )->id('space-header')->offset(x: $this->spaceSwipeOffset),
+            )->frame(maxWidth: INF, height: 36, alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0)),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $detail = ($web === null || !($tab['showWeb'] ?? false)
@@ -678,7 +678,7 @@ return function () {
                             : Image(systemName: $nb->icon)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
                         Text(verbatim: $nb->name)->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
                         Spacer(),
-                    )->frame(height: 36)->padding(Edge::horizontal, 8),
+                    )->padding(Edge::horizontal, 8)->frame(height: 36),
                     array_map(fn(array $e) => HStack(spacing: 8)(
                         Image(systemName: BrowserSavedItems::isFolder($e['row']->kind) ? ($e['open'] ? 'folder.fill' : 'folder') : 'globe')
                             ->font(Font::system(14, Weight::medium))->foregroundStyle(BrowserSavedItems::isFolder($e['row']->kind) ? $nbAccent : Color::secondary)->frame(width: 16, height: 16),
