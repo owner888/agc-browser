@@ -1568,6 +1568,32 @@ check($m313UI->byText('Preview Doc') !== null && $m313UI->byText('Open in Peek')
 $m313->openLinkPreviewInPeek();
 check($m313->linkPreview === null && $m313->peek !== null && $m313->peek['url'] === 'https://preview.example/doc', 'openLinkPreviewInPeek transitions preview into Peek overlay');
 $m313->dismissPeek();
+// Organize Tabs (dedup + domain folder grouping), Translate Page / Show Original, Privacy Cleanup sheet & menus.
+$org1 = $m313->tabs->add('https://github.com/owner888/myphp', true, null, $m313->spaces->selection);
+$org2 = $m313->tabs->add('https://github.com/owner888/myphp/', false, null, $m313->spaces->selection); // duplicate
+$org3 = $m313->tabs->add('https://github.com/owner888/agc-browser', false, null, $m313->spaces->selection); // same domain
+$m313->selectionChanged();
+$orgRes = $m313->organizeCurrentSpaceTabs();
+same(['deduped' => 1, 'grouped' => 2, 'folders' => 1], $orgRes, 'organizeCurrentSpaceTabs removes duplicate URL and groups same-domain tabs into a folder');
+// Translate Page & Show Original round-trip.
+$m313->toggleTranslatePage('zh-CN');
+check($m313->isCurrentTabTranslated() && str_contains($m313->tabs->displayAddress(), 'translate.google.com'), 'toggleTranslatePage switches to translation URL');
+$m313->toggleTranslatePage();
+check(!$m313->isCurrentTabTranslated() && $m313->tabs->displayAddress() === 'https://github.com/owner888/myphp', 'toggleTranslatePage restores original URL');
+// Privacy Cleanup sheet mounts and clears selected stores while keeping Spaces/Pinned.
+$m313->history->recordVisit(null, 'https://cleanme.example/', 'Clean Me');
+$m313->openPrivacyCleanup();
+$m313UI->frame(3);
+check($m313->privacyCleanupVisible && $m313UI->byText('Privacy Cleanup') !== null && $m313UI->byText('Clean Selected') !== null, 'Privacy Cleanup sheet mounts with granular toggles');
+$cleaned = $m313->runPrivacyCleanup();
+check(in_array('history', $cleaned, true) && $m313->history->search(null) === [] && !$m313->privacyCleanupVisible, 'runPrivacyCleanup clears history and closes sheet');
+$m313Menu = $m313App->menu();
+same('Organize Tabs', $m313Menu->itemById('browser-organize-tabs')?->label, 'Organize Tabs menu item registered');
+same('Reload Without Ad Blocker', $m313Menu->itemById('browser-reload-no-blocker')?->label, 'Reload Without Ad Blocker menu item registered');
+same('Translate Page / Show Original', $m313Menu->itemById('browser-translate-page')?->label, 'Translate Page menu item registered');
+same('Clear Cookies', $m313Menu->itemById('clear-cookies-menu')?->label, 'Clear Cookies submenu registered');
+same('Privacy Cleanup…', $m313Menu->itemById('privacy-cleanup')?->label, 'Privacy Cleanup menu item registered');
+same('Make AGC Browser Default Browser', $m313Menu->itemById('browser-default-browser')?->label, 'Make Default Browser menu item registered');
 unset($m313UI, $m313App, $m313, $m313Profiles); @unlink($m313File);
 
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {

@@ -94,6 +94,11 @@ final class BrowserState
     public string $pipMode = 'docked';
     /** @var ?array{url:string,host:string,title:string,summary:string,loading:bool} */
     public ?array $linkPreview = null;
+    // Fine-grained Privacy Cleanup sheet + Translate state.
+    public bool $privacyCleanupVisible = false;
+    public bool $cleanupHistory = true, $cleanupArchive = true, $cleanupDownloads = true, $cleanupFavicons = true, $cleanupCookies = false;
+    /** @var array<string,string> tabId => pre-translation original URL */
+    private array $translatedOriginals = [];
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -1317,6 +1322,157 @@ final class BrowserState
             $this->report('Could not capture page screenshot.');
         } catch (Throwable $e) { $this->report($e->getMessage()); }
         return null;
+    }
+    /** Smart offline Tab Organizer: deduplicates identical URLs and groups 2+ same-domain ordinary tabs into folders.
+     * @return array{deduped:int,grouped:int,folders:int} */
+    public function organizeCurrentSpaceTabs(): array
+    {
+        $res = ['deduped' => 0, 'grouped' => 0, 'folders' => 0];
+        if ($this->closed) { return $res; }
+        $spaceId = $this->spaces->selection;
+        $ordinary = array_values(array_filter($this->tabs->items, static fn(array $r) => $r['spaceId'] === $spaceId && $r['savedId'] === null));
+        if (count($ordinary) < 2) {
+            $this->showToast('sparkles', 'Tabs are already tidy');
+            return $res;
+        }
+        // 1. Deduplicate identical normalized URLs (prefer keeping active tab).
+        $seen = [];
+        $activeId = $this->tabs->selection;
+        usort($ordinary, static fn(array $a, array $b) => ($b['id'] === $activeId ? 1 : 0) <=> ($a['id'] === $activeId ? 1 : 0));
+        $survivors = [];
+        foreach ($ordinary as $row) {
+            $url = rtrim(strtolower((string)($row['pendingUrl'] ?? $row['url'])), '/');
+            if ($url !== '' && $url !== 'about:blank' && isset($seen[$url])) {
+                $this->closeTab($row['id']);
+                ++$res['deduped'];
+                continue;
+            }
+            if ($url !== '' && $url !== 'about:blank') { $seen[$url] = true; }
+            $survivors[] = $row;
+        }
+        // 2. Group 2+ same-domain tabs into a Space folder (regular windows only).
+        if (!$this->isPrivate()) {
+            $byDomain = [];
+            foreach ($survivors as $row) {
+                $dom = BrowserRouting::normalizeDomain((string)($row['pendingUrl'] ?? $row['url']));
+                if ($dom !== '') { $byDomain[$dom][] = $row; }
+            }
+            foreach ($byDomain as $dom => $rows) {
+                if (count($rows) < 2) { continue; }
+                $label = ucfirst(explode('.', $dom)[0]);
+                $folderId = null;
+                foreach ($this->saved->foldersInSpace($spaceId) as $f) {
+                    if (strcasecmp($f['row']->title, $label) === 0) { $folderId = $f['row']->savedId; break; }
+                }
+                if ($folderId === null) {
+                    $folderId = $this->createFolder(null, true, $label);
+                    if ($folderId !== null) { ++$res['folders']; }
+                }
+                if ($folderId === null) { continue; }
+                foreach ($rows as $r) {
+                    if (isset($this->tabs->items[$r['id']]) && $this->tabs->items[$r['id']]['url'] !== 'about:blank') {
+                        $this->pinTab($r['id'], BrowserSavedItems::PINNED, $folderId);
+                        ++$res['grouped'];
+                    }
+                }
+            }
+        }
+        $parts = [];
+        if ($res['deduped'] > 0) { $parts[] = "removed {$res['deduped']} duplicate" . ($res['deduped'] === 1 ? '' : 's'); }
+        if ($res['grouped'] > 0) { $parts[] = "grouped {$res['grouped']} tabs"; }
+        $this->showToast('sparkles', $parts === [] ? 'Tabs are already tidy' : 'Organized: ' . implode(', ', $parts));
+        return $res;
+    }
+    /** Translates current http(s) page or restores the original URL when already translated. */
+    public function toggleTranslatePage(?string $targetLang = 'zh-CN'): void
+    {
+        if ($this->closed || ($tab = $this->tabs->active()) === null) { return; }
+        $id = $tab['id'];
+        if (isset($this->translatedOriginals[$id])) {
+            $orig = $this->translatedOriginals[$id];
+            unset($this->translatedOriginals[$id]);
+            if ($this->window !== null && !$this->window->isDestroyed()) {
+                try { $this->navigateTab($id, $orig); } catch (Throwable $e) { $this->report($e->getMessage()); }
+            } else {
+                $this->tabs->commit($id, $orig);
+            }
+            $this->showToast('translate', 'Showing original page');
+            return;
+        }
+        $url = $this->tabs->displayAddress();
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return; }
+        $this->translatedOriginals[$id] = $url;
+        $translated = 'https://translate.google.com/translate?sl=auto&tl=' . rawurlencode($targetLang ?? 'zh-CN') . '&u=' . rawurlencode($url);
+        if ($this->window !== null && !$this->window->isDestroyed()) {
+            try { $this->navigateTab($id, $translated); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        } else {
+            $this->tabs->commit($id, $translated);
+        }
+        $this->showToast('translate', 'Translating page…');
+    }
+    public function isCurrentTabTranslated(): bool
+    {
+        return isset($this->translatedOriginals[$this->tabs->selection]);
+    }
+    /** Pauses ad blocker for current host and reloads immediately (Chromium equivalent of Nook's reload without protection). */
+    public function reloadWithoutAdBlocker(): void
+    {
+        $host = $this->currentHost();
+        if ($host === '') { return; }
+        if (!$this->isPrivate()) { $this->setHostBlockingAds($host, false); }
+        if ($this->tabs->selection !== '') { $this->applyCosmeticBlockerToTab($this->tabs->selection); }
+        $this->reloadIgnoringCache();
+    }
+    /** Fine-grained Cookie clearing without restarting the browser (per-site or whole active Profile context). */
+    public function clearCookies(bool $currentSiteOnly = true): bool
+    {
+        $view = $this->activeView();
+        $target = '';
+        if ($currentSiteOnly) {
+            $origin = FaviconCache::origin($this->tabs->displayAddress());
+            if ($origin === null) { return false; }
+            $target = $origin;
+        }
+        $ok = true;
+        if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'clearCookies')) {
+            $ok = $view->page()->clearCookies($target);
+        }
+        $this->showToast('trash', $currentSiteOnly ? 'Cleared cookies for ' . ($this->currentHost() ?: 'site') : 'Cleared all cookies in profile');
+        return $ok;
+    }
+    public function clearFaviconCache(): void
+    {
+        $this->favicons->clear();
+        foreach ($this->tabs->items as $id => $_) {
+            $this->tabs->update($id, ['favicon' => null, 'faviconOrigin' => null]);
+        }
+        $this->showToast('globe', 'Favicon cache cleared');
+    }
+    public function openPrivacyCleanup(): void
+    {
+        if ($this->closed) { return; }
+        $this->dismissAddress();
+        $this->privacyCleanupVisible = true;
+    }
+    public function runPrivacyCleanup(): array
+    {
+        $done = [];
+        if ($this->cleanupHistory && !$this->isPrivate()) { $this->clearCurrentProfileHistory(); $done[] = 'history'; }
+        if ($this->cleanupArchive && !$this->isPrivate()) { $this->archive->clearProfile($this->activeProfile()); $done[] = 'archive'; }
+        if ($this->cleanupDownloads && !$this->isPrivate()) { $this->clearDownloadHistory(); $done[] = 'downloads'; }
+        if ($this->cleanupFavicons) { $this->clearFaviconCache(); $done[] = 'favicons'; }
+        if ($this->cleanupCookies) { $this->clearCookies(false); $done[] = 'cookies'; }
+        $this->privacyCleanupVisible = false;
+        if ($done !== []) { $this->showToast('checkmark.shield', 'Privacy cleanup complete', implode(', ', $done)); }
+        return $done;
+    }
+    public function makeDefaultBrowser(): bool
+    {
+        $ok = method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'setAsDefaultBrowser')
+            && \MyPHP\Plugins\Chromium\Runtime::setAsDefaultBrowser();
+        $this->showToast('safari', $ok ? 'Requested macOS default browser change' : 'Open macOS System Settings > Desktop & Dock to set Default Browser');
+        return $ok;
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3994,6 +4150,7 @@ final class BrowserState
                 }
             }
             if ($this->pipTabId === $id) { $this->pipTabId = null; }
+            unset($this->translatedOriginals[$id]);
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
@@ -4102,7 +4259,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null;
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null; $this->privacyCleanupVisible = false; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

@@ -800,6 +800,8 @@ return function () {
                         Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...)))),
                         Button('Clear Tab Archive', action: fn() => $this->clearArchive()),
                         Button('Clear Download History', action: fn() => $this->clearDownloadHistory()),
+                        Button('Privacy Cleanup…', action: fn() => App::later(function (): void { $this->settingsVisible = false; $this->openPrivacyCleanup(); })),
+                        Button('Make AGC Browser Default Browser', action: fn() => App::later(fn() => $this->makeDefaultBrowser())),
                         Button('Check for Updates…', action: fn() => App::later(fn() => $this->checkForUpdates())),
                     ),
                 )->frame(maxWidth: INF, maxHeight: INF),
@@ -1105,6 +1107,33 @@ return function () {
                 ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
+        if ($this->privacyCleanupVisible && !$this->addressFocused) {
+            return ZStack(alignment: Alignment::center)(
+                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->privacyCleanupVisible = false)->id('privacy-cleanup-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'checkmark.shield.fill')->font(Font::system(20))->foregroundStyle($folderTint),
+                        VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                            Text('Privacy Cleanup')->font(Font::headline),
+                            Text('Choose what to clear. Spaces, Favorites and Pinned tabs are kept.')->font(Font::caption)->foregroundStyle(Color::secondary),
+                        ),
+                    ),
+                    $this->isPrivate() ? null : Toggle('Browsing History', isOn: $this->cleanupHistory),
+                    $this->isPrivate() ? null : Toggle('Tab Archive', isOn: $this->cleanupArchive),
+                    $this->isPrivate() ? null : Toggle('Download History', isOn: $this->cleanupDownloads),
+                    Toggle('Favicon Cache', isOn: $this->cleanupFavicons),
+                    Toggle('All Cookies in Current Profile', isOn: $this->cleanupCookies),
+                    HStack(spacing: 8)(
+                        Spacer(),
+                        Button('Cancel', action: fn() => $this->privacyCleanupVisible = false)->buttonStyle(ButtonStyle::bordered),
+                        Button('Clean Selected', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->runPrivacyCleanup()))->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(18)->frame(width: 380)->background(Color::secondarySystemBackground)->cornerRadius(16)
+                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.35), radius: 22, y: 10)->id('privacy-cleanup-sheet'),
+            )->frame(maxWidth: INF, maxHeight: INF)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->privacyCleanupVisible = false; return KeyPressResult::handled; });
         }
         if ($this->linkPreview !== null && !$this->addressFocused) {
             $lp = $this->linkPreview;
