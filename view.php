@@ -531,34 +531,55 @@ return function () {
             ? ($this->isPrivate()
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
                 : Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF))
-            : VStack(spacing: 0)(
-                $this->find->visible ? HStack(spacing: 8)(
-                    Spacer(),
-                    TextField('Find in page', text: $this->find->query, prompt: 'Find in page')->labelsHidden()->frame(width: 180)
-                        ->focused($this->find->focused)
-                        ->onSubmit(fn() => App::later(fn() => $this->searchFind(true)))
-                        ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->closeFind()); return KeyPressResult::handled; })
-                        ->onChange(of: $this->find->query, action: fn() => App::later(fn() => $this->searchFind())),
-                    Text(verbatim: $this->find->searching ? '…' : ($this->find->query === '' ? '' : $this->find->active . ' / ' . $this->find->matches))
-                        ->foregroundStyle(Color::secondary)->frame(width: 70),
-                    Toggle('Match Case', isOn: $this->find->matchCase)->toggleStyle(ToggleStyle::checkbox)
-                        ->onChange(of: $this->find->matchCase, action: fn() => App::later(fn() => $this->searchFind())),
-                    Button(action: fn() => App::later(fn() => $this->searchFind(true, true)), label: Label('Previous Match', systemImage: 'chevron.up'))
-                        ->disabled(!$this->find->canAdvance())->help('Previous Match'),
-                    Button(action: fn() => App::later(fn() => $this->searchFind(true)), label: Label('Next Match', systemImage: 'chevron.down'))
-                        ->disabled(!$this->find->canAdvance())->help('Next Match'),
-                    !$this->isPrivate() && $this->aiAssistantEnabled && trim($this->find->query) !== ''
-                        ? Button('Ask AI', systemImage: 'sparkles', action: fn() => App::later(fn() => $this->askOnPage()))->buttonStyle(ButtonStyle::bordered)->disabled($this->find->asking)
-                        : null,
-                    Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
-                )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
-                $this->find->visible && $this->find->askAnswer !== '' ? HStack(spacing: 8)(
-                    Image(systemName: 'sparkles')->font(Font::system(12, Weight::semibold))->foregroundStyle($folderTint),
-                    Text(verbatim: $this->find->askAnswer)->font(Font::system(12))->frame(maxWidth: INF, alignment: Alignment::leading),
-                    Button(action: fn() => $this->find->askAnswer = '', label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
-                )->padding(10)->background(Color::secondarySystemBackground)->cornerRadius(10)->padding(Edge::horizontal, 12)->id('ask-on-page-card') : null,
+            : ZStack(alignment: Alignment::topTrailing)(
                 WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
-                $this->isCurrentPagePdf() ? HStack(spacing: 6)(
+                $this->find->visible ? VStack(alignment: HorizontalAlignment::trailing, spacing: 6)(
+                    HStack(spacing: 8)(
+                        TextField('Find in page', text: $this->find->query, prompt: 'Find in page')->labelsHidden()->frame(width: 190)
+                            ->focused($this->find->focused)
+                            ->onSubmit(fn() => App::later(fn() => $this->searchFind(true)))
+                            ->onKeyPress(KeyEquivalent::escape, function () { App::later(fn() => $this->closeFind()); return KeyPressResult::handled; })
+                            ->onChange(of: $this->find->query, action: fn() => App::later(fn() => $this->searchFind())),
+                        Text(verbatim: $this->find->searching ? '…' : ($this->find->query === '' ? '' : $this->find->active . ' / ' . $this->find->matches))
+                            ->foregroundStyle(Color::secondary)->frame(width: 58),
+                        Toggle('Match Case', isOn: $this->find->matchCase)->toggleStyle(ToggleStyle::checkbox)
+                            ->onChange(of: $this->find->matchCase, action: fn() => App::later(fn() => $this->searchFind())),
+                        Button(action: fn() => App::later(fn() => $this->searchFind(true, true)), label: Label('Previous Match', systemImage: 'chevron.up'))
+                            ->disabled(!$this->find->canAdvance())->help('Previous Match'),
+                        Button(action: fn() => App::later(fn() => $this->searchFind(true)), label: Label('Next Match', systemImage: 'chevron.down'))
+                            ->disabled(!$this->find->canAdvance())->help('Next Match'),
+                        !$this->isPrivate() && $this->aiAssistantEnabled && trim($this->find->query) !== ''
+                            ? Button('Ask AI', systemImage: 'sparkles', action: fn() => App::later(fn() => $this->askOnPage()))->buttonStyle(ButtonStyle::bordered)->disabled($this->find->asking)
+                            : null,
+                        Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
+                    )->padding(Edge::horizontal, 12)->padding(Edge::vertical, 8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)
+                        ->background(Color::secondarySystemBackground)->cornerRadius(12)
+                        ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                        ->shadow(Color::black->opacity(0.24), radius: 14, y: 4)->id('find-bar'),
+                    $this->find->askAnswer !== '' ? HStack(spacing: 8)(
+                        Image(systemName: 'sparkles')->font(Font::system(12, Weight::semibold))->foregroundStyle($folderTint),
+                        Text(verbatim: $this->find->askAnswer)->font(Font::system(12))->frame(maxWidth: 340, alignment: Alignment::leading),
+                        Button(action: fn() => $this->find->askAnswer = '', label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
+                    )->padding(10)->background(Color::secondarySystemBackground)->cornerRadius(10)
+                        ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                        ->shadow(Color::black->opacity(0.2), radius: 12, y: 4)->id('ask-on-page-card') : null,
+                )->padding(Edge::top, 18)->padding(Edge::trailing, 20) : null,
+                $this->zoomBubbleVisible ? HStack(spacing: 6)(
+                    Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::bordered),
+                    Text(verbatim: (int)round(($tab['zoom'] ?? 1.0) * 100) . '%')->font(Font::system(12, Weight::semibold))->frame(width: 44),
+                    Button(action: fn() => App::later(fn() => $this->zoom(1)), label: Label('Zoom In', systemImage: 'plus'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::bordered),
+                    Button('Reset', action: fn() => App::later(fn() => $this->zoom(0)))->buttonStyle(ButtonStyle::borderless)->font(Font::system(11, Weight::medium)),
+                )->padding(Edge::horizontal, 10)->padding(Edge::vertical, 6)->background(Color::secondarySystemBackground)->cornerRadius(10)
+                    ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.22), radius: 12, y: 4)->padding(Edge::top, 18)->padding(Edge::trailing, 20)->id('zoom-bubble') : null,
+                $this->hoverStatusUrl !== '' ? VStack()(Spacer(), HStack()(
+                    Text(verbatim: $this->hoverStatusUrl)->font(Font::caption)->foregroundStyle(Color::primary)->lineLimit(1)
+                        ->padding(Edge::horizontal, 10)->padding(Edge::vertical, 4)->background(Color::secondarySystemBackground->opacity(0.94))->cornerRadius(6)
+                        ->overlay(RoundedRectangle(cornerRadius: 6)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                        ->frame(maxWidth: 460, alignment: Alignment::leading)->id('status-bubble'),
+                    Spacer(),
+                ))->padding(14)->allowsHitTesting(false) : null,
+                $this->isCurrentPagePdf() ? VStack()(Spacer(), HStack(spacing: 6)(
                     Spacer(),
                     HStack(spacing: 4)(
                         Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom Out'),
@@ -567,7 +588,7 @@ return function () {
                     )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->background(Color::secondarySystemBackground)->cornerRadius(10)
                         ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                         ->id('pdf-controls-bar'),
-                )->padding(Edge::horizontal, 16)->padding(Edge::bottom, 8) : null,
+                ))->padding(16) : null,
             ))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);

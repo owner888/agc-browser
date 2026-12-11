@@ -32,8 +32,9 @@ final class BrowserState
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
-    public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false;
-    private int $quitHudGen = 0;
+    public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false, $zoomBubbleVisible = false;
+    private int $quitHudGen = 0, $zoomBubbleGen = 0;
+    public string $hoverStatusUrl = '';
     public int $idleUnloadMinutes = 30, $autoArchiveHours = 12;
     private ?\Closure $unsubscribeUpdater = null;
     /** @var array<string,float> monotonic seconds when each tab was last active */
@@ -543,7 +544,19 @@ final class BrowserState
                 $this->profiles->setSiteZoom($host, $clamped);
             }
         }
-        $this->showToast('magnifyingglass', 'Zoom ' . (int)round($clamped * 100) . '%');
+        $this->showZoomBubble();
+    }
+    public function showZoomBubble(float $duration = 2.5): void
+    {
+        if ($this->closed) { return; }
+        $this->zoomBubbleVisible = true;
+        $gen = ++$this->zoomBubbleGen;
+        if ($this->window === null || $duration <= 0.0) { return; }
+        $weak = WeakReference::create($this);
+        App::after($duration, static function () use ($weak, $gen): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->zoomBubbleGen === $gen) { $s->zoomBubbleVisible = false; }
+        });
     }
     private function applySavedZoom(string $id, string $url): void
     {
@@ -879,6 +892,12 @@ final class BrowserState
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
         $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
+        if (in_array('statusMessage', \MyPHP\Page::EVENTS, true)) {
+            $view->page()->on('statusMessage', static function (string $url) use ($weak, $id): void {
+                $s = $weak->get();
+                if ($s !== null && !$s->closed && $s->tabs->selection === $id) { $s->hoverStatusUrl = $url; }
+            });
+        }
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
         $view->page()->setPermissionHandler(static fn(PermissionRequest $request) => $weak->get()?->permissionRequested($id, $request) ?? PermissionDecision::Dismiss);
@@ -1026,6 +1045,7 @@ final class BrowserState
         }
         $this->draftNewTab = false;
         $this->activeNoteId = null;
+        $this->hoverStatusUrl = '';
         $this->address = $this->tabs->displayAddress();
         $this->syncLoadingBar((bool)($this->tabs->active()['loading'] ?? false));
         $this->updateFindMenu(); $this->updateSavedMenu(); $this->updateClosedMenu();
@@ -1465,7 +1485,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
