@@ -698,7 +698,7 @@ return function () {
             : null;
         if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') { return \AgcBrowser\BrowserLibraryView::siteSettings($this); }
         if (!$this->addressFocused) {
-            $toastView = $this->toast === null ? null : \MyPHP\UI\ToastView::render($this->toast['icon'], $this->toast['text'], $this->toast['subtitle']);
+            $toastView = $this->toast === null ? null : Toast($this->toast['text'], systemImage: $this->toast['icon'], subtitle: $this->toast['subtitle']);
 
             if ($this->tabSwitcher !== null) { return \AgcBrowser\BrowserLibraryView::tabSwitcher($this, $folderTint); }
             if (!$sidebarVisible) {
