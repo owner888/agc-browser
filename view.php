@@ -908,10 +908,24 @@ return function () {
             ->shadow(Color::black->opacity($palette ? 0.28 : 0.32), radius: $palette ? 32 : 24, y: $palette ? 12 : 10)
             ->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
         $paletteX = $sidebarVisible ? $sidebarWidth + max(16.0, ($availW - $width) / 2.0) : max(10.0, ($w - $width) / 2.0);
+        $dismissX = $palette && $sidebarVisible ? $sidebarWidth : 0.0;
+        $panelX = $palette ? $paletteX : 8.0;
+        $panelY = $palette ? max(44.0, ($h - 328.0) / 2.0) : 44.0;
         return ZStack(alignment: Alignment::topLeading)(
-            Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())
-                ->padding(Edge::top, 38)->padding(Edge::leading, $palette && $sidebarVisible ? $sidebarWidth : 0)->id('address-dismiss'),
-            $panel->padding(Edge::leading, $palette ? $paletteX : 8)->padding(Edge::top, $palette ? max(44, ($h - 328) / 2) : 44)->id('address-panel'),
+            VStack(spacing: 0)(
+                Spacer()->frame(height: 38.0)->allowsHitTesting(false),
+                HStack(spacing: 0)(
+                    $dismissX > 0 ? Spacer()->frame(width: $dismissX)->allowsHitTesting(false) : null,
+                    Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->id('address-dismiss'),
+                )->frame(maxWidth: INF, maxHeight: INF),
+            )->frame(maxWidth: INF, maxHeight: INF),
+            VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
+                Spacer()->frame(height: $panelY)->allowsHitTesting(false),
+                HStack(alignment: VerticalAlignment::top, spacing: 0)(
+                    Spacer()->frame(width: $panelX)->allowsHitTesting(false),
+                    $panel->id('address-panel'),
+                ),
+            ),
         )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
     })->frame(maxWidth: INF, maxHeight: INF), Alignment::topLeading);
 };
