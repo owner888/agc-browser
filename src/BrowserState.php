@@ -77,6 +77,12 @@ final class BrowserState
     public string $boostDraftId = '', $boostDraftHost = '', $boostDraftName = '', $boostDraftFont = '', $boostDraftCss = '';
     public int $boostDraftScale = 100;
     public bool $boostDraftEnabled = true;
+    // M5.2 & M5.3: AI Sidebar Assistant & local DevMCPServer (both disabled by default, hidden in Private).
+    public bool $aiAssistantEnabled = false, $aiSidebarVisible = false, $aiLoading = false, $devMcpEnabled = false;
+    public string $aiProvider = 'openai', $aiEndpoint = 'https://api.openai.com/v1/chat/completions', $aiModel = 'gpt-4o-mini', $aiApiKey = '', $aiDraft = '';
+    /** @var list<array{id:string,role:string,content:string}> */
+    public array $aiMessages = [];
+    public ?\Closure $onDevMcpToggle = null;
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -155,6 +161,13 @@ final class BrowserState
         $this->externalLinksInMiniWindow = $profiles->externalLinksInMiniWindow();
         $this->adBlockerEnabled = $profiles->adBlockerEnabled();
         $this->stripTrackingParams = $profiles->stripTrackingParams();
+        $this->aiAssistantEnabled = $profiles->aiAssistantEnabled();
+        $this->aiProvider = $profiles->aiProvider();
+        $this->aiEndpoint = $profiles->aiEndpoint();
+        $this->aiModel = $profiles->aiModel();
+        $this->devMcpEnabled = $profiles->devMcpEnabled();
+        $envKey = getenv('AGC_AI_API_KEY');
+        if (is_string($envKey) && trim($envKey) !== '') { $this->aiApiKey = trim($envKey); }
         $this->newRuleSpaceId = $this->spaces->selection;
         $this->syncNativeContentBlocker();
         if (!$this->isPrivate() && !$skipOnboarding && !$profiles->onboardingCompleted()) {
@@ -978,6 +991,72 @@ final class BrowserState
         try {
             if (method_exists($view->page(), 'applyStyle')) { $view->page()->applyStyle('boost', $css); }
         } catch (Throwable) {}
+    }
+    // --- M5.2 & M5.3: AI Assistant & DevMCPServer ---
+    public function setAiAssistantEnabled(bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->aiAssistantEnabled = $on;
+        if (!$on) { $this->aiSidebarVisible = false; }
+        try { $this->profiles->setAiAssistantEnabled($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function setAiConfig(string $provider, string $endpoint, string $model): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try {
+            $this->profiles->setAiConfig($provider, $endpoint, $model);
+            $this->aiProvider = $this->profiles->aiProvider();
+            $this->aiEndpoint = $this->profiles->aiEndpoint();
+            $this->aiModel = $this->profiles->aiModel();
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function toggleAiSidebar(): void
+    {
+        if ($this->isPrivate() || $this->closed || !$this->aiAssistantEnabled) { return; }
+        $this->aiSidebarVisible = !$this->aiSidebarVisible;
+    }
+    public function clearAiChat(): void
+    {
+        $this->aiMessages = [];
+        $this->aiDraft = '';
+    }
+    public function sendAiMessage(?string $overrideReply = null): void
+    {
+        if ($this->isPrivate() || $this->closed || !$this->aiAssistantEnabled || $this->aiLoading) { return; }
+        $text = trim($this->aiDraft);
+        if ($text === '') { return; }
+        $this->aiDraft = '';
+        $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'user', 'content' => $text];
+        if ($overrideReply !== null) {
+            $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'assistant', 'content' => $overrideReply];
+            return;
+        }
+        $tab = $this->tabs->active();
+        $ctx = ($tab !== null && $tab['url'] !== 'about:blank') ? ['title' => $tab['title'], 'url' => $tab['url']] : null;
+        $msgs = $this->aiMessages;
+        $endpoint = $this->aiEndpoint; $model = $this->aiModel; $key = $this->aiApiKey;
+        $this->aiLoading = true;
+        App::go(function () use ($endpoint, $model, $key, $msgs, $ctx): void {
+            try {
+                $reply = BrowserAIAssistant::sendChat($endpoint, $model, $key, $msgs, $ctx);
+                if (!$this->closed) {
+                    $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'assistant', 'content' => $reply];
+                }
+            } catch (Throwable $e) {
+                if (!$this->closed) {
+                    $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'assistant', 'content' => 'Error: ' . $e->getMessage()];
+                }
+            } finally {
+                if (!$this->closed) { $this->aiLoading = false; }
+            }
+        });
+    }
+    public function setDevMcpEnabled(bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->devMcpEnabled = $on;
+        try { $this->profiles->setDevMcpEnabled($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        if ($this->onDevMcpToggle !== null) { ($this->onDevMcpToggle)($on); }
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3761,7 +3840,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false;
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = '';
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

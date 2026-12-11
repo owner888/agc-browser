@@ -271,6 +271,34 @@ final class BrowserProfiles
         $this->preferences()->siteTweaksJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '{}';
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function aiAssistantEnabled(): bool { return $this->preferences()->aiAssistantEnabled; }
+    public function setAiAssistantEnabled(bool $on): void
+    {
+        $this->preferences()->aiAssistantEnabled = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function aiProvider(): string { return $this->preferences()->aiProvider; }
+    public function aiEndpoint(): string { return $this->preferences()->aiEndpoint; }
+    public function aiModel(): string { return $this->preferences()->aiModel; }
+    public function setAiConfig(string $provider, string $endpoint, string $model): void
+    {
+        if (!isset(BrowserAIAssistant::PROVIDERS[$provider])) { $provider = 'custom'; }
+        $ep = trim($endpoint);
+        if ($ep !== '' && !BrowserAIAssistant::validEndpoint($ep)) {
+            throw new \InvalidArgumentException('AI endpoint must use HTTPS or loopback HTTP.');
+        }
+        $p = $this->preferences();
+        $p->aiProvider = $provider;
+        $p->aiEndpoint = $ep !== '' ? $ep : BrowserAIAssistant::PROVIDERS[$provider]['endpoint'];
+        $p->aiModel = trim($model) !== '' ? trim($model) : BrowserAIAssistant::PROVIDERS[$provider]['model'];
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function devMcpEnabled(): bool { return $this->preferences()->devMcpEnabled; }
+    public function setDevMcpEnabled(bool $on): void
+    {
+        $this->preferences()->devMcpEnabled = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

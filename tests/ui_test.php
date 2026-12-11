@@ -1416,6 +1416,56 @@ $m311->deleteBoost($bId);
 same(0, count(BrowserProfiles::open($m311File)->boosts()), 'deleteBoost removes saved Boost');
 unset($m311UI, $m311, $m311Profiles); @unlink($m311File);
 
+// M5.2 & M5.3: AI Sidebar Assistant & local DevMCPServer.
+check(\AgcBrowser\BrowserAIAssistant::validEndpoint('https://api.openai.com/v1/chat/completions'), 'AI allows HTTPS endpoint');
+check(\AgcBrowser\BrowserAIAssistant::validEndpoint('http://127.0.0.1:11434/v1/chat/completions'), 'AI allows loopback Ollama endpoint');
+check(!\AgcBrowser\BrowserAIAssistant::validEndpoint('http://evil.example/v1/chat'), 'AI rejects non-loopback plain HTTP endpoint');
+same('Hello!', \AgcBrowser\BrowserAIAssistant::parseReply(json_encode(['choices' => [['message' => ['content' => 'Hello!']]]])), 'AI parses OpenAI-compatible reply');
+
+$m5File = sys_get_temp_dir() . '/agc-m5-test-' . bin2hex(random_bytes(4)) . '.store';
+$m5Tok = sys_get_temp_dir() . '/agc-devmcp-token-' . bin2hex(random_bytes(4));
+$m5Profiles = BrowserProfiles::open($m5File);
+$m5 = new BrowserState($m5Profiles);
+check(!$m5->aiAssistantEnabled && !$m5->devMcpEnabled, 'AI Assistant and DevMCPServer are disabled by default');
+$m5->toggleAiSidebar();
+check(!$m5->aiSidebarVisible, 'AI sidebar cannot open while disabled');
+$m5->setAiAssistantEnabled(true);
+$m5->setAiConfig('ollama', 'http://127.0.0.1:11434/v1/chat/completions', 'llama3.2');
+same(['ollama', 'llama3.2'], [BrowserProfiles::open($m5File)->aiProvider(), BrowserProfiles::open($m5File)->aiModel()], 'AI config persists across reload');
+$m5->toggleAiSidebar();
+$m5->aiDraft = 'Summarize this page';
+$m5->sendAiMessage('Here is a concise summary.');
+$m5UI = new Headless(Content::file(__DIR__ . '/../view.php', $m5)->view, 1120, 760);
+$m5UI->frame(3);
+check($m5->aiSidebarVisible && $m5UI->byText('AI Assistant') !== null && $m5UI->byText('Here is a concise summary.') !== null, 'AI sidebar mounts chat bubbles when enabled');
+$m5->clearAiChat();
+same(0, count($m5->aiMessages), 'clearAiChat clears conversation');
+same('Toggle AI Assistant', $appMenu->itemById('browser-ai-toggle')?->label, 'Toggle AI Assistant menu item registered');
+
+// DevMCPServer protocol, 0600 bearer token auth, and tool execution (regular window only).
+$m5App = new BrowserApplication($m5Profiles);
+$refWins = new \ReflectionProperty($m5App, 'windows');
+$refWins->setValue($m5App, [1 => $m5]);
+$mcp = new \AgcBrowser\BrowserDevMcpServer($m5App, $m5Tok, 47899);
+$tok = $mcp->loadOrCreateToken();
+check(strlen($tok) === 64 && is_file($m5Tok), 'DevMCPServer creates 64-char bearer token file');
+same(0600, fileperms($m5Tok) & 0777, 'DevMCPServer token file has strict 0600 permissions');
+same(401, $mcp->handleHttpRequest('POST', '/mcp', [], '{}')['status'], 'DevMCPServer rejects unauthenticated request');
+same(401, $mcp->handleHttpRequest('POST', '/mcp', ['Authorization' => 'Bearer wrong'], '{}')['status'], 'DevMCPServer rejects wrong bearer token');
+same(404, $mcp->handleHttpRequest('POST', '/unknown', ['Authorization' => "Bearer $tok"], '{}')['status'], 'DevMCPServer rejects unknown path');
+$authHdr = ['Authorization' => "Bearer $tok"];
+$initResp = $mcp->handleHttpRequest('POST', '/mcp', $authHdr, json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize']));
+same(200, $initResp['status'], 'DevMCPServer initialize succeeds with valid bearer token');
+same('agc-browser-devmcp', $initResp['body']['result']['serverInfo']['name'] ?? '', 'DevMCPServer returns serverInfo');
+$badOpen = $mcp->handleHttpRequest('POST', '/mcp', $authHdr, json_encode(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/call', 'params' => ['name' => 'open_tab', 'arguments' => ['url' => 'javascript:alert(1)']]]));
+check(isset($badOpen['body']['error']), 'DevMCPServer open_tab rejects unsafe non-http(s) URL');
+$goodOpen = $mcp->handleHttpRequest('POST', '/mcp', $authHdr, json_encode(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'open_tab', 'arguments' => ['url' => 'https://mcp.example/']]]));
+$openedPayload = json_decode($goodOpen['body']['result']['content'][0]['text'] ?? '{}', true);
+check(isset($openedPayload['tabId']) && isset($m5->tabs->items[$openedPayload['tabId']]), 'DevMCPServer open_tab creates regular tab');
+$mcp->handleHttpRequest('POST', '/mcp', $authHdr, json_encode(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'close_tab', 'arguments' => ['tabId' => $openedPayload['tabId']]]]));
+check(!isset($m5->tabs->items[$openedPayload['tabId']]), 'DevMCPServer close_tab closes target tab');
+unset($m5UI, $mcp, $m5App, $m5, $m5Profiles); @unlink($m5File); @unlink($m5Tok);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

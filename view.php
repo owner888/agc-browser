@@ -648,6 +648,9 @@ return function () {
             $miniLinkBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->externalLinksInMiniWindow, fn(bool $v) => $this->setExternalLinksInMiniWindow($v));
             $adBlockBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->adBlockerEnabled, fn(bool $v) => $this->setAdBlockerEnabled($v));
             $stripBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->stripTrackingParams, fn(bool $v) => $this->setStripTrackingParams($v));
+            $aiOnBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->aiAssistantEnabled, fn(bool $v) => $this->setAiAssistantEnabled($v));
+            $aiProvBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->aiProvider, fn(string $v) => $this->setAiConfig($v, \AgcBrowser\BrowserAIAssistant::PROVIDERS[$v]['endpoint'] ?? $this->aiEndpoint, \AgcBrowser\BrowserAIAssistant::PROVIDERS[$v]['model'] ?? $this->aiModel));
+            $mcpOnBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->devMcpEnabled, fn(bool $v) => $this->setDevMcpEnabled($v));
             $ruleSpaceBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->newRuleSpaceId !== '' && isset($this->spaces->items[$this->newRuleSpaceId]) ? $this->newRuleSpaceId : $this->spaces->selection, fn(string $v) => $this->newRuleSpaceId = $v);
             $rules = $this->routingRules();
             $searches = $this->siteSearches();
@@ -713,6 +716,18 @@ return function () {
                             $b = new \MyPHP\UI\Declarative\Binding(fn() => !empty($this->siteTweaks()[$k]), fn(bool $v) => $this->setSiteTweak($k, $v));
                             return Toggle($label, isOn: $b);
                         }, array_keys(\AgcBrowser\BrowserBoosts::SITE_TWEAKS), \AgcBrowser\BrowserBoosts::SITE_TWEAKS),
+                    ),
+                    $this->isPrivate() ? null : Section('AI & Developer')(
+                        Toggle('Enable AI Sidebar Assistant (⇧⌘A)', isOn: $aiOnBinding),
+                        Picker('AI Provider', selection: $aiProvBinding)(
+                            ...array_map(static fn(string $k, array $info) => Text($info['label'])->tag($k), array_keys(\AgcBrowser\BrowserAIAssistant::PROVIDERS), \AgcBrowser\BrowserAIAssistant::PROVIDERS),
+                        ),
+                        HStack(spacing: 6)(
+                            TextField('Model', text: $this->aiModel)->labelsHidden()->frame(width: 130),
+                            TextField('Endpoint URL', text: $this->aiEndpoint)->labelsHidden()->frame(maxWidth: INF),
+                            Button('Save', action: fn() => $this->setAiConfig($this->aiProvider, $this->aiEndpoint, $this->aiModel))->buttonStyle(ButtonStyle::bordered),
+                        ),
+                        Toggle('Enable local DevMCP Server (127.0.0.1:47823)', isOn: $mcpOnBinding),
                     ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
@@ -1024,6 +1039,36 @@ return function () {
                 ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
+        if ($this->aiSidebarVisible && $this->aiAssistantEnabled && !$this->isPrivate() && !$this->addressFocused) {
+            return ZStack(alignment: Alignment::topTrailing)(
+                VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'sparkles')->font(Font::system(13, Weight::semibold))->foregroundStyle($folderTint),
+                        Text('AI Assistant')->font(Font::system(13, Weight::semibold)),
+                        Spacer(),
+                        $this->aiMessages !== [] ? Button('Clear', action: fn() => $this->clearAiChat())->buttonStyle(ButtonStyle::borderless)->font(Font::system(11)) : null,
+                        Button(action: fn() => $this->toggleAiSidebar(), label: Label('Close AI Assistant', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+                    )->padding(Edge::horizontal, 12)->padding(Edge::top, 10),
+                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                    $this->aiMessages === []
+                        ? ContentUnavailableView('Ask AGC Assistant', systemImage: 'sparkles', description: 'Ask about the current page or anything else.')->frame(maxWidth: INF, maxHeight: INF)
+                        : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                            Each($this->aiMessages, id: 'id')(fn(array $m) => VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                Text($m['role'] === 'user' ? 'You' : 'Assistant')->font(Font::caption)->foregroundStyle(Color::secondary),
+                                Text(verbatim: $m['content'])->font(Font::system(12)),
+                            )->padding(8)->frame(maxWidth: INF, alignment: Alignment::leading)
+                                ->background(Color::primary->opacity($m['role'] === 'user' ? 0.08 : 0.03))->cornerRadius(10)),
+                        )->padding(Edge::horizontal, 12))->frame(maxWidth: INF, maxHeight: INF),
+                    HStack(spacing: 6)(
+                        TextField('Ask a question…', text: $this->aiDraft)->labelsHidden()->frame(maxWidth: INF)
+                            ->onSubmit(fn() => App::later(fn() => $this->sendAiMessage())),
+                        Button('Send', action: fn() => App::later(fn() => $this->sendAiMessage()))->buttonStyle(ButtonStyle::borderedProminent)->disabled($this->aiLoading || trim($this->aiDraft) === ''),
+                    )->padding(10),
+                )->frame(width: 320, height: max(220, $h - 16))->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.28), radius: 18, x: -4, y: 4)->padding(8)->id('ai-sidebar-panel'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topTrailing);
         }
         if ($this->boostEditorVisible && !$this->addressFocused) {
             $bFontBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->boostDraftFont, fn(string $v) => $this->boostDraftFont = $v);

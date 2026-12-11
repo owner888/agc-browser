@@ -253,6 +253,7 @@ final class BrowserApplication
                 new MenuItem(role: 'zoomOut', click: $this->action(fn(BrowserState $s) => $s->zoom(-1))),
                 MenuItem::separator(),
                 new MenuItem('Toggle Developer Tools', $this->action(fn(BrowserState $s) => $s->toggleDevTools()), 'CmdOrCtrl+Alt+I', id: 'browser-devtools'),
+                new MenuItem('Toggle AI Assistant', $this->action(fn(BrowserState $s) => $s->toggleAiSidebar()), 'CmdOrCtrl+Shift+A', id: 'browser-ai-toggle'),
                 MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
             ]),
             new MenuItem('Spaces', submenu: $this->spaceMenu(), id: 'browser-spaces', onOpen: fn(MenuItem $item) => $item->setSubmenu($this->spaceMenu())),

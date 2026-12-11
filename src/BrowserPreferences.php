@@ -36,4 +36,9 @@ final class BrowserPreferences
     public string $adBlockerAllowlistJson = '[]';
     public string $boostsJson = '[]';
     public string $siteTweaksJson = '{}';
+    public bool $aiAssistantEnabled = false;
+    public string $aiProvider = 'openai';
+    public string $aiEndpoint = 'https://api.openai.com/v1/chat/completions';
+    public string $aiModel = 'gpt-4o-mini';
+    public bool $devMcpEnabled = false;
 }

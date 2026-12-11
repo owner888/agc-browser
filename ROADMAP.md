@@ -185,8 +185,14 @@ Gate: supported targets each pass browser, platform and package tests; no unveri
 ## M5 — Extensions, AI, Automation & Mobile
 
 - [ ] M5.1 Browser Extensions (ref: Nook `ExtensionManager`): evaluate Chromium/CEF extension runtime and permission model; per-profile shared/separate extensions, per-extension private-window opt-in, permission consent sheet, and extension import step.
-- [ ] M5.2 AI Assistant, Tab Organizer & Look It Up (ref: Nook `AIManager`, `TabOrganizerManager`, `LookupManager`): opt-in AI sidebar chat (BYOK OpenAI-compatible / local providers, MCP client, Settings toggle), smart tab grouping, and Look It Up research view.
-- [ ] M5.3 Local DevMCP Server (ref: Nook `DevMCPServer`): opt-in localhost MCP server (disabled by default, explicit user consent/token) allowing coding agents to inspect and drive browser tabs safely.
+- [x] M5.2 AI Sidebar Assistant (ref: Nook v1.7.0 `AIService`, `SidebarAIChat`, `SettingsAITab`):
+  - Opt-in BYOK / local-model OpenAI-compatible client (`BrowserAIAssistant`: OpenAI, local Ollama `127.0.0.1:11434`, Custom; HTTPS or loopback HTTP only; API key kept in memory / `AGC_AI_API_KEY`, hidden in Private windows, disabled by default).
+  - Trailing `#ai-sidebar-panel` (`Cmd+Shift+A`, `View > Toggle AI Assistant`) with message history, clear, and Settings > `AI & Developer` configuration.
+  - Verified: 516 headless checks (0 failed), 44 PHP files analyzed, signed `spaces` CEF 0/0. Streaming SSE, MCP Client tool-calling, Tab Organizer & Look It Up remain separate follow-ups.
+- [x] M5.3 Local DevMCP Server (ref: Nook v1.7.0 `DevMCPServer`):
+  - Opt-in loopback-only (`127.0.0.1:47823`) JSON-RPC 2.0 MCP HTTP server (`BrowserDevMcpServer`, disabled by default in Settings > `AI & Developer`, `0600` 64-hex-char bearer token file with `hash_equals()` auth, regular windows only — never exposes Private windows).
+  - Exposes `initialize`, `tools/list`, and `tools/call` (`list_spaces`, `list_tabs`, `get_active_tab`, `open_tab` with strict http(s) guard, `close_tab`, `switch_space`).
+  - Verified: 516 headless checks (0 failed) covering 401/404/405/unsafe-URL rejection, `0600` token permissions, and full tool dispatch. Live external agent socket session verification remains separate.
 - [ ] M5.4 Credentials/Autofill, Opt-in Sync & Codecs: audited credential management/autofill, privacy-preserving opt-in sync, and codec/DRM licensing evaluation.
 - [ ] M5.5 Mobile Companion: iOS/iPadOS and Android companion using platform system WebViews, explicit capability limits and shared non-secret data.
 
