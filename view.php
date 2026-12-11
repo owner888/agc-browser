@@ -203,7 +203,8 @@ return function () {
                 $this->newTabHovered ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary) : null,
                 $trackPin('new-tab', 36.0),
             )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 36, alignment: Alignment::leading))
-                ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
+                ->foregroundStyle($this->draftNewTab ? Color::primary : Color::secondary)->buttonStyle(ButtonStyle::plain)
+                ->background(Color::primary->opacity($this->draftNewTab ? 0.12 : ($this->newTabHovered ? 0.045 : 0)))->cornerRadius(10)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
         !$this->isPrivate() && $this->liveGithubRepo !== '' ? VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
@@ -529,7 +530,9 @@ return function () {
             : ($web === null || !($tab['showWeb'] ?? false)
             ? ($this->isPrivate()
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
-                : RoundedRectangle(cornerRadius: 14)->fill(Color::primary->opacity(0.06))->padding(8)->frame(maxWidth: INF, maxHeight: INF))
+                : RoundedRectangle(cornerRadius: 14)->fill(Color::primary->opacity(0.025))
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.06), 1)->allowsHitTesting(false))
+                    ->padding(8)->frame(maxWidth: INF, maxHeight: INF))
             : VStack(spacing: 0)(
                 $this->find->visible ? HStack(spacing: 8)(
                     Spacer(),

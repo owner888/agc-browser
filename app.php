@@ -47,14 +47,25 @@ App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
 App::onDidResignActive(static fn() => Logger::debug('Browser application resigned active', 'browser'));
 App::whenReady(static function () use ($browser, $profiles): void {
-    $browser->openRegular();
+    $state = $browser->openRegular();
     if (($icon = $profiles->appIcon()) !== 'classic') { \AgcBrowser\BrowserAppIcons::apply($icon); }
+    $openedExternal = false;
     foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
         if (str_starts_with($arg, 'agc-browser://')) {
-            $browser->handleLauncherUrl($arg);
+            if ($browser->handleLauncherUrl($arg)) { $openedExternal = true; }
         } elseif (str_starts_with($arg, 'http://') || str_starts_with($arg, 'https://')) {
-            $browser->active()?->openTab($arg, true);
+            $state->openTab($arg, true);
+            $openedExternal = true;
         }
+    }
+    // Match Arc's reopen flow: keep restored tabs lazy in sidebar and present the centered Command Palette on launch.
+    if (!$openedExternal && !$state->onboardingVisible && !$state->isPrivate()) {
+        App::later(static function () use ($state): void {
+            if ($state->window === null || $state->window->isDestroyed() || $state->onboardingVisible) { return; }
+            $state->tabs->selection = '';
+            $state->address = '';
+            $state->openTab();
+        });
     }
 });
 App::run();
