@@ -34,6 +34,8 @@ final class BrowserPreferences
     public bool $adBlockerEnabled = true;
     public bool $stripTrackingParams = true;
     public string $adBlockerAllowlistJson = '[]';
+    public string $enabledFilterListsJson = '["easylist","easyprivacy","peter-lowes","ublock-filters"]';
+    public int $filterListsUpdatedAt = 0;
     public string $boostsJson = '[]';
     public string $siteTweaksJson = '{}';
     public bool $aiAssistantEnabled = false;
@@ -41,4 +43,5 @@ final class BrowserPreferences
     public string $aiEndpoint = 'https://api.openai.com/v1/chat/completions';
     public string $aiModel = 'gpt-4o-mini';
     public bool $devMcpEnabled = false;
+    public string $extensionsJson = '[]';
 }

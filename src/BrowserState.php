@@ -69,7 +69,8 @@ final class BrowserState
     public bool $allowLauncherUrls = false, $externalLinksInMiniWindow = false;
     public string $newRuleDomain = '', $newRuleSpaceId = '', $newSearchKeyword = '', $newSearchName = '', $newSearchTemplate = '';
     // M3.10: Built-in Ad & Tracker Blocker (ref: Nook NookBlocker).
-    public bool $adBlockerEnabled = true, $stripTrackingParams = true;
+    public readonly BrowserFilterLists $filterLists;
+    public bool $adBlockerEnabled = true, $stripTrackingParams = true, $updatingFilterLists = false;
     /** @var array<string,true> session-only hosts bypassed via "Continue anyway" on BlockedPageView */
     private array $sessionBlockedBypass = [];
     // M3.11: Boosts & Site Tweaks (ref: Nook BoostTweaks & BoostPanel).
@@ -83,6 +84,9 @@ final class BrowserState
     /** @var list<array{id:string,role:string,content:string}> */
     public array $aiMessages = [];
     public ?\Closure $onDevMcpToggle = null;
+    // M5.1: Browser Extensions consent & management (ref: Nook ExtensionManager / ExtensionsSettingsView).
+    /** @var ?array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string,consentLines:list<string>} */
+    public ?array $pendingExtensionConsent = null;
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -150,7 +154,7 @@ final class BrowserState
 
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
-        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache();
+        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
         $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
@@ -826,15 +830,68 @@ final class BrowserState
         return null;
     }
     // --- M3.10: Built-in Ad & Tracker Blocker ---
+    public function filterListsDir(): string
+    {
+        return rtrim(App::path(PathName::UserData), '/') . '/FilterLists';
+    }
+    /** @return list<string> */
+    public function enabledFilterLists(): array { return $this->profiles->enabledFilterLists(); }
+    public function toggleFilterList(string $listId, bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed || !isset(BrowserFilterLists::CATALOG[$listId])) { return; }
+        $list = $this->profiles->enabledFilterLists();
+        if ($on && !in_array($listId, $list, true)) { $list[] = $listId; }
+        elseif (!$on) { $list = array_values(array_filter($list, static fn(string $x) => $x !== $listId)); }
+        $this->profiles->setEnabledFilterLists($list);
+        $this->filterLists->loadFromCache($this->filterListsDir(), $list);
+        $this->syncNativeContentBlocker();
+    }
+    public function updateFilterLists(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->updatingFilterLists) { return; }
+        $this->updatingFilterLists = true;
+        $dir = $this->filterListsDir();
+        $ids = $this->profiles->enabledFilterLists();
+        App::go(function () use ($dir, $ids): void {
+            try {
+                $res = $this->filterLists->refreshFromNetwork($dir, $ids);
+                if (!$this->closed) {
+                    $this->profiles->setFilterListsUpdatedAt(time());
+                    $this->syncNativeContentBlocker();
+                    $this->showToast('checkmark.shield', 'Filter lists updated (' . $res['rules'] . ' rules)');
+                }
+            } catch (Throwable $e) {
+                if (!$this->closed) { $this->report($e->getMessage()); }
+            } finally {
+                if (!$this->closed) { $this->updatingFilterLists = false; }
+            }
+        });
+    }
     public function syncNativeContentBlocker(): void
     {
         if (method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'configureContentBlocker')) {
+            $merged = array_values(array_unique(array_merge(
+                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
+                $this->filterLists->blockedDomains(),
+            )));
             \MyPHP\Plugins\Chromium\Runtime::configureContentBlocker(
                 $this->adBlockerEnabled,
-                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
+                $merged,
                 $this->adBlockerAllowlist(),
             );
         }
+    }
+    public function applyCosmeticBlockerToTab(string $id): void
+    {
+        if ($this->closed) { return; }
+        $view = $this->views[$id] ?? null;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($view === null || $view->isDestroyed() || $tab === null) { return; }
+        $host = strtolower((string)parse_url($tab['url'], PHP_URL_HOST));
+        $css = ($host !== '' && $this->isHostBlockingAds($host)) ? $this->filterLists->cosmeticCssForHost($host) : '';
+        try {
+            if (method_exists($view->page(), 'applyStyle')) { $view->page()->applyStyle('adblock-cosmetic', $css); }
+        } catch (Throwable) {}
     }
     public function setAdBlockerEnabled(bool $on): void
     {
@@ -1057,6 +1114,98 @@ final class BrowserState
         $this->devMcpEnabled = $on;
         try { $this->profiles->setDevMcpEnabled($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
         if ($this->onDevMcpToggle !== null) { ($this->onDevMcpToggle)($on); }
+    }
+    // --- M5.1: Browser Extensions Management & Permission Consent ---
+    public function extensionsDir(): string
+    {
+        return rtrim(App::path(PathName::UserData), '/') . '/Extensions';
+    }
+    /** @return list<array{id:string,name:string,version:string,manifestVersion:int,description:string,path:string,profileId:?string,shared:bool,enabled:bool,allowInPrivate:bool,permissions:list<string>,hostPermissions:list<string>}> */
+    public function extensionsForCurrentProfile(): array
+    {
+        $prof = $this->activeProfile();
+        return array_values(array_filter($this->profiles->extensions(), function (array $e) use ($prof): bool {
+            if ($this->isPrivate()) { return $e['enabled'] && $e['allowInPrivate']; }
+            return $e['shared'] || $e['profileId'] === $prof;
+        }));
+    }
+    public function pickUnpackedExtension(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Unpacked Extension Folder', canChooseFiles: false, canChooseDirectories: true));
+        if ($paths !== null && isset($paths[0])) { $this->beginInstallExtension($paths[0]); }
+    }
+    public function beginInstallExtension(string $dir): bool
+    {
+        if ($this->isPrivate() || $this->closed) { return false; }
+        try {
+            $meta = BrowserExtensions::inspectDirectory($dir);
+            $meta['consentLines'] = BrowserExtensions::describePermissions($meta['permissions'], $meta['hostPermissions']);
+            $this->pendingExtensionConsent = $meta;
+            return true;
+        } catch (Throwable $e) {
+            $this->report($e->getMessage());
+            return false;
+        }
+    }
+    public function cancelInstallExtension(): void { $this->pendingExtensionConsent = null; }
+    public function confirmInstallExtension(?string $stageRoot = null, bool $shared = true): ?string
+    {
+        if ($this->isPrivate() || $this->closed || $this->pendingExtensionConsent === null) { return null; }
+        $meta = $this->pendingExtensionConsent;
+        $this->pendingExtensionConsent = null;
+        $id = Profile::newId();
+        $dest = rtrim($stageRoot ?? $this->extensionsDir(), '/') . '/' . $id;
+        try {
+            BrowserExtensions::stageDirectory($meta['sourcePath'], $dest);
+            $list = $this->profiles->extensions();
+            $list[] = [
+                'id' => $id, 'name' => $meta['name'], 'version' => $meta['version'],
+                'manifestVersion' => $meta['manifestVersion'], 'description' => $meta['description'],
+                'path' => $dest, 'profileId' => $shared ? null : $this->activeProfile(),
+                'shared' => $shared, 'enabled' => true, 'allowInPrivate' => false,
+                'permissions' => $meta['permissions'], 'hostPermissions' => $meta['hostPermissions'],
+            ];
+            $this->profiles->setExtensions($list);
+            $this->showToast('puzzlepiece.extension', 'Installed ' . $meta['name'], 'Restart to activate in Chromium');
+            return $id;
+        } catch (Throwable $e) {
+            BrowserExtensions::removeDirectory($dest);
+            $this->report($e->getMessage());
+            return null;
+        }
+    }
+    public function setExtensionEnabled(string $id, bool $enabled): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = $this->profiles->extensions();
+        foreach ($list as &$e) {
+            if ($e['id'] === $id) { $e['enabled'] = $enabled; break; }
+        }
+        unset($e);
+        $this->profiles->setExtensions($list);
+    }
+    public function setExtensionAllowInPrivate(string $id, bool $allow): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = $this->profiles->extensions();
+        foreach ($list as &$e) {
+            if ($e['id'] === $id) { $e['allowInPrivate'] = $allow; break; }
+        }
+        unset($e);
+        $this->profiles->setExtensions($list);
+    }
+    public function uninstallExtension(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = $this->profiles->extensions();
+        $kept = [];
+        foreach ($list as $e) {
+            if ($e['id'] === $id) { BrowserExtensions::removeDirectory($e['path']); continue; }
+            $kept[] = $e;
+        }
+        $this->profiles->setExtensions($kept);
+        $this->showToast('puzzlepiece.extension', 'Extension removed');
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3806,6 +3955,7 @@ final class BrowserState
         Logger::debug("Browser $id main frame finished", 'browser');
         $this->syncAddress($id);
         $this->applyBoostsToTab($id);
+        $this->applyCosmeticBlockerToTab($id);
         if ($this->find->visible && $this->find->tab === $id && $this->tabs->selection === $id && $this->find->query !== '') {
             $this->searchFind();
         }
@@ -3840,7 +3990,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = '';
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null;
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

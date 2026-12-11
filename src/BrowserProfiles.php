@@ -220,6 +220,33 @@ final class BrowserProfiles
         $this->preferences()->adBlockerAllowlistJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    /** @return list<string> enabled filter list IDs from BrowserFilterLists::CATALOG */
+    public function enabledFilterLists(): array
+    {
+        $raw = json_decode($this->preferences()->enabledFilterListsJson, true);
+        if (!is_array($raw)) { return ['easylist', 'easyprivacy', 'peter-lowes', 'ublock-filters']; }
+        $out = [];
+        foreach ($raw as $id) {
+            if (is_string($id) && isset(BrowserFilterLists::CATALOG[$id]) && !in_array($id, $out, true)) { $out[] = $id; }
+        }
+        return $out;
+    }
+    /** @param list<string> $ids */
+    public function setEnabledFilterLists(array $ids): void
+    {
+        $clean = [];
+        foreach ($ids as $id) {
+            if (isset(BrowserFilterLists::CATALOG[$id]) && !in_array($id, $clean, true)) { $clean[] = $id; }
+        }
+        $this->preferences()->enabledFilterListsJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function filterListsUpdatedAt(): int { return $this->preferences()->filterListsUpdatedAt; }
+    public function setFilterListsUpdatedAt(int $ts): void
+    {
+        $this->preferences()->filterListsUpdatedAt = $ts;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
     /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> */
     public function boosts(): array
     {
@@ -298,6 +325,51 @@ final class BrowserProfiles
     {
         $this->preferences()->devMcpEnabled = $on;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return list<array{id:string,name:string,version:string,manifestVersion:int,description:string,path:string,profileId:?string,shared:bool,enabled:bool,allowInPrivate:bool,permissions:list<string>,hostPermissions:list<string>}> */
+    public function extensions(): array
+    {
+        $raw = json_decode($this->preferences()->extensionsJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $e) {
+            if (!is_array($e)) { continue; }
+            $id = (string)($e['id'] ?? '');
+            $name = trim((string)($e['name'] ?? ''));
+            $path = (string)($e['path'] ?? '');
+            if ($id === '' || $name === '' || $path === '') { continue; }
+            $out[] = [
+                'id' => $id, 'name' => $name,
+                'version' => (string)($e['version'] ?? '0.0.0'),
+                'manifestVersion' => (int)($e['manifestVersion'] ?? 3),
+                'description' => (string)($e['description'] ?? ''),
+                'path' => $path,
+                'profileId' => is_string($e['profileId'] ?? null) ? $e['profileId'] : null,
+                'shared' => (bool)($e['shared'] ?? true),
+                'enabled' => (bool)($e['enabled'] ?? true),
+                'allowInPrivate' => (bool)($e['allowInPrivate'] ?? false),
+                'permissions' => is_array($e['permissions'] ?? null) ? array_values($e['permissions']) : [],
+                'hostPermissions' => is_array($e['hostPermissions'] ?? null) ? array_values($e['hostPermissions']) : [],
+            ];
+        }
+        return $out;
+    }
+    /** @param list<array<string,mixed>> $list */
+    public function setExtensions(array $list): void
+    {
+        $this->preferences()->extensionsJson = json_encode(array_values($list), JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return list<string> On-disk paths of enabled extensions for CEF --load-extension startup flag. */
+    public function activeExtensionPaths(): array
+    {
+        $paths = [];
+        foreach ($this->extensions() as $e) {
+            if ($e['enabled'] && is_dir($e['path']) && is_file($e['path'] . '/manifest.json')) {
+                $paths[] = $e['path'];
+            }
+        }
+        return $paths;
     }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }

@@ -705,6 +705,20 @@ return function () {
                     $this->isPrivate() ? null : Section('Ad & Tracker Blocker')(
                         Toggle('Block ads and trackers', isOn: $adBlockBinding),
                         Toggle('Strip tracking parameters & skip redirects', isOn: $stripBinding),
+                        HStack(spacing: 8)(
+                            Text(verbatim: $this->filterLists->ruleCount() . ' filter rules loaded')->font(Font::caption)->foregroundStyle(Color::secondary),
+                            Spacer(),
+                            Button($this->updatingFilterLists ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(fn() => $this->updateFilterLists()))
+                                ->buttonStyle(ButtonStyle::bordered)->disabled($this->updatingFilterLists),
+                        ),
+                        Each(array_keys(\AgcBrowser\BrowserFilterLists::CATALOG))(function (string $id) {
+                            $meta = \AgcBrowser\BrowserFilterLists::CATALOG[$id];
+                            $b = new \MyPHP\UI\Declarative\Binding(
+                                fn() => in_array($id, $this->enabledFilterLists(), true),
+                                fn(bool $v) => $this->toggleFilterList($id, $v),
+                            );
+                            return Toggle($meta['name'] . ' (' . $meta['category'] . ')', isOn: $b);
+                        }),
                         Each($this->adBlockerAllowlist())(fn(string $dom) => HStack(spacing: 8)(
                             Text(verbatim: $dom)->font(Font::system(12, Weight::medium)),
                             Spacer(),
@@ -716,6 +730,26 @@ return function () {
                             $b = new \MyPHP\UI\Declarative\Binding(fn() => !empty($this->siteTweaks()[$k]), fn(bool $v) => $this->setSiteTweak($k, $v));
                             return Toggle($label, isOn: $b);
                         }, array_keys(\AgcBrowser\BrowserBoosts::SITE_TWEAKS), \AgcBrowser\BrowserBoosts::SITE_TWEAKS),
+                    ),
+                    $this->isPrivate() ? null : Section('Extensions')(
+                        Each($this->extensionsForCurrentProfile(), id: 'id')(function (array $ext) {
+                            $enBind = new \MyPHP\UI\Declarative\Binding(fn() => $ext['enabled'], fn(bool $v) => $this->setExtensionEnabled($ext['id'], $v));
+                            $prBind = new \MyPHP\UI\Declarative\Binding(fn() => $ext['allowInPrivate'], fn(bool $v) => $this->setExtensionAllowInPrivate($ext['id'], $v));
+                            return VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                                HStack(spacing: 8)(
+                                    Image(systemName: 'puzzlepiece.extension')->font(Font::system(13)),
+                                    VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                        Text(verbatim: $ext['name'] . ' ' . $ext['version'])->font(Font::system(12, Weight::semibold)),
+                                        Text(verbatim: 'MV' . $ext['manifestVersion'] . ($ext['shared'] ? ' · All Profiles' : ' · Current Profile'))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                    ),
+                                    Spacer(),
+                                    Toggle('Enabled', isOn: $enBind)->labelsHidden(),
+                                    Button('Remove', role: ButtonRole::destructive, action: fn() => $this->uninstallExtension($ext['id']))->buttonStyle(ButtonStyle::borderless),
+                                ),
+                                Toggle('Allow in Private Windows', isOn: $prBind)->font(Font::caption),
+                            );
+                        }),
+                        Button('Install Unpacked Extension…', systemImage: 'plus.circle', action: fn() => App::later(fn() => App::go($this->pickUnpackedExtension(...))))->buttonStyle(ButtonStyle::bordered),
                     ),
                     $this->isPrivate() ? null : Section('AI & Developer')(
                         Toggle('Enable AI Sidebar Assistant (⇧⌘A)', isOn: $aiOnBinding),
@@ -1039,6 +1073,40 @@ return function () {
                 ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
+        if ($this->pendingExtensionConsent !== null && !$this->addressFocused) {
+            $ec = $this->pendingExtensionConsent;
+            $lines = $ec['consentLines'];
+            return ZStack(alignment: Alignment::center)(
+                Rectangle()->fill(Color::black->opacity(0.32))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->cancelInstallExtension())->id('ext-consent-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                    HStack(spacing: 10)(
+                        Image(systemName: 'puzzlepiece.extension.fill')->font(Font::system(22))->foregroundStyle($folderTint),
+                        VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                            Text(verbatim: 'Add "' . $ec['name'] . '"?')->font(Font::headline),
+                            Text(verbatim: 'Version ' . $ec['version'] . ' · Manifest V' . $ec['manifestVersion'])->font(Font::caption)->foregroundStyle(Color::secondary),
+                        ),
+                    ),
+                    $ec['description'] !== '' ? Text(verbatim: $ec['description'])->font(Font::system(12))->foregroundStyle(Color::secondary) : null,
+                    Text('This extension requests permission to:')->font(Font::system(12, Weight::semibold)),
+                    $lines === []
+                        ? Text('No special permissions requested.')->font(Font::caption)->foregroundStyle(Color::secondary)
+                        : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                            Each($lines)(fn(string $line) => HStack(spacing: 6)(
+                                Image(systemName: 'exclamationmark.shield')->font(Font::system(11))->foregroundStyle(Color::orange),
+                                Text(verbatim: $line)->font(Font::system(12)),
+                            )),
+                        ),
+                    HStack(spacing: 8)(
+                        Spacer(),
+                        Button('Cancel', action: fn() => $this->cancelInstallExtension())->buttonStyle(ButtonStyle::bordered),
+                        Button('Install Extension', action: fn() => App::later(fn() => $this->confirmInstallExtension()))->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(18)->frame(width: 420)->background(Color::secondarySystemBackground)->cornerRadius(16)
+                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.38), radius: 22, y: 10)->id('extension-consent-sheet'),
+            )->frame(maxWidth: INF, maxHeight: INF)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->cancelInstallExtension(); return KeyPressResult::handled; });
         }
         if ($this->aiSidebarVisible && $this->aiAssistantEnabled && !$this->isPrivate() && !$this->addressFocused) {
             return ZStack(alignment: Alignment::topTrailing)(

@@ -1466,6 +1466,58 @@ $mcp->handleHttpRequest('POST', '/mcp', $authHdr, json_encode(['jsonrpc' => '2.0
 check(!isset($m5->tabs->items[$openedPayload['tabId']]), 'DevMCPServer close_tab closes target tab');
 unset($m5UI, $mcp, $m5App, $m5, $m5Profiles); @unlink($m5File); @unlink($m5Tok);
 
+// M3.10b: Full Ad-Blocker Filter List Subscriptions (ABP/uBO parser) + Cosmetic Element Hiding (##, domain##, #@#, ~negation).
+$fl = new \AgcBrowser\BrowserFilterLists();
+$fl->parseText(implode("\n", [
+    '! Comment line',
+    '||ads.tracker.example^',
+    '||kept.example^',
+    '@@||kept.example^',
+    '0.0.0.0 hosts-ad.example',
+    '##.global-ad-banner',
+    'news.example##.sponsored-card',
+    'news.example#@#.global-ad-banner',
+    '~safe.example##.cookie-wall',
+]));
+$blockedList = $fl->blockedDomains();
+check(in_array('ads.tracker.example', $blockedList, true) && in_array('hosts-ad.example', $blockedList, true), 'filter parser extracts ABP ||domain^ and hosts-file domains');
+check(!in_array('kept.example', $blockedList, true), '@@|| exception rule exempts network domain');
+$newsCss = $fl->cosmeticCssForHost('sub.news.example');
+check(str_contains($newsCss, '.sponsored-card') && !str_contains($newsCss, '.global-ad-banner') && str_contains($newsCss, '.cookie-wall'), 'cosmetic compiler applies domain rules, honors #@# exception and includes non-excluded generic rules');
+$safeCss = $fl->cosmeticCssForHost('safe.example');
+check(str_contains($safeCss, '.global-ad-banner') && !str_contains($safeCss, '.cookie-wall'), 'cosmetic compiler honors ~domain negation');
+
+// M5.1: Browser Extensions (Manifest V3 validation, permission consent sheet, staging, private opt-in, uninstall).
+$extSrc = sys_get_temp_dir() . '/agc-ext-src-' . bin2hex(random_bytes(4));
+$extStage = sys_get_temp_dir() . '/agc-ext-stage-' . bin2hex(random_bytes(4));
+$extStore = sys_get_temp_dir() . '/agc-ext-store-' . bin2hex(random_bytes(4)) . '.store';
+mkdir($extSrc, 0700, true);
+file_put_contents("$extSrc/manifest.json", json_encode([
+    'manifest_version' => 3, 'name' => 'Demo Shield', 'version' => '1.2.0',
+    'description' => 'Sample MV3 extension', 'permissions' => ['storage', 'tabs'], 'host_permissions' => ['https://*.example.com/*'],
+]));
+$extProfiles = BrowserProfiles::open($extStore);
+$m51 = new BrowserState($extProfiles);
+check($m51->beginInstallExtension($extSrc) && $m51->pendingExtensionConsent !== null, 'beginInstallExtension validates MV3 manifest and opens consent sheet');
+$m51UI = new Headless(Content::file(__DIR__ . '/../view.php', $m51)->view, 1120, 760);
+$m51UI->frame(3);
+check($m51UI->byText('Add "Demo Shield"?') !== null && $m51UI->byText('Install Extension') !== null, 'Extension permission consent sheet renders name and Install button');
+$extId = $m51->confirmInstallExtension($extStage, true);
+check($extId !== null && $m51->pendingExtensionConsent === null && count(BrowserProfiles::open($extStore)->extensions()) === 1, 'confirmInstallExtension stages extension and persists metadata');
+same(1, count(BrowserProfiles::open($extStore)->activeExtensionPaths()), 'activeExtensionPaths returns enabled extension path for CEF --load-extension');
+// Private window excludes extensions until explicitly opted in.
+$m51Priv = new BrowserState($extProfiles, $privFixture);
+same(0, count($m51Priv->extensionsForCurrentProfile()), 'extensions are disabled in Private windows by default');
+$m51->setExtensionAllowInPrivate($extId, true);
+same(1, count($m51Priv->extensionsForCurrentProfile()), 'per-extension Private opt-in enables extension in Private windows');
+$m51->setExtensionEnabled($extId, false);
+same(0, count(BrowserProfiles::open($extStore)->activeExtensionPaths()), 'disabling extension removes it from activeExtensionPaths');
+$m51->uninstallExtension($extId);
+same(0, count(BrowserProfiles::open($extStore)->extensions()), 'uninstallExtension removes metadata and staged directory');
+\AgcBrowser\BrowserExtensions::removeDirectory($extSrc);
+\AgcBrowser\BrowserExtensions::removeDirectory($extStage);
+unset($m51UI, $m51, $m51Priv, $extProfiles); @unlink($extStore);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

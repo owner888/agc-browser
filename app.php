@@ -31,7 +31,11 @@ foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
     $_SERVER['argv'] = array_values(array_filter($_SERVER['argv'], static fn(string $value) => $value !== $arg));
     Logger::info('Browser isolated profile fixture active', 'browser');
 }
-$browser = new BrowserApplication(BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store'), $profileFixture);
+$profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
+if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
+    putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
+}
+$browser = new BrowserApplication($profiles, $profileFixture);
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
 if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true, shareEndpoint: 'https://api.agccam.com/api/crash-report')); }
