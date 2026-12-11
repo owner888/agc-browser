@@ -1178,9 +1178,9 @@ final class BrowserState
     public function addressFocusChanged(): void
     {
         if (!$this->addressFocused) {
-            // Keep the Command Palette open while dragging the top macOS window titlebar (y <= 38pt).
+            // Keep the Command Palette alive during top titlebar drag (y <= 38pt) or while pressing a sidebar button so mouseUp fires cleanly.
             $rt = $this->window?->runtime;
-            if ($this->addressPalette && $rt !== null && $rt->input->mouseY <= 38.0) {
+            if ($this->addressPalette && $rt !== null && ($rt->input->mouseY <= 38.0 || ($rt->input->mouseDown && $rt->input->mouseX <= $this->sidebarWidth))) {
                 $this->addressFocused = true;
                 return;
             }
