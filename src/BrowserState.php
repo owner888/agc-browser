@@ -56,6 +56,15 @@ final class BrowserState
     public bool $siteSettingsVisible = false;
     /** @var array<string, string> cached site permission states for Site Settings popover */
     public array $siteSettingsPermissions = [];
+    // M3.7: Split View, Peek overlay, and External Mini Window mode.
+    public ?string $splitLeftId = null, $splitRightId = null;
+    public float $splitFraction = 0.5;
+    public bool $splitDividerHovered = false;
+    private ?float $splitDragStart = null;
+    /** @var ?array{url:string,title:string,view:?WebView,loading:bool} */
+    public ?array $peek = null;
+    public bool $miniMode = false;
+    public ?\Closure $onAdoptMini = null;
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -166,11 +175,20 @@ final class BrowserState
     /** Lazily loads the currently selected restored ordinary tab once the window is ready. */
     public function ensureActiveLoaded(): void
     {
+        if ($this->tabs->selection !== '') { $this->ensureTabLoaded($this->tabs->selection); }
+        if ($this->isSplit()) {
+            if ($this->splitLeftId !== null) { $this->ensureTabLoaded($this->splitLeftId); }
+            if ($this->splitRightId !== null) { $this->ensureTabLoaded($this->splitRightId); }
+        }
+    }
+
+    public function ensureTabLoaded(string $id): void
+    {
         if ($this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
-        $tab = $this->tabs->active();
+        $tab = $this->tabs->items[$id] ?? null;
         if ($tab === null || $tab['spaceId'] !== $this->spaces->selection || $tab['url'] === 'about:blank'
-            || isset($this->views[$tab['id']]) || $tab['loading']) { return; }
-        $id = $tab['id']; $url = $tab['url'];
+            || isset($this->views[$id]) || $tab['loading']) { return; }
+        $url = $tab['url'];
         App::go(function () use ($id, $url): void {
             try { $this->navigateTab($id, $url); }
             catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
@@ -459,6 +477,176 @@ final class BrowserState
             if ($page->isDevToolsOpened()) { $page->closeDevTools(); }
             else { $page->openDevTools(); }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    // --- M3.7: Split View (ref: Nook SplitViewManager) ---
+    public function isSplit(): bool
+    {
+        if ($this->splitLeftId === null || $this->splitRightId === null || $this->splitLeftId === $this->splitRightId) { return false; }
+        $l = $this->tabs->items[$this->splitLeftId] ?? null;
+        $r = $this->tabs->items[$this->splitRightId] ?? null;
+        if ($l === null || $r === null) { return false; }
+        return $this->tabVisibleInSpace($l, $this->spaces->selection) && $this->tabVisibleInSpace($r, $this->spaces->selection);
+    }
+    public function isInSplit(string $id): bool
+    {
+        return $this->isSplit() && ($this->splitLeftId === $id || $this->splitRightId === $id);
+    }
+    public function splitSideOf(string $id): ?string
+    {
+        if (!$this->isSplit()) { return null; }
+        if ($this->splitLeftId === $id) { return 'left'; }
+        if ($this->splitRightId === $id) { return 'right'; }
+        return null;
+    }
+    public function viewForTab(string $id): ?WebView
+    {
+        $tab = $this->tabs->items[$id] ?? null;
+        return $tab !== null && $this->tabVisibleInSpace($tab, $this->spaces->selection) ? ($this->views[$id] ?? null) : null;
+    }
+    public function enterSplit(string $tabId, string $side = 'right'): void
+    {
+        if ($this->closed || !isset($this->tabs->items[$tabId])) { return; }
+        $target = $this->tabs->items[$tabId];
+        if (!$this->tabVisibleInSpace($target, $this->spaces->selection)) { return; }
+        if ($this->isSplit()) {
+            $left = $side === 'left' ? $tabId : $this->splitLeftId;
+            $right = $side === 'right' ? $tabId : $this->splitRightId;
+            if ($left === $right) { return; }
+            $this->splitLeftId = $left;
+            $this->splitRightId = $right;
+            $this->tabs->selection = $tabId;
+            $this->selectionChanged();
+            return;
+        }
+        $current = $this->tabs->selection;
+        if ($current === '' || $current === $tabId || !isset($this->tabs->items[$current])) { return; }
+        $this->splitLeftId = $side === 'left' ? $tabId : $current;
+        $this->splitRightId = $side === 'left' ? $current : $tabId;
+        $this->splitFraction = 0.5;
+        $this->ensureTabLoaded($this->splitLeftId);
+        $this->ensureTabLoaded($this->splitRightId);
+        $this->showToast('rectangle.split.2x1', 'Split View active');
+    }
+    public function openNewTabInSplit(string $url = 'about:blank', string $side = 'right'): void
+    {
+        if ($this->closed || $this->tabs->selection === '') { return; }
+        $prev = $this->tabs->selection;
+        $id = $this->tabs->add($url, false, $this->activeProfile(), $this->spaces->selection);
+        if ($url !== 'about:blank' && $this->window !== null && !$this->window->isDestroyed()) {
+            try { $this->navigateTab($id, $url); } catch (Throwable) {}
+        }
+        $this->tabs->selection = $prev;
+        $this->enterSplit($id, $side);
+    }
+    public function swapSplitPanes(): void
+    {
+        if (!$this->isSplit()) { return; }
+        [$this->splitLeftId, $this->splitRightId] = [$this->splitRightId, $this->splitLeftId];
+    }
+    public function exitSplit(string $keep = 'active'): void
+    {
+        if ($this->splitLeftId === null && $this->splitRightId === null) { return; }
+        $left = $this->splitLeftId; $right = $this->splitRightId;
+        $this->splitLeftId = $this->splitRightId = null;
+        $this->splitDragStart = null;
+        $target = match ($keep) {
+            'left' => $left,
+            'right' => $right,
+            default => $this->tabs->selection,
+        };
+        if ($target !== null && isset($this->tabs->items[$target])) {
+            $this->tabs->selection = $target;
+            $this->selectionChanged();
+        }
+    }
+    public function resizeSplit(float $deltaX, float $totalWidth): void
+    {
+        if (!$this->isSplit() || $totalWidth <= 80.0) { return; }
+        if ($this->splitDragStart === null) { $this->splitDragStart = $this->splitFraction; }
+        $this->splitFraction = max(0.2, min(0.8, $this->splitDragStart + $deltaX / $totalWidth));
+    }
+    public function finishSplitResize(): void { $this->splitDragStart = null; }
+    public function resetSplitFraction(): void { $this->splitFraction = 0.5; $this->splitDragStart = null; }
+    // --- M3.7: Peek Preview Overlay (ref: Nook PeekManager) ---
+    public function openPeek(string $url, string $title = ''): void
+    {
+        if ($this->closed) { return; }
+        $url = trim($url);
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return; }
+        // Tapping the same link toggles Peek closed (Nook PeekManager).
+        if ($this->peek !== null && $this->peek['url'] === $url) {
+            $this->dismissPeek();
+            return;
+        }
+        $this->dismissPeek();
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->siteSettingsVisible = false;
+        $host = (string)(parse_url($url, PHP_URL_HOST) ?? $url);
+        $this->peek = ['url' => $url, 'title' => trim($title) !== '' ? trim($title) : $host, 'view' => null, 'loading' => true];
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        $weak = WeakReference::create($this);
+        App::go(function () use ($weak, $url): void {
+            $s = $weak->get();
+            if ($s === null || $s->closed || $s->peek === null || $s->peek['url'] !== $url || $s->window === null || $s->window->isDestroyed()) { return; }
+            try {
+                $opts = $s->isPrivate()
+                    ? new WebViewOptions(engine: WebEngine::Chromium, url: $url, profile: $s->private)
+                    : new WebViewOptions(engine: WebEngine::Chromium, url: $url, profile: $s->activeProfile() !== null ? Profile::named($s->activeProfile()) : Profile::default());
+                $view = new WebView($s->window, $opts);
+                $view->page()->on('titleChanged', static function (TitleEvent $e) use ($weak, $url): void {
+                    $st = $weak->get();
+                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url && $e->title !== '') {
+                        $st->peek = [...$st->peek, 'title' => $e->title];
+                    }
+                });
+                $view->page()->on('loadingChanged', static function (bool $loading) use ($weak, $url): void {
+                    $st = $weak->get();
+                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url) {
+                        $st->peek = [...$st->peek, 'loading' => $loading];
+                    }
+                });
+                $s->peek = [...$s->peek, 'view' => $view];
+            } catch (Throwable) {}
+        });
+    }
+    public function dismissPeek(): void
+    {
+        if ($this->peek === null) { return; }
+        ($this->peek['view'] ?? null)?->destroy();
+        $this->peek = null;
+    }
+    public function expandPeekToTab(): void
+    {
+        if ($this->peek === null) { return; }
+        $url = $this->peek['url']; $title = $this->peek['title'];
+        $this->dismissPeek();
+        $this->openTab($url, true);
+        if (($active = $this->tabs->selection) !== '' && $title !== '') {
+            $this->tabs->titleChanged($active, $title);
+        }
+    }
+    public function expandPeekToSplit(): void
+    {
+        if ($this->peek === null) { return; }
+        $url = $this->peek['url']; $title = $this->peek['title'];
+        $this->dismissPeek();
+        if ($this->tabs->selection === '') {
+            $this->openTab($url, true);
+            return;
+        }
+        $this->openNewTabInSplit($url, 'right');
+        if ($this->splitRightId !== null && $title !== '') {
+            $this->tabs->titleChanged($this->splitRightId, $title);
+        }
+    }
+    public function adoptMiniIntoSpace(?string $spaceId = null): void
+    {
+        if (!$this->miniMode || $this->onAdoptMini === null) { return; }
+        $url = $this->tabs->displayAddress();
+        if ($url === '') { return; }
+        ($this->onAdoptMini)($url, $spaceId);
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -2406,6 +2594,8 @@ final class BrowserState
             $this->selectedTabIds = [];
             $this->tabSwitcher = null;
             $this->siteSettingsVisible = false;
+            $this->dismissPeek();
+            if (!$this->isSplit()) { $this->splitLeftId = $this->splitRightId = null; }
             $this->selectionChanged();
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -3119,6 +3309,13 @@ final class BrowserState
             ($this->views[$id] ?? null)?->destroy();
             unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id]);
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
+            if ($this->splitLeftId === $id || $this->splitRightId === $id) {
+                $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
+                $this->splitLeftId = $this->splitRightId = null;
+                if ($wasSelected && $survivor !== null && isset($this->tabs->items[$survivor])) {
+                    $this->tabs->selection = $survivor;
+                }
+            }
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
@@ -3225,7 +3422,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek();
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

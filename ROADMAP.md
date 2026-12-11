@@ -133,11 +133,11 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
 
 ### Phase B — Signature Windowing, Media & Page Tools
 
-- [ ] M3.7 Split View, Peek, External Mini Window & Link Preview (MyPHP multi-host + PHP; ref: Nook `SplitViewManager`, `PeekManager`, `ExternalMiniWindowManager`, `LinkPreviewCard`):
-  - Split View: two live CEF panes side-by-side in one window, draggable divider, swap/close pane, paired `SplitTabRow` in sidebar.
-  - Peek: Shift-click / external-link modal preview overlay over current tab, `Esc` dismiss, expand into full tab.
-  - External Mini Window: compact window for OS-dispatched external URLs with one-click move into Space.
-  - Shift-hover Link Preview card on web links.
+- [x] M3.7 Split View, Peek & External Mini Window (PHP + MyPHP multi-WebView; ref: Nook v1.7.0 `SplitViewManager`, `SplitTabRow`, `PeekManager`, `ExternalMiniWindowManager`):
+  - Split View (`enterSplit`/`openNewTabInSplit`/`swapSplitPanes`/`exitSplit`/`resizeSplit`): dual side-by-side CEF panes with draggable 0.2..0.8 divider (double-click resets 50/50), per-pane focus header, Swap/Close Pane controls, `View` menu (`Cmd+Shift+D`), tab context menu, and automatic cleanup on pane close.
+  - Peek (`openPeek`/`dismissPeek`/`expandPeekToTab`/`expandPeekToSplit`): centered modal preview overlay (`#peek-overlay`) with safe http(s) filtering, same-URL toggle, live profile-scoped CEF view, `Esc`/backdrop dismiss, Expand to Tab, and Open in Split.
+  - External Mini Window (`BrowserApplication::openMiniWindow`, `miniMode`, `adoptMiniIntoSpace`): compact 680×560 standalone window with `Open in Space` toolbar action adopting into target Space.
+  - Verified: 445 headless checks (0 failed), 37 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Shift-hover Link Preview card & physical multi-pane CEF resize drag check remain separate.
 - [ ] M3.8 Media Controls, PiP, Print, Capture, PDF & Translate (MyPHP CEF/AppKit + PHP; ref: Nook `MediaControlsManager`, `PiPManager`, `SidebarPiPPanel`, `PDFControlsView`, `TranslateOfferView`):
   - Global sidebar Media Controls bar (play/pause/mute/track, "Return to Tab") and active-media/form protection during tab hibernation.
   - Picture-in-Picture floating player with seek bar/time, drag-to-sidebar dock, per-site sidebar video setting.

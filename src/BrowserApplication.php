@@ -58,12 +58,37 @@ final class BrowserApplication
         }
     }
 
+    /** External Mini Window (ref: Nook ExternalMiniWindowManager): compact standalone window for an external URL with one-click adopt into Space. */
+    public function openMiniWindow(string $url, ?string $targetSpaceId = null): ?BrowserState
+    {
+        $url = trim($url);
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return null; }
+        $state = new BrowserState($this->profiles, null, true);
+        $state->miniMode = true;
+        $state->visibility = \NavigationSplitViewVisibility::detailOnly;
+        $state->tabs->add($url, true, $state->activeProfile(), $state->spaces->selection);
+        $state->onAdoptMini = function (string $adoptUrl, ?string $spaceId) use ($state, $targetSpaceId): void {
+            $dest = $this->regular;
+            if ($dest === null || $dest->window?->isDestroyed()) {
+                $dest = $this->openRegular();
+            }
+            $sp = $spaceId ?? $targetSpaceId;
+            if ($sp !== null && isset($dest->spaces->items[$sp])) { $dest->switchSpace($sp); }
+            $dest->openTab($adoptUrl, true);
+            $dest->window?->focus();
+            $state->window?->close();
+        };
+        $this->attach($state);
+        return $state;
+    }
+
     private function attach(BrowserState $state): void
     {
         // Empty spaces are idle chrome; a URL submission makes the first tab.
         $state->selectionChanged();
-        $title = $state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser');
-        $window = $state->window = new Window(new WindowOptions(title: $title, width: 1200, height: 720, minWidth: 470, minHeight: 382,
+        $title = $state->miniMode ? 'AGC Browser — Mini' : ($state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
+        $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
         $id = spl_object_id($window);
         $this->windows[$id] = $state; $this->lastActive = $id;
@@ -149,6 +174,9 @@ final class BrowserApplication
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
                 new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), 'CmdOrCtrl+S', id: 'browser-toggle-sidebar'),
+                new MenuItem('Add Split View', $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), 'CmdOrCtrl+Shift+D', id: 'browser-split-add'),
+                new MenuItem('Swap Split Panes', $this->action(fn(BrowserState $s) => $s->swapSplitPanes()), id: 'browser-split-swap'),
+                new MenuItem('Exit Split View', $this->action(fn(BrowserState $s) => $s->exitSplit()), id: 'browser-split-exit'),
                 new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), 'CmdOrCtrl+L', id: 'browser-address'),
                 new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
                 new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),

@@ -1230,6 +1230,55 @@ same(0, count($m36->archiveEntries('priv-archive')), 'private window closed tabs
 same('Library…', $appMenu->itemById('browser-library')?->label, 'Library menu item registered');
 unset($m36UI, $m36, $aPriv, $archProfiles); @unlink($archFile);
 
+// M3.7: Split View, Peek overlay, and External Mini Window mode.
+$m37 = new BrowserState(BrowserProfiles::memory());
+$m37Sp = $m37->spaces->selection;
+$sT1 = $m37->tabs->add('https://left.example/', true, null, $m37Sp);
+$m37->tabs->titleChanged($sT1, 'Left Page');
+$m37->selectionChanged();
+$sT2 = $m37->tabs->add('https://right.example/', false, null, $m37Sp);
+$m37->tabs->titleChanged($sT2, 'Right Page');
+$m37->enterSplit($sT2, 'right');
+check($m37->isSplit() && $m37->splitLeftId === $sT1 && $m37->splitRightId === $sT2, 'enterSplit pairs active tab on left with target on right');
+same('left', $m37->splitSideOf($sT1), 'splitSideOf identifies left pane');
+same('right', $m37->splitSideOf($sT2), 'splitSideOf identifies right pane');
+$m37UI = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760);
+$m37UI->frame(3);
+check($m37UI->byLabel('Swap Panes') !== null && $m37UI->byLabel('Close Split Pane') !== null, 'Split View renders dual-pane headers with Swap and Close controls');
+$m37->resizeSplit(1000.0, 800.0);
+same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
+$m37->finishSplitResize();
+$m37->resetSplitFraction();
+same(0.5, $m37->splitFraction, 'resetSplitFraction restores 50/50 split');
+$m37->swapSplitPanes();
+same([$sT2, $sT1], [$m37->splitLeftId, $m37->splitRightId], 'swapSplitPanes exchanges left and right panes');
+$m37->closeTab($sT2);
+check(!$m37->isSplit() && $m37->tabs->selection === $sT1, 'closing a split pane exits Split View cleanly and selects survivor');
+// Peek overlay: safe URL filter, same-URL toggle, Expand to Tab, Expand to Split.
+$m37->openPeek('javascript:alert(1)');
+check($m37->peek === null, 'Peek rejects unsafe non-http(s) URLs');
+$m37->openPeek('https://peek.example/article', 'Peek Article');
+$m37UI->frame(3);
+check($m37->peek !== null && $m37UI->byText('Expand to Tab') !== null && $m37UI->byText('Open in Split') !== null, 'Peek mounts modal overlay with Expand to Tab and Open in Split');
+$m37->openPeek('https://peek.example/article');
+check($m37->peek === null, 'opening Peek with the same URL toggles it closed');
+$m37->openPeek('https://peek-split.example/', 'Peek Split');
+$m37->expandPeekToSplit();
+check($m37->peek === null && $m37->isSplit() && ($m37->tabs->items[$m37->splitRightId]['title'] ?? '') === 'Peek Split', 'expandPeekToSplit adopts Peek page into right Split View pane');
+// Mini Window adopt callback.
+$adopted = null;
+$m37Mini = new BrowserState(BrowserProfiles::memory());
+$m37Mini->miniMode = true;
+$m37Mini->visibility = \NavigationSplitViewVisibility::detailOnly;
+$m37Mini->tabs->add('https://external.example/link', true, null, $m37Mini->spaces->selection);
+$m37Mini->onAdoptMini = static function (string $url, ?string $sp) use (&$adopted): void { $adopted = [$url, $sp]; };
+$m37Mini->adoptMiniIntoSpace('sp-target');
+same(['https://external.example/link', 'sp-target'], $adopted, 'Mini Window adoptMiniIntoSpace forwards URL and target Space');
+same('Add Split View', $appMenu->itemById('browser-split-add')?->label, 'Add Split View menu item registered');
+same('Swap Split Panes', $appMenu->itemById('browser-split-swap')?->label, 'Swap Split Panes menu item registered');
+same('Exit Split View', $appMenu->itemById('browser-split-exit')?->label, 'Exit Split View menu item registered');
+unset($m37UI, $m37, $m37Mini);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

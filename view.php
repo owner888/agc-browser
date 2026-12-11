@@ -233,6 +233,9 @@ return function () {
                     !$batchActive ? Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))) : null,
                     !$batchActive && ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
                     Button($multiSelected ? 'Deselect Tab' : 'Select Tab', systemImage: $multiSelected ? 'checkmark.circle.fill' : 'circle', action: fn() => App::later(fn() => $this->toggleTabSelection($row['id']))),
+                    !$batchActive && $this->tabs->selection !== '' && $this->tabs->selection !== $row['id'] && !$this->isInSplit($row['id']) ? Button('Open in Split View', systemImage: 'rectangle.split.2x1', action: fn() => App::later(fn() => $this->enterSplit($row['id'], 'right'))) : null,
+                    !$batchActive && $this->isInSplit($row['id']) ? Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(fn() => $this->swapSplitPanes())) : null,
+                    !$batchActive && $this->isInSplit($row['id']) ? Button('Exit Split View', systemImage: 'rectangle', action: fn() => App::later(fn() => $this->exitSplit())) : null,
                     !$batchActive && !$this->isPrivate() && $row['url'] !== 'about:blank' ? Button('Archive Tab', systemImage: 'archivebox', action: fn() => App::later(fn() => $this->archiveTab($row['id']))) : null,
                     !$batchActive && $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
                     !$batchActive && $aboveCount > 0 ? Button("Close Tabs Above ({$aboveCount})", action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
@@ -404,7 +407,65 @@ return function () {
         ),
         Spacer(),
     )->padding(32)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('load-error-view');
-    $detail = ($loadErrorView !== null
+    $renderPane = function (string $paneId, string $side) use ($folderTint) {
+        $pTab = $this->tabs->items[$paneId] ?? null;
+        if ($pTab === null) { return RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.05))->frame(maxWidth: INF, maxHeight: INF); }
+        $pWeb = $this->viewForTab($paneId);
+        $pErr = $pTab['loadError'] ?? null;
+        $focused = $this->tabs->selection === $paneId;
+        $pHost = (string)(parse_url($pTab['pendingUrl'] ?? $pTab['url'], PHP_URL_HOST) ?? '');
+        $body = $pErr !== null
+            ? VStack(spacing: 12)(
+                Spacer(),
+                Text(verbatim: $pErr['title'])->font(Font::headline),
+                Text(verbatim: $pErr['message'])->font(Font::caption)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+                Button('Try Again', action: fn() => App::later(fn() => $this->retryFailedLoad($paneId)))->buttonStyle(ButtonStyle::borderedProminent),
+                Spacer(),
+            )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)
+            : ($pWeb !== null && ($pTab['showWeb'] ?? false)
+                ? WebView($pWeb)->frame(maxWidth: INF, maxHeight: INF)->id('split-web-' . $paneId)
+                : VStack(spacing: 8)(
+                    Spacer(),
+                    Text(verbatim: $this->tabLabel($pTab))->font(Font::headline),
+                    $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary) : null,
+                    Spacer(),
+                )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04)));
+        return VStack(spacing: 0)(
+            HStack(spacing: 6)(
+                Circle()->fill($focused ? $folderTint : Color::secondary->opacity(0.3))->frame(width: 6, height: 6),
+                Text(verbatim: $this->tabLabel($pTab))->font(Font::system(11, Weight::semibold))->lineLimit(1),
+                $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1) : null,
+                Spacer(),
+                $side === 'right' ? Button(action: fn() => App::later(fn() => $this->swapSplitPanes()), label: Label('Swap Panes', systemImage: 'arrow.left.arrow.right'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Swap Split Panes') : null,
+                Button(action: fn() => App::later(fn() => $this->exitSplit($side === 'left' ? 'right' : 'left')), label: Label('Close Split Pane', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close Pane'),
+            )->padding(Edge::horizontal, 10)->frame(height: 28)->background(Color::primary->opacity($focused ? 0.08 : 0.03))
+                ->onTapGesture(function () use ($paneId): void { $this->tabs->selection = $paneId; $this->selectionChanged(); }),
+            $body,
+        )->frame(maxWidth: INF, maxHeight: INF)->cornerRadius(12)
+            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($focused ? $folderTint->opacity(0.55) : Color::primary->opacity(0.08), $focused ? 1.5 : 1)->allowsHitTesting(false))
+            ->id('split-pane-' . $side);
+    };
+    $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
+    $detail = ($showSplit
+            ? GeometryReader(function (GeometryProxy $g) use ($renderPane, $folderTint) {
+                $totalW = max(120.0, $g->size[0] - 24.0);
+                $leftW = max(80.0, ($totalW - 8.0) * $this->splitFraction);
+                $rightW = max(80.0, ($totalW - 8.0) - $leftW);
+                return HStack(spacing: 0)(
+                    $renderPane((string)$this->splitLeftId, 'left')->frame(width: $leftW, maxHeight: INF),
+                    Rectangle()->fill(Color::clear)->frame(width: 8, maxHeight: INF)
+                        ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->splitDividerHovered ? $folderTint : Color::primary->opacity(0.14))->frame(width: 3, height: 48)->allowsHitTesting(false))
+                        ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)
+                        ->onHover(fn(bool $inside) => $this->splitDividerHovered = $inside)
+                        ->gesture(DragGesture(minimumDistance: 2)
+                            ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->resizeSplit($v->translation->width, $totalW))
+                            ->onEnded(fn() => $this->finishSplitResize()))
+                        ->onTapGesture(fn() => $this->resetSplitFraction(), count: 2)
+                        ->id('split-divider'),
+                    $renderPane((string)$this->splitRightId, 'right')->frame(width: $rightW, maxHeight: INF),
+                )->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('split-view');
+            })->frame(maxWidth: INF, maxHeight: INF)
+            : ($loadErrorView !== null
             ? $loadErrorView
             : ($web === null || !($tab['showWeb'] ?? false)
             ? ($this->isPrivate()
@@ -429,11 +490,12 @@ return function () {
                     Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
                 )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
                 WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
-            )))->id($tab['id'] ?? 'empty')
+            ))))->id($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty'))
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
-        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), Button(action: fn() => $this->openCommandBar(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),
+        $miniAdopt = $this->miniMode ? [Button('Open in Space', systemImage: 'arrow.up.forward.square', action: fn() => App::later(fn() => $this->adoptMiniIntoSpace()))->help('Open in Space')] : [];
+        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), ...$miniAdopt, Button(action: fn() => $this->openCommandBar(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),
             Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))->disabled($tab === null)->help('Close Tab')]);
     }
     $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
@@ -710,6 +772,37 @@ return function () {
     return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
+        if ($this->peek !== null && !$this->addressFocused) {
+            $pkW = min(1040.0, max(360.0, $w * 0.86));
+            $pkH = min(700.0, max(280.0, $h * 0.84));
+            $pkUrl = $this->peek['url'];
+            $pkTitle = $this->peek['title'];
+            $pkHost = (string)(parse_url($pkUrl, PHP_URL_HOST) ?? $pkUrl);
+            $pkView = $this->peek['view'];
+            return ZStack(alignment: Alignment::center)(
+                Rectangle()->fill(Color::black->opacity(0.32))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissPeek())->id('peek-dismiss'),
+                VStack(spacing: 0)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'eye')->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary),
+                        Text(verbatim: $pkTitle)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Text(verbatim: $pkHost)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                        Spacer(),
+                        !$this->isSplit() && $this->tabs->selection !== ''
+                            ? Button('Open in Split', systemImage: 'rectangle.split.2x1', action: fn() => App::later(fn() => $this->expandPeekToSplit()))->buttonStyle(ButtonStyle::bordered)
+                            : null,
+                        Button('Expand to Tab', systemImage: 'arrow.up.left.and.arrow.down.right', action: fn() => App::later(fn() => $this->expandPeekToTab()))->buttonStyle(ButtonStyle::borderedProminent),
+                        Button(action: fn() => App::later(fn() => $this->dismissPeek()), label: Label('Close Peek', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close Peek (Esc)'),
+                    )->padding(Edge::horizontal, 12)->frame(height: 40)->background(Color::secondarySystemBackground),
+                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                    $pkView !== null
+                        ? WebView($pkView)->frame(maxWidth: INF, maxHeight: INF)->id('peek-web')
+                        : VStack(spacing: 8)(Spacer(), Text(verbatim: $pkUrl)->font(Font::caption)->foregroundStyle(Color::secondary), Spacer())->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground),
+                )->frame(width: $pkW, height: $pkH)->background(Color::systemBackground)->cornerRadius(16)
+                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.4), radius: 24, y: 12)->id('peek-overlay'),
+            )->frame(maxWidth: INF, maxHeight: INF)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->dismissPeek(); return KeyPressResult::handled; });
+        }
         if ($this->libraryVisible && !$this->addressFocused) {
             $libW = min(520.0, max(340.0, $w - 48.0));
             $railBtn = fn(string $tabKey, string $label, string $icon, string $activeIcon) => Button(
