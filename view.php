@@ -648,8 +648,7 @@ return function () {
         ->sheet(isPresented: $this->downloads->visible, content: fn() => \AgcBrowser\BrowserSheets::downloads($this))
         ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
         ->sheet(isPresented: $this->settingsVisible, content: fn() => \AgcBrowser\BrowserSheets::settings($this));
-    $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
-        ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();
+    $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);
     // Unified window chrome across both sidebar and page gutter (like Nook/Arc):
     // suppresses the 1pt split seam so the rounded page corner has no dark notch.
     $defaultChrome = $dark ? [Color::rgb(0x28292c), Color::rgb(0x1f2023)] : [Color::rgb(0xeeeff2), Color::rgb(0xe5e7eb)];
