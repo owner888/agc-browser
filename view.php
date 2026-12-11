@@ -118,6 +118,11 @@ return function () {
             ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
     )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 36)->cornerRadius(12)->border($folderTint, 1.5)->padding(Edge::leading, $indent);
     $ordOutline = $this->ordinaryOutline();
+    $ordAboveMap = []; $ordSeen = 0;
+    foreach ($ordOutline as $oi) {
+        if ($oi['type'] === 'tab') { $ordAboveMap[$oi['tab']['id']] = $ordSeen++; }
+    }
+    $ordSelCount = $this->selectedTabsCount();
     $renderSavedRow = function (array $entry) use ($savedMenu, $folderMenu, $rowAction, $folderTint, $inlineRename) {
         /** @var BrowserSavedRecord $row */
         $row = $entry['row']; $id = $row->savedId; $indent = $entry['depth'] * 20;
@@ -201,15 +206,15 @@ return function () {
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
-        Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename) {
+        Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename, $folderTint, $ordAboveMap, $ordSelCount) {
             if ($item['type'] === 'saved') { return $renderSavedRow($item['entry']); }
             $row = $item['tab'];
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
             $id = $row['id']; $isDragging = $this->draggingRowId === $id;
             $multiSelected = isset($this->selectedTabIds[$id]);
-            $selCount = $this->selectedTabsCount();
+            $selCount = $ordSelCount;
             $batchActive = $multiSelected && $selCount > 1;
-            $aboveCount = count($this->tabsAbove($id));
+            $aboveCount = $ordAboveMap[$id] ?? 0;
             $rowView = Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
                 ->id('ord-row-' . $id)->tag($id)->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
                 ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
