@@ -58,6 +58,55 @@ final class BrowserApplication
         }
     }
 
+    /** Handles opt-in agc-browser:// launcher URLs (ref: Nook nook://). Disabled until enabled in Settings > Links. */
+    public function handleLauncherUrl(string $raw, ?BrowserState $targetState = null): bool
+    {
+        if (!$this->profiles->allowLauncherUrls()) { return false; }
+        $cmd = BrowserRouting::parseLauncherUrl($raw);
+        if ($cmd === null) { return false; }
+        $state = $targetState ?? $this->regular;
+        if ($state === null || $state->window?->isDestroyed()) {
+            $state = $targetState ?? $this->openRegular();
+        }
+        $explicitSpace = ($cmd['space'] ?? '') !== '' ? $state->findSpaceByNameOrId($cmd['space']) : null;
+        if ($cmd['action'] === 'space') {
+            if ($explicitSpace === null) { return false; }
+            $state->switchSpace($explicitSpace);
+            $state->window?->focus();
+            return true;
+        }
+        if ($cmd['action'] === 'search') {
+            if ($explicitSpace !== null) { $state->switchSpace($explicitSpace); }
+            $url = NavigationInput::resolve($cmd['query'], $state->searchEngine, $state->siteSearches());
+            $state->openTab($url, true);
+            $state->window?->focus();
+            return true;
+        }
+        // action === 'open'
+        $url = $cmd['url'];
+        if ($explicitSpace === null && $state->routeUrl($url, false)) {
+            $state->window?->focus();
+            return true;
+        }
+        if ($explicitSpace !== null) { $state->switchSpace($explicitSpace); }
+        if ($cmd['reuse'] ?? false) {
+            foreach ($state->tabs->items as $tid => $row) {
+                if ($row['spaceId'] === $state->spaces->selection && (($row['pendingUrl'] ?? $row['url']) === $url)) {
+                    $state->tabs->selection = $tid;
+                    $state->selectionChanged();
+                    $state->window?->focus();
+                    return true;
+                }
+            }
+        }
+        if ($explicitSpace === null && $this->profiles->externalLinksInMiniWindow() && $targetState === null) {
+            return $this->openMiniWindow($url) !== null;
+        }
+        $state->openTab($url, true);
+        $state->window?->focus();
+        return true;
+    }
+
     /** External Mini Window (ref: Nook ExternalMiniWindowManager): compact standalone window for an external URL with one-click adopt into Space. */
     public function openMiniWindow(string $url, ?string $targetSpaceId = null): ?BrowserState
     {

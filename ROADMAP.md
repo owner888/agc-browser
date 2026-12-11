@@ -145,11 +145,11 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
 
 ### Phase C — Routing, Customization, Content Blocking & Site Tweaks
 
-- [ ] M3.9 Air Traffic Control, Custom Search, Shortcuts & Launcher URL Scheme (PHP + MyPHP AppDelegate; ref: Nook `SiteRoutingManager`, `SiteSearchEditor`, `KeyboardShortcutManager`, `nook://`):
-  - Air Traffic Control: domain/subdomain routing rules opening matching links in target Space (plus Arc ATC rule import).
-  - Custom search engines and site-search keyword triggers in Settings.
-  - Customizable keyboard shortcuts UI and persistence.
-  - Opt-in launcher URL scheme (`agc-browser://open`, `search`, `space`, `reuse=1`; disabled by default in Settings > Links, `http`/`https` only).
+- [x] M3.9 Air Traffic Control, Custom Site Search & Launcher URL Scheme (PHP + MyPHP Data; ref: Nook v1.7.0 `SiteRoutingManager`, `SiteSearchEditor`, `LinksSettingsView`, `nook://`):
+  - Air Traffic Control (`BrowserRouting::matchSpace`, `BrowserPreferences::$routingRulesJson`): exact & subdomain matching (longest-match wins), OAuth/SSO sign-in exclusion, private-window exclusion, enable/disable/delete in Settings > Links & Air Traffic Control.
+  - Custom Site Search (`BrowserRouting::resolveSiteSearch`, `BrowserPreferences::$siteSearchesJson`): keyword prefix expansion (`<key> <query>`) inside `NavigationInput::resolve()`, strict http(s) template validation, persisted in Settings > Site Search.
+  - Opt-in Launcher URL Scheme (`BrowserRouting::parseLauncherUrl`, `BrowserApplication::handleLauncherUrl`, disabled by default): supports `agc-browser://open?url=...&space=...&reuse=1`, `search?q=...&space=...`, `space?name=...`, ATC priority, and optional external Mini Window setting.
+  - Verified: 475 headless checks (0 failed), 38 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Customizable keyboard shortcut rebinding UI & macOS `Info.plist` URL scheme OS registration remain separate.
 - [ ] M3.10 Built-in Ad & Tracker Blocker (MyPHP native filter engine / CEF request hook + PHP; ref: Nook `NookBlocker`, `adblock-rust`, `BlockedPageView`):
   - Network-level request blocking + cosmetic element hiding rules, enabled by default with per-site allowlist.
   - Filter list subscription management and remote rule updates without app rebuilds.

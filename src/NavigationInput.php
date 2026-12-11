@@ -35,8 +35,9 @@ final class NavigationInput
         catch (InvalidArgumentException) { return false; }
     }
 
-    /** Omnibox only: ordinary text uses the configured search engine. No network work here. */
-    public static function resolve(string $input, string $searchEngine = 'google'): string
+    /** Omnibox only: ordinary text uses Site Search keywords or the configured search engine. No network work here.
+     * @param list<array{id:string,keyword:string,name:string,template:string}> $siteSearches */
+    public static function resolve(string $input, string $searchEngine = 'google', array $siteSearches = []): string
     {
         $text = trim($input);
         if ($text === '' || $text === 'about:blank') { return 'about:blank'; }
@@ -46,6 +47,9 @@ final class NavigationInput
         if (preg_match('/^[A-Za-z][A-Za-z0-9+.-]*:/', $text) || str_starts_with($text, '/') || str_starts_with($text, '\\')
             || (!str_contains($text, ' ') && (str_contains($text, '@') || self::looksLikeHost($text)))) {
             return self::url($text);
+        }
+        if ($siteSearches !== [] && ($siteUrl = BrowserRouting::resolveSiteSearch($text, $siteSearches)) !== null) {
+            return $siteUrl;
         }
         $template = BrowserPreferences::SEARCH_ENGINES[$searchEngine]['template'] ?? BrowserPreferences::SEARCH_ENGINES['google']['template'];
         return str_replace('{q}', rawurlencode($text), $template);

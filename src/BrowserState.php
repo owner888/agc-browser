@@ -65,6 +65,9 @@ final class BrowserState
     public ?array $peek = null;
     public bool $miniMode = false;
     public ?\Closure $onAdoptMini = null;
+    // M3.9: Air Traffic Control, Site Search & Launcher preferences.
+    public bool $allowLauncherUrls = false, $externalLinksInMiniWindow = false;
+    public string $newRuleDomain = '', $newRuleSpaceId = '', $newSearchKeyword = '', $newSearchName = '', $newSearchTemplate = '';
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -139,6 +142,9 @@ final class BrowserState
         $this->restoreSession = $profiles->restoreSession();
         $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
         $this->autoArchiveHours = $profiles->autoArchiveHours();
+        $this->allowLauncherUrls = $profiles->allowLauncherUrls();
+        $this->externalLinksInMiniWindow = $profiles->externalLinksInMiniWindow();
+        $this->newRuleSpaceId = $this->spaces->selection;
         if (!$this->isPrivate() && !$skipOnboarding && !$profiles->onboardingCompleted()) {
             $this->onboardingVisible = true; $this->onboardingStage = 0;
         }
@@ -705,6 +711,94 @@ final class BrowserState
         if ($url === '') { return false; }
         $path = strtolower((string)parse_url($url, PHP_URL_PATH));
         return str_ends_with($path, '.pdf');
+    }
+    // --- M3.9: Air Traffic Control, Site Search & Launcher Settings ---
+    public function setAllowLauncherUrls(bool $allow): void
+    {
+        $this->allowLauncherUrls = $allow;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setAllowLauncherUrls($allow); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function setExternalLinksInMiniWindow(bool $mini): void
+    {
+        $this->externalLinksInMiniWindow = $mini;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setExternalLinksInMiniWindow($mini); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    /** @return list<array{id:string,domain:string,spaceId:string,enabled:bool}> */
+    public function routingRules(): array { return $this->isPrivate() ? [] : $this->profiles->routingRules(); }
+    public function addRoutingRule(string $domain, string $spaceId): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $dom = BrowserRouting::normalizeDomain($domain);
+        if ($dom === '' || !isset($this->spaces->items[$spaceId])) { return null; }
+        $rules = $this->profiles->routingRules();
+        $id = Profile::newId();
+        $rules[] = ['id' => $id, 'domain' => $dom, 'spaceId' => $spaceId, 'enabled' => true];
+        $this->profiles->setRoutingRules($rules);
+        $this->newRuleDomain = '';
+        return $id;
+    }
+    public function toggleRoutingRule(string $ruleId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $rules = $this->profiles->routingRules();
+        foreach ($rules as &$r) {
+            if ($r['id'] === $ruleId) { $r['enabled'] = !$r['enabled']; break; }
+        }
+        unset($r);
+        $this->profiles->setRoutingRules($rules);
+    }
+    public function deleteRoutingRule(string $ruleId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $rules = array_values(array_filter($this->profiles->routingRules(), static fn(array $r) => $r['id'] !== $ruleId));
+        $this->profiles->setRoutingRules($rules);
+    }
+    /** Matches URL against Air Traffic Control rules and routes to target Space (never in private windows or OAuth flows). */
+    public function routeUrl(string $url, bool $fromPage = false): bool
+    {
+        if ($this->isPrivate() || $this->closed) { return false; }
+        if ($fromPage && BrowserRouting::isLikelyOAuth($url)) { return false; }
+        $target = BrowserRouting::matchSpace($url, $this->profiles->routingRules(), array_keys($this->spaces->items));
+        if ($target === null || $target === $this->spaces->selection || !isset($this->spaces->items[$target])) { return false; }
+        $this->switchSpace($target);
+        $this->openTab($url, true);
+        $this->showToast('arrow.triangle.branch', 'Routed to ' . $this->spaces->items[$target]->name);
+        return true;
+    }
+    /** @return list<array{id:string,keyword:string,name:string,template:string}> */
+    public function siteSearches(): array { return $this->isPrivate() ? [] : $this->profiles->siteSearches(); }
+    public function addSiteSearch(string $keyword, string $name, string $template): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $kw = strtolower(trim($keyword)); $name = trim($name); $tpl = trim($template);
+        if ($kw === '' || str_contains($kw, ' ') || $name === '' || !BrowserRouting::validSearchTemplate($tpl)) { return null; }
+        $list = array_values(array_filter($this->profiles->siteSearches(), static fn(array $e) => $e['keyword'] !== $kw));
+        $id = Profile::newId();
+        $list[] = ['id' => $id, 'keyword' => $kw, 'name' => $name, 'template' => $tpl];
+        $this->profiles->setSiteSearches($list);
+        $this->newSearchKeyword = $this->newSearchName = $this->newSearchTemplate = '';
+        return $id;
+    }
+    public function deleteSiteSearch(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = array_values(array_filter($this->profiles->siteSearches(), static fn(array $e) => $e['id'] !== $id));
+        $this->profiles->setSiteSearches($list);
+    }
+    public function findSpaceByNameOrId(string $query): ?string
+    {
+        $q = trim($query);
+        if ($q === '') { return null; }
+        if (isset($this->spaces->items[$q])) { return $q; }
+        $lower = mb_strtolower($q);
+        foreach ($this->spaces->items as $sp) {
+            if (mb_strtolower($sp->name) === $lower) { return $sp->spaceId; }
+        }
+        return null;
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3273,7 +3367,7 @@ final class BrowserState
         $draft = $this->address; $id = $this->tabs->selection; $new = $this->draftNewTab || $id === '';
         App::go(function () use ($draft, $id, $new): void {
             try {
-                $url = NavigationInput::resolve($draft, $this->searchEngine);
+                $url = NavigationInput::resolve($draft, $this->searchEngine, $this->siteSearches());
                 if ($new) {
                     if ($url !== 'about:blank') { $this->openTab($url); }
                     return;

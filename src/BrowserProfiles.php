@@ -125,6 +125,65 @@ final class BrowserProfiles
         $this->preferences()->siteZoomJson = json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}';
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    /** @return list<array{id:string,domain:string,spaceId:string,enabled:bool}> */
+    public function routingRules(): array
+    {
+        $raw = json_decode($this->preferences()->routingRulesJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $r) {
+            if (!is_array($r)) { continue; }
+            $dom = BrowserRouting::normalizeDomain((string)($r['domain'] ?? ''));
+            $sp = (string)($r['spaceId'] ?? '');
+            $id = (string)($r['id'] ?? '');
+            if ($dom !== '' && $sp !== '' && $id !== '') {
+                $out[] = ['id' => $id, 'domain' => $dom, 'spaceId' => $sp, 'enabled' => (bool)($r['enabled'] ?? true)];
+            }
+        }
+        return $out;
+    }
+    /** @param list<array{id:string,domain:string,spaceId:string,enabled:bool}> $rules */
+    public function setRoutingRules(array $rules): void
+    {
+        $this->preferences()->routingRulesJson = json_encode(array_values($rules), JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return list<array{id:string,keyword:string,name:string,template:string}> */
+    public function siteSearches(): array
+    {
+        $raw = json_decode($this->preferences()->siteSearchesJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $r) {
+            if (!is_array($r)) { continue; }
+            $kw = strtolower(trim((string)($r['keyword'] ?? '')));
+            $name = trim((string)($r['name'] ?? ''));
+            $tpl = trim((string)($r['template'] ?? ''));
+            $id = (string)($r['id'] ?? '');
+            if ($id !== '' && $kw !== '' && $name !== '' && BrowserRouting::validSearchTemplate($tpl)) {
+                $out[] = ['id' => $id, 'keyword' => $kw, 'name' => $name, 'template' => $tpl];
+            }
+        }
+        return $out;
+    }
+    /** @param list<array{id:string,keyword:string,name:string,template:string}> $entries */
+    public function setSiteSearches(array $entries): void
+    {
+        $this->preferences()->siteSearchesJson = json_encode(array_values($entries), JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function allowLauncherUrls(): bool { return $this->preferences()->allowLauncherUrls; }
+    public function setAllowLauncherUrls(bool $allow): void
+    {
+        $this->preferences()->allowLauncherUrls = $allow;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function externalLinksInMiniWindow(): bool { return $this->preferences()->externalLinksInMiniWindow; }
+    public function setExternalLinksInMiniWindow(bool $mini): void
+    {
+        $this->preferences()->externalLinksInMiniWindow = $mini;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

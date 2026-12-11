@@ -627,6 +627,11 @@ return function () {
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->restoreSession, fn(bool $v) => $this->setRestoreSession($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->idleUnloadMinutes, fn(int $v) => $this->setIdleUnloadMinutes($v));
             $archiveBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->autoArchiveHours, fn(int $v) => $this->setAutoArchiveHours($v));
+            $launcherBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->allowLauncherUrls, fn(bool $v) => $this->setAllowLauncherUrls($v));
+            $miniLinkBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->externalLinksInMiniWindow, fn(bool $v) => $this->setExternalLinksInMiniWindow($v));
+            $ruleSpaceBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->newRuleSpaceId !== '' && isset($this->spaces->items[$this->newRuleSpaceId]) ? $this->newRuleSpaceId : $this->spaces->selection, fn(string $v) => $this->newRuleSpaceId = $v);
+            $rules = $this->routingRules();
+            $searches = $this->siteSearches();
             return VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
                 Text('Settings')->font(Font::title2)->bold(),
                 Form()(
@@ -643,6 +648,38 @@ return function () {
                         ),
                         LabeledContent('Sidebar Width', (int)round($this->sidebarWidth) . ' pt'),
                     ),
+                    $this->isPrivate() ? null : Section('Links & Air Traffic Control')(
+                        Toggle('Allow agc-browser:// launcher links', isOn: $launcherBinding),
+                        Toggle('Open external links in Mini Window', isOn: $miniLinkBinding),
+                        Each($rules, id: 'id')(fn(array $r) => HStack(spacing: 8)(
+                            Text(verbatim: $r['domain'])->font(Font::system(12, Weight::medium)),
+                            Text('→ ' . ($this->spaces->items[$r['spaceId']]->name ?? 'Space'))->font(Font::caption)->foregroundStyle(Color::secondary),
+                            Spacer(),
+                            Button($r['enabled'] ? 'On' : 'Off', action: fn() => $this->toggleRoutingRule($r['id']))->buttonStyle(ButtonStyle::borderless),
+                            Button(action: fn() => $this->deleteRoutingRule($r['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                        )),
+                        HStack(spacing: 6)(
+                            TextField('Domain (e.g. github.com)', text: $this->newRuleDomain)->labelsHidden()->frame(maxWidth: INF),
+                            Picker('Space', selection: $ruleSpaceBinding)(
+                                ...array_map(static fn(BrowserSpaceRecord $sp) => Text(verbatim: $sp->name)->tag($sp->spaceId), array_values($this->spaces->items)),
+                            )->labelsHidden()->frame(width: 120),
+                            Button('Add Rule', action: fn() => $this->addRoutingRule($this->newRuleDomain, $this->newRuleSpaceId !== '' ? $this->newRuleSpaceId : $this->spaces->selection))->buttonStyle(ButtonStyle::bordered),
+                        ),
+                    ),
+                    $this->isPrivate() ? null : Section('Site Search')(
+                        Each($searches, id: 'id')(fn(array $s) => HStack(spacing: 8)(
+                            Text(verbatim: $s['keyword'])->font(Font::system(12, Weight::semibold)),
+                            Text(verbatim: $s['name'])->font(Font::system(12))->foregroundStyle(Color::secondary),
+                            Spacer(),
+                            Button(action: fn() => $this->deleteSiteSearch($s['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                        )),
+                        HStack(spacing: 6)(
+                            TextField('Key', text: $this->newSearchKeyword)->labelsHidden()->frame(width: 56),
+                            TextField('Name', text: $this->newSearchName)->labelsHidden()->frame(width: 90),
+                            TextField('https://site/search?q={q}', text: $this->newSearchTemplate)->labelsHidden()->frame(maxWidth: INF),
+                            Button('Add', action: fn() => $this->addSiteSearch($this->newSearchKeyword, $this->newSearchName, $this->newSearchTemplate))->buttonStyle(ButtonStyle::bordered),
+                        ),
+                    ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
                         Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...)))),
@@ -652,7 +689,7 @@ return function () {
                     ),
                 )->frame(maxWidth: INF, maxHeight: INF),
                 HStack()(Spacer(), Button('Done', action: fn() => $this->settingsVisible = false)),
-            )->padding(16)->frame(width: 560, height: 420);
+            )->padding(16)->frame(width: 600, height: 520);
         });
     $textureView = static fn(string $kind, float $opacity) => Image(\AgcBrowser\BrowserThemeTexture::image($kind))
         ->resizable(resizingMode: ImageResizingMode::tile)->frame(maxWidth: INF, maxHeight: INF)->opacity($opacity)->allowsHitTesting(false)->accessibilityHidden();

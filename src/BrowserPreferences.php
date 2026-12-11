@@ -27,4 +27,8 @@ final class BrowserPreferences
     public int $autoArchiveHours = 12;
     public bool $onboardingCompleted = false;
     public string $siteZoomJson = '{}';
+    public string $routingRulesJson = '[]';
+    public string $siteSearchesJson = '[]';
+    public bool $allowLauncherUrls = false;
+    public bool $externalLinksInMiniWindow = false;
 }

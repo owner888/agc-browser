@@ -1307,6 +1307,50 @@ same('Print…', $appMenu->itemById('browser-print')?->label, 'Print menu item r
 same('Mute / Unmute Tab', $appMenu->itemById('browser-mute-tab')?->label, 'Mute / Unmute Tab menu item registered');
 unset($m38UI, $m38);
 
+// M3.9: Air Traffic Control (Site Routing), Site Search keywords, and opt-in agc-browser:// launcher URLs.
+same('github.com', \AgcBrowser\BrowserRouting::normalizeDomain('https://www.GitHub.com/owner888'), 'normalizeDomain strips scheme/www/path');
+check(\AgcBrowser\BrowserRouting::isLikelyOAuth('https://accounts.example/oauth/authorize?client_id=1'), 'isLikelyOAuth detects OAuth sign-in URLs');
+check(!\AgcBrowser\BrowserRouting::isLikelyOAuth('https://github.com/owner888/myphp'), 'isLikelyOAuth ignores normal pages');
+$rRules = [
+    ['id' => 'r1', 'domain' => 'example.com', 'spaceId' => 'sp-a', 'enabled' => true],
+    ['id' => 'r2', 'domain' => 'docs.example.com', 'spaceId' => 'sp-b', 'enabled' => true],
+    ['id' => 'r3', 'domain' => 'off.example.com', 'spaceId' => 'sp-b', 'enabled' => false],
+];
+same('sp-b', \AgcBrowser\BrowserRouting::matchSpace('https://api.docs.example.com/v1', $rRules, ['sp-a', 'sp-b']), 'matchSpace prefers longest subdomain match');
+same('sp-a', \AgcBrowser\BrowserRouting::matchSpace('https://off.example.com/', $rRules, ['sp-a', 'sp-b']), 'matchSpace skips disabled rule and falls back to parent domain');
+
+$m39File = sys_get_temp_dir() . '/agc-m39-test-' . bin2hex(random_bytes(4)) . '.store';
+$m39Profiles = BrowserProfiles::open($m39File);
+$m39 = new BrowserState($m39Profiles);
+$m39Sp1 = $m39->spaces->selection;
+$m39Sp2 = $m39->spaces->create('Work', null);
+$ruleId = $m39->addRoutingRule('github.com', $m39Sp2);
+check($ruleId !== null && count(BrowserProfiles::open($m39File)->routingRules()) === 1, 'Air Traffic Control rule persists across reload');
+check(!$m39->routeUrl('https://github.com/login/oauth/authorize?client_id=abc', true), 'Air Traffic Control does not hijack page-initiated OAuth sign-ins');
+check($m39->routeUrl('https://gist.github.com/abc', true), 'Air Traffic Control routes subdomain to target Space');
+same($m39Sp2, $m39->spaces->selection, 'Air Traffic Control switches to target Space');
+// Custom Site Search keyword resolution.
+check($m39->addSiteSearch('bad', 'Bad', 'javascript:alert({q})') === null, 'Site Search rejects non-http(s) templates');
+$ssId = $m39->addSiteSearch('gh', 'GitHub', 'https://github.com/search?q={q}');
+check($ssId !== null && count(BrowserProfiles::open($m39File)->siteSearches()) === 1, 'Site Search entry persists across reload');
+same('https://github.com/search?q=myphp%20cef', NavigationInput::resolve('gh myphp cef', 'google', $m39->siteSearches()), 'NavigationInput::resolve expands Site Search keyword');
+// Opt-in agc-browser:// launcher URLs.
+$m39App = new BrowserApplication($m39Profiles);
+check(!$m39App->handleLauncherUrl('agc-browser://space?name=Work', $m39), 'agc-browser:// links are blocked by default until enabled');
+$m39->setAllowLauncherUrls(true);
+same(true, BrowserProfiles::open($m39File)->allowLauncherUrls(), 'allowLauncherUrls persists across reload');
+check($m39App->handleLauncherUrl('agc-browser://space?name=Personal', $m39), 'agc-browser://space switches Space by name when enabled');
+same($m39Sp1, $m39->spaces->selection, 'launcher switched to Personal Space');
+check($m39App->handleLauncherUrl('agc-browser://open?url=https%3A%2F%2Fdocs.github.com%2Fen&reuse=1', $m39), 'agc-browser://open respects Air Traffic Control routing');
+same($m39Sp2, $m39->spaces->selection, 'launcher open routed github.com into Work Space');
+check(!$m39App->handleLauncherUrl('agc-browser://open?url=javascript%3Aalert(1)', $m39), 'launcher open rejects non-http(s) URLs');
+// Settings UI mounts Links & Air Traffic Control and Site Search sections.
+$m39->settingsVisible = true;
+$m39UI = new Headless(Content::file(__DIR__ . '/../view.php', $m39)->view, 1120, 760);
+$m39UI->frame(3);
+check($m39UI->byText('Links & Air Traffic Control') !== null && $m39UI->byText('Site Search') !== null, 'Settings renders Links & Air Traffic Control and Site Search sections');
+unset($m39UI, $m39, $m39App, $m39Profiles); @unlink($m39File);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }
