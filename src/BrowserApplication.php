@@ -221,7 +221,12 @@ final class BrowserApplication
         return new Menu([
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
-                new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), $k('new_tab'), id: 'browser-new-tab'),
+                new MenuItem('New Tab', function (): void {
+                    App::later(function (): void {
+                        if ($this->windows === []) { $this->openRegular()->openTab(); return; }
+                        $this->active()?->openTab();
+                    });
+                }, $k('new_tab'), id: 'browser-new-tab'),
                 new MenuItem('New Note', $this->action(fn(BrowserState $s) => $s->createNote()), 'CmdOrCtrl+Alt+N', id: 'browser-new-note'),
                 new MenuItem('New Easel', $this->action(fn(BrowserState $s) => $s->createEasel()), id: 'browser-new-easel'),
                 new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),

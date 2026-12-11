@@ -1132,7 +1132,15 @@ final class BrowserState
     public function addressFieldId(): string { return 'address-' . $this->draftGeneration; }
     public function addressFocusChanged(): void
     {
-        if (!$this->addressFocused) { $this->dismissAddress(); }
+        if (!$this->addressFocused) {
+            // Keep the Command Palette open while dragging the top macOS window titlebar (y <= 38pt).
+            $rt = $this->window?->runtime;
+            if ($this->addressPalette && $rt !== null && $rt->input->mouseY <= 38.0) {
+                $this->addressFocused = true;
+                return;
+            }
+            $this->dismissAddress();
+        }
     }
 
     public function dismissAddress(): void
