@@ -344,7 +344,7 @@ final class BrowserApplication
         return true;
     }
 
-    /** Chrome/Arc "Hold ⌘Q to Quit" guard: first ⌘Q shows HUD and cancels quit; holding (key-repeat) or pressing again within 1.5s quits. */
+    /** Chrome/Arc "Hold ⌘Q to Quit" guard: first ⌘Q shows HUD; holding ⌘Q for 0.65s OR pressing ⌘Q again within 1.5s quits. */
     public function shouldConfirmQuit(?float $now = null): bool
     {
         if (!$this->profiles->warnBeforeQuitting() || $this->windows === []) { return false; }
@@ -354,7 +354,17 @@ final class BrowserApplication
             return false;
         }
         $this->quitArmedUntil = $t + 1.5;
-        ($this->active() ?? array_first($this->windows))?->showQuitHud(1.5);
+        $win = $this->active() ?? array_first($this->windows);
+        $win?->showQuitHud(1.5);
+        if ($win?->window !== null && method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'isQuitKeyHeld')) {
+            $armedAt = $this->quitArmedUntil;
+            App::after(0.65, function () use ($armedAt): void {
+                if ($this->quitArmedUntil === $armedAt && \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld()) {
+                    $this->quitArmedUntil = microtime(true) + 2.0;
+                    App::quit();
+                }
+            });
+        }
         return true;
     }
 }
