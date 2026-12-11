@@ -369,6 +369,15 @@ same([$otherSpace, $otherTab], [$keyboard->spaces->selection, $keyboard->tabs->s
 $keyboard->openTab(); $keys->frame(3);
 $keys->input->textKey(\MyPHP\UI\Key::ESCAPE, '', 0); $keys->frame(3);
 check(!$keyboard->addressFocused, 'Escape dismisses the address panel');
+// A real click on a Favorite tile while the Command Palette is open (Cmd+T)
+// reaches the tile, selects its live tab and dismisses the palette.
+$clickedFavorite = $keyboard->saved->create($keyboard->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://favorite.example/', 'Clicked Favorite');
+$clickedFavoriteTab = $keyboard->tabs->add('https://favorite.example/', false, $keyboard->activeProfile(), $keyboard->spaces->selection, $clickedFavorite);
+$keys->frame(3);
+$keyboard->openTab(); $keys->frame(3);
+check($keyboard->addressPalette && $keyboard->addressFocused, 'Cmd+T opens the Command Palette before clicking a Favorite tile');
+$keys->clickLabel($keyboard->savedDisplayTitle($clickedFavorite)); \MyPHP\App::dispatch(); $keys->frame(3);
+check(!$keyboard->addressPalette && !$keyboard->addressFocused && $keyboard->tabs->selection === $clickedFavoriteTab, 'clicking a Favorite tile under the Command Palette opens it and dismisses the palette');
 
 $gridState = new BrowserState(BrowserProfiles::memory());
 for ($i = 1; $i <= 5; ++$i) {
