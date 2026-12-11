@@ -669,11 +669,10 @@ return function () {
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
         if ($this->quitHudVisible) {
             return ZStack(alignment: Alignment::center)(
-                Text('Hold ⌘Q to Quit')->font(Font::system(22, Weight::bold))->foregroundStyle(Color::white)
-                    ->padding(Edge::horizontal, 36)->padding(Edge::vertical, 20)
-                    ->background(Color::black->opacity(0.72))->cornerRadius(18)
-                    ->overlay(RoundedRectangle(cornerRadius: 18)->stroke(Color::white->opacity(0.12), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.35), radius: 20, y: 8)->id('quit-hud'),
+                Text('Hold ⌘Q to Quit')->font(Font::system(28, Weight::bold))->foregroundStyle(Color::white)
+                    ->shadow(Color::black->opacity(0.35), radius: 2, y: 1)
+                    ->padding(Edge::horizontal, 52)->padding(Edge::vertical, 24)
+                    ->background(Color::black->opacity(0.38))->cornerRadius(22)->id('quit-hud'),
             )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false);
         }
         if ($this->peek !== null && !$this->addressFocused) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }
