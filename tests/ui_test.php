@@ -1588,12 +1588,54 @@ check($m313->privacyCleanupVisible && $m313UI->byText('Privacy Cleanup') !== nul
 $cleaned = $m313->runPrivacyCleanup();
 check(in_array('history', $cleaned, true) && $m313->history->search(null) === [] && !$m313->privacyCleanupVisible, 'runPrivacyCleanup clears history and closes sheet');
 $m313Menu = $m313App->menu();
-same('Organize Tabs', $m313Menu->itemById('browser-organize-tabs')?->label, 'Organize Tabs menu item registered');
+same('Organize Tabs…', $m313Menu->itemById('browser-organize-tabs')?->label, 'Organize Tabs menu item registered');
+same('Undo Last Organize', $m313Menu->itemById('browser-undo-organize')?->label, 'Undo Last Organize menu item registered');
 same('Reload Without Ad Blocker', $m313Menu->itemById('browser-reload-no-blocker')?->label, 'Reload Without Ad Blocker menu item registered');
 same('Translate Page / Show Original', $m313Menu->itemById('browser-translate-page')?->label, 'Translate Page menu item registered');
 same('Clear Cookies', $m313Menu->itemById('clear-cookies-menu')?->label, 'Clear Cookies submenu registered');
 same('Privacy Cleanup…', $m313Menu->itemById('privacy-cleanup')?->label, 'Privacy Cleanup menu item registered');
 same('Make AGC Browser Default Browser', $m313Menu->itemById('browser-default-browser')?->label, 'Make Default Browser menu item registered');
+
+// M3.14: Time-Range Privacy Cleanup, Site Cookie Inspector, Organize Preview + Undo, & Boost Zap / JSON Import-Export.
+$m314 = new BrowserState(BrowserProfiles::memory());
+$m314Sp = $m314->spaces->selection;
+$now = 1_800_000_000;
+$m314->history->recordVisit(null, 'https://old.example/', 'Old Visit', ($now - 48 * 3600) * 1000);
+$m314->history->recordVisit(null, 'https://recent.example/', 'Recent Visit', ($now - 1800) * 1000);
+$m314->cleanupRange = '1h';
+$m314->cleanupHistory = true; $m314->cleanupArchive = false; $m314->cleanupDownloads = false; $m314->cleanupFavicons = false; $m314->cleanupCookies = false;
+$m314->runPrivacyCleanup($now);
+$leftHist = $m314->history->search(null);
+same(1, count($leftHist), '1h time-range cleanup deletes only recent history and preserves older entries');
+same('Old Visit', $leftHist[0]->title, 'older history entry survives 1h cleanup');
+
+// Organize Preview + Apply + One-Click Undo.
+$o1 = $m314->tabs->add('https://docs.example/a', true, null, $m314Sp);
+$o2 = $m314->tabs->add('https://docs.example/a/', false, null, $m314Sp);
+$o3 = $m314->tabs->add('https://docs.example/b', false, null, $m314Sp);
+$m314->selectionChanged();
+$prev = $m314->previewOrganizeTabs();
+check($prev !== null && count($prev['duplicates']) === 1 && count($prev['groups']) === 1, 'previewOrganizeTabs computes dry-run plan without mutating tabs');
+$m314UI = new Headless(Content::file(__DIR__ . '/../view.php', $m314)->view, 1120, 760);
+$m314UI->frame(3);
+check($m314UI->byText('Organize Tabs Preview') !== null && $m314UI->byText('Apply Organization') !== null, 'Organize Preview sheet mounts before applying');
+$m314->applyOrganizePreview();
+check($m314->lastOrganizeUndo !== null && count($m314->saved->foldersInSpace($m314Sp)) === 1, 'applyOrganizePreview executes plan and records undo snapshot');
+check($m314->undoLastOrganize() && count($m314->saved->foldersInSpace($m314Sp)) === 0, 'undoLastOrganize reverts grouped folders and restores deduplicated tabs');
+
+// Site Cookie Inspector panel + Boost Zap selectors & JSON export/import.
+$m314->openCookieInspector();
+$m314UI->frame(3);
+check($m314->cookieInspectorVisible && $m314UI->byText('Clear All Site Cookies') !== null, 'Cookie Inspector mounts for current host');
+$m314->closeCookieInspector();
+$m314->openBoostEditor();
+check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');
+$exported = $m314->exportBoostJson();
+$imported = \AgcBrowser\BrowserBoosts::importJson($exported);
+check($imported !== null && $imported['host'] === 'docs.example' && in_array('.promo-banner', $imported['zapSelectors'], true), 'Boost JSON export/import round-trips host and Zap selectors');
+$compiledZap = \AgcBrowser\BrowserBoosts::compileCss([['id' => 'z1', 'host' => 'docs.example', 'name' => 'Z', 'enabled' => true, 'fontFamily' => '', 'fontScale' => 100, 'zapSelectors' => ['.promo-banner'], 'customCss' => '']], 'docs.example');
+check(str_contains($compiledZap, '.promo-banner { display: none !important; }'), 'Boost compiler emits display:none rule for Zap selectors');
+unset($m314UI, $m314);
 unset($m313UI, $m313App, $m313, $m313Profiles); @unlink($m313File);
 
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {

@@ -261,11 +261,16 @@ final class BrowserProfiles
             $font = (string)($b['fontFamily'] ?? '');
             if (!isset(BrowserBoosts::FONT_FAMILIES[$font])) { $font = ''; }
             $scale = max(75, min(150, (int)($b['fontScale'] ?? 100)));
+            $zaps = [];
+            foreach ((is_array($b['zapSelectors'] ?? null) ? $b['zapSelectors'] : []) as $sel) {
+                if (is_string($sel) && BrowserBoosts::safeSelector($sel)) { $zaps[] = trim($sel); }
+            }
             $out[] = [
                 'id' => $id, 'host' => $host,
                 'name' => trim((string)($b['name'] ?? '')) ?: $host,
                 'enabled' => (bool)($b['enabled'] ?? true),
                 'fontFamily' => $font, 'fontScale' => $scale,
+                'zapSelectors' => array_values(array_unique($zaps)),
                 'customCss' => substr((string)($b['customCss'] ?? ''), 0, 32768),
             ];
         }

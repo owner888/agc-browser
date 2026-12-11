@@ -72,11 +72,17 @@ final class BrowserDownloadHistory
         unset($this->items[$recordId]);
     }
 
-    public function clear(): void
+    public function clear(int $sinceTs = 0): void
     {
         if ($this->items === []) { return; }
-        foreach ($this->items as $row) { $this->context->delete($row); }
-        $this->save();
-        $this->items = [];
+        $changed = false;
+        foreach ($this->items as $id => $row) {
+            if ($sinceTs <= 0 || $row->finishedAt >= $sinceTs) {
+                $this->context->delete($row);
+                unset($this->items[$id]);
+                $changed = true;
+            }
+        }
+        if ($changed) { $this->save(); }
     }
 }

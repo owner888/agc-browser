@@ -100,11 +100,11 @@ final class BrowserArchive
         unset($this->items[$archiveId]);
     }
 
-    public function clearProfile(?string $profileId): void
+    public function clearProfile(?string $profileId, int $sinceTs = 0): void
     {
         $changed = false;
         foreach ($this->items as $id => $row) {
-            if ($row->profileId === $profileId) {
+            if ($row->profileId === $profileId && ($sinceTs <= 0 || $row->archivedAt >= $sinceTs)) {
                 $this->context->delete($row);
                 unset($this->items[$id]);
                 $changed = true;

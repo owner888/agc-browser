@@ -1108,6 +1108,61 @@ return function () {
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
+        if ($this->organizePreview !== null && !$this->addressFocused) {
+            $op = $this->organizePreview;
+            return ZStack(alignment: Alignment::center)(
+                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->cancelOrganizePreview())->id('organize-preview-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'sparkles')->font(Font::system(18))->foregroundStyle($folderTint),
+                        Text('Organize Tabs Preview')->font(Font::headline),
+                    ),
+                    $op['duplicates'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                        Text(verbatim: 'Close ' . count($op['duplicates']) . ' duplicate tab(s):')->font(Font::system(12, Weight::semibold)),
+                        Each($op['duplicates'], id: 'id')(fn(array $d) => Text(verbatim: '• ' . $d['title'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1)),
+                    ),
+                    $op['groups'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                        Text(verbatim: 'Group into ' . count($op['groups']) . ' folder(s):')->font(Font::system(12, Weight::semibold)),
+                        Each($op['groups'], id: 'domain')(fn(array $g) => Text(verbatim: '• ' . $g['name'] . ' (' . count($g['tabs']) . ' tabs)')->font(Font::caption)->foregroundStyle(Color::secondary)),
+                    ),
+                    HStack(spacing: 8)(
+                        Spacer(),
+                        Button('Cancel', action: fn() => $this->cancelOrganizePreview())->buttonStyle(ButtonStyle::bordered),
+                        Button('Apply Organization', action: fn() => App::later(fn() => $this->applyOrganizePreview()))->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(18)->frame(width: 400)->background(Color::secondarySystemBackground)->cornerRadius(16)
+                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.35), radius: 22, y: 10)->id('organize-preview-sheet'),
+            )->frame(maxWidth: INF, maxHeight: INF)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->cancelOrganizePreview(); return KeyPressResult::handled; });
+        }
+        if ($this->cookieInspectorVisible && !$this->addressFocused && $this->currentHost() !== '') {
+            $ciHost = $this->currentHost();
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeCookieInspector())->id('cookie-inspector-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                    HStack(spacing: 6)(
+                        Image(systemName: 'key.viewfinder')->font(Font::system(13, Weight::semibold)),
+                        Text(verbatim: 'Cookies · ' . $ciHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => $this->closeCookieInspector(), label: Label('Close Cookie Inspector', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+                    ),
+                    Text('Delete a single cookie by name, or clear all cookies for this site without touching LocalStorage.')->font(Font::caption)->foregroundStyle(Color::secondary),
+                    HStack(spacing: 6)(
+                        TextField('Cookie name (e.g. _ga)', text: $this->deleteCookieNameDraft)->labelsHidden()->frame(maxWidth: INF),
+                        Button('Delete', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->deleteNamedSiteCookie($this->deleteCookieNameDraft)))->buttonStyle(ButtonStyle::bordered)->disabled(trim($this->deleteCookieNameDraft) === ''),
+                    ),
+                    HStack(spacing: 8)(
+                        Button('Clear All Site Cookies', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->clearCookies(true)))->buttonStyle(ButtonStyle::borderless),
+                        Spacer(),
+                        Button('Done', action: fn() => $this->closeCookieInspector())->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(14)->frame(width: 310)->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('cookie-inspector-panel'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeCookieInspector(); return KeyPressResult::handled; });
+        }
         if ($this->privacyCleanupVisible && !$this->addressFocused) {
             return ZStack(alignment: Alignment::center)(
                 Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->privacyCleanupVisible = false)->id('privacy-cleanup-dismiss'),
@@ -1124,6 +1179,9 @@ return function () {
                     $this->isPrivate() ? null : Toggle('Download History', isOn: $this->cleanupDownloads),
                     Toggle('Favicon Cache', isOn: $this->cleanupFavicons),
                     Toggle('All Cookies in Current Profile', isOn: $this->cleanupCookies),
+                    Picker('Time Range', selection: $this->cleanupRange)(
+                        ...array_map(static fn(string $k, string $lbl) => Text($lbl)->tag($k), array_keys(\AgcBrowser\BrowserState::CLEANUP_RANGES), \AgcBrowser\BrowserState::CLEANUP_RANGES),
+                    ),
                     HStack(spacing: 8)(
                         Spacer(),
                         Button('Cancel', action: fn() => $this->privacyCleanupVisible = false)->buttonStyle(ButtonStyle::bordered),
@@ -1259,11 +1317,21 @@ return function () {
                         Text(verbatim: $this->boostDraftScale . '%')->font(Font::system(12))->frame(width: 44),
                         Button('+', action: fn() => $this->boostDraftScale = min(150, $this->boostDraftScale + 5))->buttonStyle(ButtonStyle::bordered),
                     ),
+                    Text('Hidden Elements (Zap Selectors)')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
+                    Each($this->boostDraftZaps)(fn(string $sel) => HStack(spacing: 6)(
+                        Text(verbatim: $sel)->font(Font::caption)->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
+                        Button(action: fn() => $this->removeBoostZap($sel), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
+                    )),
+                    HStack(spacing: 6)(
+                        TextField('.promo-banner', text: $this->boostDraftZapInput)->labelsHidden()->frame(maxWidth: INF),
+                        Button('Zap', action: fn() => $this->addBoostZap($this->boostDraftZapInput))->buttonStyle(ButtonStyle::bordered),
+                    ),
                     Text('Custom CSS')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
                     TextField('body { ... }', text: $this->boostDraftCss)->labelsHidden()->frame(maxWidth: INF),
-                    HStack(spacing: 8)(
-                        $this->boostDraftId !== '' ? Button('Delete', role: ButtonRole::destructive, action: fn() => $this->deleteBoost($this->boostDraftId))->buttonStyle(ButtonStyle::borderless) : null,
+                    HStack(spacing: 6)(
+                        Button('Copy JSON', action: fn() => $this->exportBoostJson())->buttonStyle(ButtonStyle::borderless)->font(Font::caption),
                         Spacer(),
+                        $this->boostDraftId !== '' ? Button('Delete', role: ButtonRole::destructive, action: fn() => $this->deleteBoost($this->boostDraftId))->buttonStyle(ButtonStyle::borderless) : null,
                         Button('Cancel', action: fn() => $this->closeBoostEditor())->buttonStyle(ButtonStyle::bordered),
                         Button('Save Boost', action: fn() => $this->saveBoostDraft())->buttonStyle(ButtonStyle::borderedProminent),
                     ),
@@ -1325,9 +1393,13 @@ return function () {
                         action: fn() => App::later(function (): void { $this->closeSiteSettings(); $this->toggleDevTools(); }))
                         ->buttonStyle(ButtonStyle::bordered)->disabled(!$ssHasWeb),
                 ),
-                Button('Clear Cookies and Site Data…', role: ButtonRole::destructive,
-                    action: fn() => App::later(function (): void { $this->closeSiteSettings(); App::go($this->clearCurrentSiteData(...)); }))
-                    ->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium))->disabled(!$ssHasWeb),
+                HStack(spacing: 8)(
+                    Button('Cookies…', systemImage: 'key.viewfinder', action: fn() => App::later(fn() => $this->openCookieInspector()))->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium)),
+                    Spacer(),
+                    Button('Clear Site Data…', role: ButtonRole::destructive,
+                        action: fn() => App::later(function (): void { $this->closeSiteSettings(); App::go($this->clearCurrentSiteData(...)); }))
+                        ->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium))->disabled(!$ssHasWeb),
+                ),
             )->padding(14)->frame(width: 280)->background(Color::secondarySystemBackground)->cornerRadius(14)
                 ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                 ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->id('site-settings-panel');

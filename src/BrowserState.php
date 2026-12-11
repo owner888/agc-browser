@@ -75,7 +75,9 @@ final class BrowserState
     private array $sessionBlockedBypass = [];
     // M3.11: Boosts & Site Tweaks (ref: Nook BoostTweaks & BoostPanel).
     public bool $boostEditorVisible = false;
-    public string $boostDraftId = '', $boostDraftHost = '', $boostDraftName = '', $boostDraftFont = '', $boostDraftCss = '';
+    public string $boostDraftId = '', $boostDraftHost = '', $boostDraftName = '', $boostDraftFont = '', $boostDraftCss = '', $boostDraftZapInput = '';
+    /** @var list<string> */
+    public array $boostDraftZaps = [];
     public int $boostDraftScale = 100;
     public bool $boostDraftEnabled = true;
     // M5.2 & M5.3: AI Sidebar Assistant & local DevMCPServer (both disabled by default, hidden in Private).
@@ -94,9 +96,15 @@ final class BrowserState
     public string $pipMode = 'docked';
     /** @var ?array{url:string,host:string,title:string,summary:string,loading:bool} */
     public ?array $linkPreview = null;
-    // Fine-grained Privacy Cleanup sheet + Translate state.
-    public bool $privacyCleanupVisible = false;
+    // Fine-grained Privacy Cleanup sheet + Cookie Inspector + Organize Preview + Translate state.
+    public const CLEANUP_RANGES = ['1h' => 'Last Hour', '24h' => 'Last 24 Hours', '7d' => 'Last 7 Days', 'all' => 'All Time'];
+    public bool $privacyCleanupVisible = false, $cookieInspectorVisible = false;
+    public string $cleanupRange = 'all', $deleteCookieNameDraft = '';
     public bool $cleanupHistory = true, $cleanupArchive = true, $cleanupDownloads = true, $cleanupFavicons = true, $cleanupCookies = false;
+    /** @var ?array{duplicates:list<array{id:string,title:string,url:string}>,groups:list<array{domain:string,name:string,tabs:list<array{id:string,title:string}>}>} */
+    public ?array $organizePreview = null;
+    /** @var ?array{spaceId:string,closedUrls:list<array{url:string,title:string}>,createdFolders:list<string>,pinnedSavedIds:list<string>} */
+    public ?array $lastOrganizeUndo = null;
     /** @var array<string,string> tabId => pre-translation original URL */
     private array $translatedOriginals = [];
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
@@ -997,8 +1005,47 @@ final class BrowserState
         $this->boostDraftFont = $existing['fontFamily'] ?? '';
         $this->boostDraftScale = $existing['fontScale'] ?? 100;
         $this->boostDraftCss = $existing['customCss'] ?? '';
+        $this->boostDraftZaps = $existing['zapSelectors'] ?? [];
+        $this->boostDraftZapInput = '';
         $this->boostDraftEnabled = $existing['enabled'] ?? true;
         $this->boostEditorVisible = true;
+    }
+    public function addBoostZap(string $selector): bool
+    {
+        $sel = trim($selector);
+        if (!BrowserBoosts::safeSelector($sel)) { return false; }
+        if (!in_array($sel, $this->boostDraftZaps, true)) { $this->boostDraftZaps[] = $sel; }
+        $this->boostDraftZapInput = '';
+        return true;
+    }
+    public function removeBoostZap(string $selector): void
+    {
+        $this->boostDraftZaps = array_values(array_filter($this->boostDraftZaps, static fn(string $s) => $s !== $selector));
+    }
+    public function exportBoostJson(): string
+    {
+        $json = BrowserBoosts::exportJson([
+            'host' => $this->boostDraftHost, 'name' => $this->boostDraftName,
+            'fontFamily' => $this->boostDraftFont, 'fontScale' => $this->boostDraftScale,
+            'zapSelectors' => $this->boostDraftZaps, 'customCss' => $this->boostDraftCss,
+        ]);
+        Clipboard::writeText($json);
+        $this->showToast('doc.on.doc', 'Copied Boost JSON');
+        return $json;
+    }
+    public function importBoostJson(string $json): bool
+    {
+        $parsed = BrowserBoosts::importJson($json);
+        if ($parsed === null) { $this->report('Invalid Boost JSON format.'); return false; }
+        $this->boostDraftHost = $parsed['host'];
+        $this->boostDraftName = $parsed['name'];
+        $this->boostDraftFont = $parsed['fontFamily'];
+        $this->boostDraftScale = $parsed['fontScale'];
+        $this->boostDraftZaps = $parsed['zapSelectors'];
+        $this->boostDraftCss = $parsed['customCss'];
+        $this->boostDraftEnabled = true;
+        $this->showToast('square.and.arrow.down', 'Imported Boost draft for ' . $parsed['host']);
+        return true;
     }
     public function closeBoostEditor(): void { $this->boostEditorVisible = false; }
     public function saveBoostDraft(): ?string
@@ -1014,6 +1061,7 @@ final class BrowserState
             'enabled' => $this->boostDraftEnabled,
             'fontFamily' => isset(BrowserBoosts::FONT_FAMILIES[$this->boostDraftFont]) ? $this->boostDraftFont : '',
             'fontScale' => max(75, min(150, $this->boostDraftScale)),
+            'zapSelectors' => $this->boostDraftZaps,
             'customCss' => substr($this->boostDraftCss, 0, 32768),
         ];
         $replaced = false;
@@ -1323,7 +1371,57 @@ final class BrowserState
         } catch (Throwable $e) { $this->report($e->getMessage()); }
         return null;
     }
-    /** Smart offline Tab Organizer: deduplicates identical URLs and groups 2+ same-domain ordinary tabs into folders.
+    /** Builds a dry-run preview of Organize Tabs without mutating state (for confirmation UI).
+     * @return ?array{duplicates:list<array{id:string,title:string,url:string}>,groups:list<array{domain:string,name:string,tabs:list<array{id:string,title:string}>}>} */
+    public function previewOrganizeTabs(): ?array
+    {
+        if ($this->closed) { return null; }
+        $spaceId = $this->spaces->selection;
+        $ordinary = array_values(array_filter($this->tabs->items, static fn(array $r) => $r['spaceId'] === $spaceId && $r['savedId'] === null));
+        if (count($ordinary) < 2) { $this->organizePreview = null; return null; }
+        $activeId = $this->tabs->selection;
+        usort($ordinary, static fn(array $a, array $b) => ($b['id'] === $activeId ? 1 : 0) <=> ($a['id'] === $activeId ? 1 : 0));
+        $seen = []; $dups = []; $survivors = [];
+        foreach ($ordinary as $row) {
+            $url = rtrim(strtolower((string)($row['pendingUrl'] ?? $row['url'])), '/');
+            if ($url !== '' && $url !== 'about:blank' && isset($seen[$url])) {
+                $dups[] = ['id' => $row['id'], 'title' => $this->tabLabel($row), 'url' => $row['pendingUrl'] ?? $row['url']];
+                continue;
+            }
+            if ($url !== '' && $url !== 'about:blank') { $seen[$url] = true; }
+            $survivors[] = $row;
+        }
+        $groups = [];
+        if (!$this->isPrivate()) {
+            $byDomain = [];
+            foreach ($survivors as $row) {
+                $dom = BrowserRouting::normalizeDomain((string)($row['pendingUrl'] ?? $row['url']));
+                if ($dom !== '') { $byDomain[$dom][] = $row; }
+            }
+            foreach ($byDomain as $dom => $rows) {
+                if (count($rows) < 2) { continue; }
+                $groups[] = [
+                    'domain' => $dom,
+                    'name' => ucfirst(explode('.', $dom)[0]),
+                    'tabs' => array_map(fn(array $r) => ['id' => $r['id'], 'title' => $this->tabLabel($r)], $rows),
+                ];
+            }
+        }
+        if ($dups === [] && $groups === []) {
+            $this->organizePreview = null;
+            $this->showToast('sparkles', 'Tabs are already tidy');
+            return null;
+        }
+        return $this->organizePreview = ['duplicates' => $dups, 'groups' => $groups];
+    }
+    public function cancelOrganizePreview(): void { $this->organizePreview = null; }
+    /** @return array{deduped:int,grouped:int,folders:int} */
+    public function applyOrganizePreview(): array
+    {
+        $this->organizePreview = null;
+        return $this->organizeCurrentSpaceTabs();
+    }
+    /** Smart offline Tab Organizer: deduplicates identical URLs and groups 2+ same-domain ordinary tabs into folders, recording Undo state.
      * @return array{deduped:int,grouped:int,folders:int} */
     public function organizeCurrentSpaceTabs(): array
     {
@@ -1335,6 +1433,7 @@ final class BrowserState
             $this->showToast('sparkles', 'Tabs are already tidy');
             return $res;
         }
+        $undo = ['spaceId' => $spaceId, 'closedUrls' => [], 'createdFolders' => [], 'pinnedSavedIds' => []];
         // 1. Deduplicate identical normalized URLs (prefer keeping active tab).
         $seen = [];
         $activeId = $this->tabs->selection;
@@ -1343,6 +1442,7 @@ final class BrowserState
         foreach ($ordinary as $row) {
             $url = rtrim(strtolower((string)($row['pendingUrl'] ?? $row['url'])), '/');
             if ($url !== '' && $url !== 'about:blank' && isset($seen[$url])) {
+                $undo['closedUrls'][] = ['url' => $row['pendingUrl'] ?? $row['url'], 'title' => $row['title']];
                 $this->closeTab($row['id']);
                 ++$res['deduped'];
                 continue;
@@ -1366,22 +1466,46 @@ final class BrowserState
                 }
                 if ($folderId === null) {
                     $folderId = $this->createFolder(null, true, $label);
-                    if ($folderId !== null) { ++$res['folders']; }
+                    if ($folderId !== null) { ++$res['folders']; $undo['createdFolders'][] = $folderId; }
                 }
                 if ($folderId === null) { continue; }
                 foreach ($rows as $r) {
                     if (isset($this->tabs->items[$r['id']]) && $this->tabs->items[$r['id']]['url'] !== 'about:blank') {
                         $this->pinTab($r['id'], BrowserSavedItems::PINNED, $folderId);
+                        if (($sid = $this->tabs->items[$r['id']]['savedId'] ?? null) !== null) {
+                            $undo['pinnedSavedIds'][] = $sid;
+                        }
                         ++$res['grouped'];
                     }
                 }
             }
         }
+        if ($res['deduped'] > 0 || $res['grouped'] > 0) { $this->lastOrganizeUndo = $undo; }
         $parts = [];
         if ($res['deduped'] > 0) { $parts[] = "removed {$res['deduped']} duplicate" . ($res['deduped'] === 1 ? '' : 's'); }
         if ($res['grouped'] > 0) { $parts[] = "grouped {$res['grouped']} tabs"; }
         $this->showToast('sparkles', $parts === [] ? 'Tabs are already tidy' : 'Organized: ' . implode(', ', $parts));
         return $res;
+    }
+    /** Reverts the last Organize Tabs action (unpins grouped tabs, removes created folders, reopens deduplicated tabs). */
+    public function undoLastOrganize(): bool
+    {
+        if ($this->closed || $this->lastOrganizeUndo === null) { return false; }
+        $u = $this->lastOrganizeUndo;
+        $this->lastOrganizeUndo = null;
+        foreach ($u['pinnedSavedIds'] as $sid) {
+            if (isset($this->saved->items[$sid])) { $this->removeSaved($sid); }
+        }
+        foreach ($u['createdFolders'] as $fid) {
+            if (isset($this->saved->items[$fid])) { $this->removeSaved($fid); }
+        }
+        foreach ($u['closedUrls'] as $item) {
+            $id = $this->tabs->add($item['url'], false, $this->activeProfile(), $u['spaceId'], null, null, true, $item['title']);
+            if ($item['title'] !== '') { $this->tabs->titleChanged($id, $item['title']); }
+        }
+        $this->persistSession();
+        $this->showToast('arrow.uturn.backward', 'Undid tab organization');
+        return true;
     }
     /** Translates current http(s) page or restores the original URL when already translated. */
     public function toggleTranslatePage(?string $targetLang = 'zh-CN'): void
@@ -1449,18 +1573,51 @@ final class BrowserState
         }
         $this->showToast('globe', 'Favicon cache cleared');
     }
+    public function openCookieInspector(): void
+    {
+        if ($this->closed || $this->currentHost() === '') { return; }
+        $this->closeSiteSettings();
+        $this->deleteCookieNameDraft = '';
+        $this->cookieInspectorVisible = true;
+    }
+    public function closeCookieInspector(): void { $this->cookieInspectorVisible = false; }
+    public function deleteNamedSiteCookie(string $name): bool
+    {
+        $name = trim($name);
+        $origin = FaviconCache::origin($this->tabs->displayAddress());
+        if ($name === '' || $origin === null) { return false; }
+        $view = $this->activeView();
+        $ok = true;
+        if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'deleteCookie')) {
+            $ok = $view->page()->deleteCookie($origin, $name);
+        }
+        $this->deleteCookieNameDraft = '';
+        $this->showToast('trash', "Deleted cookie \"{$name}\"");
+        return $ok;
+    }
     public function openPrivacyCleanup(): void
     {
         if ($this->closed) { return; }
         $this->dismissAddress();
         $this->privacyCleanupVisible = true;
     }
-    public function runPrivacyCleanup(): array
+    public function cleanupSinceTimestamp(?int $now = null): int
     {
+        $ts = $now ?? time();
+        return match ($this->cleanupRange) {
+            '1h' => $ts - 3600,
+            '24h' => $ts - 86400,
+            '7d' => $ts - 7 * 86400,
+            default => 0,
+        };
+    }
+    public function runPrivacyCleanup(?int $now = null): array
+    {
+        $since = $this->cleanupSinceTimestamp($now);
         $done = [];
-        if ($this->cleanupHistory && !$this->isPrivate()) { $this->clearCurrentProfileHistory(); $done[] = 'history'; }
-        if ($this->cleanupArchive && !$this->isPrivate()) { $this->archive->clearProfile($this->activeProfile()); $done[] = 'archive'; }
-        if ($this->cleanupDownloads && !$this->isPrivate()) { $this->clearDownloadHistory(); $done[] = 'downloads'; }
+        if ($this->cleanupHistory && !$this->isPrivate()) { $this->history->clearProfile($this->activeProfile(), $since); $done[] = 'history'; }
+        if ($this->cleanupArchive && !$this->isPrivate()) { $this->archive->clearProfile($this->activeProfile(), $since); $done[] = 'archive'; }
+        if ($this->cleanupDownloads && !$this->isPrivate()) { $this->downloadHistory->clear($since); $done[] = 'downloads'; }
         if ($this->cleanupFavicons) { $this->clearFaviconCache(); $done[] = 'favicons'; }
         if ($this->cleanupCookies) { $this->clearCookies(false); $done[] = 'cookies'; }
         $this->privacyCleanupVisible = false;
@@ -4259,7 +4416,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null; $this->privacyCleanupVisible = false; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

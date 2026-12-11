@@ -31,12 +31,12 @@ final class BrowserHistory
 
     private function save(): void { try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; } }
 
-    public function recordVisit(?string $profileId, string $url, string $title = ''): ?string
+    public function recordVisit(?string $profileId, string $url, string $title = '', ?int $nowMs = null): ?string
     {
         try { $url = NavigationInput::url($url); } catch (\Throwable) { return null; }
         if ($url === 'about:blank') { return null; }
         $cleanTitle = trim($title);
-        $now = (int)(microtime(true) * 1000);
+        $now = $nowMs ?? (int)(microtime(true) * 1000);
         foreach ($this->items as $row) {
             if ($row->profileId === $profileId && $row->url === $url) {
                 $row->visitCount++;
@@ -103,11 +103,12 @@ final class BrowserHistory
         unset($this->items[$entryId]);
     }
 
-    public function clearProfile(?string $profileId): void
+    public function clearProfile(?string $profileId, int $sinceTs = 0): void
     {
+        $sinceMs = $sinceTs > 0 ? $sinceTs * 1000 : 0;
         $changed = false;
         foreach ($this->items as $id => $row) {
-            if ($row->profileId === $profileId) {
+            if ($row->profileId === $profileId && ($sinceMs <= 0 || $row->lastVisited >= $sinceMs)) {
                 $this->context->delete($row);
                 unset($this->items[$id]);
                 $changed = true;
