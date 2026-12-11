@@ -1654,6 +1654,51 @@ if (class_exists(\ZipArchive::class)) {
     \AgcBrowser\BrowserExtensions::removeDirectory($zMeta['sourcePath']);
     @unlink($zipPath);
 }
+
+// CRX3 unpacking, Extension Toolbar Popup, MCP Client & Look It Up multi-page research.
+if (class_exists(\ZipArchive::class)) {
+    $crxZip = sys_get_temp_dir() . '/agc-crx-inner-' . bin2hex(random_bytes(4)) . '.zip';
+    $crxPath = sys_get_temp_dir() . '/agc-ext-pkg-' . bin2hex(random_bytes(4)) . '.crx';
+    $cz = new \ZipArchive(); $cz->open($crxZip, \ZipArchive::CREATE);
+    $cz->addFromString('manifest.json', json_encode(['manifest_version' => 3, 'name' => 'CRX Pop', 'version' => '3.1.0', 'action' => ['default_popup' => 'popup.html']]));
+    $cz->addFromString('popup.html', '<html><body><h1>CRX Popup Body</h1></body></html>');
+    $cz->close();
+    $hdr = "dummy-crx3-proto";
+    file_put_contents($crxPath, 'Cr24' . pack('VV', 3, strlen($hdr)) . $hdr . file_get_contents($crxZip));
+    $crxMeta = \AgcBrowser\BrowserExtensions::inspectSource($crxPath);
+    same(['CRX Pop', 'popup.html'], [$crxMeta['name'], $crxMeta['popup']], 'CRX3 package unpacks manifest and default_popup');
+    $crxStore = sys_get_temp_dir() . '/agc-crx-store-' . bin2hex(random_bytes(4)) . '.store';
+    $crxStage = sys_get_temp_dir() . '/agc-crx-stage-' . bin2hex(random_bytes(4));
+    $crxState = new BrowserState(BrowserProfiles::open($crxStore));
+    check($crxState->beginInstallExtension($crxPath), 'beginInstallExtension accepts .crx file directly');
+    $crxId = $crxState->confirmInstallExtension($crxStage, true);
+    check($crxId !== null && $crxState->openExtensionPopup($crxId), 'openExtensionPopup loads extension popup HTML');
+    $crxUI = new Headless(Content::file(__DIR__ . '/../view.php', $crxState)->view, 1120, 760);
+    $crxUI->frame(3);
+    check($crxUI->byLabel('Close Extension Popup') !== null && $crxUI->byText('CRX Pop') !== null, 'Extension toolbar popup panel mounts with title and close button');
+    $crxState->closeExtensionPopup();
+    \AgcBrowser\BrowserExtensions::removeDirectory($crxMeta['sourcePath']);
+    \AgcBrowser\BrowserExtensions::removeDirectory($crxStage);
+    @unlink($crxZip); @unlink($crxPath); unset($crxUI, $crxState); @unlink($crxStore);
+}
+
+// MCP Client response parser + external MCP server persistence.
+same(['tools' => [['name' => 'ping']]], \AgcBrowser\BrowserMcpClient::parseResponse(json_encode(['jsonrpc' => '2.0', 'id' => 1, 'result' => ['tools' => [['name' => 'ping']]]])), 'BrowserMcpClient parses JSON-RPC result');
+check($m314->addMcpServer('Bad', 'http://evil.example/mcp') === null, 'MCP server config rejects non-loopback plain HTTP');
+$mcpSrvId = $m314->addMcpServer('Local Nook', 'http://127.0.0.1:47823/mcp');
+check($mcpSrvId !== null && count($m314->mcpServers()) === 1, 'addMcpServer stores loopback MCP server');
+$m314->deleteMcpServer($mcpSrvId);
+same(0, count($m314->mcpServers()), 'deleteMcpServer removes configured MCP server');
+
+// Look It Up HTML parser & digest panel.
+$ddgHtml = '<a class="result__a" href="https://php.net/releases/8.5">PHP 8.5 Release</a><a class="result__snippet">New pipe operator and URI extension.</a>';
+$ddgParsed = \AgcBrowser\BrowserLookItUp::parseDuckDuckGoHtml($ddgHtml, 4);
+same(1, count($ddgParsed), 'BrowserLookItUp parses DuckDuckGo result links');
+same('PHP 8.5 Release', $ddgParsed[0]['title'], 'BrowserLookItUp extracts title and snippet');
+$m314->runLookItUp('PHP 8.5', $ddgParsed);
+$m314UI->frame(3);
+check($m314->lookupResult !== null && $m314UI->byText('Look It Up · PHP 8.5') !== null && $m314UI->byText('PHP 8.5 Release') !== null, 'Look It Up panel renders synthesized digest and clickable sources');
+$m314->dismissLookItUp();
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');
 $exported = $m314->exportBoostJson();

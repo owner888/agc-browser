@@ -28,10 +28,41 @@ final class BrowserExtensions
         'nativeMessaging' => 'Communicate with cooperating native applications',
     ];
 
-    /** Inspects either an unpacked extension folder OR a .zip extension archive (with zip-slip protection).
-     * @return array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string} */
+    /** Extracts the ZIP payload from a Chrome CRX2 or CRX3 package into a temporary .zip file. */
+    public static function stripCrxToZip(string $crxPath): string
+    {
+        $raw = @file_get_contents($crxPath);
+        if (!is_string($raw) || strlen($raw) < 16 || substr($raw, 0, 4) !== 'Cr24') {
+            throw new InvalidArgumentException('Invalid CRX extension package header.');
+        }
+        $ver = unpack('V', substr($raw, 4, 4))[1] ?? 0;
+        if ($ver === 2) {
+            $pubLen = unpack('V', substr($raw, 8, 4))[1] ?? 0;
+            $sigLen = unpack('V', substr($raw, 12, 4))[1] ?? 0;
+            $offset = 16 + $pubLen + $sigLen;
+        } elseif ($ver === 3) {
+            $hdrLen = unpack('V', substr($raw, 8, 4))[1] ?? 0;
+            $offset = 12 + $hdrLen;
+        } else {
+            throw new InvalidArgumentException('Unsupported CRX version: ' . $ver);
+        }
+        if ($offset >= strlen($raw) || substr($raw, $offset, 2) !== 'PK') {
+            throw new InvalidArgumentException('CRX archive does not contain a valid ZIP payload.');
+        }
+        $tmpZip = rtrim(sys_get_temp_dir(), '/') . '/agc-crx-' . bin2hex(random_bytes(6)) . '.zip';
+        file_put_contents($tmpZip, substr($raw, $offset));
+        return $tmpZip;
+    }
+
+    /** Inspects an unpacked extension folder, a .zip archive, or a Chrome .crx (CRX2/CRX3) package.
+     * @return array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,popup:?string,sourcePath:string} */
     public static function inspectSource(string $path): array
     {
+        if (is_file($path) && str_ends_with(strtolower($path), '.crx')) {
+            $tmpZip = self::stripCrxToZip($path);
+            try { return self::inspectSource($tmpZip); }
+            finally { @unlink($tmpZip); }
+        }
         if (is_file($path) && str_ends_with(strtolower($path), '.zip')) {
             if (!class_exists(\ZipArchive::class)) {
                 throw new RuntimeException('ZIP extension support is unavailable in this PHP build.');
@@ -112,6 +143,13 @@ final class BrowserExtensions
         foreach ((is_array($data['host_permissions'] ?? null) ? $data['host_permissions'] : []) as $hp) {
             if (is_string($hp) && trim($hp) !== '') { $hosts[] = trim($hp); }
         }
+        $popup = null;
+        foreach ([$data['action']['default_popup'] ?? null, $data['browser_action']['default_popup'] ?? null, $data['page_action']['default_popup'] ?? null] as $cand) {
+            if (is_string($cand) && trim($cand) !== '' && !str_contains($cand, '..') && !str_starts_with($cand, '/')) {
+                $popup = ltrim(trim($cand), './');
+                break;
+            }
+        }
         return [
             'name' => $name,
             'version' => $version,
@@ -119,6 +157,7 @@ final class BrowserExtensions
             'description' => $desc,
             'permissions' => array_values(array_unique($perms)),
             'hostPermissions' => array_values(array_unique($hosts)),
+            'popup' => $popup,
             'sourcePath' => $real,
         ];
     }

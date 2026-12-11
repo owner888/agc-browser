@@ -343,6 +343,10 @@ return function () {
                     ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->pointerStyle(\MyPHP\UI\Cursor::Text)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
                 !$this->addressFocused && ($this->addressHovered || $this->siteSettingsVisible) && $this->currentHost() !== '' ? Button(action: fn() => App::later(fn() => $this->toggleSiteSettings()),
                     label: Label('Site Settings', systemImage: 'switch.2'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Settings') : null,
+                Each(array_slice(array_values(array_filter($this->extensionsForCurrentProfile(), static fn(array $e) => $e['enabled'])), 0, 4), id: 'id')(fn(array $ext) => Button(
+                    action: fn() => App::later(fn() => $this->openExtensionPopup($ext['id'])),
+                    label: Label($ext['name'], systemImage: 'puzzlepiece.extension'),
+                )->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help($ext['name'])),
                 !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
                 $trackPin('address-bar', 36.0),
@@ -794,6 +798,18 @@ return function () {
                             Button('Save', action: fn() => $this->setAiConfig($this->aiProvider, $this->aiEndpoint, $this->aiModel))->buttonStyle(ButtonStyle::bordered),
                         ),
                         Toggle('Enable local DevMCP Server (127.0.0.1:47823)', isOn: $mcpOnBinding),
+                        Text('External MCP Servers (AI Tools)')->font(Font::caption)->foregroundStyle(Color::secondary),
+                        Each($this->mcpServers(), id: 'id')(fn(array $srv) => HStack(spacing: 6)(
+                            Text(verbatim: $srv['name'])->font(Font::system(12, Weight::medium)),
+                            Text(verbatim: $srv['url'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                            Spacer(),
+                            Button(action: fn() => $this->deleteMcpServer($srv['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                        )),
+                        HStack(spacing: 6)(
+                            TextField('Name', text: $this->newMcpName)->labelsHidden()->frame(width: 90),
+                            TextField('http://127.0.0.1:47823/mcp', text: $this->newMcpUrl)->labelsHidden()->frame(maxWidth: INF),
+                            Button('Add MCP', action: fn() => $this->addMcpServer($this->newMcpName, $this->newMcpUrl))->buttonStyle(ButtonStyle::bordered),
+                        ),
                     ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
@@ -1114,6 +1130,56 @@ return function () {
                 ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
+        }
+        if ($this->activeExtensionPopup !== null && !$this->addressFocused) {
+            $ep = $this->activeExtensionPopup;
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeExtensionPopup())->id('ext-popup-dismiss'),
+                VStack(spacing: 0)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'puzzlepiece.extension.fill')->font(Font::system(12))->foregroundStyle($folderTint),
+                        Text(verbatim: $ep['name'])->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => $this->closeExtensionPopup(), label: Label('Close Extension Popup', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+                    )->padding(Edge::horizontal, 12)->frame(height: 36)->background(Color::secondarySystemBackground),
+                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                    $ep['view'] !== null
+                        ? WebView($ep['view'])->frame(width: 360, height: 400)->id('ext-popup-web')
+                        : VStack(spacing: 8)(Spacer(), Text(verbatim: $ep['name'])->font(Font::headline), Spacer())->frame(width: 360, height: 220)->background(Color::systemBackground),
+                )->frame(width: 360)->background(Color::systemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.32), radius: 18, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('extension-popup-panel'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeExtensionPopup(); return KeyPressResult::handled; });
+        }
+        if ($this->lookupResult !== null && !$this->addressFocused) {
+            $lu = $this->lookupResult;
+            return ZStack(alignment: Alignment::center)(
+                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissLookItUp())->id('lookup-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+                    HStack(spacing: 8)(
+                        Image(systemName: 'sparkle.magnifyingglass')->font(Font::system(18))->foregroundStyle($folderTint),
+                        Text(verbatim: 'Look It Up · ' . $lu['query'])->font(Font::headline)->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => $this->dismissLookItUp(), label: Label('Close Look It Up', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+                    ),
+                    ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                        Text(verbatim: $lu['summary'])->font(Font::system(13)),
+                        $lu['sources'] === [] ? null : Text('Sources')->font(Font::system(12, Weight::semibold))->foregroundStyle(Color::secondary),
+                        Each($lu['sources'], id: 'url')(fn(array $src) => HStack(spacing: 8)(
+                            VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                Text(verbatim: $src['title'])->font(Font::system(12, Weight::semibold))->lineLimit(1),
+                                Text(verbatim: $src['host'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                            )->frame(maxWidth: INF, alignment: Alignment::leading),
+                            Button('Peek', action: fn() => App::later(function () use ($src): void { $this->dismissLookItUp(); $this->openPeek($src['url'], $src['title']); }))->buttonStyle(ButtonStyle::bordered),
+                            Button('Open', action: fn() => App::later(function () use ($src): void { $this->dismissLookItUp(); $this->openTab($src['url'], true); }))->buttonStyle(ButtonStyle::borderedProminent),
+                        )->padding(8)->background(Color::primary->opacity(0.04))->cornerRadius(10)),
+                    ))->frame(maxHeight: 420),
+                )->padding(18)->frame(width: min(640, max(360, $w - 48)))->background(Color::secondarySystemBackground)->cornerRadius(16)
+                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.38), radius: 22, y: 10)->id('lookup-panel'),
+            )->frame(maxWidth: INF, maxHeight: INF)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->dismissLookItUp(); return KeyPressResult::handled; });
         }
         if ($this->organizePreview !== null && !$this->addressFocused) {
             $op = $this->organizePreview;
@@ -1629,6 +1695,9 @@ return function () {
                 Image(systemName: $palette && NavigationInput::isAddress($this->address) ? 'globe' : 'magnifyingglass')
                     ->font(Font::system($palette ? 13 : 16, Weight::regular))->foregroundStyle($palette ? Color::primary : Color::secondary)->frame(width: 15),
                 $address()->frame(maxWidth: INF),
+                $palette && trim($this->address) !== '' && !NavigationInput::isAddress($this->address)
+                    ? Button('Look It Up', systemImage: 'sparkle.magnifyingglass', action: fn() => App::later(fn() => $this->runLookItUp($this->address)))->buttonStyle(ButtonStyle::bordered)->font(Font::system(11, Weight::medium))
+                    : null,
             )->padding(Edge::horizontal, $palette ? 8 : 16)->padding(Edge::vertical, $palette ? 8 : 0)->frame(height: $palette ? null : 50),
             $suggestions === [] ? null : Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 0.5)->padding(Edge::horizontal, $palette ? 0 : 10),
             $suggestions === [] ? null : VStack(spacing: $palette ? 5 : 0)(Each($suggestions, id: 'id')(function (array $row) use ($chosen, $palette) {

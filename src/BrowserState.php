@@ -87,8 +87,15 @@ final class BrowserState
     public array $aiMessages = [];
     public ?\Closure $onDevMcpToggle = null;
     // M5.1: Browser Extensions consent & management (ref: Nook ExtensionManager / ExtensionsSettingsView).
-    /** @var ?array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string,consentLines:list<string>} */
+    /** @var ?array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,popup:?string,sourcePath:string,consentLines:list<string>} */
     public ?array $pendingExtensionConsent = null;
+    /** @var ?array{id:string,name:string,html:string,view:?WebView} */
+    public ?array $activeExtensionPopup = null;
+    // M5.2b: MCP Client servers & Look It Up multi-page research.
+    public string $newMcpName = '', $newMcpUrl = '';
+    /** @var ?array{query:string,summary:string,sources:list<array{title:string,host:string,url:string,snippet:string}>} */
+    public ?array $lookupResult = null;
+    public bool $lookupLoading = false;
     // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
     public ?\Closure $onShortcutsChanged = null;
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
@@ -1215,7 +1222,8 @@ final class BrowserState
     public function pickUnpackedExtension(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Unpacked Extension Folder', canChooseFiles: false, canChooseDirectories: true));
+        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Extension Folder, .zip or .crx', canChooseFiles: true, canChooseDirectories: true,
+            filters: [new FileFilter('Browser Extension', ['zip', 'crx'])]));
         if ($paths !== null && isset($paths[0])) { $this->beginInstallExtension($paths[0]); }
     }
     public function beginInstallExtension(string $dir): bool
@@ -1247,6 +1255,7 @@ final class BrowserState
                 'manifestVersion' => $meta['manifestVersion'], 'description' => $meta['description'],
                 'path' => $dest, 'profileId' => $shared ? null : $this->activeProfile(),
                 'shared' => $shared, 'enabled' => true, 'allowInPrivate' => false,
+                'popup' => $meta['popup'] ?? null,
                 'permissions' => $meta['permissions'], 'hostPermissions' => $meta['hostPermissions'],
             ];
             $this->profiles->setExtensions($list);
@@ -1281,6 +1290,7 @@ final class BrowserState
     public function uninstallExtension(string $id): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
+        if (($this->activeExtensionPopup['id'] ?? null) === $id) { $this->closeExtensionPopup(); }
         $list = $this->profiles->extensions();
         $kept = [];
         foreach ($list as $e) {
@@ -1290,6 +1300,99 @@ final class BrowserState
         $this->profiles->setExtensions($kept);
         $this->showToast('puzzlepiece.extension', 'Extension removed');
     }
+    /** Opens an installed extension's default_popup HTML in a floating popover (ref: Nook Extension toolbar popup). */
+    public function openExtensionPopup(string $id): bool
+    {
+        if ($this->closed) { return false; }
+        if (($this->activeExtensionPopup['id'] ?? null) === $id) { $this->closeExtensionPopup(); return true; }
+        $ext = null;
+        foreach ($this->extensionsForCurrentProfile() as $e) {
+            if ($e['id'] === $id && $e['enabled']) { $ext = $e; break; }
+        }
+        if ($ext === null) { return false; }
+        $this->closeExtensionPopup();
+        $popupRel = $ext['popup'] ?? null;
+        $html = '';
+        if ($popupRel !== null) {
+            $full = rtrim($ext['path'], '/') . '/' . ltrim($popupRel, '/');
+            if (is_file($full) && !is_link($full)) {
+                $html = substr((string)@file_get_contents($full), 0, 131072);
+            }
+        }
+        if ($html === '') {
+            $html = '<!doctype html><html><body style="font-family:-apple-system,sans-serif;padding:16px"><h3>' . htmlspecialchars($ext['name'], ENT_QUOTES, 'UTF-8') . '</h3><p>Version ' . htmlspecialchars($ext['version'], ENT_QUOTES, 'UTF-8') . '</p></body></html>';
+        }
+        $view = null;
+        if ($this->window !== null && !$this->window->isDestroyed()) {
+            try {
+                $dataUrl = 'data:text/html;charset=utf-8,' . rawurlencode($html);
+                $view = new WebView($this->window, new WebViewOptions(engine: WebEngine::Chromium, url: $dataUrl));
+            } catch (Throwable) {}
+        }
+        $this->activeExtensionPopup = ['id' => $ext['id'], 'name' => $ext['name'], 'html' => $html, 'view' => $view];
+        return true;
+    }
+    public function closeExtensionPopup(): void
+    {
+        if ($this->activeExtensionPopup === null) { return; }
+        ($this->activeExtensionPopup['view'] ?? null)?->destroy();
+        $this->activeExtensionPopup = null;
+    }
+    // --- M5.2b: MCP Client Servers & Look It Up Multi-Page Research ---
+    /** @return list<array{id:string,name:string,url:string,enabled:bool}> */
+    public function mcpServers(): array { return $this->isPrivate() ? [] : $this->profiles->mcpServers(); }
+    public function addMcpServer(string $name, string $url): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $name = trim($name); $url = trim($url);
+        if ($name === '' || !BrowserAIAssistant::validEndpoint($url)) { return null; }
+        $list = $this->profiles->mcpServers();
+        $id = Profile::newId();
+        $list[] = ['id' => $id, 'name' => $name, 'url' => $url, 'enabled' => true];
+        $this->profiles->setMcpServers($list);
+        $this->newMcpName = $this->newMcpUrl = '';
+        return $id;
+    }
+    public function deleteMcpServer(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = array_values(array_filter($this->profiles->mcpServers(), static fn(array $s) => $s['id'] !== $id));
+        $this->profiles->setMcpServers($list);
+    }
+    /** Runs a Look It Up multi-page web research digest (ref: Nook v1.7.0 LookupManager). */
+    public function runLookItUp(string $query, ?array $mockSources = null): void
+    {
+        $q = trim($query);
+        if ($this->closed || $q === '') { return; }
+        $this->dismissAddress();
+        if ($mockSources !== null) {
+            $this->lookupLoading = false;
+            $this->lookupResult = BrowserLookItUp::buildDigest($q, $mockSources);
+            return;
+        }
+        $this->lookupLoading = true;
+        $this->lookupResult = ['query' => $q, 'summary' => 'Searching web sources…', 'sources' => []];
+        App::go(function () use ($q): void {
+            try {
+                $sources = BrowserLookItUp::fetchSources($q, 4);
+                $aiSum = null;
+                if (!$this->isPrivate() && $this->aiAssistantEnabled && $sources !== []) {
+                    $context = array_map(static fn(array $s) => $s['title'] . ' (' . $s['host'] . '): ' . $s['snippet'], $sources);
+                    try {
+                        $aiSum = BrowserAIAssistant::sendChat($this->aiEndpoint, $this->aiModel, $this->aiApiKey, [
+                            ['id' => 'lu', 'role' => 'user', 'content' => "Synthesize a concise answer for \"{$q}\" from these sources:\n" . implode("\n", $context)],
+                        ]);
+                    } catch (Throwable) {}
+                }
+                if (!$this->closed) {
+                    $this->lookupResult = BrowserLookItUp::buildDigest($q, $sources, $aiSum);
+                }
+            } finally {
+                if (!$this->closed) { $this->lookupLoading = false; }
+            }
+        });
+    }
+    public function dismissLookItUp(): void { $this->lookupResult = null; $this->lookupLoading = false; }
     // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
     public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
     public function startEditShortcut(string $actionId): void
@@ -4456,7 +4559,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

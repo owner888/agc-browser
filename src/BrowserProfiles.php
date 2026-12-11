@@ -353,6 +353,7 @@ final class BrowserProfiles
                 'shared' => (bool)($e['shared'] ?? true),
                 'enabled' => (bool)($e['enabled'] ?? true),
                 'allowInPrivate' => (bool)($e['allowInPrivate'] ?? false),
+                'popup' => is_string($e['popup'] ?? null) && $e['popup'] !== '' ? $e['popup'] : null,
                 'permissions' => is_array($e['permissions'] ?? null) ? array_values($e['permissions']) : [],
                 'hostPermissions' => is_array($e['hostPermissions'] ?? null) ? array_values($e['hostPermissions']) : [],
             ];
@@ -411,6 +412,29 @@ final class BrowserProfiles
     public function resetShortcuts(): void
     {
         $this->preferences()->shortcutsJson = '{}';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return list<array{id:string,name:string,url:string,enabled:bool}> */
+    public function mcpServers(): array
+    {
+        $raw = json_decode($this->preferences()->mcpServersJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $s) {
+            if (!is_array($s)) { continue; }
+            $id = (string)($s['id'] ?? '');
+            $name = trim((string)($s['name'] ?? ''));
+            $url = trim((string)($s['url'] ?? ''));
+            if ($id !== '' && $name !== '' && BrowserAIAssistant::validEndpoint($url)) {
+                $out[] = ['id' => $id, 'name' => $name, 'url' => $url, 'enabled' => (bool)($s['enabled'] ?? true)];
+            }
+        }
+        return $out;
+    }
+    /** @param list<array{id:string,name:string,url:string,enabled:bool}> $servers */
+    public function setMcpServers(array $servers): void
+    {
+        $this->preferences()->mcpServersJson = json_encode(array_values($servers), JSON_UNESCAPED_SLASHES) ?: '[]';
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
 

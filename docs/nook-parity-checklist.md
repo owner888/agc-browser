@@ -61,9 +61,10 @@
   - Settings > **Site Search**：添加关键词（如 `gh` → `https://github.com/search?q={q}`），在命令面板输入 `gh myphp` 直接跳转站内搜索。
 - [ ] **Boosts & Site Tweaks**：Site Settings > `Boost…` 修改当前站点字体 / 字号 / 自定义 CSS、添加 Zap 选择器或点击 **`Pick on Page`** 在页面上悬停高亮点击隐藏元素、支持 **`Copy JSON`** 分享；Settings > **Site Tweaks & Boosts** 开关隐藏 YouTube Shorts / 评论、Reddit 推广帖。
 - [ ] **自定义快捷键**：Settings > **Keyboard Shortcuts** 编辑任意 17 项快捷键（验证冲突报错提示、保存后菜单栏立即更新、`Reset All Shortcuts` 还原）。
-- [ ] **浏览器扩展（M5.1）**：Settings > **Extensions** 点击 `Install Unpacked Extension…` 选择含 `manifest.json` 的 MV2/MV3 目录 → 核对权限同意弹窗 → 安装后验证启用开关、隐私窗口单扩展开关与卸载 *(启用后需重启浏览器通过 Chromium `--load-extension` 激活)*。
-- [ ] **AI 侧栏助手 & 本地 DevMCPServer（M5.2 / M5.3）**：
-  - Settings > **AI & Developer**：默认均为关闭；开启 AI 助手后按 `Cmd+Shift+A` 打开右侧对话面板（支持 OpenAI / 本机 Ollama / 自定义端点，隐私窗口不可见）。
+- [ ] **浏览器扩展（M5.1）**：Settings > **Extensions** 点击 `Install Unpacked Extension…` 选择含 `manifest.json` 的 MV2/MV3 目录、`.zip` 或 **`.crx`（CRX2/CRX3）** 包 → 核对权限同意弹窗 → 安装后在地址栏旁点击扩展图标弹出 **`#extension-popup-panel`**，并在设置中测试启用开关、隐私窗口单扩展开关与卸载 *(Chromium 后台脚本需重启通过 `--load-extension` 激活)*。
+- [ ] **AI 侧栏助手、MCP Client、Look It Up & 本地 DevMCPServer（M5.2 / M5.3）**：
+  - Settings > **AI & Developer**：默认均为关闭；开启 AI 助手后按 `Cmd+Shift+A` 打开右侧 SSE 流式对话面板；支持添加外部 **MCP Server**（HTTPS / 回环 HTTP）供 AI 工具调用。
+  - 在 Command Palette 输入检索词点击 **`Look It Up`** 弹出多网页汇总卡片 `#lookup-panel`（支持一键 `Peek` / `Open` 来源页）。
   - 开启本地 DevMCPServer（`127.0.0.1:47823`，`0600` Bearer Token）供外部 Agent 鉴权调用。
 - [ ] **数据迁移 & 更新胶囊**：`File > Import Browser Data…` 导入 Arc / Safari / Dia 数据；`Help > Check for Updates…` 检查更新。
 

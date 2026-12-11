@@ -45,4 +45,5 @@ final class BrowserPreferences
     public bool $devMcpEnabled = false;
     public string $extensionsJson = '[]';
     public string $shortcutsJson = '{}';
+    public string $mcpServersJson = '[]';
 }
