@@ -17,6 +17,11 @@ final class BrowserThemeTexture
     {
         if (isset(self::$tiles[$kind])) { return self::$tiles[$kind]; }
         $n = self::SIZE[$kind] ?? throw new \InvalidArgumentException('Unknown theme texture');
+        if (method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'generateNoiseTile')
+            && ($native = \MyPHP\Plugins\Chromium\Runtime::generateNoiseTile($kind, $n)) !== null) {
+            $tile = Image::fromPixels($n, $n, $native); $tile->pixelated();
+            return self::$tiles[$kind] = $tile;
+        }
         $noise = new \Random\Randomizer(new \Random\Engine\Mt19937(73419 + $n));
         $samples = $noise->getBytes($n * $n);
         $out = '';

@@ -19,6 +19,8 @@ final class BrowserProfiles
     private ?BrowserDownloadHistory $downloadHistory = null;
     private ?BrowserArchive $archive = null;
     private ?BrowserPreferences $preferences = null;
+    /** @var array<string, mixed> memoized decoded JSON preference arrays (invalidated on write) */
+    private array $jsonCache = [];
 
     public function __construct(private readonly ModelContext $context)
     {
@@ -98,15 +100,16 @@ final class BrowserProfiles
     /** @return array<string, float> persisted non-100% zoom factors keyed by lowercase host */
     public function siteZoomLevels(): array
     {
+        if (isset($this->jsonCache['siteZoom'])) { return $this->jsonCache['siteZoom']; }
         $raw = json_decode($this->preferences()->siteZoomJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['siteZoom'] = []; }
         $out = [];
         foreach ($raw as $host => $val) {
             if (is_string($host) && $host !== '' && (is_float($val) || is_int($val)) && $val >= 0.5 && $val <= 2.0 && abs((float)$val - 1.0) >= 0.005) {
                 $out[strtolower($host)] = (float)$val;
             }
         }
-        return $out;
+        return $this->jsonCache['siteZoom'] = $out;
     }
     public function siteZoom(string $host): float
     {
@@ -123,13 +126,15 @@ final class BrowserProfiles
         else { $map[$key] = $clamped; }
         if (count($map) > 500) { $map = array_slice($map, -500, null, true); }
         $this->preferences()->siteZoomJson = json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}';
+        unset($this->jsonCache['siteZoom']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return list<array{id:string,domain:string,spaceId:string,enabled:bool}> */
     public function routingRules(): array
     {
+        if (isset($this->jsonCache['routingRules'])) { return $this->jsonCache['routingRules']; }
         $raw = json_decode($this->preferences()->routingRulesJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['routingRules'] = []; }
         $out = [];
         foreach ($raw as $r) {
             if (!is_array($r)) { continue; }
@@ -140,19 +145,21 @@ final class BrowserProfiles
                 $out[] = ['id' => $id, 'domain' => $dom, 'spaceId' => $sp, 'enabled' => (bool)($r['enabled'] ?? true)];
             }
         }
-        return $out;
+        return $this->jsonCache['routingRules'] = $out;
     }
     /** @param list<array{id:string,domain:string,spaceId:string,enabled:bool}> $rules */
     public function setRoutingRules(array $rules): void
     {
         $this->preferences()->routingRulesJson = json_encode(array_values($rules), JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['routingRules']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return list<array{id:string,keyword:string,name:string,template:string}> */
     public function siteSearches(): array
     {
+        if (isset($this->jsonCache['siteSearches'])) { return $this->jsonCache['siteSearches']; }
         $raw = json_decode($this->preferences()->siteSearchesJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['siteSearches'] = []; }
         $out = [];
         foreach ($raw as $r) {
             if (!is_array($r)) { continue; }
@@ -164,12 +171,13 @@ final class BrowserProfiles
                 $out[] = ['id' => $id, 'keyword' => $kw, 'name' => $name, 'template' => $tpl];
             }
         }
-        return $out;
+        return $this->jsonCache['siteSearches'] = $out;
     }
     /** @param list<array{id:string,keyword:string,name:string,template:string}> $entries */
     public function setSiteSearches(array $entries): void
     {
         $this->preferences()->siteSearchesJson = json_encode(array_values($entries), JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['siteSearches']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     public function allowLauncherUrls(): bool { return $this->preferences()->allowLauncherUrls; }
@@ -199,15 +207,16 @@ final class BrowserProfiles
     /** @return list<string> normalized domains allowed through the ad & tracker blocker */
     public function adBlockerAllowlist(): array
     {
+        if (isset($this->jsonCache['allowlist'])) { return $this->jsonCache['allowlist']; }
         $raw = json_decode($this->preferences()->adBlockerAllowlistJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['allowlist'] = []; }
         $out = [];
         foreach ($raw as $dom) {
             if (!is_string($dom)) { continue; }
             $d = BrowserRouting::normalizeDomain($dom);
             if ($d !== '' && !in_array($d, $out, true)) { $out[] = $d; }
         }
-        return $out;
+        return $this->jsonCache['allowlist'] = $out;
     }
     /** @param list<string> $domains */
     public function setAdBlockerAllowlist(array $domains): void
@@ -218,18 +227,20 @@ final class BrowserProfiles
             if ($d !== '' && !in_array($d, $clean, true)) { $clean[] = $d; }
         }
         $this->preferences()->adBlockerAllowlistJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['allowlist']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return list<string> enabled filter list IDs from BrowserFilterLists::CATALOG */
     public function enabledFilterLists(): array
     {
+        if (isset($this->jsonCache['filterLists'])) { return $this->jsonCache['filterLists']; }
         $raw = json_decode($this->preferences()->enabledFilterListsJson, true);
-        if (!is_array($raw)) { return ['easylist', 'easyprivacy', 'peter-lowes', 'ublock-filters']; }
+        if (!is_array($raw)) { return $this->jsonCache['filterLists'] = ['easylist', 'easyprivacy', 'peter-lowes', 'ublock-filters']; }
         $out = [];
         foreach ($raw as $id) {
             if (is_string($id) && isset(BrowserFilterLists::CATALOG[$id]) && !in_array($id, $out, true)) { $out[] = $id; }
         }
-        return $out;
+        return $this->jsonCache['filterLists'] = $out;
     }
     /** @param list<string> $ids */
     public function setEnabledFilterLists(array $ids): void
@@ -239,6 +250,7 @@ final class BrowserProfiles
             if (isset(BrowserFilterLists::CATALOG[$id]) && !in_array($id, $clean, true)) { $clean[] = $id; }
         }
         $this->preferences()->enabledFilterListsJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['filterLists']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     public function filterListsUpdatedAt(): int { return $this->preferences()->filterListsUpdatedAt; }
@@ -247,11 +259,12 @@ final class BrowserProfiles
         $this->preferences()->filterListsUpdatedAt = $ts;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
-    /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> */
+    /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,zapSelectors:list<string>,customCss:string}> */
     public function boosts(): array
     {
+        if (isset($this->jsonCache['boosts'])) { return $this->jsonCache['boosts']; }
         $raw = json_decode($this->preferences()->boostsJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['boosts'] = []; }
         $out = [];
         foreach ($raw as $b) {
             if (!is_array($b)) { continue; }
@@ -274,24 +287,26 @@ final class BrowserProfiles
                 'customCss' => substr((string)($b['customCss'] ?? ''), 0, 32768),
             ];
         }
-        return $out;
+        return $this->jsonCache['boosts'] = $out;
     }
-    /** @param list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> $boosts */
+    /** @param list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,zapSelectors?:list<string>,customCss:string}> $boosts */
     public function setBoosts(array $boosts): void
     {
         $this->preferences()->boostsJson = json_encode(array_values($boosts), JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['boosts']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return array<string,bool> */
     public function siteTweaks(): array
     {
+        if (isset($this->jsonCache['siteTweaks'])) { return $this->jsonCache['siteTweaks']; }
         $raw = json_decode($this->preferences()->siteTweaksJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['siteTweaks'] = []; }
         $out = [];
         foreach (array_keys(BrowserBoosts::SITE_TWEAKS) as $k) {
             if (!empty($raw[$k])) { $out[$k] = true; }
         }
-        return $out;
+        return $this->jsonCache['siteTweaks'] = $out;
     }
     /** @param array<string,bool> $tweaks */
     public function setSiteTweaks(array $tweaks): void
@@ -301,6 +316,7 @@ final class BrowserProfiles
             if (!empty($tweaks[$k])) { $clean[$k] = true; }
         }
         $this->preferences()->siteTweaksJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '{}';
+        unset($this->jsonCache['siteTweaks']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     public function aiAssistantEnabled(): bool { return $this->preferences()->aiAssistantEnabled; }
@@ -331,11 +347,12 @@ final class BrowserProfiles
         $this->preferences()->devMcpEnabled = $on;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
-    /** @return list<array{id:string,name:string,version:string,manifestVersion:int,description:string,path:string,profileId:?string,shared:bool,enabled:bool,allowInPrivate:bool,permissions:list<string>,hostPermissions:list<string>}> */
+    /** @return list<array{id:string,name:string,version:string,manifestVersion:int,description:string,path:string,profileId:?string,shared:bool,enabled:bool,allowInPrivate:bool,popup:?string,permissions:list<string>,hostPermissions:list<string>}> */
     public function extensions(): array
     {
+        if (isset($this->jsonCache['extensions'])) { return $this->jsonCache['extensions']; }
         $raw = json_decode($this->preferences()->extensionsJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['extensions'] = []; }
         $out = [];
         foreach ($raw as $e) {
             if (!is_array($e)) { continue; }
@@ -358,12 +375,13 @@ final class BrowserProfiles
                 'hostPermissions' => is_array($e['hostPermissions'] ?? null) ? array_values($e['hostPermissions']) : [],
             ];
         }
-        return $out;
+        return $this->jsonCache['extensions'] = $out;
     }
     /** @param list<array<string,mixed>> $list */
     public function setExtensions(array $list): void
     {
         $this->preferences()->extensionsJson = json_encode(array_values($list), JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['extensions']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return list<string> On-disk paths of enabled extensions for CEF --load-extension startup flag. */
@@ -380,15 +398,16 @@ final class BrowserProfiles
     /** @return array<string,string> custom keyboard shortcut overrides (actionId => normalized accelerator) */
     public function shortcuts(): array
     {
+        if (isset($this->jsonCache['shortcuts'])) { return $this->jsonCache['shortcuts']; }
         $raw = json_decode($this->preferences()->shortcutsJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['shortcuts'] = []; }
         $out = [];
         foreach ($raw as $id => $accel) {
             if (!is_string($id) || !isset(BrowserShortcuts::ACTIONS[$id]) || !is_string($accel)) { continue; }
             $norm = BrowserShortcuts::normalize($accel);
             if ($norm !== null && $norm !== BrowserShortcuts::ACTIONS[$id]['default']) { $out[$id] = $norm; }
         }
-        return $out;
+        return $this->jsonCache['shortcuts'] = $out;
     }
     public function shortcutFor(string $actionId): string
     {
@@ -406,19 +425,22 @@ final class BrowserProfiles
         if ($norm === BrowserShortcuts::ACTIONS[$actionId]['default']) { unset($map[$actionId]); }
         else { $map[$actionId] = $norm; }
         $this->preferences()->shortcutsJson = json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}';
+        unset($this->jsonCache['shortcuts']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
         return null;
     }
     public function resetShortcuts(): void
     {
         $this->preferences()->shortcutsJson = '{}';
+        unset($this->jsonCache['shortcuts']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
     /** @return list<array{id:string,name:string,url:string,enabled:bool}> */
     public function mcpServers(): array
     {
+        if (isset($this->jsonCache['mcpServers'])) { return $this->jsonCache['mcpServers']; }
         $raw = json_decode($this->preferences()->mcpServersJson, true);
-        if (!is_array($raw)) { return []; }
+        if (!is_array($raw)) { return $this->jsonCache['mcpServers'] = []; }
         $out = [];
         foreach ($raw as $s) {
             if (!is_array($s)) { continue; }
@@ -429,12 +451,13 @@ final class BrowserProfiles
                 $out[] = ['id' => $id, 'name' => $name, 'url' => $url, 'enabled' => (bool)($s['enabled'] ?? true)];
             }
         }
-        return $out;
+        return $this->jsonCache['mcpServers'] = $out;
     }
     /** @param list<array{id:string,name:string,url:string,enabled:bool}> $servers */
     public function setMcpServers(array $servers): void
     {
         $this->preferences()->mcpServersJson = json_encode(array_values($servers), JSON_UNESCAPED_SLASHES) ?: '[]';
+        unset($this->jsonCache['mcpServers']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
 
