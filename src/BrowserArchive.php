@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{FetchDescriptor, ModelContext};
+use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
 use MyPHP\Plugins\Chromium\Profile;
 
 /** Per-profile tab archive backed by MyPHP Data (ref: Nook ArchiveStore, 30-day retention). */
@@ -63,25 +63,48 @@ final class BrowserArchive
         }
     }
 
-    /** @return list<BrowserArchiveRecord> newest first, filtered by profile and multi-word query */
+    /** @return list<BrowserArchiveRecord> newest first, pushed down to SQLite via FetchDescriptor + Index */
     public function entries(?string $profileId, string $query = '', int $limit = 200): array
     {
         $words = array_values(array_filter(preg_split('/\s+/u', mb_strtolower(trim($query))) ?: [], static fn(string $w) => $w !== ''));
-        $rows = array_values($this->items);
-        usort($rows, static fn(BrowserArchiveRecord $a, BrowserArchiveRecord $b) => $b->archivedAt <=> $a->archivedAt);
+        $cap = max(1, $limit);
+        if ($words === []) {
+            return $this->context->fetch(new FetchDescriptor(
+                BrowserArchiveRecord::class,
+                predicate: fn(BrowserArchiveRecord $r) => $r->profileId === $profileId,
+                sortBy: [new SortDescriptor('archivedAt', SortOrder::reverse)],
+                fetchLimit: $cap,
+            ));
+        }
+        $w0 = $words[0];
+        $w1 = $words[1] ?? null;
+        $w2 = $words[2] ?? null;
+        $predicate = match (true) {
+            $w2 !== null => fn(BrowserArchiveRecord $r) => $r->profileId === $profileId
+                && (str_contains(strtolower($r->title), $w0) || str_contains(strtolower($r->url), $w0))
+                && (str_contains(strtolower($r->title), $w1) || str_contains(strtolower($r->url), $w1))
+                && (str_contains(strtolower($r->title), $w2) || str_contains(strtolower($r->url), $w2)),
+            $w1 !== null => fn(BrowserArchiveRecord $r) => $r->profileId === $profileId
+                && (str_contains(strtolower($r->title), $w0) || str_contains(strtolower($r->url), $w0))
+                && (str_contains(strtolower($r->title), $w1) || str_contains(strtolower($r->url), $w1)),
+            default => fn(BrowserArchiveRecord $r) => $r->profileId === $profileId
+                && (str_contains(strtolower($r->title), $w0) || str_contains(strtolower($r->url), $w0)),
+        };
+        $rows = $this->context->fetch(new FetchDescriptor(
+            BrowserArchiveRecord::class,
+            predicate: $predicate,
+            sortBy: [new SortDescriptor('archivedAt', SortOrder::reverse)],
+            fetchLimit: max(200, $cap * 2),
+        ));
+        if (count($words) === 1) { return array_slice($rows, 0, $cap); }
         $out = [];
         foreach ($rows as $row) {
-            if ($row->profileId !== $profileId) { continue; }
-            if ($words !== []) {
-                $hay = mb_strtolower($row->title . ' ' . $row->host() . ' ' . $row->url);
-                $matched = true;
-                foreach ($words as $w) {
-                    if (!str_contains($hay, $w)) { $matched = false; break; }
-                }
-                if (!$matched) { continue; }
+            $hay = mb_strtolower($row->title . ' ' . $row->host() . ' ' . $row->url);
+            $matched = true;
+            foreach ($words as $w) {
+                if (!str_contains($hay, $w)) { $matched = false; break; }
             }
-            $out[] = $row;
-            if (count($out) >= $limit) { break; }
+            if ($matched) { $out[] = $row; if (count($out) >= $cap) { break; } }
         }
         return $out;
     }
