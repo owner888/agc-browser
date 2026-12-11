@@ -1806,6 +1806,13 @@ check($m63UI->byText('Hold ⌘Q to Quit') !== null, 'Hold ⌘Q HUD pill renders 
 check(!$m63App->shouldConfirmQuit(100.4), 'holding/repeating Cmd+Q within 1.5s confirms quit');
 $winA->setWarnBeforeQuitting(false);
 check(!$m63App->shouldConfirmQuit(200.0), 'disabling Warn before quitting allows immediate Cmd+Q');
+// Cross-Space Favorite click dismisses Command Palette and stays visible via tabVisibleInSpace.
+$spOther = $winA->spaces->create('Other Space', null);
+$favOther = $winA->saved->create($spOther, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://www.baidu.com/', 'Baidu Fav');
+$winA->openTab();
+check($winA->addressPalette && $winA->addressFocused, 'Command Palette opens before clicking cross-Space Favorite');
+$winA->openSaved($favOther);
+check(!$winA->addressPalette && !$winA->addressFocused, 'clicking cross-Space Favorite dismisses Command Palette');
 unset($m63UI, $winA, $winB, $m63App, $m63Profiles); @unlink($m63File);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');

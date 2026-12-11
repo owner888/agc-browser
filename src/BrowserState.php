@@ -287,7 +287,7 @@ final class BrowserState
     {
         if ($this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
         $tab = $this->tabs->items[$id] ?? null;
-        if ($tab === null || $tab['spaceId'] !== $this->spaces->selection || $tab['url'] === 'about:blank'
+        if ($tab === null || !$this->tabVisibleInSpace($tab, $this->spaces->selection) || $tab['url'] === 'about:blank'
             || isset($this->views[$id]) || $tab['loading']) { return; }
         $url = $tab['url'];
         App::go(function () use ($id, $url): void {
@@ -837,7 +837,7 @@ final class BrowserState
     public function activeView(): ?WebView
     {
         $tab = $this->tabs->active();
-        return $tab !== null && $tab['spaceId'] === $this->spaces->selection ? ($this->views[$tab['id']] ?? null) : null;
+        return $tab !== null && $this->tabVisibleInSpace($tab, $this->spaces->selection) ? ($this->views[$tab['id']] ?? null) : null;
     }
 
     public function isPrivate(): bool { return $this->private !== null; }
