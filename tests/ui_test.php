@@ -1536,6 +1536,15 @@ check($m313->saveShortcutDraft() && BrowserProfiles::open($m313File)->shortcutFo
 $m313App = new BrowserApplication(BrowserProfiles::open($m313File));
 same('CmdOrCtrl+Alt+V', $m313App->menu()->itemById('browser-pip')?->accelerator, 'BrowserApplication menu applies custom rebound accelerator');
 same('Capture Page Screenshot…', $m313App->menu()->itemById('browser-capture-page')?->label, 'Capture Page Screenshot menu item registered');
+same('Collapse All Folders', $m313App->menu()->itemById('browser-collapse-folders')?->label, 'Collapse All Folders menu item registered');
+same('Expand All Folders', $m313App->menu()->itemById('browser-expand-folders')?->label, 'Expand All Folders menu item registered');
+same('Extensions', $m313App->menu()->itemById('browser-extensions')?->label, 'top-level Extensions menu registered');
+same('Install Unpacked Extension…', $m313App->menu()->itemById('browser-ext-install')?->label, 'Install Unpacked Extension menu item registered');
+same('Appearance', $m313App->menu()->itemById('browser-appearance')?->label, 'top-level Appearance menu registered');
+same('Edit Space Theme…', $m313App->menu()->itemById('browser-appearance-theme')?->label, 'Edit Space Theme menu item registered');
+same('Boost This Site…', $m313App->menu()->itemById('browser-appearance-boost')?->label, 'Boost This Site menu item registered');
+same('Clear Tab Archive', $m313App->menu()->itemById('clear-tab-archive')?->label, 'Clear Tab Archive menu item registered');
+same('Clear Download History', $m313App->menu()->itemById('clear-download-history')?->label, 'Clear Download History menu item registered');
 $m313->resetAllShortcuts();
 same('CmdOrCtrl+Shift+V', BrowserProfiles::open($m313File)->shortcutFor('toggle_pip'), 'resetAllShortcuts restores default accelerator');
 

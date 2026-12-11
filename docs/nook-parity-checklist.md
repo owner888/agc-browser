@@ -69,7 +69,21 @@
 
 ---
 
-## 六、自动化基准与回归命令
+## 六、macOS 顶部菜单栏逐项对照（对齐 Nook `NookCommands.swift`）
+
+- [ ] **File**：`New Tab`、`Reopen Closed Tab`、`Pin / Unpin Tab`、`Copy Current URL`、`New Window`、`New Private Window`、`Import Browser Data…`、`Print…`、`Capture Page Screenshot…`、`Close Tab`、`Close Window`
+- [ ] **Edit**：标准 Undo / Redo / Cut / Copy / Paste / Select All
+- [ ] **View**：`Toggle Sidebar`、`Collapse All Folders`、`Expand All Folders`、`Add Split View` / `Swap Split Panes` / `Exit Split View`、`Open Command Bar`、`Back` / `Forward` / `Reload` / `Reload Ignoring Cache` / `Stop Loading`、`Mute / Unmute Tab`、`Picture-in-Picture`、`Next / Previous Recent Tab`、`Unload Inactive Tabs`、`History…`、`Library…`、`Downloads`、`Settings…`、`Find in Page…` / `Find Next` / `Find Previous` / `Close Find Bar`、Zoom（Reset / In / Out）、`Toggle Developer Tools`、`Toggle AI Assistant`、Full Screen
+- [ ] **Spaces**：`Next Space`、`Previous Space`、Space 1..9（`Ctrl+1..9`）、`New Space…`、`Rename Current Space…`、`Space Icon`、`Delete Current Space…`
+- [ ] **Profiles**：Default / 各命名 Profile 切换、新建 / 重命名 / 重置 / 删除 Profile
+- [ ] **Privacy**：`Site Permissions…`、`Clear Current Site Data…`、`Clear Browsing History…`、`Clear Tab Archive`、`Clear Download History`、`Reset All Browser Profiles and Quit…`
+- [ ] **Extensions**：`Install Unpacked Extension…`、`Manage Extensions…`（`Cmd+Shift+E`）、`Chrome Web Store`
+- [ ] **Appearance**：`Edit Space Theme…`、`Boost This Site…`
+- [ ] **Window / Help**：标准窗口管理、`Welcome to AGC Browser…`、`Check for Updates…`、`Share Crash Report…`
+
+---
+
+## 七、自动化基准与回归命令
 
 ```sh
 # 静态分析 + 全量无头回归（541 checks）

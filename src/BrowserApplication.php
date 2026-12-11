@@ -228,6 +228,9 @@ final class BrowserApplication
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
                 new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), $k('toggle_sidebar'), id: 'browser-toggle-sidebar'),
+                new MenuItem('Collapse All Folders', $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(false)), id: 'browser-collapse-folders'),
+                new MenuItem('Expand All Folders', $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(true)), id: 'browser-expand-folders'),
+                MenuItem::separator(),
                 new MenuItem('Add Split View', $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), $k('split_add'), id: 'browser-split-add'),
                 new MenuItem('Swap Split Panes', $this->action(fn(BrowserState $s) => $s->swapSplitPanes()), id: 'browser-split-swap'),
                 new MenuItem('Exit Split View', $this->action(fn(BrowserState $s) => $s->exitSplit()), id: 'browser-split-exit'),
@@ -266,10 +269,22 @@ final class BrowserApplication
                 new MenuItem('Site Permissions…', $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
                 new MenuItem('Clear Current Site Data…', $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
                 new MenuItem('Clear Browsing History…', $this->action(fn(BrowserState $s) => $s->confirmClearHistory(), true), disabled: true, id: 'clear-browsing-history'),
+                new MenuItem('Clear Tab Archive', $this->action(fn(BrowserState $s) => $s->clearArchive()), id: 'clear-tab-archive'),
+                new MenuItem('Clear Download History', $this->action(fn(BrowserState $s) => $s->clearDownloadHistory()), id: 'clear-download-history'),
                 MenuItem::separator(),
                 new MenuItem('Reset All Browser Profiles and Quit…', $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),
                 new MenuItem('Cancel Pending Profile Reset', $this->action(fn(BrowserState $s) => $s->cancelProfileReset()), disabled: true, id: 'profile-reset-cancel'),
             ]),
+            new MenuItem('Extensions', submenu: [
+                new MenuItem('Install Unpacked Extension…', $this->action(fn(BrowserState $s) => $s->pickUnpackedExtension(), true), id: 'browser-ext-install'),
+                new MenuItem('Manage Extensions…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
+                MenuItem::separator(),
+                new MenuItem('Chrome Web Store', $this->action(fn(BrowserState $s) => $s->openTab('https://chromewebstore.google.com', true)), id: 'browser-ext-store'),
+            ], id: 'browser-extensions'),
+            new MenuItem('Appearance', submenu: [
+                new MenuItem('Edit Space Theme…', $this->action(fn(BrowserState $s) => $s->openThemeEditor()), id: 'browser-appearance-theme'),
+                new MenuItem('Boost This Site…', $this->action(fn(BrowserState $s) => $s->openBoostEditor()), id: 'browser-appearance-boost'),
+            ], id: 'browser-appearance'),
             new MenuItem(role: 'windowMenu'),
             new MenuItem(role: 'helpMenu', submenu: [
                 new MenuItem('Welcome to AGC Browser…', $this->action(fn(BrowserState $s) => $s->openOnboarding(0)), id: 'browser-welcome'),
