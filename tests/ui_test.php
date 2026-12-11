@@ -1383,6 +1383,39 @@ $m310UI->frame(3);
 check($m310UI->byText('Ad & Tracker Blocker') !== null, 'Settings renders Ad & Tracker Blocker section');
 unset($m310UI, $m310, $m310Profiles); @unlink($m310File);
 
+// M3.11: Boosts (per-site CSS/font/scale) & Site Tweaks (YouTube/Reddit cleanup).
+$bCss = \AgcBrowser\BrowserBoosts::compileCss(
+    [['id' => 'b1', 'host' => 'docs.example', 'name' => 'Reader', 'enabled' => true, 'fontFamily' => 'Georgia, serif', 'fontScale' => 115, 'customCss' => 'article { max-width: 720px; }']],
+    'sub.docs.example',
+);
+check(str_contains($bCss, 'Georgia, serif') && str_contains($bCss, 'font-size: 115%') && str_contains($bCss, 'max-width: 720px'), 'BrowserBoosts compiles font, scale and custom CSS for matching subdomain');
+same('', \AgcBrowser\BrowserBoosts::compileCss([['id' => 'b1', 'host' => 'docs.example', 'name' => 'Reader', 'enabled' => true, 'fontFamily' => 'Georgia, serif', 'fontScale' => 115, 'customCss' => '']], 'other.example'), 'Boost does not leak onto unrelated host');
+$ytCss = \AgcBrowser\BrowserBoosts::compileCss([], 'www.youtube.com', ['youtubeHideShorts' => true, 'redditHidePromoted' => true]);
+check(str_contains($ytCss, 'ytd-reel-shelf-renderer') && !str_contains($ytCss, 'shreddit-ad-post'), 'Site Tweaks apply only to matching host');
+
+$m311File = sys_get_temp_dir() . '/agc-m311-test-' . bin2hex(random_bytes(4)) . '.store';
+$m311Profiles = BrowserProfiles::open($m311File);
+$m311 = new BrowserState($m311Profiles);
+$m311Tab = $m311->tabs->add('https://docs.example/page', true, null, $m311->spaces->selection);
+$m311->selectionChanged();
+$m311->openBoostEditor();
+$m311UI = new Headless(Content::file(__DIR__ . '/../view.php', $m311)->view, 1120, 760);
+$m311UI->frame(3);
+check($m311->boostEditorVisible && $m311UI->byText('Save Boost') !== null && $m311UI->byText('Boost · docs.example') !== null, 'Boost editor panel mounts for current host');
+$m311->boostDraftFont = 'Georgia, serif';
+$m311->boostDraftScale = 110;
+$m311->boostDraftCss = 'body { line-height: 1.7; }';
+$bId = $m311->saveBoostDraft();
+check($bId !== null && !$m311->boostEditorVisible && count(BrowserProfiles::open($m311File)->boosts()) === 1, 'saveBoostDraft persists Boost across reload and closes editor');
+$m311->setSiteTweak('youtubeHideShorts', true);
+same(['youtubeHideShorts' => true], BrowserProfiles::open($m311File)->siteTweaks(), 'Site Tweaks persist across reload');
+$m311->settingsVisible = true;
+$m311UI->frame(3);
+check($m311UI->byText('Site Tweaks & Boosts') !== null && $m311UI->byText('Hide YouTube Shorts') !== null, 'Settings renders Site Tweaks & Boosts section');
+$m311->deleteBoost($bId);
+same(0, count(BrowserProfiles::open($m311File)->boosts()), 'deleteBoost removes saved Boost');
+unset($m311UI, $m311, $m311Profiles); @unlink($m311File);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

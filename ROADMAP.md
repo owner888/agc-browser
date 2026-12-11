@@ -154,10 +154,10 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - MyPHP native CEF (`host-macos.mm`/`Runtime`): thread-safe IO-thread domain suffix blocker (`myphp_cef_set_content_blocker` / `Runtime::configureContentBlocker`) blocking subresource ad/tracker requests while respecting per-site allowlist.
   - Product (`BrowserContentBlocker`): curated ad/tracker blocklist enabled by default, per-site allowlist (persisted & toggled directly in URL bar Site Settings and Settings > Ad & Tracker Blocker), native `#blocked-page-view` ("Continue to host" session bypass + "Go Back"/"Close"), tracking parameter stripper (`utm_*`/`fbclid`/`gclid`…), and redirect wrapper skipper (`l.facebook.com`/`google.com/url`/`out.reddit.com`).
   - Verified: 488 headless checks (0 failed), 39 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB). Cosmetic CSS element-hiding & remote filter-list subscription updates remain separate enhancements.
-- [ ] M3.11 Boosts, Site Tweaks & Live Folders (MyPHP CEF isolated script/CSS injection + PHP; ref: Nook `BoostTweaks`, `NookTweaks`, GitHub PR live folder):
-  - Boosts: per-site user CSS/color/font/element-zap editor (strictly isolated in page world; zero PHP/native bridge).
-  - Optional Site Tweaks: YouTube (including SponsorBlock), Reddit, Facebook and social media image/video tweaks.
-  - Live Folders & Favorite preview cards (e.g. GitHub Pull Requests live folder and status badge).
+- [x] M3.11 Boosts & Site Tweaks (MyPHP CEF isolated CSS injection + PHP; ref: Nook v1.7.0 `BoostTweaks`, `BoostPanel`, `NookTweaks`):
+  - MyPHP native CEF (`host-macos.mm`/`Runtime`/`PageHandle`/`LocalPage`/`Page`): `myphp_cef_apply_style` / `Page::applyStyle()` upserting/removing a single `<style id="agc-style-...">` element in the page's sandboxed world with strict escaping and zero native bridge.
+  - Product (`BrowserBoosts`, `BrowserPreferences::$boostsJson`/`$siteTweaksJson`): per-site Boosts (font family, 75%–150% scale, custom CSS, enable/delete) edited from Site Settings > `Boost…` (`#boost-editor-panel`), plus built-in Site Tweaks (`Hide YouTube Shorts`, `Hide YouTube Comments`, `Hide Reddit Promoted Posts`) in Settings > `Site Tweaks & Boosts`, automatically applied on page load finish.
+  - Verified: 496 headless checks (0 failed), 40 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB). Interactive Zap element picker & GitHub PR Live Folders remain separate enhancements.
 
 ### Phase D — Benchmarks & Production Release Qualification
 

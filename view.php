@@ -708,6 +708,12 @@ return function () {
                             Button('Remove', action: fn() => $this->removeAdBlockerAllowlist($dom))->buttonStyle(ButtonStyle::borderless),
                         )),
                     ),
+                    $this->isPrivate() ? null : Section('Site Tweaks & Boosts')(
+                        ...array_map(function (string $k, string $label) {
+                            $b = new \MyPHP\UI\Declarative\Binding(fn() => !empty($this->siteTweaks()[$k]), fn(bool $v) => $this->setSiteTweak($k, $v));
+                            return Toggle($label, isOn: $b);
+                        }, array_keys(\AgcBrowser\BrowserBoosts::SITE_TWEAKS), \AgcBrowser\BrowserBoosts::SITE_TWEAKS),
+                    ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
                         Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($this->confirmClearHistory(...)))),
@@ -1019,6 +1025,42 @@ return function () {
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
+        if ($this->boostEditorVisible && !$this->addressFocused) {
+            $bFontBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->boostDraftFont, fn(string $v) => $this->boostDraftFont = $v);
+            $bEnabledBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->boostDraftEnabled, fn(bool $v) => $this->boostDraftEnabled = $v);
+            return ZStack(alignment: Alignment::topLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeBoostEditor())->id('boost-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
+                    HStack()(
+                        Image(systemName: 'paintbrush.pointed')->font(Font::system(13, Weight::semibold)),
+                        Text(verbatim: 'Boost · ' . $this->boostDraftHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Spacer(),
+                        Toggle('On', isOn: $bEnabledBinding)->labelsHidden(),
+                    ),
+                    Picker('Font', selection: $bFontBinding)(
+                        ...array_map(static fn(string $f, string $lbl) => Text($lbl)->tag($f), array_keys(\AgcBrowser\BrowserBoosts::FONT_FAMILIES), \AgcBrowser\BrowserBoosts::FONT_FAMILIES),
+                    ),
+                    HStack(spacing: 6)(
+                        Text('Size')->font(Font::system(12)),
+                        Spacer(),
+                        Button('-', action: fn() => $this->boostDraftScale = max(75, $this->boostDraftScale - 5))->buttonStyle(ButtonStyle::bordered),
+                        Text(verbatim: $this->boostDraftScale . '%')->font(Font::system(12))->frame(width: 44),
+                        Button('+', action: fn() => $this->boostDraftScale = min(150, $this->boostDraftScale + 5))->buttonStyle(ButtonStyle::bordered),
+                    ),
+                    Text('Custom CSS')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
+                    TextField('body { ... }', text: $this->boostDraftCss)->labelsHidden()->frame(maxWidth: INF),
+                    HStack(spacing: 8)(
+                        $this->boostDraftId !== '' ? Button('Delete', role: ButtonRole::destructive, action: fn() => $this->deleteBoost($this->boostDraftId))->buttonStyle(ButtonStyle::borderless) : null,
+                        Spacer(),
+                        Button('Cancel', action: fn() => $this->closeBoostEditor())->buttonStyle(ButtonStyle::bordered),
+                        Button('Save Boost', action: fn() => $this->saveBoostDraft())->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(14)->frame(width: 300)->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('boost-editor-panel'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
+                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeBoostEditor(); return KeyPressResult::handled; });
+        }
         if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') {
             $ssHost = $this->currentHost();
             $ssZoom = (int)round(($this->tabs->active()['zoom'] ?? $this->savedZoomForHost($ssHost)) * 100);
@@ -1064,6 +1106,9 @@ return function () {
                 ),
                 Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
                 HStack(spacing: 8)(
+                    $this->isPrivate() ? null : Button('Boost…', systemImage: 'paintbrush.pointed',
+                        action: fn() => App::later(fn() => $this->openBoostEditor()))
+                        ->buttonStyle(ButtonStyle::bordered),
                     Button($ssDevOpen ? 'Close Developer Tools' : 'Inspect / DevTools', systemImage: 'wrench.and.screwdriver',
                         action: fn() => App::later(function (): void { $this->closeSiteSettings(); $this->toggleDevTools(); }))
                         ->buttonStyle(ButtonStyle::bordered)->disabled(!$ssHasWeb),

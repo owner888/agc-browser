@@ -72,6 +72,11 @@ final class BrowserState
     public bool $adBlockerEnabled = true, $stripTrackingParams = true;
     /** @var array<string,true> session-only hosts bypassed via "Continue anyway" on BlockedPageView */
     private array $sessionBlockedBypass = [];
+    // M3.11: Boosts & Site Tweaks (ref: Nook BoostTweaks & BoostPanel).
+    public bool $boostEditorVisible = false;
+    public string $boostDraftId = '', $boostDraftHost = '', $boostDraftName = '', $boostDraftFont = '', $boostDraftCss = '';
+    public int $boostDraftScale = 100;
+    public bool $boostDraftEnabled = true;
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -879,6 +884,100 @@ final class BrowserState
         if ($tab === null || ($tab['blockedUrl'] ?? null) === null) { return; }
         $this->tabs->update($id, ['blockedUrl' => null]);
         if ($tab['url'] === 'about:blank') { $this->closeTab($id); }
+    }
+    // --- M3.11: Boosts & Site Tweaks ---
+    /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> */
+    public function boosts(): array { return $this->isPrivate() ? [] : $this->profiles->boosts(); }
+    /** @return array<string,bool> */
+    public function siteTweaks(): array { return $this->isPrivate() ? [] : $this->profiles->siteTweaks(); }
+    public function setSiteTweak(string $key, bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed || !isset(BrowserBoosts::SITE_TWEAKS[$key])) { return; }
+        $tweaks = $this->profiles->siteTweaks();
+        if ($on) { $tweaks[$key] = true; } else { unset($tweaks[$key]); }
+        $this->profiles->setSiteTweaks($tweaks);
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function openBoostEditor(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $host = BrowserRouting::normalizeDomain($this->currentHost());
+        if ($host === '') { return; }
+        $this->closeSiteSettings();
+        $this->dismissAddress();
+        $existing = null;
+        foreach ($this->profiles->boosts() as $b) {
+            if ($b['host'] === $host) { $existing = $b; break; }
+        }
+        $this->boostDraftId = $existing['id'] ?? '';
+        $this->boostDraftHost = $host;
+        $this->boostDraftName = $existing['name'] ?? ($host . ' Boost');
+        $this->boostDraftFont = $existing['fontFamily'] ?? '';
+        $this->boostDraftScale = $existing['fontScale'] ?? 100;
+        $this->boostDraftCss = $existing['customCss'] ?? '';
+        $this->boostDraftEnabled = $existing['enabled'] ?? true;
+        $this->boostEditorVisible = true;
+    }
+    public function closeBoostEditor(): void { $this->boostEditorVisible = false; }
+    public function saveBoostDraft(): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $host = BrowserRouting::normalizeDomain($this->boostDraftHost);
+        if ($host === '') { return null; }
+        $list = $this->profiles->boosts();
+        $id = $this->boostDraftId !== '' ? $this->boostDraftId : Profile::newId();
+        $entry = [
+            'id' => $id, 'host' => $host,
+            'name' => trim($this->boostDraftName) !== '' ? trim($this->boostDraftName) : $host,
+            'enabled' => $this->boostDraftEnabled,
+            'fontFamily' => isset(BrowserBoosts::FONT_FAMILIES[$this->boostDraftFont]) ? $this->boostDraftFont : '',
+            'fontScale' => max(75, min(150, $this->boostDraftScale)),
+            'customCss' => substr($this->boostDraftCss, 0, 32768),
+        ];
+        $replaced = false;
+        foreach ($list as &$b) {
+            if ($b['id'] === $id) { $b = $entry; $replaced = true; break; }
+        }
+        unset($b);
+        if (!$replaced) { $list[] = $entry; }
+        $this->profiles->setBoosts($list);
+        $this->boostDraftId = $id;
+        $this->boostEditorVisible = false;
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+        $this->showToast('paintbrush.pointed', 'Saved Boost for ' . $host);
+        return $id;
+    }
+    public function toggleBoost(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = $this->profiles->boosts();
+        foreach ($list as &$b) {
+            if ($b['id'] === $id) { $b['enabled'] = !$b['enabled']; break; }
+        }
+        unset($b);
+        $this->profiles->setBoosts($list);
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function deleteBoost(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = array_values(array_filter($this->profiles->boosts(), static fn(array $b) => $b['id'] !== $id));
+        $this->profiles->setBoosts($list);
+        if ($this->boostDraftId === $id) { $this->boostEditorVisible = false; }
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function applyBoostsToTab(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $view = $this->views[$id] ?? null;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($view === null || $view->isDestroyed() || $tab === null) { return; }
+        $host = strtolower((string)parse_url($tab['url'], PHP_URL_HOST));
+        if ($host === '') { return; }
+        $css = BrowserBoosts::compileCss($this->profiles->boosts(), $host, $this->profiles->siteTweaks());
+        try {
+            if (method_exists($view->page(), 'applyStyle')) { $view->page()->applyStyle('boost', $css); }
+        } catch (Throwable) {}
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3627,6 +3726,7 @@ final class BrowserState
         $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         Logger::debug("Browser $id main frame finished", 'browser');
         $this->syncAddress($id);
+        $this->applyBoostsToTab($id);
         if ($this->find->visible && $this->find->tab === $id && $this->tabs->selection === $id && $this->find->query !== '') {
             $this->searchFind();
         }
@@ -3661,7 +3761,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false;
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

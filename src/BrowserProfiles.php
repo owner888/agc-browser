@@ -220,6 +220,57 @@ final class BrowserProfiles
         $this->preferences()->adBlockerAllowlistJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> */
+    public function boosts(): array
+    {
+        $raw = json_decode($this->preferences()->boostsJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $b) {
+            if (!is_array($b)) { continue; }
+            $id = (string)($b['id'] ?? '');
+            $host = BrowserRouting::normalizeDomain((string)($b['host'] ?? ''));
+            if ($id === '' || $host === '') { continue; }
+            $font = (string)($b['fontFamily'] ?? '');
+            if (!isset(BrowserBoosts::FONT_FAMILIES[$font])) { $font = ''; }
+            $scale = max(75, min(150, (int)($b['fontScale'] ?? 100)));
+            $out[] = [
+                'id' => $id, 'host' => $host,
+                'name' => trim((string)($b['name'] ?? '')) ?: $host,
+                'enabled' => (bool)($b['enabled'] ?? true),
+                'fontFamily' => $font, 'fontScale' => $scale,
+                'customCss' => substr((string)($b['customCss'] ?? ''), 0, 32768),
+            ];
+        }
+        return $out;
+    }
+    /** @param list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> $boosts */
+    public function setBoosts(array $boosts): void
+    {
+        $this->preferences()->boostsJson = json_encode(array_values($boosts), JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return array<string,bool> */
+    public function siteTweaks(): array
+    {
+        $raw = json_decode($this->preferences()->siteTweaksJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach (array_keys(BrowserBoosts::SITE_TWEAKS) as $k) {
+            if (!empty($raw[$k])) { $out[$k] = true; }
+        }
+        return $out;
+    }
+    /** @param array<string,bool> $tweaks */
+    public function setSiteTweaks(array $tweaks): void
+    {
+        $clean = [];
+        foreach (array_keys(BrowserBoosts::SITE_TWEAKS) as $k) {
+            if (!empty($tweaks[$k])) { $clean[$k] = true; }
+        }
+        $this->preferences()->siteTweaksJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '{}';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

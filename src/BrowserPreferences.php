@@ -34,4 +34,6 @@ final class BrowserPreferences
     public bool $adBlockerEnabled = true;
     public bool $stripTrackingParams = true;
     public string $adBlockerAllowlistJson = '[]';
+    public string $boostsJson = '[]';
+    public string $siteTweaksJson = '{}';
 }
