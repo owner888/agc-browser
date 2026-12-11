@@ -698,16 +698,7 @@ return function () {
             : null;
         if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') { return \AgcBrowser\BrowserLibraryView::siteSettings($this); }
         if (!$this->addressFocused) {
-            $toastView = $this->toast === null ? null : HStack(spacing: 8)(
-                Image(systemName: $this->toast['icon'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary)
-                    ->frame(width: 14, height: 14)->padding(4)->background(Color::primary->opacity(0.08))->cornerRadius(6),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                    Text(verbatim: $this->toast['text'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary),
-                    $this->toast['subtitle'] !== null ? Text(verbatim: $this->toast['subtitle'])->font(Font::caption)->foregroundStyle(Color::secondary) : null,
-                ),
-            )->padding(10)->background(Color::secondarySystemBackground)->cornerRadius(12)
-                ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
-                ->shadow(Color::black->opacity(0.22), radius: 10, y: 4)->allowsHitTesting(false)->id('toast-view');
+            $toastView = $this->toast === null ? null : \MyPHP\UI\ToastView::render($this->toast['icon'], $this->toast['text'], $this->toast['subtitle']);
 
             if ($this->tabSwitcher !== null) { return \AgcBrowser\BrowserLibraryView::tabSwitcher($this, $folderTint); }
             if (!$sidebarVisible) {
