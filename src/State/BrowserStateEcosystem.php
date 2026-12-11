@@ -426,6 +426,101 @@ trait BrowserStateEcosystem
         $this->notes->removeEaselCard($this->activeNoteId, $cardId);
         $this->notifyWorkspaceMutated();
     }
+    public function moveEaselCard(string $cardId, float $x, float $y): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
+        $this->notes->moveEaselCard($this->activeNoteId, $cardId, $x, $y);
+        $this->notifyWorkspaceMutated();
+    }
+    public function dragEaselDraw(float $sx, float $sy, float $x, float $y): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
+        if ($this->easelTool === 'pen') {
+            if ($this->easelLiveStroke === []) { $this->easelLiveStroke[] = [$sx, $sy]; }
+            $this->easelLiveStroke[] = [$x, $y];
+        } elseif ($this->easelTool === 'arrow' || $this->easelTool === 'box') {
+            $this->easelLiveShape = ['kind' => $this->easelTool, 'color' => $this->easelColor, 'x1' => $sx, 'y1' => $sy, 'x2' => $x, 'y2' => $y];
+        }
+    }
+    public function endEaselDraw(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) {
+            $this->easelLiveStroke = []; $this->easelLiveShape = null; return;
+        }
+        if ($this->easelTool === 'pen' && count($this->easelLiveStroke) >= 2) {
+            $this->notes->addEaselStroke($this->activeNoteId, $this->easelLiveStroke, $this->easelColor, $this->easelStrokeWidth);
+            $this->notifyWorkspaceMutated();
+        } elseif ($this->easelLiveShape !== null) {
+            $sh = $this->easelLiveShape;
+            $this->notes->addEaselShape($this->activeNoteId, $sh['kind'], $sh['x1'], $sh['y1'], $sh['x2'], $sh['y2'], $sh['color']);
+            $this->notifyWorkspaceMutated();
+        }
+        $this->easelLiveStroke = []; $this->easelLiveShape = null;
+    }
+    public function undoEaselDrawing(): bool
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return false; }
+        $ok = $this->notes->undoEaselDrawing($this->activeNoteId);
+        if ($ok) { $this->notifyWorkspaceMutated(); }
+        return $ok;
+    }
+    public function clearEaselDrawings(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
+        $this->notes->clearEaselDrawings($this->activeNoteId);
+        $this->notifyWorkspaceMutated();
+    }
+    public function easelCardImage(string $path): ?\MyPHP\UI\Image
+    {
+        if ($path === '' || !is_file($path)) { return null; }
+        if (isset($this->easelImages[$path])) { return $this->easelImages[$path]; }
+        try {
+            $bytes = @file_get_contents($path);
+            if (is_string($bytes) && str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) {
+                return $this->easelImages[$path] = \MyPHP\UI\Image::fromBytes($bytes, 512);
+            }
+        } catch (Throwable) {}
+        return null;
+    }
+    public function captureActiveTabToEasel(?string $captureDir = null): ?string
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return null; }
+        $tab = $this->tabs->active();
+        if ($tab === null || $tab['url'] === 'about:blank') { return null; }
+        $dir = rtrim($captureDir ?? (rtrim(App::path(PathName::UserData), '/') . '/Easels'), '/');
+        if (!is_dir($dir)) { @mkdir($dir, 0700, true); }
+        $pngPath = $dir . '/' . Profile::newId() . '.png';
+        $captured = false;
+        $view = $this->activeView();
+        if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'captureToFile')) {
+            $captured = $view->page()->captureToFile($pngPath);
+        }
+        $cid = $this->notes->addEaselCard($this->activeNoteId, $this->tabLabel($tab), $tab['url'], $tab['url'], $captured ? $pngPath : '');
+        if ($cid !== null) {
+            $this->notifyWorkspaceMutated();
+            $this->showToast('camera.viewfinder', 'Captured tab to Easel');
+        }
+        return $cid;
+    }
+    public function refreshEaselSnapshot(string $cardId): bool
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return false; }
+        $note = $this->activeNote();
+        if ($note === null) { return false; }
+        foreach ($note->easelCards() as $c) {
+            if ($c['id'] !== $cardId || $c['url'] === '') { continue; }
+            foreach ($this->tabs->items as $tid => $t) {
+                if (($t['url'] ?? '') === $c['url'] && isset($this->views[$tid]) && !$this->views[$tid]->isDestroyed() && method_exists($this->views[$tid]->page(), 'captureToFile') && $c['imagePath'] !== '') {
+                    if ($this->views[$tid]->page()->captureToFile($c['imagePath'])) {
+                        unset($this->easelImages[$c['imagePath']]);
+                        $this->showToast('arrow.clockwise', 'Snapshot refreshed');
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
     public function deleteNote(string $noteId): void
     {
         if ($this->isPrivate() || $this->closed) { return; }

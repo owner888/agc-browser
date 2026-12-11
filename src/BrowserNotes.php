@@ -54,25 +54,91 @@ final class BrowserNotes
         return $row;
     }
 
-    public function addEaselCard(string $noteId, string $title, string $text, string $url = ''): ?string
+    public function addEaselCard(string $noteId, string $title, string $text, string $url = '', string $imagePath = '', ?float $x = null, ?float $y = null): ?string
     {
         $row = $this->get($noteId);
         if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return null; }
-        $cards = $row->easelCards();
+        $doc = $row->easelDoc();
         $cid = Profile::newId();
-        $cards[] = ['id' => $cid, 'title' => trim($title) ?: 'Card', 'text' => trim($text), 'url' => trim($url)];
-        $row->body = json_encode($cards, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
-        $row->updatedAt = time();
-        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+        $idx = count($doc['cards']);
+        $doc['cards'][] = [
+            'id' => $cid, 'title' => trim($title) ?: 'Card', 'text' => trim($text), 'url' => trim($url),
+            'x' => $x ?? (24.0 + ($idx % 3) * 240.0), 'y' => $y ?? (24.0 + intdiv($idx, 3) * 160.0),
+            'imagePath' => $imagePath,
+        ];
+        $this->saveEaselDoc($row, $doc);
         return $cid;
+    }
+
+    public function moveEaselCard(string $noteId, string $cardId, float $x, float $y): void
+    {
+        $row = $this->get($noteId);
+        if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return; }
+        $doc = $row->easelDoc();
+        foreach ($doc['cards'] as &$c) {
+            if ($c['id'] === $cardId) { $c['x'] = max(0.0, $x); $c['y'] = max(0.0, $y); break; }
+        }
+        unset($c);
+        $this->saveEaselDoc($row, $doc);
+    }
+
+    /** @param list<array{0:float,1:float}> $points */
+    public function addEaselStroke(string $noteId, array $points, int $color = 0x111111, float $width = 3.0): ?string
+    {
+        $row = $this->get($noteId);
+        if ($row === null || $row->kind !== BrowserNoteRecord::EASEL || count($points) < 2) { return null; }
+        $doc = $row->easelDoc();
+        $sid = Profile::newId();
+        $doc['strokes'][] = ['id' => $sid, 'color' => $color, 'width' => max(1.0, min(20.0, $width)), 'points' => array_slice($points, 0, 500)];
+        $this->saveEaselDoc($row, $doc);
+        return $sid;
+    }
+
+    public function addEaselShape(string $noteId, string $kind, float $x1, float $y1, float $x2, float $y2, int $color = 0x3b82f6): ?string
+    {
+        $row = $this->get($noteId);
+        if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return null; }
+        $doc = $row->easelDoc();
+        $sid = Profile::newId();
+        $doc['shapes'][] = ['id' => $sid, 'kind' => $kind === 'arrow' ? 'arrow' : 'box', 'color' => $color, 'x1' => $x1, 'y1' => $y1, 'x2' => $x2, 'y2' => $y2];
+        $this->saveEaselDoc($row, $doc);
+        return $sid;
+    }
+
+    public function undoEaselDrawing(string $noteId): bool
+    {
+        $row = $this->get($noteId);
+        if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return false; }
+        $doc = $row->easelDoc();
+        if ($doc['strokes'] !== []) { array_pop($doc['strokes']); }
+        elseif ($doc['shapes'] !== []) { array_pop($doc['shapes']); }
+        else { return false; }
+        $this->saveEaselDoc($row, $doc);
+        return true;
+    }
+
+    public function clearEaselDrawings(string $noteId): void
+    {
+        $row = $this->get($noteId);
+        if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return; }
+        $doc = $row->easelDoc();
+        $doc['strokes'] = []; $doc['shapes'] = [];
+        $this->saveEaselDoc($row, $doc);
     }
 
     public function removeEaselCard(string $noteId, string $cardId): void
     {
         $row = $this->get($noteId);
         if ($row === null || $row->kind !== BrowserNoteRecord::EASEL) { return; }
-        $cards = array_values(array_filter($row->easelCards(), static fn(array $c) => $c['id'] !== $cardId));
-        $row->body = json_encode($cards, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '[]';
+        $doc = $row->easelDoc();
+        $doc['cards'] = array_values(array_filter($doc['cards'], static fn(array $c) => $c['id'] !== $cardId));
+        $this->saveEaselDoc($row, $doc);
+    }
+
+    /** @param array<string,mixed> $doc */
+    private function saveEaselDoc(BrowserNoteRecord $row, array $doc): void
+    {
+        $row->body = json_encode($doc, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '{"cards":[],"strokes":[],"shapes":[]}';
         $row->updatedAt = time();
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }

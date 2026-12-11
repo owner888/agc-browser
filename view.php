@@ -499,41 +499,7 @@ return function () {
             ->id('split-pane-' . $side);
     };
     $activeNote = $this->activeNote();
-    $noteOrEaselView = $activeNote === null ? null : ($activeNote->kind === \AgcBrowser\BrowserNoteRecord::EASEL
-        ? VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-            HStack(spacing: 8)(
-                Image(systemName: 'rectangle.on.rectangle.angled')->font(Font::system(16))->foregroundStyle($folderTint),
-                TextField('Easel Title', text: $this->noteDraftTitle)->labelsHidden()->font(Font::title3)->frame(maxWidth: INF),
-                Button('Save Title', action: fn() => $this->saveActiveNote())->buttonStyle(ButtonStyle::bordered),
-                Button('Close', action: fn() => $this->closeNote())->buttonStyle(ButtonStyle::borderless),
-            ),
-            HStack(spacing: 8)(
-                TextField('Card title', text: $this->easelCardTitle)->labelsHidden()->frame(width: 160),
-                TextField('Card note or URL…', text: $this->easelCardText)->labelsHidden()->frame(maxWidth: INF),
-                Button('Add Card', systemImage: 'plus', action: fn() => $this->addCardToActiveEasel($this->easelCardTitle, $this->easelCardText))->buttonStyle(ButtonStyle::borderedProminent),
-            ),
-            ScrollView()(LazyVGrid(columns: [GridItem::flexible(minimum: 200), GridItem::flexible(minimum: 200)], spacing: 12)(
-                Each($activeNote->easelCards(), id: 'id')(fn(array $card) => VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
-                    HStack()(
-                        Text(verbatim: $card['title'])->font(Font::system(13, Weight::semibold))->lineLimit(1),
-                        Spacer(),
-                        Button(action: fn() => $this->removeCardFromActiveEasel($card['id']), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
-                    ),
-                    Text(verbatim: $card['text'])->font(Font::system(12))->foregroundStyle(Color::secondary),
-                    $card['url'] !== '' ? Button('Open Link', action: fn() => App::later(fn() => $this->openTab($card['url'], true)))->buttonStyle(ButtonStyle::borderless)->font(Font::caption) : null,
-                )->padding(12)->frame(maxWidth: INF, alignment: Alignment::topLeading)->background(Color::secondarySystemBackground)->cornerRadius(12)
-                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.1), 1)->allowsHitTesting(false))),
-            ))->frame(maxWidth: INF, maxHeight: INF),
-        )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('easel-canvas-view')
-        : VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-            HStack(spacing: 8)(
-                Image(systemName: 'doc.text')->font(Font::system(16))->foregroundStyle($folderTint),
-                TextField('Note Title', text: $this->noteDraftTitle)->labelsHidden()->font(Font::title3)->frame(maxWidth: INF),
-                Button('Save Note', action: fn() => $this->saveActiveNote())->buttonStyle(ButtonStyle::borderedProminent),
-                Button('Close', action: fn() => $this->closeNote())->buttonStyle(ButtonStyle::borderless),
-            ),
-            TextField('Write your note here…', text: $this->noteDraftBody)->labelsHidden()->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
-        )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('note-editor-view'));
+    $noteOrEaselView = $activeNote === null ? null : \AgcBrowser\BrowserEaselView::render($this, $activeNote, $folderTint);
     $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
     $detail = ($noteOrEaselView !== null
             ? $noteOrEaselView
