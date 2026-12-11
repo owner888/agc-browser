@@ -1787,6 +1787,15 @@ $winA->refreshLivePrs(json_encode([
 $m63UI->frame(3);
 same(1, count($winA->livePrs), 'refreshLivePrs populates GitHub PR live folder');
 check($m63UI->byText('PRs · owner888/agc-browser') !== null && $m63UI->byText('Add FFI filter engine') !== null, 'Live PR folder renders PR items in sidebar');
+// Arc-style switchable App Icons: 6 valid RGBA PNG assets, persisted selection, and Settings gallery.
+foreach (array_keys(\AgcBrowser\BrowserAppIcons::CATALOG) as $iconKey) {
+    check(is_file(\AgcBrowser\BrowserAppIcons::path($iconKey)), "App icon PNG exists: $iconKey");
+}
+$winA->setAppIcon('hologram');
+same('hologram', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon persists across store reload');
+$winA->settingsVisible = true;
+$m63UI->frame(3);
+check($m63UI->byText('App Icon') !== null && $m63UI->byLabel('App Icon: Hologram') !== null, 'Settings renders 6-variant App Icon gallery');
 unset($m63UI, $winA, $winB, $m63App, $m63Profiles); @unlink($m63File);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');

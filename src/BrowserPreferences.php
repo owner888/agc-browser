@@ -50,4 +50,5 @@ final class BrowserPreferences
     public bool $tidyDownloads = false;
     public bool $autoPiP = false;
     public string $liveGithubRepo = '';
+    public string $appIcon = 'classic';
 }

@@ -46,8 +46,9 @@ App::setMenu($browser->menu());
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (!$browser->mayQuit()) { $event->cancel(); } });
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
 App::onDidResignActive(static fn() => Logger::debug('Browser application resigned active', 'browser'));
-App::whenReady(static function () use ($browser): void {
+App::whenReady(static function () use ($browser, $profiles): void {
     $browser->openRegular();
+    if (($icon = $profiles->appIcon()) !== 'classic') { \AgcBrowser\BrowserAppIcons::apply($icon); }
     foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
         if (str_starts_with($arg, 'agc-browser://')) {
             $browser->handleLauncherUrl($arg);

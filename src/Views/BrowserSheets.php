@@ -126,6 +126,26 @@ final class BrowserSheets
                         ),
                         LabeledContent('Sidebar Width', (int)round($s->sidebarWidth) . ' pt'),
                     ),
+                    $s->isPrivate() ? null : Section('App Icon')(
+                        HStack(spacing: 10)(
+                            Each(array_keys(\AgcBrowser\BrowserAppIcons::CATALOG))(function (string $iconId) use ($s) {
+                                $img = \AgcBrowser\BrowserAppIcons::previewImage($iconId);
+                                $sel = $s->appIcon === $iconId;
+                                return Button(
+                                    action: fn() => App::later(fn() => $s->setAppIcon($iconId)),
+                                    label: VStack(spacing: 4)(
+                                        ($img !== null
+                                            ? Image($img)->resizable()->scaledToFit()->frame(width: 48, height: 48)
+                                            : RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))->frame(width: 48, height: 48))
+                                            ->cornerRadius(12)
+                                            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($sel ? Color::accentColor : Color::clear, 2.5)->allowsHitTesting(false)),
+                                        Text(\AgcBrowser\BrowserAppIcons::CATALOG[$iconId])->font(Font::caption)
+                                            ->foregroundStyle($sel ? Color::primary : Color::secondary),
+                                    ),
+                                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel('App Icon: ' . \AgcBrowser\BrowserAppIcons::CATALOG[$iconId]);
+                            }),
+                        ),
+                    ),
                     $s->isPrivate() ? null : Section('Links & Air Traffic Control')(
                         Toggle('Allow agc-browser:// launcher links', isOn: $launcherBinding),
                         Toggle('Open external links in Mini Window', isOn: $miniLinkBinding),

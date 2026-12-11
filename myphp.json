@@ -3,7 +3,8 @@
     "identifier": "com.agc.browser",
     "version": "0.0.1",
     "entry": "app.php",
-    "myphp": "1.213.0",
+    "icon": "assets/icons/classic.png",
+    "myphp": "1.215.0",
     "chromium": true,
   "chromiumLocales": ["en", "en_GB", "zh_CN", "zh_TW"],
     "macos": {

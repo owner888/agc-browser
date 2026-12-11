@@ -31,7 +31,7 @@ final class BrowserState
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
-    public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '';
+    public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
     public bool $restoreSession = true;
     public int $idleUnloadMinutes = 30, $autoArchiveHours = 12;
     private ?\Closure $unsubscribeUpdater = null;
@@ -232,6 +232,7 @@ final class BrowserState
         $this->tidyDownloads = $profiles->tidyDownloads();
         $this->autoPiP = $profiles->autoPiP();
         $this->liveGithubRepo = $this->liveGithubRepoDraft = $profiles->liveGithubRepo();
+        $this->appIcon = $profiles->appIcon();
         $envKey = getenv('AGC_AI_API_KEY');
         if (is_string($envKey) && trim($envKey) !== '') { $this->aiApiKey = trim($envKey); }
         $this->newRuleSpaceId = $this->spaces->selection;
@@ -317,6 +318,14 @@ final class BrowserState
         if ($idx === false) { return; }
         $next = ($idx + $delta + count($keys)) % count($keys);
         $this->switchSpace($keys[$next]);
+    }
+    public function setAppIcon(string $id): void
+    {
+        if (!BrowserAppIcons::valid($id) || $this->isPrivate() || $this->closed) { return; }
+        $this->appIcon = $id;
+        try { $this->profiles->setAppIcon($id); } catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        if ($this->window !== null) { BrowserAppIcons::apply($id); }
+        $this->showToast('app.badge', 'App icon changed to ' . BrowserAppIcons::CATALOG[$id]);
     }
     public function toggleSidebar(): void
     {

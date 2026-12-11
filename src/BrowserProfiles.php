@@ -485,6 +485,17 @@ final class BrowserProfiles
         $this->preferences()->liveGithubRepo = BrowserLiveFeeds::normalizeRepo($repo);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function appIcon(): string
+    {
+        $v = $this->preferences()->appIcon;
+        return BrowserAppIcons::valid($v) ? $v : 'classic';
+    }
+    public function setAppIcon(string $id): void
+    {
+        if (!BrowserAppIcons::valid($id)) { throw new \InvalidArgumentException('Invalid app icon'); }
+        $this->preferences()->appIcon = $id;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
