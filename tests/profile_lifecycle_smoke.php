@@ -28,7 +28,14 @@ $exitCode = 0;
 try {
     $project = $root . '/project'; $data = $root . '/data'; $out = $root . '/dist';
     if (!mkdir($project . '/src', 0700, true) || !mkdir($data, 0700)) { throw new RuntimeException('Cannot create isolated scratch project'); }
-    foreach (glob(__DIR__ . '/../src/*.php') ?: [] as $source) { copy($source, $project . '/src/' . basename($source)); }
+    $srcRoot = realpath(__DIR__ . '/../src');
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($srcRoot, FilesystemIterator::SKIP_DOTS)) as $item) {
+        if (!$item->isFile() || !str_ends_with($item->getFilename(), '.php')) { continue; }
+        $rel = substr($item->getPathname(), strlen($srcRoot) + 1);
+        $dst = $project . '/src/' . $rel;
+        if (!is_dir(dirname($dst))) { mkdir(dirname($dst), 0700, true); }
+        copy($item->getPathname(), $dst);
+    }
     foreach (['boot.php', 'view.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
     copy(__DIR__ . match ($scenario) { 'private' => '/private_lifecycle_app.php', 'permissions' => '/permission_lifecycle_app.php', 'auth' => '/auth_lifecycle_app.php', 'spaces' => '/spaces_lifecycle_app.php', 'saved' => '/saved_lifecycle_app.php', default => '/profile_lifecycle_app.php' }, $project . '/app.php');
     file_put_contents($project . '/myphp.json', json_encode(['name' => $title, 'identifier' => 'com.agc.browser.' . ($scenario === 'named' ? 'profile' : $scenario) . '-lifecycle-probe',

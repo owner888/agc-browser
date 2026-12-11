@@ -1,0 +1,604 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\{App, Clipboard, Dialog, FileFilter, OpenDialogOptions, PathName, SaveDialogOptions, TitleEvent, WebEngine, WebView, WebViewOptions};
+use MyPHP\Plugins\Chromium\Profile;
+use Throwable;
+use WeakReference;
+
+/** Split View, Peek, Media Controls, Air Traffic Control, Content Blocker & Boosts methods for BrowserState. */
+trait BrowserStateWindowing
+{
+    // --- M3.7: Split View (ref: Nook SplitViewManager) ---
+    public function isSplit(): bool
+    {
+        if ($this->splitLeftId === null || $this->splitRightId === null || $this->splitLeftId === $this->splitRightId) { return false; }
+        $l = $this->tabs->items[$this->splitLeftId] ?? null;
+        $r = $this->tabs->items[$this->splitRightId] ?? null;
+        if ($l === null || $r === null) { return false; }
+        return $this->tabVisibleInSpace($l, $this->spaces->selection) && $this->tabVisibleInSpace($r, $this->spaces->selection);
+    }
+    public function isInSplit(string $id): bool
+    {
+        return $this->isSplit() && ($this->splitLeftId === $id || $this->splitRightId === $id);
+    }
+    public function splitSideOf(string $id): ?string
+    {
+        if (!$this->isSplit()) { return null; }
+        if ($this->splitLeftId === $id) { return 'left'; }
+        if ($this->splitRightId === $id) { return 'right'; }
+        return null;
+    }
+    public function viewForTab(string $id): ?WebView
+    {
+        $tab = $this->tabs->items[$id] ?? null;
+        return $tab !== null && $this->tabVisibleInSpace($tab, $this->spaces->selection) ? ($this->views[$id] ?? null) : null;
+    }
+    public function enterSplit(string $tabId, string $side = 'right'): void
+    {
+        if ($this->closed || !isset($this->tabs->items[$tabId])) { return; }
+        $target = $this->tabs->items[$tabId];
+        if (!$this->tabVisibleInSpace($target, $this->spaces->selection)) { return; }
+        if ($this->isSplit()) {
+            $left = $side === 'left' ? $tabId : $this->splitLeftId;
+            $right = $side === 'right' ? $tabId : $this->splitRightId;
+            if ($left === $right) { return; }
+            $this->splitLeftId = $left;
+            $this->splitRightId = $right;
+            $this->tabs->selection = $tabId;
+            $this->selectionChanged();
+            return;
+        }
+        $current = $this->tabs->selection;
+        if ($current === '' || $current === $tabId || !isset($this->tabs->items[$current])) { return; }
+        $this->splitLeftId = $side === 'left' ? $tabId : $current;
+        $this->splitRightId = $side === 'left' ? $current : $tabId;
+        $this->splitFraction = 0.5;
+        $this->ensureTabLoaded($this->splitLeftId);
+        $this->ensureTabLoaded($this->splitRightId);
+        $this->showToast('rectangle.split.2x1', 'Split View active');
+    }
+    public function openNewTabInSplit(string $url = 'about:blank', string $side = 'right'): void
+    {
+        if ($this->closed || $this->tabs->selection === '') { return; }
+        $prev = $this->tabs->selection;
+        $id = $this->tabs->add($url, false, $this->activeProfile(), $this->spaces->selection);
+        if ($url !== 'about:blank' && $this->window !== null && !$this->window->isDestroyed()) {
+            try { $this->navigateTab($id, $url); } catch (Throwable) {}
+        }
+        $this->tabs->selection = $prev;
+        $this->enterSplit($id, $side);
+    }
+    public function swapSplitPanes(): void
+    {
+        if (!$this->isSplit()) { return; }
+        [$this->splitLeftId, $this->splitRightId] = [$this->splitRightId, $this->splitLeftId];
+    }
+    public function exitSplit(string $keep = 'active'): void
+    {
+        if ($this->splitLeftId === null && $this->splitRightId === null) { return; }
+        $left = $this->splitLeftId; $right = $this->splitRightId;
+        $this->splitLeftId = $this->splitRightId = null;
+        $this->splitDragStart = null;
+        $target = match ($keep) {
+            'left' => $left,
+            'right' => $right,
+            default => $this->tabs->selection,
+        };
+        if ($target !== null && isset($this->tabs->items[$target])) {
+            $this->tabs->selection = $target;
+            $this->selectionChanged();
+        }
+    }
+    public function resizeSplit(float $deltaX, float $totalWidth): void
+    {
+        if (!$this->isSplit() || $totalWidth <= 80.0) { return; }
+        if ($this->splitDragStart === null) { $this->splitDragStart = $this->splitFraction; }
+        $this->splitFraction = max(0.2, min(0.8, $this->splitDragStart + $deltaX / $totalWidth));
+    }
+    public function finishSplitResize(): void { $this->splitDragStart = null; }
+    public function resetSplitFraction(): void { $this->splitFraction = 0.5; $this->splitDragStart = null; }
+    // --- M3.7: Peek Preview Overlay (ref: Nook PeekManager) ---
+    public function openPeek(string $url, string $title = ''): void
+    {
+        if ($this->closed) { return; }
+        $url = trim($url);
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return; }
+        // Tapping the same link toggles Peek closed (Nook PeekManager).
+        if ($this->peek !== null && $this->peek['url'] === $url) {
+            $this->dismissPeek();
+            return;
+        }
+        $this->dismissPeek();
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->siteSettingsVisible = false;
+        $host = (string)(parse_url($url, PHP_URL_HOST) ?? $url);
+        $this->peek = ['url' => $url, 'title' => trim($title) !== '' ? trim($title) : $host, 'view' => null, 'loading' => true];
+        if ($this->window === null || $this->window->isDestroyed()) { return; }
+        $weak = WeakReference::create($this);
+        App::go(function () use ($weak, $url): void {
+            $s = $weak->get();
+            if ($s === null || $s->closed || $s->peek === null || $s->peek['url'] !== $url || $s->window === null || $s->window->isDestroyed()) { return; }
+            try {
+                $opts = $s->isPrivate()
+                    ? new WebViewOptions(engine: WebEngine::Chromium, url: $url, profile: $s->private)
+                    : new WebViewOptions(engine: WebEngine::Chromium, url: $url, profile: $s->activeProfile() !== null ? Profile::named($s->activeProfile()) : Profile::default());
+                $view = new WebView($s->window, $opts);
+                $view->page()->on('titleChanged', static function (TitleEvent $e) use ($weak, $url): void {
+                    $st = $weak->get();
+                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url && $e->title !== '') {
+                        $st->peek = [...$st->peek, 'title' => $e->title];
+                    }
+                });
+                $view->page()->on('loadingChanged', static function (bool $loading) use ($weak, $url): void {
+                    $st = $weak->get();
+                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url) {
+                        $st->peek = [...$st->peek, 'loading' => $loading];
+                    }
+                });
+                $s->peek = [...$s->peek, 'view' => $view];
+            } catch (Throwable) {}
+        });
+    }
+    public function dismissPeek(): void
+    {
+        if ($this->peek === null) { return; }
+        ($this->peek['view'] ?? null)?->destroy();
+        $this->peek = null;
+    }
+    public function expandPeekToTab(): void
+    {
+        if ($this->peek === null) { return; }
+        $url = $this->peek['url']; $title = $this->peek['title'];
+        $this->dismissPeek();
+        $this->openTab($url, true);
+        if (($active = $this->tabs->selection) !== '' && $title !== '') {
+            $this->tabs->titleChanged($active, $title);
+        }
+    }
+    public function expandPeekToSplit(): void
+    {
+        if ($this->peek === null) { return; }
+        $url = $this->peek['url']; $title = $this->peek['title'];
+        $this->dismissPeek();
+        if ($this->tabs->selection === '') {
+            $this->openTab($url, true);
+            return;
+        }
+        $this->openNewTabInSplit($url, 'right');
+        if ($this->splitRightId !== null && $title !== '') {
+            $this->tabs->titleChanged($this->splitRightId, $title);
+        }
+    }
+    public function adoptMiniIntoSpace(?string $spaceId = null): void
+    {
+        if (!$this->miniMode || $this->onAdoptMini === null) { return; }
+        $url = $this->tabs->displayAddress();
+        if ($url === '') { return; }
+        ($this->onAdoptMini)($url, $spaceId);
+    }
+    // --- M3.8: Media Controls, Audio Mute, Print & PDF Controls ---
+    public function toggleTabMute(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null) { return; }
+        $next = !($row['muted'] ?? false);
+        $view = $this->views[$id] ?? null;
+        if ($view !== null && !$view->isDestroyed()) {
+            try { $view->page()->setAudioMuted($next); }
+            catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        }
+        $this->tabs->update($id, ['muted' => $next]);
+        $this->showToast($next ? 'speaker.slash' : 'speaker.wave.2', $next ? 'Tab muted' : 'Tab unmuted');
+    }
+    public function setTabAudible(string $id, bool $audible): void
+    {
+        if (!isset($this->tabs->items[$id])) { return; }
+        $this->tabs->update($id, ['audible' => $audible]);
+    }
+    /** Most recent background tab playing or muted media (ref: Nook MediaControlsView). */
+    public function audibleBackgroundTab(): ?array
+    {
+        $active = $this->tabs->selection;
+        foreach ($this->recentTabIds as $id) {
+            if ($id === $active || !isset($this->tabs->items[$id])) { continue; }
+            $row = $this->tabs->items[$id];
+            if (($row['audible'] ?? false) || ($row['muted'] ?? false)) { return $row; }
+        }
+        foreach ($this->tabs->items as $id => $row) {
+            if ($id !== $active && (($row['audible'] ?? false) || ($row['muted'] ?? false))) { return $row; }
+        }
+        return null;
+    }
+    public function returnToMediaTab(string $id): void
+    {
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null) { return; }
+        if (!$this->isPrivate() && $row['spaceId'] !== null && $row['spaceId'] !== $this->spaces->selection && isset($this->spaces->items[$row['spaceId']])) {
+            $this->switchSpace($row['spaceId']);
+        }
+        $this->tabs->selection = $id;
+        $this->selectionChanged();
+    }
+    public function printCurrentPage(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed()) { return; }
+        try { $view->page()->print(); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function isCurrentPagePdf(): bool
+    {
+        $url = $this->tabs->displayAddress();
+        if ($url === '') { return false; }
+        $path = strtolower((string)parse_url($url, PHP_URL_PATH));
+        return str_ends_with($path, '.pdf');
+    }
+    // --- M3.9: Air Traffic Control, Site Search & Launcher Settings ---
+    public function setAllowLauncherUrls(bool $allow): void
+    {
+        $this->allowLauncherUrls = $allow;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setAllowLauncherUrls($allow); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function setExternalLinksInMiniWindow(bool $mini): void
+    {
+        $this->externalLinksInMiniWindow = $mini;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setExternalLinksInMiniWindow($mini); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    /** @return list<array{id:string,domain:string,spaceId:string,enabled:bool}> */
+    public function routingRules(): array { return $this->isPrivate() ? [] : $this->profiles->routingRules(); }
+    public function addRoutingRule(string $domain, string $spaceId): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $dom = BrowserRouting::normalizeDomain($domain);
+        if ($dom === '' || !isset($this->spaces->items[$spaceId])) { return null; }
+        $rules = $this->profiles->routingRules();
+        $id = Profile::newId();
+        $rules[] = ['id' => $id, 'domain' => $dom, 'spaceId' => $spaceId, 'enabled' => true];
+        $this->profiles->setRoutingRules($rules);
+        $this->newRuleDomain = '';
+        return $id;
+    }
+    public function toggleRoutingRule(string $ruleId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $rules = $this->profiles->routingRules();
+        foreach ($rules as &$r) {
+            if ($r['id'] === $ruleId) { $r['enabled'] = !$r['enabled']; break; }
+        }
+        unset($r);
+        $this->profiles->setRoutingRules($rules);
+    }
+    public function deleteRoutingRule(string $ruleId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $rules = array_values(array_filter($this->profiles->routingRules(), static fn(array $r) => $r['id'] !== $ruleId));
+        $this->profiles->setRoutingRules($rules);
+    }
+    /** Matches URL against Air Traffic Control rules and routes to target Space (never in private windows or OAuth flows). */
+    public function routeUrl(string $url, bool $fromPage = false): bool
+    {
+        if ($this->isPrivate() || $this->closed) { return false; }
+        if ($fromPage && BrowserRouting::isLikelyOAuth($url)) { return false; }
+        $target = BrowserRouting::matchSpace($url, $this->profiles->routingRules(), array_keys($this->spaces->items));
+        if ($target === null || $target === $this->spaces->selection || !isset($this->spaces->items[$target])) { return false; }
+        $this->switchSpace($target);
+        $this->openTab($url, true);
+        $this->showToast('arrow.triangle.branch', 'Routed to ' . $this->spaces->items[$target]->name);
+        return true;
+    }
+    /** @return list<array{id:string,keyword:string,name:string,template:string}> */
+    public function siteSearches(): array { return $this->isPrivate() ? [] : $this->profiles->siteSearches(); }
+    public function addSiteSearch(string $keyword, string $name, string $template): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $kw = strtolower(trim($keyword)); $name = trim($name); $tpl = trim($template);
+        if ($kw === '' || str_contains($kw, ' ') || $name === '' || !BrowserRouting::validSearchTemplate($tpl)) { return null; }
+        $list = array_values(array_filter($this->profiles->siteSearches(), static fn(array $e) => $e['keyword'] !== $kw));
+        $id = Profile::newId();
+        $list[] = ['id' => $id, 'keyword' => $kw, 'name' => $name, 'template' => $tpl];
+        $this->profiles->setSiteSearches($list);
+        $this->newSearchKeyword = $this->newSearchName = $this->newSearchTemplate = '';
+        return $id;
+    }
+    public function deleteSiteSearch(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = array_values(array_filter($this->profiles->siteSearches(), static fn(array $e) => $e['id'] !== $id));
+        $this->profiles->setSiteSearches($list);
+    }
+    public function findSpaceByNameOrId(string $query): ?string
+    {
+        $q = trim($query);
+        if ($q === '') { return null; }
+        if (isset($this->spaces->items[$q])) { return $q; }
+        $lower = mb_strtolower($q);
+        foreach ($this->spaces->items as $sp) {
+            if (mb_strtolower($sp->name) === $lower) { return $sp->spaceId; }
+        }
+        return null;
+    }
+    // --- M3.10: Built-in Ad & Tracker Blocker ---
+    public function filterListsDir(): string
+    {
+        return rtrim(App::path(PathName::UserData), '/') . '/FilterLists';
+    }
+    /** @return list<string> */
+    public function enabledFilterLists(): array { return $this->profiles->enabledFilterLists(); }
+    public function toggleFilterList(string $listId, bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed || !isset(BrowserFilterLists::CATALOG[$listId])) { return; }
+        $list = $this->profiles->enabledFilterLists();
+        if ($on && !in_array($listId, $list, true)) { $list[] = $listId; }
+        elseif (!$on) { $list = array_values(array_filter($list, static fn(string $x) => $x !== $listId)); }
+        $this->profiles->setEnabledFilterLists($list);
+        $this->filterLists->loadFromCache($this->filterListsDir(), $list);
+        $this->syncNativeContentBlocker();
+    }
+    public function updateFilterLists(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->updatingFilterLists) { return; }
+        $this->updatingFilterLists = true;
+        $dir = $this->filterListsDir();
+        $ids = $this->profiles->enabledFilterLists();
+        App::go(function () use ($dir, $ids): void {
+            try {
+                $res = $this->filterLists->refreshFromNetwork($dir, $ids);
+                if (!$this->closed) {
+                    $this->profiles->setFilterListsUpdatedAt(time());
+                    $this->syncNativeContentBlocker();
+                    $this->showToast('checkmark.shield', 'Filter lists updated (' . $res['rules'] . ' rules)');
+                }
+            } catch (Throwable $e) {
+                if (!$this->closed) { $this->report($e->getMessage()); }
+            } finally {
+                if (!$this->closed) { $this->updatingFilterLists = false; }
+            }
+        });
+    }
+    public function syncNativeContentBlocker(): void
+    {
+        if (method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'configureContentBlocker')) {
+            $merged = array_values(array_unique(array_merge(
+                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
+                $this->filterLists->blockedDomains(),
+            )));
+            \MyPHP\Plugins\Chromium\Runtime::configureContentBlocker(
+                $this->adBlockerEnabled,
+                $merged,
+                $this->adBlockerAllowlist(),
+            );
+        }
+    }
+    public function applyCosmeticBlockerToTab(string $id): void
+    {
+        if ($this->closed) { return; }
+        $view = $this->views[$id] ?? null;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($view === null || $view->isDestroyed() || $tab === null) { return; }
+        $host = strtolower((string)parse_url($tab['url'], PHP_URL_HOST));
+        $css = ($host !== '' && $this->isHostBlockingAds($host)) ? $this->filterLists->cosmeticCssForHost($host) : '';
+        try {
+            if (method_exists($view->page(), 'applyStyle')) { $view->page()->applyStyle('adblock-cosmetic', $css); }
+        } catch (Throwable) {}
+    }
+    public function setAdBlockerEnabled(bool $on): void
+    {
+        $this->adBlockerEnabled = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setAdBlockerEnabled($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+        $this->syncNativeContentBlocker();
+    }
+    public function setStripTrackingParams(bool $on): void
+    {
+        $this->stripTrackingParams = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setStripTrackingParams($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    /** @return list<string> */
+    public function adBlockerAllowlist(): array { return $this->isPrivate() ? [] : $this->profiles->adBlockerAllowlist(); }
+    public function isHostBlockingAds(string $host): bool
+    {
+        if (!$this->adBlockerEnabled || $host === '') { return false; }
+        return BrowserContentBlocker::coveringAllowlistRule($host, $this->adBlockerAllowlist()) === null;
+    }
+    public function setHostBlockingAds(string $host, bool $block): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $dom = BrowserRouting::normalizeDomain($host);
+        if ($dom === '') { return; }
+        $list = $this->profiles->adBlockerAllowlist();
+        if ($block) {
+            $list = array_values(array_filter($list, static fn(string $d) => $d !== $dom));
+        } elseif (!in_array($dom, $list, true)) {
+            $list[] = $dom;
+        }
+        $this->profiles->setAdBlockerAllowlist($list);
+        $this->syncNativeContentBlocker();
+        $this->showToast('hand.raised', $block ? "Blocking ads on {$dom}" : "Paused ad blocker on {$dom}");
+    }
+    public function removeAdBlockerAllowlist(string $domain): void
+    {
+        $this->setHostBlockingAds($domain, true);
+    }
+    public function continueBlockedPage(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        $url = $tab['blockedUrl'] ?? null;
+        if ($tab === null || $url === null) { return; }
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        if ($host !== '') { $this->sessionBlockedBypass[$host] = true; }
+        $this->tabs->update($id, ['blockedUrl' => null]);
+        if ($this->window !== null && !$this->window->isDestroyed()) {
+            try { $this->navigateTab($id, $url); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function leaveBlockedPage(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null || ($tab['blockedUrl'] ?? null) === null) { return; }
+        $this->tabs->update($id, ['blockedUrl' => null]);
+        if ($tab['url'] === 'about:blank') { $this->closeTab($id); }
+    }
+    // --- M3.11: Boosts & Site Tweaks ---
+    /** @return list<array{id:string,host:string,name:string,enabled:bool,fontFamily:string,fontScale:int,customCss:string}> */
+    public function boosts(): array { return $this->isPrivate() ? [] : $this->profiles->boosts(); }
+    /** @return array<string,bool> */
+    public function siteTweaks(): array { return $this->isPrivate() ? [] : $this->profiles->siteTweaks(); }
+    public function setSiteTweak(string $key, bool $on): void
+    {
+        if ($this->isPrivate() || $this->closed || !isset(BrowserBoosts::SITE_TWEAKS[$key])) { return; }
+        $tweaks = $this->profiles->siteTweaks();
+        if ($on) { $tweaks[$key] = true; } else { unset($tweaks[$key]); }
+        $this->profiles->setSiteTweaks($tweaks);
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function openBoostEditor(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $host = BrowserRouting::normalizeDomain($this->currentHost());
+        if ($host === '') { return; }
+        $this->closeSiteSettings();
+        $this->dismissAddress();
+        $existing = null;
+        foreach ($this->profiles->boosts() as $b) {
+            if ($b['host'] === $host) { $existing = $b; break; }
+        }
+        $this->boostDraftId = $existing['id'] ?? '';
+        $this->boostDraftHost = $host;
+        $this->boostDraftName = $existing['name'] ?? ($host . ' Boost');
+        $this->boostDraftFont = $existing['fontFamily'] ?? '';
+        $this->boostDraftScale = $existing['fontScale'] ?? 100;
+        $this->boostDraftCss = $existing['customCss'] ?? '';
+        $this->boostDraftZaps = $existing['zapSelectors'] ?? [];
+        $this->boostDraftZapInput = '';
+        $this->boostDraftEnabled = $existing['enabled'] ?? true;
+        $this->boostEditorVisible = true;
+    }
+    public function addBoostZap(string $selector): bool
+    {
+        $sel = trim($selector);
+        if (!BrowserBoosts::safeSelector($sel)) { return false; }
+        if (!in_array($sel, $this->boostDraftZaps, true)) { $this->boostDraftZaps[] = $sel; }
+        $this->boostDraftZapInput = '';
+        return true;
+    }
+    public function removeBoostZap(string $selector): void
+    {
+        $this->boostDraftZaps = array_values(array_filter($this->boostDraftZaps, static fn(string $s) => $s !== $selector));
+    }
+    public function exportBoostJson(): string
+    {
+        $json = BrowserBoosts::exportJson([
+            'host' => $this->boostDraftHost, 'name' => $this->boostDraftName,
+            'fontFamily' => $this->boostDraftFont, 'fontScale' => $this->boostDraftScale,
+            'zapSelectors' => $this->boostDraftZaps, 'customCss' => $this->boostDraftCss,
+        ]);
+        Clipboard::writeText($json);
+        $this->showToast('doc.on.doc', 'Copied Boost JSON');
+        return $json;
+    }
+    public function importBoostJson(string $json): bool
+    {
+        $parsed = BrowserBoosts::importJson($json);
+        if ($parsed === null) { $this->report('Invalid Boost JSON format.'); return false; }
+        $this->boostDraftHost = $parsed['host'];
+        $this->boostDraftName = $parsed['name'];
+        $this->boostDraftFont = $parsed['fontFamily'];
+        $this->boostDraftScale = $parsed['fontScale'];
+        $this->boostDraftZaps = $parsed['zapSelectors'];
+        $this->boostDraftCss = $parsed['customCss'];
+        $this->boostDraftEnabled = true;
+        $this->showToast('square.and.arrow.down', 'Imported Boost draft for ' . $parsed['host']);
+        return true;
+    }
+    public function setThemeAppearance(string $appearance): void
+    {
+        if ($this->themeDraft === null || !isset(BrowserTheme::APPEARANCES[$appearance])) { return; }
+        $this->themeDraft->appearance = $appearance;
+        $this->commitTheme();
+    }
+    public function startInteractiveZap(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed() || !method_exists($view->page(), 'setZapMode')) { return; }
+        $this->closeBoostEditor();
+        $view->page()->setZapMode(true);
+        $this->showToast('wand.and.stars', 'Click any element to hide it', 'CSS selector copied to clipboard · Esc to cancel');
+    }
+    public function closeBoostEditor(): void { $this->boostEditorVisible = false; }
+    public function saveBoostDraft(): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $host = BrowserRouting::normalizeDomain($this->boostDraftHost);
+        if ($host === '') { return null; }
+        $list = $this->profiles->boosts();
+        $id = $this->boostDraftId !== '' ? $this->boostDraftId : Profile::newId();
+        $entry = [
+            'id' => $id, 'host' => $host,
+            'name' => trim($this->boostDraftName) !== '' ? trim($this->boostDraftName) : $host,
+            'enabled' => $this->boostDraftEnabled,
+            'fontFamily' => isset(BrowserBoosts::FONT_FAMILIES[$this->boostDraftFont]) ? $this->boostDraftFont : '',
+            'fontScale' => max(75, min(150, $this->boostDraftScale)),
+            'zapSelectors' => $this->boostDraftZaps,
+            'customCss' => substr($this->boostDraftCss, 0, 32768),
+        ];
+        $replaced = false;
+        foreach ($list as &$b) {
+            if ($b['id'] === $id) { $b = $entry; $replaced = true; break; }
+        }
+        unset($b);
+        if (!$replaced) { $list[] = $entry; }
+        $this->profiles->setBoosts($list);
+        $this->boostDraftId = $id;
+        $this->boostEditorVisible = false;
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+        $this->showToast('paintbrush.pointed', 'Saved Boost for ' . $host);
+        return $id;
+    }
+    public function toggleBoost(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = $this->profiles->boosts();
+        foreach ($list as &$b) {
+            if ($b['id'] === $id) { $b['enabled'] = !$b['enabled']; break; }
+        }
+        unset($b);
+        $this->profiles->setBoosts($list);
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function deleteBoost(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $list = array_values(array_filter($this->profiles->boosts(), static fn(array $b) => $b['id'] !== $id));
+        $this->profiles->setBoosts($list);
+        if ($this->boostDraftId === $id) { $this->boostEditorVisible = false; }
+        if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
+    }
+    public function applyBoostsToTab(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $view = $this->views[$id] ?? null;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($view === null || $view->isDestroyed() || $tab === null) { return; }
+        $host = strtolower((string)parse_url($tab['url'], PHP_URL_HOST));
+        if ($host === '') { return; }
+        $css = BrowserBoosts::compileCss($this->profiles->boosts(), $host, $this->profiles->siteTweaks());
+        try {
+            if (method_exists($view->page(), 'applyStyle')) { $view->page()->applyStyle('boost', $css); }
+        } catch (Throwable) {}
+    }
+}
