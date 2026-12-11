@@ -161,11 +161,16 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
 
 ### Phase D — Benchmarks & Production Release Qualification
 
-- [ ] M3.12 performance benchmark & release qualification:
-  - Measure startup, tab/space switching, idle CPU, process-tree RSS, UI frame times and sustained usage with 1/10/50/100 tabs; compare against Nook, Chrome and Safari.
-  - Package & update budget: verify installed and delta-update bytes per architecture while preserving mandatory Chromium security components.
-  - Production macOS release gate: Developer ID signing, notarization, live HTTPS Ed25519+bsdiff update feed, audited at-rest encryption and durable keychain authorization.
-  - M0 test baseline: 364.1 MiB installed, 156.4 MiB compressed ZIP; M3.2 locale-pruned bundle: 319.4 MB installed.
+- [ ] M3.12 performance benchmark & release qualification (in progress):
+  - [x] Reproducible 1/10/50/100-tab UI & state scaling benchmark (`tests/bench_m312.php`, macOS arm64):
+    - `1 tab`: UI frame p50 `1.33 ms` / p95 `1.35 ms`, switch `1.41 ms`, Command Palette search `0.004 ms`
+    - `10 tabs`: UI frame p50 `1.55 ms` / p95 `1.65 ms`, switch `1.76 ms`, search `0.005 ms`
+    - `50 tabs`: UI frame p50 `3.68 ms` / p95 `3.77 ms`, switch `4.25 ms`, search `0.023 ms`
+    - `100 tabs`: UI frame p50 `7.13 ms` / p95 `7.40 ms` (<8.33 ms 120 Hz budget), switch `8.40 ms`, search `0.044 ms`
+  - [x] Package budget & strict signing (`myphp build .`, macOS arm64): `AGC Browser.app` **317.9 MB** installed (down from M0 `364.1 MiB` / `367.4 MB`), **145 MiB** ZIP (down from `156.4 MiB`), **111.4 MB** `.dmg`, `codesign --verify --deep --strict` passed.
+  - [x] Full signed CEF multi-process lifecycle regression: `spaces`, `saved`, `private`, `permissions`, and `auth` all passed with `handles 0, live handlers 0/0`.
+  - [ ] Live multi-tab CEF process-tree RSS / idle CPU comparison against Nook, Chrome and Safari in an interactive desktop session.
+  - [ ] Production macOS release gate: Apple Developer ID signing, notarization, live HTTPS Ed25519+bsdiff update feed, audited at-rest encryption and durable keychain authorization.
 
 Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus/overlays, and full signed macOS beta release.
 
