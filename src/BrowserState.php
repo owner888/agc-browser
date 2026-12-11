@@ -87,6 +87,13 @@ final class BrowserState
     // M5.1: Browser Extensions consent & management (ref: Nook ExtensionManager / ExtensionsSettingsView).
     /** @var ?array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string,consentLines:list<string>} */
     public ?array $pendingExtensionConsent = null;
+    // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
+    public ?\Closure $onShortcutsChanged = null;
+    public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
+    public ?string $pipTabId = null;
+    public string $pipMode = 'docked';
+    /** @var ?array{url:string,host:string,title:string,summary:string,loading:bool} */
+    public ?array $linkPreview = null;
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -1206,6 +1213,110 @@ final class BrowserState
         }
         $this->profiles->setExtensions($kept);
         $this->showToast('puzzlepiece.extension', 'Extension removed');
+    }
+    // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
+    public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
+    public function startEditShortcut(string $actionId): void
+    {
+        if (!isset(BrowserShortcuts::ACTIONS[$actionId])) { return; }
+        $this->shortcutEditId = $actionId;
+        $this->shortcutDraft = $this->profiles->shortcutFor($actionId);
+        $this->shortcutError = '';
+    }
+    public function saveShortcutDraft(): bool
+    {
+        if ($this->isPrivate() || $this->closed || $this->shortcutEditId === '') { return false; }
+        $err = $this->profiles->setShortcut($this->shortcutEditId, $this->shortcutDraft);
+        if ($err !== null) { $this->shortcutError = $err; return false; }
+        $this->shortcutEditId = ''; $this->shortcutDraft = ''; $this->shortcutError = '';
+        if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
+        $this->showToast('keyboard', 'Shortcut updated');
+        return true;
+    }
+    public function resetAllShortcuts(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->profiles->resetShortcuts();
+        $this->shortcutEditId = ''; $this->shortcutDraft = ''; $this->shortcutError = '';
+        if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
+        $this->showToast('keyboard', 'Shortcuts reset to defaults');
+    }
+    public function togglePiP(?string $tabId = null): void
+    {
+        $id = $tabId ?? $this->tabs->selection;
+        if ($id === '' || !isset($this->tabs->items[$id])) { return; }
+        if ($this->pipTabId === $id) { $this->closePiP(); return; }
+        $this->pipTabId = $id;
+        $this->showToast('pip.enter', 'Picture-in-Picture active');
+    }
+    public function setPiPMode(string $mode): void
+    {
+        $this->pipMode = $mode === 'floating' ? 'floating' : 'docked';
+    }
+    public function closePiP(): void { $this->pipTabId = null; }
+    /** Returns the PiP tab record when PiP is active for a background tab (not the active tab). */
+    public function activePiPTab(): ?array
+    {
+        if ($this->pipTabId === null || $this->pipTabId === $this->tabs->selection) { return null; }
+        return $this->tabs->items[$this->pipTabId] ?? null;
+    }
+    public function showLinkPreview(string $url, ?string $title = null, ?string $summary = null): void
+    {
+        if ($this->closed) { return; }
+        $url = trim($url);
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+        if ($scheme !== 'http' && $scheme !== 'https') { return; }
+        $host = strtolower((string)(parse_url($url, PHP_URL_HOST) ?? $url));
+        if ($title !== null || $summary !== null) {
+            $this->linkPreview = ['url' => $url, 'host' => $host, 'title' => $title ?? $host, 'summary' => $summary ?? '', 'loading' => false];
+            return;
+        }
+        $this->linkPreview = ['url' => $url, 'host' => $host, 'title' => $host, 'summary' => 'Loading preview…', 'loading' => true];
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $url): void {
+            $meta = BrowserLinkPreview::fetch($url);
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && ($s->linkPreview['url'] ?? null) === $url) {
+                $s->linkPreview = [...$meta, 'loading' => false];
+            }
+        });
+    }
+    public function dismissLinkPreview(): void { $this->linkPreview = null; }
+    public function openLinkPreviewInPeek(): void
+    {
+        if ($this->linkPreview === null) { return; }
+        $url = $this->linkPreview['url']; $title = $this->linkPreview['title'];
+        $this->dismissLinkPreview();
+        $this->openPeek($url, $title);
+    }
+    public function openLinkPreviewInTab(): void
+    {
+        if ($this->linkPreview === null) { return; }
+        $url = $this->linkPreview['url'];
+        $this->dismissLinkPreview();
+        $this->openTab($url, true);
+    }
+    /** Captures the active page's rendered viewport to a PNG file (ref: Nook Portrait Capture). */
+    public function captureCurrentPage(?string $destPath = null): ?string
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed()) { return null; }
+        $path = $destPath;
+        if ($path === null) {
+            $name = 'AGC-Capture-' . date('Ymd-His') . '.png';
+            $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Page Screenshot', defaultName: $name,
+                filters: [new FileFilter('PNG Image', ['png'])]));
+            if ($path === null || $path === '') { return null; }
+        }
+        try {
+            $ok = method_exists($view->page(), 'captureToFile') && $view->page()->captureToFile($path);
+            if ($ok) {
+                $this->showToast('camera.viewfinder', 'Screenshot saved');
+                return $path;
+            }
+            $this->report('Could not capture page screenshot.');
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+        return null;
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -3882,6 +3993,7 @@ final class BrowserState
                     $this->tabs->selection = $survivor;
                 }
             }
+            if ($this->pipTabId === $id) { $this->pipTabId = null; }
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
@@ -3990,7 +4102,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null;
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->pipTabId = null; $this->linkPreview = null;
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

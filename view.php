@@ -530,7 +530,21 @@ return function () {
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
-            ($mediaTab = $this->audibleBackgroundTab()) !== null
+            ($pipTab = $this->activePiPTab()) !== null && $this->pipMode === 'docked'
+                ? VStack(spacing: 4)(
+                    HStack(spacing: 6)(
+                        Image(systemName: 'pip')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor),
+                        Text(verbatim: $this->tabLabel($pipTab))->font(Font::system(11, Weight::semibold))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
+                        Button(action: fn() => $this->setPiPMode('floating'), label: Label('Float PiP', systemImage: 'pip.swap'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Float PiP'),
+                        Button(action: fn() => App::later(fn() => $this->returnToMediaTab($pipTab['id'])), label: Label('Return to PiP Tab', systemImage: 'arrow.uturn.backward'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Return to Tab'),
+                        Button(action: fn() => $this->closePiP(), label: Label('Close PiP', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close PiP'),
+                    ),
+                    (($pipWeb = $this->viewForTab($pipTab['id'])) !== null
+                        ? WebView($pipWeb)->frame(maxWidth: INF, height: 120)->cornerRadius(8)
+                        : RoundedRectangle(cornerRadius: 8)->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 64)),
+                )->padding(6)->background(Color::primary->opacity(0.08))->cornerRadius(10)->id('sidebar-pip-panel')
+                : null,
+            ($mediaTab = $this->audibleBackgroundTab()) !== null && ($this->pipTabId !== $mediaTab['id'])
                 ? HStack(spacing: 6)(
                     Image(systemName: ($mediaTab['muted'] ?? false) ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
                         ->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor)->frame(width: 14),
@@ -750,6 +764,24 @@ return function () {
                             );
                         }),
                         Button('Install Unpacked Extension…', systemImage: 'plus.circle', action: fn() => App::later(fn() => App::go($this->pickUnpackedExtension(...))))->buttonStyle(ButtonStyle::bordered),
+                    ),
+                    $this->isPrivate() ? null : Section('Keyboard Shortcuts')(
+                        Each(array_keys(\AgcBrowser\BrowserShortcuts::ACTIONS))(function (string $actId) {
+                            $meta = \AgcBrowser\BrowserShortcuts::ACTIONS[$actId];
+                            $editing = $this->shortcutEditId === $actId;
+                            return HStack(spacing: 8)(
+                                Text($meta['label'])->font(Font::system(12)),
+                                Spacer(),
+                                $editing
+                                    ? TextField('CmdOrCtrl+Shift+K', text: $this->shortcutDraft)->labelsHidden()->frame(width: 140)
+                                    : Text(verbatim: $this->shortcutFor($actId))->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary),
+                                $editing
+                                    ? Button('Save', action: fn() => $this->saveShortcutDraft())->buttonStyle(ButtonStyle::borderedProminent)
+                                    : Button('Edit', action: fn() => $this->startEditShortcut($actId))->buttonStyle(ButtonStyle::borderless),
+                            );
+                        }),
+                        $this->shortcutError !== '' ? Text(verbatim: $this->shortcutError)->font(Font::caption)->foregroundStyle(Color::red) : null,
+                        Button('Reset All Shortcuts', action: fn() => $this->resetAllShortcuts())->buttonStyle(ButtonStyle::borderless),
                     ),
                     $this->isPrivate() ? null : Section('AI & Developer')(
                         Toggle('Enable AI Sidebar Assistant (⇧⌘A)', isOn: $aiOnBinding),
@@ -1074,6 +1106,44 @@ return function () {
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
+        if ($this->linkPreview !== null && !$this->addressFocused) {
+            $lp = $this->linkPreview;
+            return ZStack(alignment: Alignment::bottomLeading)(
+                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissLinkPreview())->id('link-preview-dismiss'),
+                VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
+                    HStack(spacing: 6)(
+                        Image(systemName: 'link')->font(Font::system(11, Weight::semibold))->foregroundStyle($folderTint),
+                        Text(verbatim: $lp['host'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => $this->dismissLinkPreview(), label: Label('Close Preview', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+                    ),
+                    Text(verbatim: $lp['title'])->font(Font::system(13, Weight::semibold))->lineLimit(2),
+                    Text(verbatim: $lp['summary'])->font(Font::system(12))->foregroundStyle(Color::secondary)->lineLimit(3),
+                    HStack(spacing: 8)(
+                        Button('Open in Peek', action: fn() => App::later(fn() => $this->openLinkPreviewInPeek()))->buttonStyle(ButtonStyle::bordered),
+                        Button('Open Tab', action: fn() => App::later(fn() => $this->openLinkPreviewInTab()))->buttonStyle(ButtonStyle::borderedProminent),
+                    ),
+                )->padding(14)->frame(width: 340)->background(Color::secondarySystemBackground)->cornerRadius(14)
+                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                    ->shadow(Color::black->opacity(0.32), radius: 18, y: 6)->padding(Edge::leading, $sidebarVisible ? $sidebarWidth + 16 : 16)->padding(Edge::bottom, 20)->id('link-preview-card'),
+            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::bottomLeading);
+        }
+        $floatingPiP = (($fPip = $this->activePiPTab()) !== null && $this->pipMode === 'floating')
+            ? VStack(spacing: 6)(
+                HStack(spacing: 6)(
+                    Image(systemName: 'pip')->font(Font::system(11, Weight::semibold))->foregroundStyle($folderTint),
+                    Text(verbatim: $this->tabLabel($fPip))->font(Font::system(11, Weight::semibold))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
+                    Button(action: fn() => $this->setPiPMode('docked'), label: Label('Dock PiP to Sidebar', systemImage: 'sidebar.left'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Dock to Sidebar'),
+                    Button(action: fn() => App::later(fn() => $this->returnToMediaTab($fPip['id'])), label: Label('Return to PiP Tab', systemImage: 'arrow.uturn.backward'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Return to Tab'),
+                    Button(action: fn() => $this->closePiP(), label: Label('Close Floating PiP', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close PiP'),
+                ),
+                (($fpWeb = $this->viewForTab($fPip['id'])) !== null
+                    ? WebView($fpWeb)->frame(width: 340, height: 190)->cornerRadius(10)
+                    : RoundedRectangle(cornerRadius: 10)->fill(Color::primary->opacity(0.08))->frame(width: 340, height: 120)),
+            )->padding(8)->background(Color::secondarySystemBackground)->cornerRadius(14)
+                ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
+                ->shadow(Color::black->opacity(0.35), radius: 18, y: 8)->id('floating-pip-panel')
+            : null;
         if ($this->pendingExtensionConsent !== null && !$this->addressFocused) {
             $ec = $this->pendingExtensionConsent;
             $lines = $ec['consentLines'];
@@ -1428,6 +1498,7 @@ return function () {
                         ->id('sidebar-resize'), Spacer()),
                     Spacer()->frame(height: 10),
                 )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
+                $floatingPiP === null ? null : VStack()(Spacer(), HStack()(Spacer(), $floatingPiP))->padding(16),
                 $toastView === null ? null : HStack()(Spacer(), $toastView)->padding(Edge::top, 16)->padding(Edge::trailing, 16)->allowsHitTesting(false),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }

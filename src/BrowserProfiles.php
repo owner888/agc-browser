@@ -371,6 +371,43 @@ final class BrowserProfiles
         }
         return $paths;
     }
+    /** @return array<string,string> custom keyboard shortcut overrides (actionId => normalized accelerator) */
+    public function shortcuts(): array
+    {
+        $raw = json_decode($this->preferences()->shortcutsJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $id => $accel) {
+            if (!is_string($id) || !isset(BrowserShortcuts::ACTIONS[$id]) || !is_string($accel)) { continue; }
+            $norm = BrowserShortcuts::normalize($accel);
+            if ($norm !== null && $norm !== BrowserShortcuts::ACTIONS[$id]['default']) { $out[$id] = $norm; }
+        }
+        return $out;
+    }
+    public function shortcutFor(string $actionId): string
+    {
+        return BrowserShortcuts::resolve($actionId, $this->shortcuts());
+    }
+    public function setShortcut(string $actionId, string $accel): ?string
+    {
+        if (!isset(BrowserShortcuts::ACTIONS[$actionId])) { return 'Unknown shortcut action.'; }
+        $norm = BrowserShortcuts::normalize($accel);
+        if ($norm === null) { return 'Enter a modifier + key (e.g. CmdOrCtrl+Shift+K).'; }
+        $map = $this->shortcuts();
+        if (($conflict = BrowserShortcuts::conflict($actionId, $norm, $map)) !== null) {
+            return 'Conflicts with "' . BrowserShortcuts::ACTIONS[$conflict]['label'] . '".';
+        }
+        if ($norm === BrowserShortcuts::ACTIONS[$actionId]['default']) { unset($map[$actionId]); }
+        else { $map[$actionId] = $norm; }
+        $this->preferences()->shortcutsJson = json_encode($map, JSON_UNESCAPED_SLASHES) ?: '{}';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+        return null;
+    }
+    public function resetShortcuts(): void
+    {
+        $this->preferences()->shortcutsJson = '{}';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

@@ -44,4 +44,5 @@ final class BrowserPreferences
     public string $aiModel = 'gpt-4o-mini';
     public bool $devMcpEnabled = false;
     public string $extensionsJson = '[]';
+    public string $shortcutsJson = '{}';
 }

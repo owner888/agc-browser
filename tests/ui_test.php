@@ -1518,6 +1518,49 @@ same(0, count(BrowserProfiles::open($extStore)->extensions()), 'uninstallExtensi
 \AgcBrowser\BrowserExtensions::removeDirectory($extStage);
 unset($m51UI, $m51, $m51Priv, $extProfiles); @unlink($extStore);
 
+// M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
+same('CmdOrCtrl+Shift+K', \AgcBrowser\BrowserShortcuts::normalize('cmd + shift + k'), 'BrowserShortcuts normalizes modifier+key');
+same(null, \AgcBrowser\BrowserShortcuts::normalize('k'), 'BrowserShortcuts rejects bare single-key shortcut');
+same('new_tab', \AgcBrowser\BrowserShortcuts::conflict('close_tab', 'CmdOrCtrl+T', []), 'BrowserShortcuts detects conflict with existing action');
+$lpParsed = \AgcBrowser\BrowserLinkPreview::parseHtml('https://docs.example/intro', '<html><head><title>Intro Guide</title><meta property="og:description" content="Fast overview of AGC."></head></html>');
+same(['Intro Guide', 'Fast overview of AGC.'], [$lpParsed['title'], $lpParsed['summary']], 'BrowserLinkPreview parses title and og:description');
+
+$m313File = sys_get_temp_dir() . '/agc-m313-test-' . bin2hex(random_bytes(4)) . '.store';
+$m313Profiles = BrowserProfiles::open($m313File);
+$m313 = new BrowserState($m313Profiles);
+$m313->startEditShortcut('toggle_pip');
+$m313->shortcutDraft = 'CmdOrCtrl+T';
+check(!$m313->saveShortcutDraft() && str_contains($m313->shortcutError, 'Conflicts'), 'rebind refuses conflicting accelerator');
+$m313->shortcutDraft = 'CmdOrCtrl+Alt+V';
+check($m313->saveShortcutDraft() && BrowserProfiles::open($m313File)->shortcutFor('toggle_pip') === 'CmdOrCtrl+Alt+V', 'custom shortcut persists across reload');
+$m313App = new BrowserApplication(BrowserProfiles::open($m313File));
+same('CmdOrCtrl+Alt+V', $m313App->menu()->itemById('browser-pip')?->accelerator, 'BrowserApplication menu applies custom rebound accelerator');
+same('Capture Page Screenshot…', $m313App->menu()->itemById('browser-capture-page')?->label, 'Capture Page Screenshot menu item registered');
+$m313->resetAllShortcuts();
+same('CmdOrCtrl+Shift+V', BrowserProfiles::open($m313File)->shortcutFor('toggle_pip'), 'resetAllShortcuts restores default accelerator');
+
+// PiP docked in sidebar & floating in corner + Link Preview Card.
+$pT1 = $m313->tabs->add('https://video.example/watch', true, null, $m313->spaces->selection);
+$m313->tabs->titleChanged($pT1, 'Demo Video');
+$m313->selectionChanged();
+$m313->togglePiP($pT1);
+$pT2 = $m313->tabs->add('https://docs.example/', true, null, $m313->spaces->selection);
+$m313->selectionChanged();
+$m313UI = new Headless(Content::file(__DIR__ . '/../view.php', $m313)->view, 1120, 760);
+$m313UI->frame(3);
+check($m313UI->byLabel('Float PiP') !== null && $m313UI->byText('Demo Video') !== null, 'Docked PiP renders in sidebar when video tab is backgrounded');
+$m313->setPiPMode('floating');
+$m313UI->frame(3);
+check($m313UI->byLabel('Dock PiP to Sidebar') !== null && $m313UI->byLabel('Float PiP') === null, 'Floating PiP moves panel out of sidebar into floating overlay');
+$m313->closePiP();
+$m313->showLinkPreview('https://preview.example/doc', 'Preview Doc', 'Short summary line');
+$m313UI->frame(3);
+check($m313UI->byText('Preview Doc') !== null && $m313UI->byText('Open in Peek') !== null, 'Link Preview card renders title, summary and Open in Peek');
+$m313->openLinkPreviewInPeek();
+check($m313->linkPreview === null && $m313->peek !== null && $m313->peek['url'] === 'https://preview.example/doc', 'openLinkPreviewInPeek transitions preview into Peek overlay');
+$m313->dismissPeek();
+unset($m313UI, $m313App, $m313, $m313Profiles); @unlink($m313File);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

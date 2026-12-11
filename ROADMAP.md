@@ -159,6 +159,12 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - MyPHP native CEF (`host-macos.mm`/`Runtime`/`PageHandle`/`LocalPage`/`Page`): `myphp_cef_apply_style` / `Page::applyStyle()` upserting/removing a single `<style id="agc-style-...">` element in the page's sandboxed world with strict escaping and zero native bridge.
   - Product (`BrowserBoosts`, `BrowserPreferences::$boostsJson`/`$siteTweaksJson`): per-site Boosts (font family, 75%–150% scale, custom CSS, enable/delete) edited from Site Settings > `Boost…` (`#boost-editor-panel`), plus built-in Site Tweaks (`Hide YouTube Shorts`, `Hide YouTube Comments`, `Hide Reddit Promoted Posts`) in Settings > `Site Tweaks & Boosts`, automatically applied on page load finish.
   - Verified: 496 headless checks (0 failed), 40 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB). Interactive Zap element picker & GitHub PR Live Folders remain separate enhancements.
+- [x] M3.13 Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture (MyPHP AppKit/CEF + PHP; ref: Nook v1.7.0 `KeyboardShortcutManager`, `SidebarPiPPanel`, `LinkPreviewCard`, Portrait Capture):
+  - Custom Keyboard Shortcuts (`BrowserShortcuts`, `BrowserPreferences::$shortcutsJson`): 17 actions rebindable in Settings > `Keyboard Shortcuts`, strict modifier+key validation, conflict detection, `Reset All Shortcuts`, live native menu bar refresh (`App::setMenu()`).
+  - Floating & Sidebar-Docked Picture-in-Picture (`togglePiP`/`setPiPMode`/`closePiP`, `Cmd+Shift+V`): live background tab video/page docked in sidebar (`#sidebar-pip-panel`) or floated in corner (`#floating-pip-panel`) with Dock/Float switch, Return to Tab, and Close.
+  - Link Preview Card (`BrowserLinkPreview`, `#link-preview-card`): cookie-free 64 KB metadata fetch (`<title>`/`og:description`), 340pt preview card with `Open in Peek` and `Open Tab`.
+  - Native Page Screenshot Capture (`myphp_cef_capture_png` in `host-macos.mm`, `Page::captureToFile()`, `File > Capture Page Screenshot…`, `Cmd+Shift+P`): native macOS `NSView` PNG capture with Save As dialog and Toast feedback.
+  - Verified: 541 headless checks (0 failed), 48 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB).
 
 ### Phase D — Benchmarks & Production Release Qualification
 

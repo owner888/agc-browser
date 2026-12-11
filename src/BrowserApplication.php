@@ -137,6 +137,7 @@ final class BrowserApplication
         // Empty spaces are idle chrome; a URL submission makes the first tab.
         $state->selectionChanged();
         $title = $state->miniMode ? 'AGC Browser — Mini' : ($state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
+        $state->onShortcutsChanged = fn() => App::setMenu($this->menu());
         $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
         $id = spl_object_id($window);
@@ -205,42 +206,45 @@ final class BrowserApplication
     /** The actual product menu, also exercised by the isolated lifecycle test. */
     public function menu(): Menu
     {
+        $k = fn(string $id): string => $this->profiles->shortcutFor($id);
         return new Menu([
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
-                new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), 'CmdOrCtrl+T', id: 'browser-new-tab'),
-                new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), 'CmdOrCtrl+Shift+T', disabled: true, id: 'browser-reopen-tab'),
-                new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), 'CmdOrCtrl+D', disabled: true, id: 'browser-pin-tab'),
-                new MenuItem('Copy Current URL', $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), 'CmdOrCtrl+Shift+C', id: 'browser-copy-url'),
+                new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), $k('new_tab'), id: 'browser-new-tab'),
+                new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
+                new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
+                new MenuItem('Copy Current URL', $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),
                 new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
                 new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),
                 new MenuItem('Import Browser Data…', $this->action(fn(BrowserState $s) => $s->openOnboarding(1)), id: 'browser-import-data'),
                 MenuItem::separator(),
-                new MenuItem('Print…', $this->action(fn(BrowserState $s) => $s->printCurrentPage()), 'CmdOrCtrl+P', id: 'browser-print'),
+                new MenuItem('Print…', $this->action(fn(BrowserState $s) => $s->printCurrentPage()), $k('print'), id: 'browser-print'),
+                new MenuItem('Capture Page Screenshot…', $this->action(fn(BrowserState $s) => $s->captureCurrentPage(), true), $k('capture_page'), id: 'browser-capture-page'),
                 MenuItem::separator(),
-                new MenuItem('Close Tab', $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), 'CmdOrCtrl+W', id: 'browser-close-tab'),
+                new MenuItem('Close Tab', $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), $k('close_tab'), id: 'browser-close-tab'),
                 new MenuItem(role: 'close', accelerator: 'CmdOrCtrl+Shift+W'),
             ]),
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
-                new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), 'CmdOrCtrl+S', id: 'browser-toggle-sidebar'),
-                new MenuItem('Add Split View', $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), 'CmdOrCtrl+Shift+D', id: 'browser-split-add'),
+                new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), $k('toggle_sidebar'), id: 'browser-toggle-sidebar'),
+                new MenuItem('Add Split View', $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), $k('split_add'), id: 'browser-split-add'),
                 new MenuItem('Swap Split Panes', $this->action(fn(BrowserState $s) => $s->swapSplitPanes()), id: 'browser-split-swap'),
                 new MenuItem('Exit Split View', $this->action(fn(BrowserState $s) => $s->exitSplit()), id: 'browser-split-exit'),
-                new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), 'CmdOrCtrl+L', id: 'browser-address'),
+                new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), $k('command_bar'), id: 'browser-address'),
                 new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
                 new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),
                 new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
                 new MenuItem('Reload Ignoring Cache', $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
                 new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop()), 'CmdOrCtrl+.'),
-                new MenuItem('Mute / Unmute Tab', $this->action(fn(BrowserState $s) => $s->toggleTabMute()), 'CmdOrCtrl+Shift+M', id: 'browser-mute-tab'),
+                new MenuItem('Mute / Unmute Tab', $this->action(fn(BrowserState $s) => $s->toggleTabMute()), $k('mute_tab'), id: 'browser-mute-tab'),
+                new MenuItem('Picture-in-Picture', $this->action(fn(BrowserState $s) => $s->togglePiP()), $k('toggle_pip'), id: 'browser-pip'),
                 new MenuItem('Next Recent Tab', $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(1)), 'Ctrl+Tab', id: 'browser-next-recent-tab'),
                 new MenuItem('Previous Recent Tab', $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(-1)), 'Ctrl+Shift+Tab', id: 'browser-prev-recent-tab'),
                 new MenuItem('Unload Inactive Tabs', $this->action(fn(BrowserState $s) => $s->unloadInactiveTabs()), id: 'browser-unload-inactive'),
-                new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), 'CmdOrCtrl+Y', id: 'browser-history'),
-                new MenuItem('Library…', $this->action(fn(BrowserState $s) => $s->toggleLibrary()), 'CmdOrCtrl+Shift+L', id: 'browser-library'),
-                new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), 'CmdOrCtrl+Shift+J'),
+                new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), $k('history'), id: 'browser-history'),
+                new MenuItem('Library…', $this->action(fn(BrowserState $s) => $s->toggleLibrary()), $k('library'), id: 'browser-library'),
+                new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), $k('downloads')),
                 new MenuItem('Settings…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
                 MenuItem::separator(),
                 new MenuItem('Find in Page…', $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
@@ -252,8 +256,8 @@ final class BrowserApplication
                 new MenuItem(role: 'zoomIn', click: $this->action(fn(BrowserState $s) => $s->zoom(1))),
                 new MenuItem(role: 'zoomOut', click: $this->action(fn(BrowserState $s) => $s->zoom(-1))),
                 MenuItem::separator(),
-                new MenuItem('Toggle Developer Tools', $this->action(fn(BrowserState $s) => $s->toggleDevTools()), 'CmdOrCtrl+Alt+I', id: 'browser-devtools'),
-                new MenuItem('Toggle AI Assistant', $this->action(fn(BrowserState $s) => $s->toggleAiSidebar()), 'CmdOrCtrl+Shift+A', id: 'browser-ai-toggle'),
+                new MenuItem('Toggle Developer Tools', $this->action(fn(BrowserState $s) => $s->toggleDevTools()), $k('devtools'), id: 'browser-devtools'),
+                new MenuItem('Toggle AI Assistant', $this->action(fn(BrowserState $s) => $s->toggleAiSidebar()), $k('ai_assistant'), id: 'browser-ai-toggle'),
                 MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
             ]),
             new MenuItem('Spaces', submenu: $this->spaceMenu(), id: 'browser-spaces', onOpen: fn(MenuItem $item) => $item->setSubmenu($this->spaceMenu())),
