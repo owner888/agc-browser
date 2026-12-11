@@ -1,0 +1,476 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\{App, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, Window};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
+use MyPHP\UI\Image;
+use Throwable;
+use WeakReference;
+
+/** Profiles, Spaces, Downloads, File Picker, Auth, Permissions, Site Data & Crash Reporter methods for BrowserState. */
+trait BrowserStateProfilesPrivacy
+{
+    public function profileMenu(): array
+    {
+        if ($this->isPrivate()) { return [new MenuItem('Private window — no persistent profiles', disabled: true)]; }
+        $reset = $delete = [];
+        $entries = [new MenuItem('Default', $this->profileAction(fn() => $this->switchProfile(null)),
+            type: MenuItem::RADIO, checked: $this->activeProfile() === null)];
+        foreach ($this->profiles->items as $id => $row) {
+            $entries[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchProfile($id)),
+                type: MenuItem::RADIO, checked: $this->activeProfile() === $id);
+            $reset[] = new MenuItem($row->name, $this->profileAction(fn() => $this->confirmNamedProfileAction($id, false)));
+            $delete[] = new MenuItem($row->name, $this->profileAction(fn() => $this->confirmNamedProfileAction($id, true)));
+        }
+        $entries[] = MenuItem::separator();
+        $entries[] = new MenuItem('New Profile…', $this->profileAction($this->createProfile(...)));
+        $entries[] = new MenuItem('Rename Current Profile…', $this->profileAction($this->renameCurrentProfile(...)), disabled: $this->activeProfile() === null);
+        $entries[] = MenuItem::separator();
+        $entries[] = new MenuItem('Reset Profile Data…', submenu: $reset, disabled: $reset === []);
+        $entries[] = new MenuItem('Delete Profile…', submenu: $delete, disabled: $delete === []);
+        return $entries;
+    }
+
+    /** Reject a stale regular Profiles submenu click from a private window. */
+    private function profileAction(\Closure $action): \Closure
+    {
+        return function (MenuItem $item, ?Window $owner) use ($action): void {
+            if ($this->window === null || $this->window->isDestroyed() || ($owner ?? Window::focused()) !== $this->window) { return; }
+            App::later(function () use ($action): void {
+                if ($this->window !== null && !$this->window->isDestroyed()) { App::go($action); }
+            });
+        };
+    }
+
+    public function switchProfile(?string $id): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
+        try {
+            $name = $this->profiles->name($id);
+            if ($this->activeProfile() === $id) { $this->switchSpace($this->spaces->selection); return; }
+            $space = $this->spaces->forProfile($id);
+            if ($space !== null) { $this->switchSpace($space->spaceId); return; }
+            if ($this->window !== null && Profile::resetPending()) { throw new \RuntimeException('Finish or cancel the pending profile reset first.'); }
+            // Selecting a previously unused profile creates its first space;
+            // existing space/profile ownership is never changed implicitly.
+            $this->switchSpace($this->spaces->create($this->spaces->availableName($name), $id));
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    private function tabVisibleInSpace(array $tab, string $spaceId): bool
+    {
+        if ($tab['spaceId'] === $spaceId) { return true; }
+        $savedId = $tab['savedId'] ?? null;
+        if ($savedId === null) { return false; }
+        $saved = $this->saved->items[$savedId] ?? null;
+        if ($saved === null || $saved->kind !== BrowserSavedItems::FAVORITE) { return false; }
+        $spProfile = $this->spaces->items[$spaceId]->profileId ?? null;
+        $savedProfile = $this->spaces->items[$saved->spaceId]->profileId ?? null;
+        return !$this->isPrivate() && $spProfile === $savedProfile;
+    }
+    public function switchSpace(string $id): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) { return; }
+        try {
+            $this->spaces->get($id);
+            if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+            $old = $this->tabs->active();
+            if ($old !== null && $this->tabVisibleInSpace($old, $this->spaces->selection)) {
+                $this->selectedBySpace[$this->spaces->selection] = $old['id'];
+                if ($id === $this->spaces->selection) { return; }
+            }
+            $this->spaces->select($id);
+            $next = $this->selectedBySpace[$id] ?? '';
+            if (!isset($this->tabs->items[$next]) || !$this->tabVisibleInSpace($this->tabs->items[$next], $id)) {
+                $live = array_values(array_filter($this->tabs->items, static fn(array $row) => $row['spaceId'] === $id));
+                $next = (array_last($live))['id'] ?? '';
+            }
+            $this->tabs->selection = $next;
+            $this->addressFocused = false;
+            $this->draftNewTab = false;
+            $this->selectedTabIds = [];
+            $this->tabSwitcher = null;
+            $this->siteSettingsVisible = false;
+            $this->dismissPeek();
+            if (!$this->isSplit()) { $this->splitLeftId = $this->splitRightId = null; }
+            $this->selectionChanged();
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** Native menu complements the Arc-style sidebar space switcher. */
+    public function spaceMenu(): array
+    {
+        if ($this->isPrivate()) { return [new MenuItem('Private window — temporary space', disabled: true)]; }
+        $items = [
+            new MenuItem('Next Space', $this->profileAction(fn() => $this->switchAdjacentSpace(1)), 'CmdOrCtrl+Alt+Right', disabled: count($this->spaces->items) <= 1),
+            new MenuItem('Previous Space', $this->profileAction(fn() => $this->switchAdjacentSpace(-1)), 'CmdOrCtrl+Alt+Left', disabled: count($this->spaces->items) <= 1),
+            MenuItem::separator(),
+        ];
+        $idx = 0;
+        foreach ($this->spaces->items as $id => $row) {
+            ++$idx;
+            $items[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchSpace($id)),
+                $idx <= 9 ? 'Ctrl+' . $idx : null, type: MenuItem::RADIO, checked: $this->spaces->selection === $id);
+        }
+        $new = [new MenuItem('Use Default Profile', $this->profileAction(fn() => $this->createSpace(null)))];
+        foreach ($this->profiles->items as $id => $row) { $new[] = new MenuItem('Use ' . $row->name, $this->profileAction(fn() => $this->createSpace($id))); }
+        $items[] = MenuItem::separator();
+        $items[] = new MenuItem('New Space…', submenu: $new);
+        $items[] = new MenuItem('Rename Current Space…', $this->profileAction($this->renameCurrentSpace(...)));
+        $icons = []; $selected = $this->spaces->selection;
+        foreach (BrowserSpaces::ICONS as $symbol => $name) {
+            $icons[] = new MenuItem($name, $this->profileAction(fn() => $this->setSpaceIcon($selected, $symbol)), type: MenuItem::RADIO, checked: $this->spaceIcon() === $symbol);
+        }
+        $items[] = new MenuItem('Space Icon', submenu: $icons);
+        $items[] = new MenuItem('Delete Current Space…', $this->profileAction($this->deleteCurrentSpace(...)), disabled: count($this->spaces->items) <= 1);
+        return $items;
+    }
+
+    public function createSpace(?string $profileId): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        $name = Dialog::prompt($this->window, 'New Space', '', 'Website sign-ins are shared with profile ' . $this->profiles->name($profileId) . '.');
+        if ($name === null || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        try { $this->switchSpace($this->spaces->create($name, $profileId)); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function renameCurrentSpace(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
+        $id = $this->spaces->selection;
+        $name = Dialog::prompt($this->window, 'Rename Space', $this->spaceName());
+        if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        try { $this->spaces->rename($id, $name); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function deleteCurrentSpace(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || count($this->spaces->items) <= 1) { return; }
+        $id = $this->spaces->selection;
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Delete Space?', message: 'Delete ' . $this->spaceName() . '?',
+            detail: 'Its open tabs will close and its favorites and pinned items will be removed. The associated browser profile and website data are kept.', buttons: ['Delete Space', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->spaces->selection !== $id) { return; }
+        try { $this->removeConfirmedSpace($id); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** Confirmed space removal never deletes its shared profile. */
+    public function removeConfirmedSpace(string $id): void
+    {
+        if ($this->closed || $this->isPrivate() || count($this->spaces->items) <= 1) { throw new \RuntimeException('Keep at least one regular space.'); }
+        $this->spaces->get($id);
+        $wasActive = $this->spaces->selection === $id;
+        $ids = array_keys(array_filter($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id));
+        foreach ($ids as $tab) { if (!$this->mayCloseDownloads($tab)) { throw new \RuntimeException('Finish or cancel the space downloads first.'); } }
+        foreach ($ids as $tab) { $this->closeTab($tab); }
+        if (array_any($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id)) { throw new \RuntimeException('Space tabs have not closed.'); }
+        foreach ($this->saved->items as $savedId => $saved) { if ($saved->spaceId === $id) { unset($this->savedImages[$savedId]); } }
+        $this->spaces->remove($id); $this->saved->reload(); unset($this->selectedBySpace[$id]);
+        if ($wasActive) { $this->switchSpace($this->spaces->selection); }
+    }
+
+    public function createProfile(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        $name = Dialog::prompt($this->window, 'New Profile', '', 'Give this independent website login context a name.');
+        if ($name === null || $this->window->isDestroyed()) { return; }
+        try { $this->switchProfile($this->profiles->create($name)); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function renameCurrentProfile(): void
+    {
+        $id = $this->activeProfile();
+        if ($this->isPrivate() || $id === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        $name = Dialog::prompt($this->window, 'Rename Profile', $this->profiles->name($id));
+        if ($name === null || $this->window->isDestroyed()) { return; }
+        try { $this->profiles->rename($id, $name); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    private function chooseDownload(string $tab, DownloadEvent $event): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || !isset($this->views[$tab])) { $event->preventDefault(); return; }
+        $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Download',
+            defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $this->suggestedDownloadName($event->suggestedName, $tab)));
+        if ($path === '') { $event->preventDefault(); }
+        else { $event->path = $path; }
+    }
+
+    public function showDownloads(): void { $this->downloads->visible = true; }
+
+    /** Only paths returned by the actual system picker leave the app. */
+    private function fileSelectionRequested(string $id, FileSelectionRequest $request): array
+    {
+        $view = $this->views[$id] ?? null;
+        $origin = FaviconCache::origin($request->origin);
+        if ($this->filePrompt || $this->authPrompt || $this->permissionPrompt || $this->window === null || $this->window->isDestroyed()
+            || !$this->window->isVisible() || !$this->window->isFocused() || $this->tabs->selection !== $id || $view === null || $view->isDestroyed()
+            || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
+        $this->filePrompt = true;
+        try {
+            $filters = $request->extensions === [] ? [] : [new FileFilter('Website file types', $request->extensions)];
+            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Files to Upload', buttonLabel: 'Choose',
+                message: 'Files you select will be shared with ' . $origin . '.', filters: $filters, multiple: $request->multiple, createDirectories: false));
+            if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view
+                || $view->isDestroyed() || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
+            return $paths;
+        } finally { $this->filePrompt = false; }
+    }
+
+    private function authRequested(string $id, AuthRequest $request): AuthResponse
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->authPrompt || $this->filePrompt || $this->permissionPrompt || $request->isProxy || !in_array($request->scheme, ['basic', 'digest'], true) || $request->origin === ''
+            || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
+            || $this->tabs->selection !== $id || $view === null || $view->isDestroyed()) { return new AuthResponse(); }
+        $this->authPrompt = true;
+        try {
+            $detail = 'Sign in to ' . $request->origin . ' (' . ucfirst($request->scheme) . ').';
+            if ($request->realm !== '') { $detail .= "\nServer realm: " . $request->realm; }
+            $detail .= "\nOnly enter credentials for the site you expect. AGC Browser does not save them.";
+            $answer = Dialog::login($this->window, 'Website Sign In', $detail, 'Username', 'Password');
+            if ($answer === null || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id
+                || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return new AuthResponse(); }
+            return new AuthResponse($answer[0], $answer[1]);
+        } finally { $this->authPrompt = false; }
+    }
+
+    private const PERMISSION_LABELS = [PermissionRequest::CAMERA => 'Camera', PermissionRequest::MICROPHONE => 'Microphone',
+        PermissionRequest::GEOLOCATION => 'Location', PermissionRequest::NOTIFICATIONS => 'Notifications'];
+
+    private function permissionRequested(string $id, PermissionRequest $request): PermissionDecision
+    {
+        $view = $this->views[$id] ?? null;
+        $origin = FaviconCache::origin($request->origin);
+        if ($this->permissionPrompt || $this->filePrompt || $this->authPrompt || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
+            || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) {
+            return PermissionDecision::Dismiss; // hidden/stale sites never prompt
+        }
+        $labels = [];
+        foreach ($request->permissions as $kind) {
+            if (!isset(self::PERMISSION_LABELS[$kind])) { return PermissionDecision::Deny; }
+            $labels[] = self::PERMISSION_LABELS[$kind];
+        }
+        $this->permissionPrompt = true;
+        try {
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Website Permission',
+                message: $origin . ' wants to use ' . implode(' and ', $labels) . '.',
+                detail: 'Only allow if you trust this site. Chromium may remember your choice ' . ($this->isPrivate() ? 'until this private window closes.' : 'in this browser profile.') . ' macOS may also require system authorization.',
+                buttons: ['Allow', 'Block', 'Cancel'], defaultButton: 2, cancelButton: 2));
+            if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()
+                || FaviconCache::origin($view->page()->url()) !== $origin) { return PermissionDecision::Dismiss; }
+            return match ($choice->button) { 0 => PermissionDecision::Allow, 1 => PermissionDecision::Deny, default => PermissionDecision::Dismiss };
+        } finally { $this->permissionPrompt = false; }
+    }
+
+    public function showSitePermissions(): void
+    {
+        if ($this->window === null || $this->window->isDestroyed() || $this->permissionPrompt) { return; }
+        $id = $this->tabs->selection; $view = $this->views[$id] ?? null;
+        $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
+        $origin = FaviconCache::origin($url);
+        if ($origin === null || $view->page()->isLoading()) { $this->report('Open a loaded website to inspect its permissions.'); return; }
+        try {
+            $lines = [];
+            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = self::PERMISSION_LABELS[$kind] . ': ' . ucfirst($state->value); }
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'info', title: 'Site Permissions', message: $origin,
+                detail: implode("\n", $lines) . "\n\nThese are Chromium site settings; macOS and embedding rules may still deny access. Reset removes remembered choices, not active captures. Close related tabs to stop existing access.",
+                buttons: ['Reset Permissions', 'Done'], defaultButton: 1, cancelButton: 1));
+            if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return; }
+            $this->resetConfirmedSitePermissions($id, $url);
+            Dialog::message(new MessageOptions(parent: $this->window, title: 'Site Permissions Reset', message: 'Remembered site permissions were reset.', detail: 'Close related tabs to stop any already active capture.'));
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** The confirmed current-tab boundary, also exercised by the packaged
+     * permission fixture; native code checks the exact origin again. */
+    public function resetConfirmedSitePermissions(string $id, string $url): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $view->page()->isLoading()) {
+            throw new \RuntimeException('The selected site changed; confirm again.');
+        }
+        $view->page()->resetSitePermissions($url);
+        Logger::info('Browser site permissions reset acknowledged', 'browser');
+    }
+
+    public function clearCurrentSiteData(): void
+    {
+        if ($this->clearingSiteData || $this->window === null || $this->window->isDestroyed()) { return; }
+        $id = $this->tabs->selection;
+        $view = $this->views[$id] ?? null;
+        $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
+        $origin = FaviconCache::origin($url);
+        if ($origin === null || $view->page()->isLoading()) {
+            $this->report('Open a loaded HTTP(S) website before clearing its data.'); return;
+        }
+        if (!$this->mayCloseDownloads($id)) { return; }
+        $this->clearingSiteData = true;
+        try {
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Current Site Data?',
+                message: 'Remove stored data for ' . $origin . '?',
+                detail: 'Cookies and website storage may be removed, including sign-in state. Cookies shared with related sites may also be affected. This is not a full browsing-data or HTTP cache reset. Open pages can create new data again; close other tabs for this site first.',
+                buttons: ['Clear Site Data', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+            if ($choice->button !== 0) { $this->clearingSiteData = false; return; }
+            if ($this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed() || $view->page()->isLoading() || !$this->mayCloseDownloads($id)) {
+                throw new \RuntimeException('The selected site changed; confirm again.');
+            }
+            $weak = \WeakReference::create($this);
+            $view->page()->clearSiteData($url, static function (bool $ok) use ($weak, $origin): void {
+                $self = $weak->get();
+                if ($self === null) { return; }
+                $self->clearingSiteData = false;
+                if (!$ok) { $self->report('Site data clearing was not confirmed.'); return; }
+                Logger::info('Browser site data clear acknowledged', 'browser');
+                App::go(static function () use ($weak, $origin): void {
+                    $state = $weak->get();
+                    if ($state?->window === null || $state->window->isDestroyed()) { return; }
+                    Dialog::message(new MessageOptions(parent: $state->window, title: 'Site Data Cleared', message: 'Chromium completed the stored-data clear for ' . $origin . '.',
+                        detail: 'Open pages may create new data. Close and reopen the site to start a new visit.'));
+                });
+            });
+        } catch (Throwable $e) { $this->clearingSiteData = false; $this->report($e->getMessage()); }
+    }
+
+    public function confirmNamedProfileAction(string $id, bool $delete): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        try {
+            $name = $this->profiles->name($id);
+            if ($delete && $this->spaces->referencesProfile($id)) { throw new \RuntimeException('Delete the spaces using this profile before deleting its login data and identity.'); }
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning',
+                title: $delete ? 'Delete Profile and Quit?' : 'Reset Profile Data and Quit?',
+                message: ($delete ? 'Delete profile ' : 'Reset all data in profile ') . $name . '?',
+                detail: 'All tabs will close while Chromium shuts down. Only this named profile’s engine data is removed; Default, other profiles, downloaded files and application settings are kept. ' . ($delete ? 'The name is removed only after disk cleanup succeeds.' : 'The name and ID are kept; its website data will start empty.') . ' Reopen AGC Browser to see the result. This cannot be undone.',
+                buttons: [$delete ? 'Delete and Quit' : 'Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+            if ($choice->button !== 0 || $this->window->isDestroyed()) { return; }
+            $this->requestNamedProfileAction($id, $delete);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    /** After explicit confirmation (also used by the isolated lifecycle smoke). */
+    public function requestNamedProfileAction(string $id, bool $delete): void
+    {
+        $this->profiles->name($id);
+        if ($delete && $this->spaces->referencesProfile($id)) { throw new \RuntimeException('A space still uses this profile.'); }
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) {
+            throw new \RuntimeException('Profile action is not available while the browser is busy.');
+        }
+        if ($delete) { Profile::deleteNamedOnQuit($id); } else { Profile::resetNamedOnQuit($id); }
+        App::menu()?->itemById('profile-reset-cancel')?->setEnabled(true);
+        App::quit();
+    }
+
+    /** Save the app catalog first, then acknowledge the native disk result. */
+    public function consumeNamedProfileResetResult(): ?NamedProfileResetResult
+    {
+        if ($this->isPrivate()) { throw new \LogicException('Private window cannot acknowledge persistent catalog changes'); }
+        $result = Profile::namedResetResult();
+        if ($result === null) { return null; }
+        $this->profiles->applyNamedResetResult($result);
+        Profile::ackNamedResetResult($result->token);
+        return $result;
+    }
+
+    public function resetProfileAndQuit(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset All Browser Profiles and Quit?',
+            message: 'Delete Chromium data in Default and every named profile?',
+            detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in all profiles. All tabs will close. Profile names are kept, but their website data will start empty. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
+            buttons: ['Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        if ($choice->button !== 0 || $this->window->isDestroyed() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
+        try {
+            Profile::resetOnQuit();
+            App::menu()?->itemById('profile-reset-cancel')?->setEnabled(true);
+            App::quit();
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function cancelProfileReset(): void
+    {
+        try {
+            Profile::cancelResetOnQuit();
+            App::menu()?->itemById('profile-reset-cancel')?->setEnabled(false);
+            Logger::info('Browser pending profile reset canceled', 'browser');
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+
+    public function showProfileResetResult(): void
+    {
+        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
+        try {
+            $named = Profile::namedResetResult();
+            $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? 'Profile');
+            $named = $this->consumeNamedProfileResetResult();
+            $result = Profile::takeResetResult();
+        } catch (Throwable $e) { $this->report('Could not apply the previous profile reset result; reopen to retry.'); return; }
+        if ($named !== null) {
+            Dialog::message(new MessageOptions(parent: $this->window, type: $named->completed ? 'info' : 'warning',
+                title: $named->completed ? ($named->deleteIdentity ? 'Profile Deleted' : 'Profile Data Reset') : 'Profile Cleanup Incomplete',
+                message: $named->completed ? ($name . ($named->deleteIdentity ? ' was deleted.' : ' has fresh website storage.')) : 'Cleanup for ' . $name . ' was not completed; the profile name was kept.',
+                detail: $named->completed ? 'Other profiles and application settings were kept.' : 'Close other running copies and retry this profile’s reset or deletion.'));
+        }
+        if ($result === null || $this->window === null || $this->window->isDestroyed()) { return; }
+        Dialog::message(new MessageOptions(parent: $this->window, type: $result ? 'info' : 'warning',
+            title: $result ? 'Browser Profiles Reset' : 'Browser Profile Reset Incomplete',
+            message: $result ? 'The previous Chromium profile data was removed. This launch uses fresh profile storage.' : 'The previous profile reset was not completed; old data may remain.',
+            detail: $result ? 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.' : 'Close any other running copies, then try Reset All Browser Profiles and Quit again.'));
+    }
+
+    public function shareCrashReport(): void
+    {
+        if (!CrashReporter::canShare()) {
+            Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report', message: 'No local crash report is available to share.'));
+            return;
+        }
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Share Crash Report?',
+            message: 'Upload one sanitized crash report to the developer server?',
+            detail: 'The report contains app and engine versions, OS architecture and code stack symbols. No browsing history, cookies, passwords, logs or file paths. Anyone with the generated link can view the report until it expires.',
+            buttons: ['Share Report', 'Cancel'], defaultButton: 1, cancelButton: 1));
+        if ($choice->button !== 0) { return; }
+        $link = CrashReporter::shareLatest();
+        if ($link === null) {
+            Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Crash Report', message: 'Could not share the report. It remains on this Mac; try again later.'));
+            return;
+        }
+        $message = 'The report link was copied. Send it to the developer.';
+        try { Clipboard::writeText($link); }
+        catch (Throwable $e) { $message = 'Report shared. Copy the link below and send it to the developer.'; }
+        Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report Shared', message: $message, detail: $link));
+    }
+
+    /** This preview keeps downloads with their source page; do not tear it down while active. */
+    public function mayCloseDownloads(?string $tab = null): bool
+    {
+        if ($this->downloads->active($tab) === 0) { return true; }
+        foreach ($this->downloads->items as $row) {
+            if ($row['status'] === DownloadStatus::AwaitingDestination) { return false; } // the save panel is already visible
+        }
+        $this->showDownloads();
+        Logger::warn('Browser close deferred until downloads finish or are canceled', 'browser');
+        return false;
+    }
+
+    public function downloadControl(int $id, string $action): void
+    {
+        $row = $this->downloads->items[$id] ?? null;
+        if ($row === null || !$row['status']->active()) { return; }
+        $view = $this->views[$row['tab']] ?? null;
+        if ($view === null || $view->isDestroyed()) { return; }
+        try {
+            $page = $view->page();
+            $ok = match ($action) { 'cancel' => $page->cancelDownload($id), 'pause' => $page->pauseDownload($id), 'resume' => $page->resumeDownload($id) };
+            if (!$ok) { Logger::warn('Browser download control not available yet', 'browser'); }
+        } catch (Throwable $e) { Logger::warn('Browser download control failed', 'browser'); }
+    }
+
+    public function revealDownload(int $id): void
+    {
+        $row = $this->downloads->items[$id] ?? null;
+        if ($row !== null && $row['status'] === DownloadStatus::Completed && $row['quarantined'] && is_file($row['path'])) {
+            Shell::showItemInFolder($row['path']); // explicit reveal, never open/execute
+        }
+    }
+
+}

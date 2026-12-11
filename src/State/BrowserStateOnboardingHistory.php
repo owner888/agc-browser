@@ -1,0 +1,426 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\{App, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, Window};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
+use MyPHP\UI\Image;
+use Throwable;
+use WeakReference;
+
+/** History, Onboarding/Import, Settings, Library/Archive, Hibernation & Download History methods for BrowserState. */
+trait BrowserStateOnboardingHistory
+{
+    public function showHistory(): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyQuery = '';
+        $this->historyVisible = true;
+    }
+    /** @return list<BrowserHistoryRecord> */
+    public function historyEntries(): array
+    {
+        return $this->isPrivate() ? [] : $this->history->search($this->activeProfile(), $this->historyQuery, 100);
+    }
+    public function openHistoryEntry(string $entryId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $entry = $this->history->items[$entryId] ?? null;
+        if ($entry === null || $entry->profileId !== $this->activeProfile()) { return; }
+        $this->historyVisible = false;
+        $this->openTab($entry->url);
+    }
+    public function deleteHistoryEntry(string $entryId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $entry = $this->history->items[$entryId] ?? null;
+        if ($entry === null || $entry->profileId !== $this->activeProfile()) { return; }
+        try { $this->history->delete($entryId); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function clearCurrentProfileHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->history->clearProfile($this->activeProfile()); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function confirmClearHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
+        $name = $this->profiles->name($this->activeProfile());
+        $r = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Browsing History?',
+            message: 'Remove saved local history for profile ' . $name . '?',
+            detail: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.',
+            buttons: ['Cancel', 'Clear History'], defaultButton: 0, cancelButton: 0));
+        if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
+    }
+
+    public function openOnboarding(int $stage = 0): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyVisible = false; $this->settingsVisible = false;
+        $this->onboardingStage = max(0, min(3, $stage));
+        $this->importSummary = '';
+        $this->onboardingVisible = true;
+    }
+    public function advanceOnboarding(): void
+    {
+        if (!$this->onboardingVisible) { return; }
+        if ($this->onboardingStage === 1) { $this->runOnboardingImport(); return; }
+        if ($this->onboardingStage >= 3) { $this->completeOnboarding(); return; }
+        ++$this->onboardingStage;
+    }
+    public function skipOnboardingImport(): void
+    {
+        if (!$this->onboardingVisible) { return; }
+        $this->importSummary = '';
+        $this->onboardingStage = 2;
+    }
+    public function backOnboarding(): void
+    {
+        if (!$this->onboardingVisible || $this->onboardingStage <= 0) { return; }
+        --$this->onboardingStage;
+    }
+    public function completeOnboarding(): void
+    {
+        $this->onboardingVisible = false;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setOnboardingCompleted(true); }
+            catch (Throwable) { Logger::warn('Browser could not save onboarding state', 'browser'); }
+        }
+    }
+    public function runOnboardingImport(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try {
+            $counts = match ($this->importSource) {
+                'arc' => $this->importFromArc(is_file(BrowserImporter::defaultArcDirectory() . '/StorableSidebar.json')
+                    ? BrowserImporter::defaultArcDirectory() : $this->pickImportPath('Select Arc Data Folder', true)),
+                'dia' => $this->importFromDia(is_file(BrowserImporter::defaultDiaFile())
+                    ? BrowserImporter::defaultDiaFile() : $this->pickImportPath('Select Dia StorableProfileContainers.json', false)),
+                'safari' => $this->importFromSafari($this->pickImportPath('Select Safari Export Folder or Bookmarks.html', false, true)),
+                default => ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0],
+            };
+            $parts = [];
+            foreach (['spaces' => 'spaces', 'favorites' => 'favorites', 'folders' => 'folders', 'pinned' => 'pinned tabs', 'tabs' => 'tabs', 'history' => 'history entries'] as $k => $label) {
+                if (($counts[$k] ?? 0) > 0) { $parts[] = $counts[$k] . ' ' . $label; }
+            }
+            $this->importSummary = $parts === [] ? 'No browser data found to import.' : 'Imported ' . implode(', ', $parts) . '.';
+            $this->onboardingStage = 2;
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    private function pickImportPath(string $title, bool $directoriesOnly, bool $both = false): ?string
+    {
+        if ($this->window === null || $this->window->isDestroyed()) { return null; }
+        $files = Dialog::open(new OpenDialogOptions(title: $title, directories: $directoriesOnly || $both, multiple: false, parent: $this->window));
+        return $files[0] ?? null;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromArc(?string $dir = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $dir === null || $dir === '') { return $counts; }
+        $parsed = BrowserImporter::parseArcDirectory($dir);
+        $profileMap = ['default' => null];
+        foreach ($parsed['spaces'] as $sp) {
+            $pkey = $sp['profile'];
+            if (!array_key_exists($pkey, $profileMap)) {
+                $wanted = $parsed['profileNames'][$pkey] ?? $pkey;
+                $existing = null;
+                foreach ($this->profiles->items as $pid => $prow) {
+                    if (mb_strtolower($prow->name) === mb_strtolower($wanted)) { $existing = $pid; break; }
+                }
+                $profileMap[$pkey] = $existing ?? $this->profiles->create($this->spaces->availableName($wanted));
+            }
+            $profileId = $profileMap[$pkey];
+            $spaceId = $this->spaces->create($this->spaces->availableName($sp['title']), $profileId);
+            ++$counts['spaces'];
+            $this->importSavedNodes($spaceId, $sp['pinned'], null, 0, $counts);
+            foreach ($sp['unpinned'] as $node) {
+                if ($node['type'] === 'tab') {
+                    $this->tabs->add($node['url'], false, $profileId, $spaceId, null, null, true, $node['title']);
+                    ++$counts['tabs'];
+                }
+            }
+            if (isset($parsed['favorites'][$pkey])) {
+                foreach ($parsed['favorites'][$pkey] as $fav) {
+                    if ($fav['type'] === 'tab') {
+                        try { $this->saved->create($spaceId, BrowserSavedItems::FAVORITE, $fav['url'], $fav['title']); ++$counts['favorites']; } catch (Throwable) {}
+                    }
+                }
+                unset($parsed['favorites'][$pkey]);
+            }
+        }
+        $this->persistSession();
+        return $counts;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromDia(?string $file = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $file === null || $file === '') { return $counts; }
+        $parsed = BrowserImporter::parseDiaFile($file);
+        $spaceId = $this->spaces->selection; $profileId = $this->activeProfile();
+        foreach ($parsed['favorites'] as $fav) {
+            try { $this->saved->create($spaceId, BrowserSavedItems::FAVORITE, $fav['url'], $fav['title']); ++$counts['favorites']; } catch (Throwable) {}
+        }
+        foreach ($parsed['tabs'] as $tab) {
+            $this->tabs->add($tab['url'], false, $profileId, $spaceId, null, null, true, $tab['title']);
+            ++$counts['tabs'];
+        }
+        $this->persistSession();
+        return $counts;
+    }
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromSafari(?string $path = null): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $path === null || $path === '') { return $counts; }
+        $parsed = BrowserImporter::parseSafariPath($path);
+        $spaceId = $this->spaces->selection; $profileId = $this->activeProfile();
+        $this->importSavedNodes($spaceId, $parsed['bookmarks'], null, 0, $counts);
+        foreach ($parsed['history'] as $h) {
+            if ($this->history->recordVisit($profileId, $h['url'], $h['title']) !== null) { ++$counts['history']; }
+        }
+        return $counts;
+    }
+    /** @param list<array<string,mixed>> $nodes */
+    private function importSavedNodes(string $spaceId, array $nodes, ?string $parentId, int $depth, array &$counts): void
+    {
+        foreach ($nodes as $node) {
+            if (($node['type'] ?? '') === 'folder') {
+                if ($depth >= BrowserSavedItems::MAX_FOLDER_DEPTH) {
+                    $this->importSavedNodes($spaceId, $node['children'] ?? [], $parentId, $depth, $counts);
+                    continue;
+                }
+                try {
+                    $fid = $this->saved->createFolder($spaceId, mb_substr($node['title'] ?: 'Folder', 0, 64), $parentId);
+                    ++$counts['folders'];
+                    $this->importSavedNodes($spaceId, $node['children'] ?? [], $fid, $depth + 1, $counts);
+                } catch (Throwable) {}
+            } elseif (($node['type'] ?? '') === 'tab') {
+                try { $this->saved->create($spaceId, BrowserSavedItems::PINNED, $node['url'], $node['title'], null, $parentId); ++$counts['pinned']; } catch (Throwable) {}
+            }
+        }
+    }
+
+    public function checkForUpdates(): void
+    {
+        if ($this->closed || !\MyPHP\Plugins\Updater\Updater::isActive()) { return; }
+        \MyPHP\Plugins\Updater\Updater::checkForUpdates();
+    }
+    public function showSettings(): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->historyVisible = false;
+        $this->settingsVisible = true;
+    }
+    public function setSearchEngine(string $engine): void
+    {
+        if (!isset(BrowserPreferences::SEARCH_ENGINES[$engine])) { return; }
+        $this->searchEngine = $engine;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setSearchEngine($engine); }
+        catch (Throwable $e) { $this->searchEngine = $this->profiles->searchEngine(); $this->report($e->getMessage()); }
+    }
+    public function setRestoreSession(bool $on): void
+    {
+        $this->restoreSession = $on;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setRestoreSession($on); }
+        catch (Throwable $e) { $this->restoreSession = $this->profiles->restoreSession(); $this->report($e->getMessage()); }
+    }
+    public function setIdleUnloadMinutes(int $minutes): void
+    {
+        if (!isset(BrowserPreferences::IDLE_UNLOAD_OPTIONS[$minutes])) { return; }
+        $this->idleUnloadMinutes = $minutes;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setIdleUnloadMinutes($minutes); }
+        catch (Throwable $e) { $this->idleUnloadMinutes = $this->profiles->idleUnloadMinutes(); $this->report($e->getMessage()); }
+    }
+    public function setAutoArchiveHours(int $hours): void
+    {
+        if (!isset(BrowserPreferences::AUTO_ARCHIVE_OPTIONS[$hours])) { return; }
+        $this->autoArchiveHours = $hours;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setAutoArchiveHours($hours); }
+        catch (Throwable $e) { $this->autoArchiveHours = $this->profiles->autoArchiveHours(); $this->report($e->getMessage()); }
+    }
+    public function openLibrary(string $tab = 'archive'): void
+    {
+        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        $this->dismissAddress();
+        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        $this->siteSettingsVisible = false;
+        $allowed = $this->isPrivate() ? ['history', 'downloads'] : ['history', 'archive', 'spaces', 'downloads'];
+        $this->libraryTab = in_array($tab, $allowed, true) ? $tab : $allowed[0];
+        $this->libraryQuery = '';
+        $this->libraryVisible = true;
+    }
+    public function closeLibrary(): void
+    {
+        $this->libraryVisible = false;
+        $this->libraryQuery = '';
+    }
+    public function toggleLibrary(?string $tab = null): void
+    {
+        if ($this->libraryVisible && ($tab === null || $this->libraryTab === $tab)) { $this->closeLibrary(); }
+        else { $this->openLibrary($tab ?? ($this->isPrivate() ? 'downloads' : 'archive')); }
+    }
+    /** @return list<BrowserArchiveRecord> */
+    public function archiveEntries(?string $query = null): array
+    {
+        return $this->isPrivate() ? [] : $this->archive->entries($this->activeProfile(), $query ?? $this->libraryQuery);
+    }
+    /** Explicitly archive an ordinary tab (closes live renderer and saves to 30-day Archive). */
+    public function archiveTab(string $id): bool
+    {
+        if ($this->isPrivate() || $this->closed) { return false; }
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null || $row['savedId'] !== null || !$this->mayCloseDownloads($id)) { return false; }
+        $url = $row['pendingUrl'] ?? $row['url'];
+        if ($url === '' || $url === 'about:blank') { return false; }
+        $this->closeTab($id);
+        $this->showToast('archivebox', 'Tab archived');
+        return true;
+    }
+    /** Automatically archives non-selected ordinary tabs idle past autoArchiveHours (private excluded). */
+    public function autoArchiveStaleTabs(?float $now = null): int
+    {
+        if ($this->isPrivate() || $this->closed || $this->autoArchiveHours <= 0) { return 0; }
+        $cutoff = ($now ?? (hrtime(true) / 1e9)) - $this->autoArchiveHours * 3600.0;
+        $archived = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            $row = $this->tabs->items[$id] ?? null;
+            if ($row === null || $id === $this->tabs->selection || $row['savedId'] !== null || $this->downloads->active($id) > 0 || ($row['audible'] ?? false)) { continue; }
+            $last = $this->tabLastActive[$id] ?? null;
+            if ($last !== null && $last <= $cutoff) {
+                $this->closeTab($id);
+                ++$archived;
+            }
+        }
+        return $archived;
+    }
+    public function restoreArchivedTab(string $archiveId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $row = $this->archive->get($archiveId);
+        if ($row === null || $row->profileId !== $this->activeProfile()) { return; }
+        $url = $row->url; $title = $row->title; $spaceId = $row->spaceId;
+        $this->archive->remove($archiveId);
+        $this->closeLibrary();
+        if ($spaceId !== null && isset($this->spaces->items[$spaceId]) && $spaceId !== $this->spaces->selection) {
+            $this->switchSpace($spaceId);
+        }
+        $this->openTab($url, true);
+        if (($active = $this->tabs->selection) !== '' && $title !== '') {
+            $this->tabs->titleChanged($active, $title);
+        }
+    }
+    public function removeArchivedTab(string $archiveId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->archive->remove($archiveId);
+    }
+    public function clearArchive(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->archive->clearProfile($this->activeProfile());
+        $this->showToast('archivebox', 'Archive cleared');
+    }
+    public function liveViewCount(): int { return count($this->views); }
+    public function isTabLoaded(string $id): bool { return isset($this->views[$id]); }
+    public function touchTab(string $id, ?float $now = null): void
+    {
+        if (isset($this->tabs->items[$id])) { $this->tabLastActive[$id] = $now ?? (hrtime(true) / 1e9); }
+    }
+    /** Releases a tab's CEF renderer while keeping its tab row, URL, title and saved identity intact. */
+    public function unloadTab(string $id): bool
+    {
+        if (!isset($this->tabs->items[$id]) || $this->downloads->active($id) > 0 || ($this->tabs->items[$id]['audible'] ?? false)) { return false; }
+        $hadView = isset($this->views[$id]);
+        if ($hadView) {
+            ($this->views[$id] ?? null)?->destroy();
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
+        }
+        $wasShown = (bool)($this->tabs->items[$id]['showWeb'] ?? false);
+        if (!$hadView && !$wasShown) { return false; }
+        if ($this->find->visible && $this->find->tab === $id) { $this->closeFind(false); }
+        $this->tabs->update($id, ['showWeb' => false, 'loading' => false, 'back' => false, 'forward' => false]);
+        return true;
+    }
+    /** Unloads every non-selected live tab with no active downloads to reclaim memory. */
+    public function unloadInactiveTabs(): int
+    {
+        $unloaded = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            if ($id === $this->tabs->selection) { continue; }
+            if ($this->unloadTab($id)) { ++$unloaded; }
+        }
+        $this->showToast('moon.zzz', $unloaded > 0
+            ? 'Unloaded ' . $unloaded . ' inactive tab' . ($unloaded === 1 ? '' : 's')
+            : 'No inactive tabs to unload');
+        return $unloaded;
+    }
+    /** Automatic hibernation for background tabs idle past the configured threshold. */
+    public function hibernateIdleTabs(?float $now = null): int
+    {
+        if ($this->closed || $this->idleUnloadMinutes <= 0) { return 0; }
+        $cutoff = ($now ?? (hrtime(true) / 1e9)) - $this->idleUnloadMinutes * 60.0;
+        $unloaded = 0;
+        foreach (array_keys($this->tabs->items) as $id) {
+            if ($id === $this->tabs->selection) { continue; }
+            $last = $this->tabLastActive[$id] ?? null;
+            if ($last !== null && $last <= $cutoff && $this->unloadTab($id)) { ++$unloaded; }
+        }
+        return $unloaded;
+    }
+    /** @return list<BrowserDownloadRecord> */
+    public function pastDownloads(): array
+    {
+        return $this->isPrivate() ? [] : $this->downloadHistory->ordered();
+    }
+    public function removeDownloadHistory(string $recordId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->downloadHistory->remove($recordId); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function clearDownloadHistory(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->downloadHistory->clear(); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function revealPastDownload(string $recordId): void
+    {
+        if ($this->isPrivate()) { return; }
+        $row = $this->downloadHistory->items[$recordId] ?? null;
+        if ($row !== null && $row->status === 'completed' && $row->quarantined && is_file($row->path)) {
+            Shell::showItemInFolder($row->path);
+        }
+    }
+    public function downloadProgressed(string $tab, DownloadProgress $e): void
+    {
+        $this->downloads->update($tab, $e);
+        if ($this->isPrivate() || $e->status->active() || isset($this->recordedDownloads[$e->id])) { return; }
+        $row = $this->downloads->items[$e->id] ?? null;
+        if ($row === null) { return; }
+        $this->recordedDownloads[$e->id] = true;
+        $status = match ($row['status']) {
+            DownloadStatus::Completed => 'completed',
+            DownloadStatus::Canceled => 'canceled',
+            default => 'interrupted',
+        };
+        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined']); }
+        catch (Throwable) { Logger::warn('Browser could not persist download history', 'browser'); }
+    }
+
+}
