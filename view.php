@@ -909,7 +909,8 @@ return function () {
             ->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
         $paletteX = $sidebarVisible ? $sidebarWidth + max(16.0, ($availW - $width) / 2.0) : max(10.0, ($w - $width) / 2.0);
         return ZStack(alignment: Alignment::topLeading)(
-            Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->padding(Edge::top, 38)->id('address-dismiss'),
+            Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())
+                ->padding(Edge::top, 38)->padding(Edge::leading, $palette && $sidebarVisible ? $sidebarWidth : 0)->id('address-dismiss'),
             $panel->padding(Edge::leading, $palette ? $paletteX : 8)->padding(Edge::top, $palette ? max(44, ($h - 328) / 2) : 44)->id('address-panel'),
         )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
     })->frame(maxWidth: INF, maxHeight: INF), Alignment::topLeading);

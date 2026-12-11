@@ -153,7 +153,7 @@ trait BrowserStateDragDrop
             $row = $this->saved->get($id);
             if (!$this->isAccessibleSaved($row)) { throw new \RuntimeException('Saved destination belongs to another space.'); }
             if (BrowserSavedItems::isFolder($row->kind)) { $this->saved->toggleFolder($id); return; }
-            $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null;
+            $this->dismissAddress();
             $live = $this->savedTab($id);
             if ($live !== null) { $this->tabs->selection = $live; $this->selectionChanged(); return; }
             $this->addTab($row->url, false, $this->spaces->selection, $id);
