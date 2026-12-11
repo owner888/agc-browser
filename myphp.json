@@ -10,7 +10,13 @@
         "infoPlist": {
             "NSCameraUsageDescription": "Allow a website you approve to use the camera.",
             "NSMicrophoneUsageDescription": "Allow a website you approve to use the microphone.",
-            "NSLocationUsageDescription": "Allow a website you approve to request your location."
+            "NSLocationUsageDescription": "Allow a website you approve to request your location.",
+            "CFBundleURLTypes": [
+                {
+                    "CFBundleURLName": "AGC Browser Launcher",
+                    "CFBundleURLSchemes": ["agc-browser", "http", "https"]
+                }
+            ]
         }
     }
 }

@@ -1626,8 +1626,34 @@ check($m314->undoLastOrganize() && count($m314->saved->foldersInSpace($m314Sp)) 
 // Site Cookie Inspector panel + Boost Zap selectors & JSON export/import.
 $m314->openCookieInspector();
 $m314UI->frame(3);
-check($m314->cookieInspectorVisible && $m314UI->byText('Clear All Site Cookies') !== null, 'Cookie Inspector mounts for current host');
+check($m314->cookieInspectorVisible && $m314UI->byText('Clear All') !== null, 'Cookie Inspector mounts for current host');
+$m314->inspectedCookies = [['name' => '_session', 'domain' => 'docs.example', 'path' => '/', 'secure' => true, 'httponly' => true]];
+$m314UI->frame(3);
+check($m314UI->byText('_session') !== null, 'Cookie Inspector renders live visited cookie rows');
+$m314->deleteNamedSiteCookie('_session');
+same(0, count($m314->inspectedCookies), 'deleteNamedSiteCookie removes cookie from live list');
 $m314->closeCookieInspector();
+
+// Per-Space Light/Dark/System Appearance persistence (M2.2c3), SSE chunk parsing, and .zip extension inspectSource.
+same(true, (new \AgcBrowser\BrowserTheme(appearance: 'dark'))->effectiveDark(false), 'dark Space appearance overrides light system');
+same(false, (new \AgcBrowser\BrowserTheme(appearance: 'light'))->effectiveDark(true), 'light Space appearance overrides dark system');
+same(true, (new \AgcBrowser\BrowserTheme(appearance: 'system'))->effectiveDark(true), 'system Space appearance follows system');
+$m314->openThemeEditor();
+$m314->setThemeAppearance('dark');
+same('dark', $m314->activeTheme()?->appearance, 'setThemeAppearance persists per-Space appearance');
+$m314->closeThemeEditor();
+same('Hello', \AgcBrowser\BrowserAIAssistant::parseSseLine('data: {"choices":[{"delta":{"content":"Hello"}}]}'), 'AI SSE parser extracts incremental delta');
+same(null, \AgcBrowser\BrowserAIAssistant::parseSseLine('data: [DONE]'), 'AI SSE parser ignores [DONE] sentinel');
+if (class_exists(\ZipArchive::class)) {
+    $zipPath = sys_get_temp_dir() . '/agc-ext-zip-' . bin2hex(random_bytes(4)) . '.zip';
+    $z = new \ZipArchive(); $z->open($zipPath, \ZipArchive::CREATE);
+    $z->addFromString('manifest.json', json_encode(['manifest_version' => 3, 'name' => 'Zipped Ext', 'version' => '2.0.0', 'permissions' => ['storage']]));
+    $z->close();
+    $zMeta = \AgcBrowser\BrowserExtensions::inspectSource($zipPath);
+    same(['Zipped Ext', '2.0.0'], [$zMeta['name'], $zMeta['version']], 'BrowserExtensions::inspectSource unpacks and validates .zip extension');
+    \AgcBrowser\BrowserExtensions::removeDirectory($zMeta['sourcePath']);
+    @unlink($zipPath);
+}
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');
 $exported = $m314->exportBoostJson();

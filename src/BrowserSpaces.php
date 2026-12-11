@@ -107,11 +107,12 @@ final class BrowserSpaces
     public function setTheme(string $id, ?BrowserTheme $theme): void
     {
         $row = $this->get($id);
-        if ($theme !== null) { $theme = new BrowserTheme($theme->x, $theme->y, $theme->intensity, $theme->colors, $theme->complementary, $theme->tone, $theme->grain, $theme->texture); }
+        if ($theme !== null) { $theme = new BrowserTheme($theme->x, $theme->y, $theme->intensity, $theme->colors, $theme->complementary, $theme->tone, $theme->grain, $theme->texture, $theme->appearance); }
         $row->themeX = $theme?->x; $row->themeY = $theme?->y ?? 0.5;
         $row->themeIntensity = $theme?->intensity ?? 0.6; $row->themeColors = $theme?->colors ?? 1;
         $row->themeComplementary = $theme?->complementary ?? false;
         $row->themeTone = $theme?->tone; $row->themeGrain = $theme?->grain ?? 0.0; $row->themeTexture = $theme?->texture ?? 'grain';
+        $row->themeAppearance = $theme?->appearance ?? 'system';
         $this->save();
     }
 

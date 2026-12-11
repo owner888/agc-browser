@@ -8,7 +8,7 @@
 ## 一、侧栏、空间与主题（Spaces & Chrome）
 
 - [ ] **Space 切换与管理**：底部 Dock 点击切换、触控板在侧栏横向双指滑切、`Cmd+Opt+←/→`、`Ctrl+1..9`、右键新建 / 重命名 / 改图标 / 删除 Space。
-- [ ] **Space 渐变主题 & 纹理**：Space Actions > `Edit Theme Color…` → 1–3 色画布拖拽、色轮、3 页 27 套预设、4 种纹理旋钮点击切换与拖拽强度；重启后各 Space 主题独立保留。
+- [ ] **Space 渐变主题 & 纹理 & 独立浅/深色**：Space Actions > `Edit Theme Color…` → 1–3 色画布拖拽、色轮、3 页 27 套预设、4 种纹理旋钮点击切换与拖拽强度、**Appearance（System / Light / Dark）单 Space 独立外观**；重启后各 Space 主题独立保留。
 - [ ] **侧栏拖拽调宽 & 悬停呼出**：拖拽侧栏右边缘（164–500pt、260pt 自动吸附、拖到 <82pt 自动隐藏、双击复原 260pt）；`Cmd+S` 隐藏侧栏后，鼠标贴窗口左边缘自动滑出 `#hover-sidebar-overlay`，点击 `Pin Sidebar` 恢复。
 - [ ] **多 Profile & 隐私窗口**：`Profiles` 菜单新建 / 重命名 / 切换 Profile（站点 Cookie / Storage 互不串数据）；`Cmd+Shift+N` 新建独立隐私窗口（不记录历史 / 归档 / 下载历史 / 域名缩放）。
 
@@ -59,7 +59,7 @@
 - [ ] **Air Traffic Control & Site Search & `agc-browser://`**：
   - Settings > **Links & Air Traffic Control**：添加域名路由规则（如 `github.com → Work`），打开子域自动切到目标 Space（不劫持页内 OAuth 登录）；开启 `Allow agc-browser:// launcher links`。
   - Settings > **Site Search**：添加关键词（如 `gh` → `https://github.com/search?q={q}`），在命令面板输入 `gh myphp` 直接跳转站内搜索。
-- [ ] **Boosts & Site Tweaks**：Site Settings > `Boost…` 修改当前站点字体 / 字号 / 自定义 CSS 并保存生效；Settings > **Site Tweaks & Boosts** 开关隐藏 YouTube Shorts / 评论、Reddit 推广帖。
+- [ ] **Boosts & Site Tweaks**：Site Settings > `Boost…` 修改当前站点字体 / 字号 / 自定义 CSS、添加 Zap 选择器或点击 **`Pick on Page`** 在页面上悬停高亮点击隐藏元素、支持 **`Copy JSON`** 分享；Settings > **Site Tweaks & Boosts** 开关隐藏 YouTube Shorts / 评论、Reddit 推广帖。
 - [ ] **自定义快捷键**：Settings > **Keyboard Shortcuts** 编辑任意 17 项快捷键（验证冲突报错提示、保存后菜单栏立即更新、`Reset All Shortcuts` 还原）。
 - [ ] **浏览器扩展（M5.1）**：Settings > **Extensions** 点击 `Install Unpacked Extension…` 选择含 `manifest.json` 的 MV2/MV3 目录 → 核对权限同意弹窗 → 安装后验证启用开关、隐私窗口单扩展开关与卸载 *(启用后需重启浏览器通过 Chromium `--load-extension` 激活)*。
 - [ ] **AI 侧栏助手 & 本地 DevMCPServer（M5.2 / M5.3）**：

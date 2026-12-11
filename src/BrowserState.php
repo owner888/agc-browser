@@ -99,6 +99,8 @@ final class BrowserState
     // Fine-grained Privacy Cleanup sheet + Cookie Inspector + Organize Preview + Translate state.
     public const CLEANUP_RANGES = ['1h' => 'Last Hour', '24h' => 'Last 24 Hours', '7d' => 'Last 7 Days', 'all' => 'All Time'];
     public bool $privacyCleanupVisible = false, $cookieInspectorVisible = false;
+    /** @var list<array{name:string,domain:string,path:string,secure:bool,httponly:bool}> */
+    public array $inspectedCookies = [];
     public string $cleanupRange = 'all', $deleteCookieNameDraft = '';
     public bool $cleanupHistory = true, $cleanupArchive = true, $cleanupDownloads = true, $cleanupFavicons = true, $cleanupCookies = false;
     /** @var ?array{duplicates:list<array{id:string,title:string,url:string}>,groups:list<array{domain:string,name:string,tabs:list<array{id:string,title:string}>}>} */
@@ -1047,6 +1049,20 @@ final class BrowserState
         $this->showToast('square.and.arrow.down', 'Imported Boost draft for ' . $parsed['host']);
         return true;
     }
+    public function setThemeAppearance(string $appearance): void
+    {
+        if ($this->themeDraft === null || !isset(BrowserTheme::APPEARANCES[$appearance])) { return; }
+        $this->themeDraft->appearance = $appearance;
+        $this->commitTheme();
+    }
+    public function startInteractiveZap(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed() || !method_exists($view->page(), 'setZapMode')) { return; }
+        $this->closeBoostEditor();
+        $view->page()->setZapMode(true);
+        $this->showToast('wand.and.stars', 'Click any element to hide it', 'CSS selector copied to clipboard · Esc to cancel');
+    }
     public function closeBoostEditor(): void { $this->boostEditorVisible = false; }
     public function saveBoostDraft(): ?string
     {
@@ -1153,15 +1169,22 @@ final class BrowserState
         $msgs = $this->aiMessages;
         $endpoint = $this->aiEndpoint; $model = $this->aiModel; $key = $this->aiApiKey;
         $this->aiLoading = true;
-        App::go(function () use ($endpoint, $model, $key, $msgs, $ctx): void {
+        $replyId = Profile::newId();
+        $this->aiMessages[] = ['id' => $replyId, 'role' => 'assistant', 'content' => '…'];
+        $replyIdx = count($this->aiMessages) - 1;
+        App::go(function () use ($endpoint, $model, $key, $msgs, $ctx, $replyIdx, $replyId): void {
             try {
-                $reply = BrowserAIAssistant::sendChat($endpoint, $model, $key, $msgs, $ctx);
-                if (!$this->closed) {
-                    $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'assistant', 'content' => $reply];
+                $reply = BrowserAIAssistant::streamChat($endpoint, $model, $key, $msgs, $ctx, function (string $_chunk, string $full) use ($replyIdx, $replyId): void {
+                    if (!$this->closed && ($this->aiMessages[$replyIdx]['id'] ?? null) === $replyId) {
+                        $this->aiMessages[$replyIdx]['content'] = $full;
+                    }
+                });
+                if (!$this->closed && ($this->aiMessages[$replyIdx]['id'] ?? null) === $replyId) {
+                    $this->aiMessages[$replyIdx]['content'] = $reply;
                 }
             } catch (Throwable $e) {
-                if (!$this->closed) {
-                    $this->aiMessages[] = ['id' => Profile::newId(), 'role' => 'assistant', 'content' => 'Error: ' . $e->getMessage()];
+                if (!$this->closed && ($this->aiMessages[$replyIdx]['id'] ?? null) === $replyId) {
+                    $this->aiMessages[$replyIdx]['content'] = 'Error: ' . $e->getMessage();
                 }
             } finally {
                 if (!$this->closed) { $this->aiLoading = false; }
@@ -1199,7 +1222,7 @@ final class BrowserState
     {
         if ($this->isPrivate() || $this->closed) { return false; }
         try {
-            $meta = BrowserExtensions::inspectDirectory($dir);
+            $meta = BrowserExtensions::inspectSource($dir);
             $meta['consentLines'] = BrowserExtensions::describePermissions($meta['permissions'], $meta['hostPermissions']);
             $this->pendingExtensionConsent = $meta;
             return true;
@@ -1578,9 +1601,25 @@ final class BrowserState
         if ($this->closed || $this->currentHost() === '') { return; }
         $this->closeSiteSettings();
         $this->deleteCookieNameDraft = '';
+        $this->inspectedCookies = [];
         $this->cookieInspectorVisible = true;
+        $this->refreshSiteCookies();
     }
-    public function closeCookieInspector(): void { $this->cookieInspectorVisible = false; }
+    public function refreshSiteCookies(): void
+    {
+        $view = $this->activeView();
+        $origin = FaviconCache::origin($this->tabs->displayAddress());
+        if ($view === null || $view->isDestroyed() || $origin === null || !method_exists($view->page(), 'fetchCookies')) { return; }
+        $view->page()->fetchCookies($origin);
+        $weak = WeakReference::create($this);
+        App::after(0.15, static function () use ($weak, $view): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->cookieInspectorVisible && !$view->isDestroyed() && method_exists($view->page(), 'cookiesSnapshot')) {
+                $s->inspectedCookies = $view->page()->cookiesSnapshot();
+            }
+        });
+    }
+    public function closeCookieInspector(): void { $this->cookieInspectorVisible = false; $this->inspectedCookies = []; }
     public function deleteNamedSiteCookie(string $name): bool
     {
         $name = trim($name);
@@ -1591,6 +1630,7 @@ final class BrowserState
         if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'deleteCookie')) {
             $ok = $view->page()->deleteCookie($origin, $name);
         }
+        $this->inspectedCookies = array_values(array_filter($this->inspectedCookies, static fn(array $c) => ($c['name'] ?? '') !== $name));
         $this->deleteCookieNameDraft = '';
         $this->showToast('trash', "Deleted cookie \"{$name}\"");
         return $ok;

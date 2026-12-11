@@ -98,7 +98,7 @@ return function () {
     // Browser-specific width; framework default HIG sidebar is unchanged.
     $sidebarWidth = $this->sidebarWidth;
     $spaceTheme = $this->activeTheme();
-    $dark = App::theme()->dark;
+    $dark = $spaceTheme !== null ? $spaceTheme->effectiveDark(App::theme()->dark) : App::theme()->dark;
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
     $trackPin = function (string $key, float $h) use ($sidebarWidth): \MyPHP\UI\Declarative\View {
@@ -874,6 +874,13 @@ return function () {
                     ->onTapGesture(fn() => $this->cycleThemeTexture())->gesture(DragGesture(minimumDistance: 4)->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragThemeGrain($v))->onEnded(fn() => $this->commitTheme()))
                     ->accessibilityLabel('Theme texture')->accessibilityValue(ucfirst($draft->texture) . ', ' . round($draft->grain * 100) . ' percent')->help('Click to cycle texture; drag to adjust grain'),
             ),
+            HStack(spacing: 6)(
+                Text('Appearance')->font(Font::caption)->foregroundStyle(Color::secondary),
+                Spacer(),
+                ...array_map(fn(string $k, string $lbl) => Button($lbl, action: fn() => $this->setThemeAppearance($k))
+                    ->buttonStyle($draft->appearance === $k ? ButtonStyle::borderedProminent : ButtonStyle::bordered)
+                    ->font(Font::system(11, Weight::medium)), array_keys(\AgcBrowser\BrowserTheme::APPEARANCES), \AgcBrowser\BrowserTheme::APPEARANCES),
+            ),
             HStack()(Button('Reset', action: fn() => $this->resetTheme()), Spacer(), Button('Done', action: fn() => $this->closeThemeEditor())),
         )->padding(12)->frame(width: 300)->background(Color::secondarySystemBackground)->cornerRadius(16)
             ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.08), lineWidth: 1)->allowsHitTesting(false))
@@ -1147,13 +1154,24 @@ return function () {
                         Spacer(),
                         Button(action: fn() => $this->closeCookieInspector(), label: Label('Close Cookie Inspector', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
                     ),
-                    Text('Delete a single cookie by name, or clear all cookies for this site without touching LocalStorage.')->font(Font::caption)->foregroundStyle(Color::secondary),
+                    $this->inspectedCookies === []
+                        ? Text('No visited cookies loaded yet. Delete by name or click Refresh.')->font(Font::caption)->foregroundStyle(Color::secondary)
+                        : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
+                            Each($this->inspectedCookies)(fn(array $c) => HStack(spacing: 6)(
+                                VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
+                                    Text(verbatim: (string)$c['name'])->font(Font::system(12, Weight::medium))->lineLimit(1),
+                                    Text(verbatim: (string)$c['domain'] . (($c['secure'] ?? false) ? ' · Secure' : '') . (($c['httponly'] ?? false) ? ' · HttpOnly' : ''))->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
+                                )->frame(maxWidth: INF, alignment: Alignment::leading),
+                                Button(action: fn() => App::later(fn() => $this->deleteNamedSiteCookie((string)$c['name'])), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
+                            )->padding(Edge::horizontal, 6)->padding(Edge::vertical, 4)->background(Color::primary->opacity(0.04))->cornerRadius(6)),
+                        ))->frame(maxHeight: 160),
                     HStack(spacing: 6)(
                         TextField('Cookie name (e.g. _ga)', text: $this->deleteCookieNameDraft)->labelsHidden()->frame(maxWidth: INF),
                         Button('Delete', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->deleteNamedSiteCookie($this->deleteCookieNameDraft)))->buttonStyle(ButtonStyle::bordered)->disabled(trim($this->deleteCookieNameDraft) === ''),
                     ),
                     HStack(spacing: 8)(
-                        Button('Clear All Site Cookies', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->clearCookies(true)))->buttonStyle(ButtonStyle::borderless),
+                        Button('Refresh', action: fn() => App::later(fn() => $this->refreshSiteCookies()))->buttonStyle(ButtonStyle::borderless),
+                        Button('Clear All', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->clearCookies(true)))->buttonStyle(ButtonStyle::borderless),
                         Spacer(),
                         Button('Done', action: fn() => $this->closeCookieInspector())->buttonStyle(ButtonStyle::borderedProminent),
                     ),
@@ -1324,7 +1342,8 @@ return function () {
                     )),
                     HStack(spacing: 6)(
                         TextField('.promo-banner', text: $this->boostDraftZapInput)->labelsHidden()->frame(maxWidth: INF),
-                        Button('Zap', action: fn() => $this->addBoostZap($this->boostDraftZapInput))->buttonStyle(ButtonStyle::bordered),
+                        Button('Add', action: fn() => $this->addBoostZap($this->boostDraftZapInput))->buttonStyle(ButtonStyle::bordered),
+                        Button('Pick on Page', action: fn() => App::later(fn() => $this->startInteractiveZap()))->buttonStyle(ButtonStyle::bordered)->disabled($this->activeView() === null),
                     ),
                     Text('Custom CSS')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
                     TextField('body { ... }', text: $this->boostDraftCss)->labelsHidden()->frame(maxWidth: INF),

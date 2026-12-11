@@ -8,6 +8,7 @@ namespace AgcBrowser;
 final class BrowserTheme
 {
     public const TEXTURES = ['grain', 'sand', 'denim', 'tweed'];
+    public const APPEARANCES = ['system' => 'System', 'light' => 'Light', 'dark' => 'Dark'];
     // Nook's pastel, muted and monochrome swatch groups in sRGB; no image assets.
     private const PRESETS = [
         [0xfefbfa, 0xffe9f3, 0xf1d1ec, 0xffcbd1, 0xffe0d3, 0xfff9e5, 0xdefdeb, 0xdcf3fc, 0xc5c6e5],
@@ -18,12 +19,22 @@ final class BrowserTheme
 
     public function __construct(public float $x = 0.5, public float $y = 0.5, public float $intensity = 0.6,
         public int $colors = 1, public bool $complementary = false, public ?float $tone = null,
-        public float $grain = 0.0, public string $texture = 'grain')
+        public float $grain = 0.0, public string $texture = 'grain', public string $appearance = 'system')
     {
         if (!self::unit($x) || !self::unit($y) || !self::unit($intensity) || $colors < 1 || $colors > 3
-            || ($tone !== null && !self::unit($tone)) || !self::unit($grain) || !in_array($texture, self::TEXTURES, true)) {
+            || ($tone !== null && !self::unit($tone)) || !self::unit($grain) || !in_array($texture, self::TEXTURES, true)
+            || !isset(self::APPEARANCES[$appearance])) {
             throw new \InvalidArgumentException('Invalid Space theme');
         }
+    }
+
+    public function effectiveDark(bool $systemDark): bool
+    {
+        return match ($this->appearance) {
+            'dark' => true,
+            'light' => false,
+            default => $systemDark,
+        };
     }
 
     private static function unit(float $v): bool { return is_finite($v) && $v >= 0 && $v <= 1; }

@@ -28,6 +28,53 @@ final class BrowserExtensions
         'nativeMessaging' => 'Communicate with cooperating native applications',
     ];
 
+    /** Inspects either an unpacked extension folder OR a .zip extension archive (with zip-slip protection).
+     * @return array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string} */
+    public static function inspectSource(string $path): array
+    {
+        if (is_file($path) && str_ends_with(strtolower($path), '.zip')) {
+            if (!class_exists(\ZipArchive::class)) {
+                throw new RuntimeException('ZIP extension support is unavailable in this PHP build.');
+            }
+            $zip = new \ZipArchive();
+            if ($zip->open($path) !== true) {
+                throw new InvalidArgumentException('Could not open extension ZIP archive.');
+            }
+            $tmp = rtrim(sys_get_temp_dir(), '/') . '/agc-ext-unzip-' . bin2hex(random_bytes(6));
+            mkdir($tmp, 0700, true);
+            try {
+                for ($i = 0; $i < $zip->numFiles && $i < 2000; ++$i) {
+                    $entry = $zip->getNameIndex($i);
+                    if (!is_string($entry) || $entry === '' || str_starts_with($entry, '/') || str_contains($entry, '..')) { continue; }
+                    $target = $tmp . '/' . $entry;
+                    if (str_ends_with($entry, '/')) {
+                        if (!is_dir($target)) { @mkdir($target, 0700, true); }
+                    } else {
+                        $parent = dirname($target);
+                        if (!is_dir($parent)) { @mkdir($parent, 0700, true); }
+                        $stream = $zip->getStream($entry);
+                        if ($stream !== false) {
+                            file_put_contents($target, stream_get_contents($stream, 4 * 1024 * 1024));
+                            fclose($stream);
+                        }
+                    }
+                }
+            } finally {
+                $zip->close();
+            }
+            // Handle single top-level wrapper folder inside ZIP if present.
+            if (!is_file($tmp . '/manifest.json')) {
+                foreach (scandir($tmp) ?: [] as $sub) {
+                    if ($sub !== '.' && $sub !== '..' && is_file("$tmp/$sub/manifest.json")) {
+                        return self::inspectDirectory("$tmp/$sub");
+                    }
+                }
+            }
+            return self::inspectDirectory($tmp);
+        }
+        return self::inspectDirectory($path);
+    }
+
     /** Validates an unpacked extension directory's manifest.json and returns normalized metadata.
      * @return array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,sourcePath:string} */
     public static function inspectDirectory(string $dir): array
