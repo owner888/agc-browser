@@ -1351,6 +1351,38 @@ $m39UI->frame(3);
 check($m39UI->byText('Links & Air Traffic Control') !== null && $m39UI->byText('Site Search') !== null, 'Settings renders Links & Air Traffic Control and Site Search sections');
 unset($m39UI, $m39, $m39App, $m39Profiles); @unlink($m39File);
 
+// M3.10: Built-in Ad & Tracker Blocker, tracking param stripper, redirect skipper, allowlist, and native BlockedPageView.
+check(\AgcBrowser\BrowserContentBlocker::shouldBlockNavigation('https://ad.doubleclick.net/track', true, []), 'ad & tracker blocker blocks known tracker subdomain');
+check(!\AgcBrowser\BrowserContentBlocker::shouldBlockNavigation('https://ad.doubleclick.net/track', true, ['doubleclick.net']), 'allowlist domain exempts matching subdomain');
+check(!\AgcBrowser\BrowserContentBlocker::shouldBlockNavigation('https://ad.doubleclick.net/track', false, []), 'disabled ad blocker allows all requests');
+same('https://example.com/post?id=42#top', \AgcBrowser\BrowserContentBlocker::stripTrackingParams('https://example.com/post?utm_source=x&id=42&fbclid=abc#top'), 'stripTrackingParams removes utm/fbclid while preserving functional query and fragment');
+same('https://target.example/page', \AgcBrowser\BrowserContentBlocker::unwrapRedirect('https://l.facebook.com/l.php?u=' . rawurlencode('https://target.example/page')), 'unwrapRedirect skips Facebook redirect wrapper');
+same('https://l.facebook.com/l.php?u=javascript%3Aalert(1)', \AgcBrowser\BrowserContentBlocker::unwrapRedirect('https://l.facebook.com/l.php?u=javascript%3Aalert(1)'), 'unwrapRedirect refuses non-http(s) target');
+
+$m310File = sys_get_temp_dir() . '/agc-m310-test-' . bin2hex(random_bytes(4)) . '.store';
+$m310Profiles = BrowserProfiles::open($m310File);
+$m310 = new BrowserState($m310Profiles);
+$m310Tab = $m310->tabs->add('https://news.example/', true, null, $m310->spaces->selection);
+$m310->selectionChanged();
+check($m310->isHostBlockingAds('news.example'), 'ad blocker is active for normal host by default');
+$m310->setHostBlockingAds('news.example', false);
+check(!$m310->isHostBlockingAds('news.example'), 'pausing ad blocker adds host to allowlist');
+same(['news.example'], BrowserProfiles::open($m310File)->adBlockerAllowlist(), 'ad blocker allowlist persists across reload');
+$m310->setHostBlockingAds('news.example', true);
+check($m310->isHostBlockingAds('news.example'), 're-enabling ad blocker removes host from allowlist');
+// Native BlockedPageView renders when tab has blockedUrl, and clears on continue/leave.
+$m310->tabs->update($m310Tab, ['blockedUrl' => 'https://doubleclick.net/promo']);
+$m310UI = new Headless(Content::file(__DIR__ . '/../view.php', $m310)->view, 1120, 760);
+$m310UI->frame(3);
+check($m310UI->byText('AGC Browser blocked this page') !== null && $m310UI->byText('Continue to doubleclick.net') !== null, 'BlockedPageView mounts native card with Continue and Go Back');
+$m310->continueBlockedPage($m310Tab);
+$m310UI->frame(3);
+check($m310->tabs->items[$m310Tab]['blockedUrl'] === null && $m310UI->byText('AGC Browser blocked this page') === null, 'continueBlockedPage dismisses BlockedPageView and records session bypass');
+$m310->settingsVisible = true;
+$m310UI->frame(3);
+check($m310UI->byText('Ad & Tracker Blocker') !== null, 'Settings renders Ad & Tracker Blocker section');
+unset($m310UI, $m310, $m310Profiles); @unlink($m310File);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

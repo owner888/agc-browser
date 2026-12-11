@@ -68,6 +68,10 @@ final class BrowserState
     // M3.9: Air Traffic Control, Site Search & Launcher preferences.
     public bool $allowLauncherUrls = false, $externalLinksInMiniWindow = false;
     public string $newRuleDomain = '', $newRuleSpaceId = '', $newSearchKeyword = '', $newSearchName = '', $newSearchTemplate = '';
+    // M3.10: Built-in Ad & Tracker Blocker (ref: Nook NookBlocker).
+    public bool $adBlockerEnabled = true, $stripTrackingParams = true;
+    /** @var array<string,true> session-only hosts bypassed via "Continue anyway" on BlockedPageView */
+    private array $sessionBlockedBypass = [];
     /** @var list<string> MRU tab IDs in this window (newest first) for Ctrl+Tab switcher */
     private array $recentTabIds = [];
     /** @var ?array{items:list<string>,index:int} */
@@ -144,7 +148,10 @@ final class BrowserState
         $this->autoArchiveHours = $profiles->autoArchiveHours();
         $this->allowLauncherUrls = $profiles->allowLauncherUrls();
         $this->externalLinksInMiniWindow = $profiles->externalLinksInMiniWindow();
+        $this->adBlockerEnabled = $profiles->adBlockerEnabled();
+        $this->stripTrackingParams = $profiles->stripTrackingParams();
         $this->newRuleSpaceId = $this->spaces->selection;
+        $this->syncNativeContentBlocker();
         if (!$this->isPrivate() && !$skipOnboarding && !$profiles->onboardingCompleted()) {
             $this->onboardingVisible = true; $this->onboardingStage = 0;
         }
@@ -799,6 +806,79 @@ final class BrowserState
             if (mb_strtolower($sp->name) === $lower) { return $sp->spaceId; }
         }
         return null;
+    }
+    // --- M3.10: Built-in Ad & Tracker Blocker ---
+    public function syncNativeContentBlocker(): void
+    {
+        if (method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'configureContentBlocker')) {
+            \MyPHP\Plugins\Chromium\Runtime::configureContentBlocker(
+                $this->adBlockerEnabled,
+                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
+                $this->adBlockerAllowlist(),
+            );
+        }
+    }
+    public function setAdBlockerEnabled(bool $on): void
+    {
+        $this->adBlockerEnabled = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setAdBlockerEnabled($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+        $this->syncNativeContentBlocker();
+    }
+    public function setStripTrackingParams(bool $on): void
+    {
+        $this->stripTrackingParams = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setStripTrackingParams($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    /** @return list<string> */
+    public function adBlockerAllowlist(): array { return $this->isPrivate() ? [] : $this->profiles->adBlockerAllowlist(); }
+    public function isHostBlockingAds(string $host): bool
+    {
+        if (!$this->adBlockerEnabled || $host === '') { return false; }
+        return BrowserContentBlocker::coveringAllowlistRule($host, $this->adBlockerAllowlist()) === null;
+    }
+    public function setHostBlockingAds(string $host, bool $block): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $dom = BrowserRouting::normalizeDomain($host);
+        if ($dom === '') { return; }
+        $list = $this->profiles->adBlockerAllowlist();
+        if ($block) {
+            $list = array_values(array_filter($list, static fn(string $d) => $d !== $dom));
+        } elseif (!in_array($dom, $list, true)) {
+            $list[] = $dom;
+        }
+        $this->profiles->setAdBlockerAllowlist($list);
+        $this->syncNativeContentBlocker();
+        $this->showToast('hand.raised', $block ? "Blocking ads on {$dom}" : "Paused ad blocker on {$dom}");
+    }
+    public function removeAdBlockerAllowlist(string $domain): void
+    {
+        $this->setHostBlockingAds($domain, true);
+    }
+    public function continueBlockedPage(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        $url = $tab['blockedUrl'] ?? null;
+        if ($tab === null || $url === null) { return; }
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        if ($host !== '') { $this->sessionBlockedBypass[$host] = true; }
+        $this->tabs->update($id, ['blockedUrl' => null]);
+        if ($this->window !== null && !$this->window->isDestroyed()) {
+            try { $this->navigateTab($id, $url); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function leaveBlockedPage(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null || ($tab['blockedUrl'] ?? null) === null) { return; }
+        $this->tabs->update($id, ['blockedUrl' => null]);
+        if ($tab['url'] === 'about:blank') { $this->closeTab($id); }
     }
     public function leaveFailedLoad(?string $id = null): void
     {
@@ -1877,6 +1957,13 @@ final class BrowserState
     private function navigateTab(string $id, string $url): ?WebView
     {
         if (!isset($this->tabs->items[$id])) { return null; }
+        if ($url !== 'about:blank') {
+            $url = BrowserContentBlocker::sanitizeUrl($url, $this->stripTrackingParams);
+            if (BrowserContentBlocker::shouldBlockNavigation($url, $this->adBlockerEnabled, $this->adBlockerAllowlist(), array_keys($this->sessionBlockedBypass))) {
+                $this->tabs->update($id, ['blockedUrl' => $url, 'loading' => false]);
+                return null;
+            }
+        }
         if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
         $token = $this->navigationRequests[$id] = ($this->navigationRequests[$id] ?? 0) + 1;
         $view = $this->views[$id] ?? null;
@@ -3574,7 +3661,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek();
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

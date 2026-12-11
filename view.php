@@ -385,6 +385,21 @@ return function () {
             )->frame(maxWidth: INF, height: 36, alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0)),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
+    $blockedUrl = $tab['blockedUrl'] ?? null;
+    $blockedHost = $blockedUrl !== null ? ((string)(parse_url($blockedUrl, PHP_URL_HOST) ?? $blockedUrl)) : '';
+    $blockedPageView = $blockedUrl === null ? null : VStack(spacing: 16)(
+        Spacer(),
+        Image(systemName: 'hand.raised.fill')->font(Font::system(40, Weight::regular))->foregroundStyle(Color::orange),
+        VStack(spacing: 6)(
+            Text('AGC Browser blocked this page')->font(Font::title2)->bold(),
+            Text(verbatim: "{$blockedHost} is on the ad & tracker blocklist.")->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+        )->frame(maxWidth: 420),
+        HStack(spacing: 10)(
+            Button('Continue to ' . $blockedHost, action: fn() => App::later(fn() => $this->continueBlockedPage($tab['id'])))->buttonStyle(ButtonStyle::bordered),
+            Button(($tab['url'] ?? 'about:blank') !== 'about:blank' ? 'Go Back' : 'Close', action: fn() => App::later(fn() => $this->leaveBlockedPage($tab['id'])))->buttonStyle(ButtonStyle::borderedProminent),
+        ),
+        Spacer(),
+    )->padding(32)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('blocked-page-view');
     $loadError = $tab['loadError'] ?? null;
     $loadErrorView = $loadError === null ? null : VStack(spacing: 16)(
         Spacer(),
@@ -466,6 +481,8 @@ return function () {
                     $renderPane((string)$this->splitRightId, 'right')->frame(width: $rightW, maxHeight: INF),
                 )->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('split-view');
             })->frame(maxWidth: INF, maxHeight: INF)
+            : ($blockedPageView !== null
+            ? $blockedPageView
             : ($loadErrorView !== null
             ? $loadErrorView
             : ($web === null || !($tab['showWeb'] ?? false)
@@ -501,7 +518,7 @@ return function () {
                         ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                         ->id('pdf-controls-bar'),
                 )->padding(Edge::horizontal, 16)->padding(Edge::bottom, 8) : null,
-            ))))->id($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty'))
+            )))))->id($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty'))
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
@@ -629,6 +646,8 @@ return function () {
             $archiveBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->autoArchiveHours, fn(int $v) => $this->setAutoArchiveHours($v));
             $launcherBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->allowLauncherUrls, fn(bool $v) => $this->setAllowLauncherUrls($v));
             $miniLinkBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->externalLinksInMiniWindow, fn(bool $v) => $this->setExternalLinksInMiniWindow($v));
+            $adBlockBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->adBlockerEnabled, fn(bool $v) => $this->setAdBlockerEnabled($v));
+            $stripBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->stripTrackingParams, fn(bool $v) => $this->setStripTrackingParams($v));
             $ruleSpaceBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->newRuleSpaceId !== '' && isset($this->spaces->items[$this->newRuleSpaceId]) ? $this->newRuleSpaceId : $this->spaces->selection, fn(string $v) => $this->newRuleSpaceId = $v);
             $rules = $this->routingRules();
             $searches = $this->siteSearches();
@@ -679,6 +698,15 @@ return function () {
                             TextField('https://site/search?q={q}', text: $this->newSearchTemplate)->labelsHidden()->frame(maxWidth: INF),
                             Button('Add', action: fn() => $this->addSiteSearch($this->newSearchKeyword, $this->newSearchName, $this->newSearchTemplate))->buttonStyle(ButtonStyle::bordered),
                         ),
+                    ),
+                    $this->isPrivate() ? null : Section('Ad & Tracker Blocker')(
+                        Toggle('Block ads and trackers', isOn: $adBlockBinding),
+                        Toggle('Strip tracking parameters & skip redirects', isOn: $stripBinding),
+                        Each($this->adBlockerAllowlist())(fn(string $dom) => HStack(spacing: 8)(
+                            Text(verbatim: $dom)->font(Font::system(12, Weight::medium)),
+                            Spacer(),
+                            Button('Remove', action: fn() => $this->removeAdBlockerAllowlist($dom))->buttonStyle(ButtonStyle::borderless),
+                        )),
                     ),
                     $this->isPrivate() ? null : Section('Data')(
                         Button('Reset Sidebar Width to 260 pt', action: fn() => $this->resetSidebarWidth()),
@@ -997,6 +1025,10 @@ return function () {
             $ssPerms = $this->siteSettingsPermissions;
             $ssHasWeb = $this->activeView() !== null;
             $ssDevOpen = $this->isDevToolsOpened();
+            $ssAdBinding = new \MyPHP\UI\Declarative\Binding(
+                fn() => $this->isHostBlockingAds($ssHost),
+                fn(bool $v) => $this->setHostBlockingAds($ssHost, $v),
+            );
             $ssCard = VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
                 HStack(spacing: 6)(
                     Image(systemName: $this->addressDisplay()['insecure'] ? 'lock.open.fill' : 'lock.fill')
@@ -1015,6 +1047,8 @@ return function () {
                         ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::bordered)->disabled($ssZoom >= 200),
                     $ssZoom !== 100 ? Button('Reset', action: fn() => App::later(fn() => $this->zoom(0)))->buttonStyle(ButtonStyle::borderless)->font(Font::system(11, Weight::medium)) : null,
                 ),
+                Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
+                $this->isPrivate() ? null : Toggle('Block ads and trackers', isOn: $ssAdBinding)->disabled(!$this->adBlockerEnabled),
                 Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
                 VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
                     HStack()(

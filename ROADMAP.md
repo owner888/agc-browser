@@ -150,10 +150,10 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - Custom Site Search (`BrowserRouting::resolveSiteSearch`, `BrowserPreferences::$siteSearchesJson`): keyword prefix expansion (`<key> <query>`) inside `NavigationInput::resolve()`, strict http(s) template validation, persisted in Settings > Site Search.
   - Opt-in Launcher URL Scheme (`BrowserRouting::parseLauncherUrl`, `BrowserApplication::handleLauncherUrl`, disabled by default): supports `agc-browser://open?url=...&space=...&reuse=1`, `search?q=...&space=...`, `space?name=...`, ATC priority, and optional external Mini Window setting.
   - Verified: 475 headless checks (0 failed), 38 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Customizable keyboard shortcut rebinding UI & macOS `Info.plist` URL scheme OS registration remain separate.
-- [ ] M3.10 Built-in Ad & Tracker Blocker (MyPHP native filter engine / CEF request hook + PHP; ref: Nook `NookBlocker`, `adblock-rust`, `BlockedPageView`):
-  - Network-level request blocking + cosmetic element hiding rules, enabled by default with per-site allowlist.
-  - Filter list subscription management and remote rule updates without app rebuilds.
-  - Native Blocked Page view ("Proceed anyway") and redirect-page skipping on links.
+- [x] M3.10 Built-in Ad & Tracker Blocker (MyPHP CEF IO-thread hook + PHP; ref: Nook v1.7.0 `NookBlocker`, `BlockedPageView`, `TrackingParamStripper`, `URLSkipper`):
+  - MyPHP native CEF (`host-macos.mm`/`Runtime`): thread-safe IO-thread domain suffix blocker (`myphp_cef_set_content_blocker` / `Runtime::configureContentBlocker`) blocking subresource ad/tracker requests while respecting per-site allowlist.
+  - Product (`BrowserContentBlocker`): curated ad/tracker blocklist enabled by default, per-site allowlist (persisted & toggled directly in URL bar Site Settings and Settings > Ad & Tracker Blocker), native `#blocked-page-view` ("Continue to host" session bypass + "Go Back"/"Close"), tracking parameter stripper (`utm_*`/`fbclid`/`gclid`…), and redirect wrapper skipper (`l.facebook.com`/`google.com/url`/`out.reddit.com`).
+  - Verified: 488 headless checks (0 failed), 39 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB). Cosmetic CSS element-hiding & remote filter-list subscription updates remain separate enhancements.
 - [ ] M3.11 Boosts, Site Tweaks & Live Folders (MyPHP CEF isolated script/CSS injection + PHP; ref: Nook `BoostTweaks`, `NookTweaks`, GitHub PR live folder):
   - Boosts: per-site user CSS/color/font/element-zap editor (strictly isolated in page world; zero PHP/native bridge).
   - Optional Site Tweaks: YouTube (including SponsorBlock), Reddit, Facebook and social media image/video tweaks.

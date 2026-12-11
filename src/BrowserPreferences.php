@@ -31,4 +31,7 @@ final class BrowserPreferences
     public string $siteSearchesJson = '[]';
     public bool $allowLauncherUrls = false;
     public bool $externalLinksInMiniWindow = false;
+    public bool $adBlockerEnabled = true;
+    public bool $stripTrackingParams = true;
+    public string $adBlockerAllowlistJson = '[]';
 }

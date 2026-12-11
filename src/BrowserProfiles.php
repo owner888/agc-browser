@@ -184,6 +184,42 @@ final class BrowserProfiles
         $this->preferences()->externalLinksInMiniWindow = $mini;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function adBlockerEnabled(): bool { return $this->preferences()->adBlockerEnabled; }
+    public function setAdBlockerEnabled(bool $on): void
+    {
+        $this->preferences()->adBlockerEnabled = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function stripTrackingParams(): bool { return $this->preferences()->stripTrackingParams; }
+    public function setStripTrackingParams(bool $on): void
+    {
+        $this->preferences()->stripTrackingParams = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    /** @return list<string> normalized domains allowed through the ad & tracker blocker */
+    public function adBlockerAllowlist(): array
+    {
+        $raw = json_decode($this->preferences()->adBlockerAllowlistJson, true);
+        if (!is_array($raw)) { return []; }
+        $out = [];
+        foreach ($raw as $dom) {
+            if (!is_string($dom)) { continue; }
+            $d = BrowserRouting::normalizeDomain($dom);
+            if ($d !== '' && !in_array($d, $out, true)) { $out[] = $d; }
+        }
+        return $out;
+    }
+    /** @param list<string> $domains */
+    public function setAdBlockerAllowlist(array $domains): void
+    {
+        $clean = [];
+        foreach ($domains as $dom) {
+            $d = BrowserRouting::normalizeDomain((string)$dom);
+            if ($d !== '' && !in_array($d, $clean, true)) { $clean[] = $d; }
+        }
+        $this->preferences()->adBlockerAllowlistJson = json_encode($clean, JSON_UNESCAPED_SLASHES) ?: '[]';
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
