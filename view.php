@@ -840,9 +840,9 @@ return function () {
         $width = $palette ? min(680, max(240, $availW - 48)) : min(440, max(240, $w - 32));
         $radius = $palette ? 16 : 15;
         $panel = VStack(alignment: HorizontalAlignment::leading, spacing: $palette ? 6 : 0)(
-            HStack(spacing: $palette ? 15 : 12)(
+            HStack(spacing: $palette ? 12 : 12)(
                 Image(systemName: $palette && NavigationInput::isAddress($this->address) ? 'globe' : 'magnifyingglass')
-                    ->font(Font::system($palette ? 13 : 16, Weight::regular))->foregroundStyle($palette ? Color::primary : Color::secondary)->frame(width: 15),
+                    ->font(Font::system($palette ? 16 : 15, Weight::medium))->foregroundStyle(Color::secondary)->frame(width: 18, height: 18),
                 $address()->frame(maxWidth: INF),
                 $palette && trim($this->address) !== '' && !NavigationInput::isAddress($this->address)
                     ? Button('Look It Up', systemImage: 'sparkle.magnifyingglass', action: fn() => App::later(fn() => $this->runLookItUp($this->address)))->buttonStyle(ButtonStyle::bordered)->font(Font::system(11, Weight::medium))
@@ -880,8 +880,8 @@ return function () {
             ->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
         $paletteX = $sidebarVisible ? $sidebarWidth + max(16.0, ($availW - $width) / 2.0) : max(10.0, ($w - $width) / 2.0);
         return ZStack(alignment: Alignment::topLeading)(
-            Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->id('address-dismiss'),
-            $panel->padding(Edge::leading, $palette ? $paletteX : 8)->padding(Edge::top, $palette ? max(10, ($h - 328) / 2) : 44)->id('address-panel'),
+            Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->padding(Edge::top, 38)->id('address-dismiss'),
+            $panel->padding(Edge::leading, $palette ? $paletteX : 8)->padding(Edge::top, $palette ? max(44, ($h - 328) / 2) : 44)->id('address-panel'),
         )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
     })->frame(maxWidth: INF, maxHeight: INF), Alignment::topLeading);
 };
