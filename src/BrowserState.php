@@ -648,6 +648,64 @@ final class BrowserState
         if ($url === '') { return; }
         ($this->onAdoptMini)($url, $spaceId);
     }
+    // --- M3.8: Media Controls, Audio Mute, Print & PDF Controls ---
+    public function toggleTabMute(?string $id = null): void
+    {
+        $id ??= $this->tabs->selection;
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null) { return; }
+        $next = !($row['muted'] ?? false);
+        $view = $this->views[$id] ?? null;
+        if ($view !== null && !$view->isDestroyed()) {
+            try { $view->page()->setAudioMuted($next); }
+            catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        }
+        $this->tabs->update($id, ['muted' => $next]);
+        $this->showToast($next ? 'speaker.slash' : 'speaker.wave.2', $next ? 'Tab muted' : 'Tab unmuted');
+    }
+    public function setTabAudible(string $id, bool $audible): void
+    {
+        if (!isset($this->tabs->items[$id])) { return; }
+        $this->tabs->update($id, ['audible' => $audible]);
+    }
+    /** Most recent background tab playing or muted media (ref: Nook MediaControlsView). */
+    public function audibleBackgroundTab(): ?array
+    {
+        $active = $this->tabs->selection;
+        foreach ($this->recentTabIds as $id) {
+            if ($id === $active || !isset($this->tabs->items[$id])) { continue; }
+            $row = $this->tabs->items[$id];
+            if (($row['audible'] ?? false) || ($row['muted'] ?? false)) { return $row; }
+        }
+        foreach ($this->tabs->items as $id => $row) {
+            if ($id !== $active && (($row['audible'] ?? false) || ($row['muted'] ?? false))) { return $row; }
+        }
+        return null;
+    }
+    public function returnToMediaTab(string $id): void
+    {
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null) { return; }
+        if (!$this->isPrivate() && $row['spaceId'] !== null && $row['spaceId'] !== $this->spaces->selection && isset($this->spaces->items[$row['spaceId']])) {
+            $this->switchSpace($row['spaceId']);
+        }
+        $this->tabs->selection = $id;
+        $this->selectionChanged();
+    }
+    public function printCurrentPage(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed()) { return; }
+        try { $view->page()->print(); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    public function isCurrentPagePdf(): bool
+    {
+        $url = $this->tabs->displayAddress();
+        if ($url === '') { return false; }
+        $path = strtolower((string)parse_url($url, PHP_URL_PATH));
+        return str_ends_with($path, '.pdf');
+    }
     public function leaveFailedLoad(?string $id = null): void
     {
         $id ??= $this->tabs->selection;
@@ -946,7 +1004,7 @@ final class BrowserState
         $archived = 0;
         foreach (array_keys($this->tabs->items) as $id) {
             $row = $this->tabs->items[$id] ?? null;
-            if ($row === null || $id === $this->tabs->selection || $row['savedId'] !== null || $this->downloads->active($id) > 0) { continue; }
+            if ($row === null || $id === $this->tabs->selection || $row['savedId'] !== null || $this->downloads->active($id) > 0 || ($row['audible'] ?? false)) { continue; }
             $last = $this->tabLastActive[$id] ?? null;
             if ($last !== null && $last <= $cutoff) {
                 $this->closeTab($id);
@@ -991,7 +1049,7 @@ final class BrowserState
     /** Releases a tab's CEF renderer while keeping its tab row, URL, title and saved identity intact. */
     public function unloadTab(string $id): bool
     {
-        if (!isset($this->tabs->items[$id]) || $this->downloads->active($id) > 0) { return false; }
+        if (!isset($this->tabs->items[$id]) || $this->downloads->active($id) > 0 || ($this->tabs->items[$id]['audible'] ?? false)) { return false; }
         $hadView = isset($this->views[$id]);
         if ($hadView) {
             ($this->views[$id] ?? null)?->destroy();

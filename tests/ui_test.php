@@ -1279,6 +1279,34 @@ same('Swap Split Panes', $appMenu->itemById('browser-split-swap')?->label, 'Swap
 same('Exit Split View', $appMenu->itemById('browser-split-exit')?->label, 'Exit Split View menu item registered');
 unset($m37UI, $m37, $m37Mini);
 
+// M3.8: Media Controls bar, Tab Mute, Active-Media hibernation/archive protection, Print & PDF detection.
+$m38 = new BrowserState(BrowserProfiles::memory());
+$m38Sp = $m38->spaces->selection;
+$m38Music = $m38->tabs->add('https://music.example/playlist', true, null, $m38Sp);
+$m38->tabs->titleChanged($m38Music, 'Focus Radio');
+$m38->selectionChanged();
+$m38->setTabAudible($m38Music, true);
+$m38Pdf = $m38->tabs->add('https://docs.example/manual.pdf', true, null, $m38Sp);
+$m38->tabs->titleChanged($m38Pdf, 'Manual PDF');
+$m38->selectionChanged();
+check($m38->isCurrentPagePdf(), 'isCurrentPagePdf detects .pdf URL path');
+check($m38->audibleBackgroundTab()['id'] === $m38Music, 'audibleBackgroundTab returns playing background tab');
+check(!$m38->unloadTab($m38Music), 'unloadTab protects audible tab from unloading');
+$m38->touchTab($m38Music, 100.0);
+same(0, $m38->autoArchiveStaleTabs(100.0 + 48 * 3600.0), 'autoArchiveStaleTabs protects audible tab from auto-archiving');
+$m38UI = new Headless(Content::file(__DIR__ . '/../view.php', $m38)->view, 1120, 760);
+$m38UI->frame(3);
+check($m38UI->byLabel('Return to Tab') !== null && $m38UI->byText('Focus Radio') !== null, 'Media Controls bar renders in sidebar for audible background tab');
+$m38->toggleTabMute($m38Music);
+check($m38->tabs->items[$m38Music]['muted'] === true, 'toggleTabMute mutes target tab');
+$m38->returnToMediaTab($m38Music);
+$m38UI->frame(3);
+same($m38Music, $m38->tabs->selection, 'returnToMediaTab switches to media tab');
+check($m38->audibleBackgroundTab() === null && $m38UI->byLabel('Return to Tab') === null, 'Media Controls bar hides when media tab is active');
+same('Print…', $appMenu->itemById('browser-print')?->label, 'Print menu item registered');
+same('Mute / Unmute Tab', $appMenu->itemById('browser-mute-tab')?->label, 'Mute / Unmute Tab menu item registered');
+unset($m38UI, $m38);
+
 foreach (["$arcDir/User Data/Local State", "$arcDir/User Data", "$arcDir/StorableSidebar.json", $arcDir, "$safariDir/Bookmarks.html", "$safariDir/History.json", $safariDir, $diaFile, $obFile] as $p) {
     if (is_dir($p)) { @rmdir($p); } else { @unlink($p); }
 }

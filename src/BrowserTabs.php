@@ -6,7 +6,7 @@ namespace AgcBrowser;
 /** Pure tab model: stable identity, order and independent navigation state. */
 final class BrowserTabs
 {
-    /** @var array<string, array{id:string,spaceId:?string,profileId:?string,savedId:?string,sessionKey:string,title:string,customTitle:?string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,faviconOrigin:?string,favicon:?\MyPHP\UI\Image,faviconPng:?string,ordPos:?int,loadError:?array{code:int,kind:string,url:string,host:string,title:string,message:string}}> */
+    /** @var array<string, array{id:string,spaceId:?string,profileId:?string,savedId:?string,sessionKey:string,title:string,customTitle:?string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,back:bool,forward:bool,zoom:float,muted:bool,audible:bool,faviconOrigin:?string,favicon:?\MyPHP\UI\Image,faviconPng:?string,ordPos:?int,loadError:?array{code:int,kind:string,url:string,host:string,title:string,message:string}}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
@@ -15,7 +15,7 @@ final class BrowserTabs
     {
         $id = 'tab-' . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos, 'loadError' => null];
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'back' => false, 'forward' => false, 'zoom' => 1.0, 'muted' => false, 'audible' => false, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos, 'loadError' => null];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }

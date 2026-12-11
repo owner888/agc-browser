@@ -138,10 +138,10 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - Peek (`openPeek`/`dismissPeek`/`expandPeekToTab`/`expandPeekToSplit`): centered modal preview overlay (`#peek-overlay`) with safe http(s) filtering, same-URL toggle, live profile-scoped CEF view, `Esc`/backdrop dismiss, Expand to Tab, and Open in Split.
   - External Mini Window (`BrowserApplication::openMiniWindow`, `miniMode`, `adoptMiniIntoSpace`): compact 680×560 standalone window with `Open in Space` toolbar action adopting into target Space.
   - Verified: 445 headless checks (0 failed), 37 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Shift-hover Link Preview card & physical multi-pane CEF resize drag check remain separate.
-- [ ] M3.8 Media Controls, PiP, Print, Capture, PDF & Translate (MyPHP CEF/AppKit + PHP; ref: Nook `MediaControlsManager`, `PiPManager`, `SidebarPiPPanel`, `PDFControlsView`, `TranslateOfferView`):
-  - Global sidebar Media Controls bar (play/pause/mute/track, "Return to Tab") and active-media/form protection during tab hibernation.
-  - Picture-in-Picture floating player with seek bar/time, drag-to-sidebar dock, per-site sidebar video setting.
-  - Native Print (`Cmd+P`), full/portrait page capture, PDF viewer controls bar, and page translation offer.
+- [x] M3.8 Media Controls, Audio Mute, Native Print & PDF Controls (MyPHP CEF + PHP; ref: Nook v1.7.0 `MediaControlsView`, `PDFControlsView`):
+  - MyPHP native CEF (`host-macos.mm`/`Runtime`/`PageHandle`/`LocalPage`): `myphp_cef_set_audio_muted`, `myphp_cef_is_audio_muted`, and `myphp_cef_print` wired into `Page::setAudioMuted()`, `Page::isAudioMuted()`, and `Page::print()`.
+  - Product sidebar Media Controls bar (`#media-controls-bar`) for audible/muted background tabs with Mute/Unmute and "Return to Tab", active-media protection in tab hibernation & auto-archive, `File > Print…` (`Cmd+P`), `View > Mute / Unmute Tab` (`Cmd+Shift+M`), tab context menu Mute/Unmute, and floating `#pdf-controls-bar` on `.pdf` pages.
+  - Verified: 455 headless checks (0 failed), 37 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Floating PiP video dock, full-page portrait capture, and page translation offer remain separate follow-ups.
 
 ### Phase C — Routing, Customization, Content Blocking & Site Tweaks
 

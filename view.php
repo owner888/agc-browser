@@ -237,6 +237,7 @@ return function () {
                     !$batchActive && $this->isInSplit($row['id']) ? Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(fn() => $this->swapSplitPanes())) : null,
                     !$batchActive && $this->isInSplit($row['id']) ? Button('Exit Split View', systemImage: 'rectangle', action: fn() => App::later(fn() => $this->exitSplit())) : null,
                     !$batchActive && !$this->isPrivate() && $row['url'] !== 'about:blank' ? Button('Archive Tab', systemImage: 'archivebox', action: fn() => App::later(fn() => $this->archiveTab($row['id']))) : null,
+                    !$batchActive && $row['showWeb'] ? Button(($row['muted'] ?? false) ? 'Unmute Tab' : 'Mute Tab', systemImage: ($row['muted'] ?? false) ? 'speaker.wave.2' : 'speaker.slash', action: fn() => App::later(fn() => $this->toggleTabMute($row['id']))) : null,
                     !$batchActive && $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
                     !$batchActive && $aboveCount > 0 ? Button("Close Tabs Above ({$aboveCount})", action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
                     !$batchActive ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))) : null);
@@ -490,6 +491,16 @@ return function () {
                     Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
                 )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
                 WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
+                $this->isCurrentPagePdf() ? HStack(spacing: 6)(
+                    Spacer(),
+                    HStack(spacing: 4)(
+                        Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom Out'),
+                        Button(action: fn() => App::later(fn() => $this->zoom(1)), label: Label('Zoom In', systemImage: 'plus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom In'),
+                        Button(action: fn() => App::later(fn() => $this->printCurrentPage()), label: Label('Print PDF', systemImage: 'printer'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Print PDF'),
+                    )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->background(Color::secondarySystemBackground)->cornerRadius(10)
+                        ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
+                        ->id('pdf-controls-bar'),
+                )->padding(Edge::horizontal, 16)->padding(Edge::bottom, 8) : null,
             ))))->id($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty'))
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
@@ -502,6 +513,17 @@ return function () {
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
+            ($mediaTab = $this->audibleBackgroundTab()) !== null
+                ? HStack(spacing: 6)(
+                    Image(systemName: ($mediaTab['muted'] ?? false) ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
+                        ->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor)->frame(width: 14),
+                    Text(verbatim: $this->tabLabel($mediaTab))->font(Font::system(11, Weight::medium))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
+                    Button(action: fn() => App::later(fn() => $this->toggleTabMute($mediaTab['id'])), label: Label(($mediaTab['muted'] ?? false) ? 'Unmute Media' : 'Mute Media', systemImage: ($mediaTab['muted'] ?? false) ? 'speaker.slash' : 'speaker.wave.2'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help(($mediaTab['muted'] ?? false) ? 'Unmute' : 'Mute'),
+                    Button(action: fn() => App::later(fn() => $this->returnToMediaTab($mediaTab['id'])), label: Label('Return to Tab', systemImage: 'arrow.uturn.backward'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Return to Tab'),
+                )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)->background(Color::primary->opacity(0.08))->cornerRadius(10)->id('media-controls-bar')
+                : null,
             $this->updateVersion !== '' && !$this->isPrivate()
                 ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(fn() => $this->checkForUpdates()))
                 : null,
