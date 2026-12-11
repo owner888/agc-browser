@@ -132,12 +132,23 @@ final class BrowserApplication
         return $state;
     }
 
+    /** M6.2: Broadcasts Space/Pinned/Note mutations to all other live regular windows immediately. */
+    public function broadcastWorkspaceChange(?BrowserState $source = null): void
+    {
+        foreach ($this->windows as $state) {
+            if ($state !== $source && !$state->isPrivate()) {
+                $state->syncFromSiblingWindow();
+            }
+        }
+    }
+
     private function attach(BrowserState $state): void
     {
         // Empty spaces are idle chrome; a URL submission makes the first tab.
         $state->selectionChanged();
         $title = $state->miniMode ? 'AGC Browser — Mini' : ($state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
         $state->onShortcutsChanged = fn() => App::setMenu($this->menu());
+        $state->onWorkspaceMutated = fn(BrowserState $src) => $this->broadcastWorkspaceChange($src);
         $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
         $id = spl_object_id($window);
@@ -211,6 +222,8 @@ final class BrowserApplication
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem('New Tab', $this->action(fn(BrowserState $s) => $s->openTab()), $k('new_tab'), id: 'browser-new-tab'),
+                new MenuItem('New Note', $this->action(fn(BrowserState $s) => $s->createNote()), 'CmdOrCtrl+Alt+N', id: 'browser-new-note'),
+                new MenuItem('New Easel', $this->action(fn(BrowserState $s) => $s->createEasel()), id: 'browser-new-easel'),
                 new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
                 new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
                 new MenuItem('Copy Current URL', $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),

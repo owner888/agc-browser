@@ -21,6 +21,7 @@ final class BrowserState
     public readonly BrowserHistory $history;
     public readonly BrowserDownloadHistory $downloadHistory;
     public readonly BrowserArchive $archive;
+    public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '';
     public bool $restoreSession = true;
@@ -98,6 +99,10 @@ final class BrowserState
     public bool $lookupLoading = false;
     // M6.1: Arc Max / Tidy suite & Auto-PiP preferences.
     public bool $tidyTabTitles = false, $tidyDownloads = false, $autoPiP = false;
+    // M6.2 & M6.3: Multi-Window Live Workspace Sync + Built-in Notes & Easels.
+    public ?\Closure $onWorkspaceMutated = null;
+    public ?string $activeNoteId = null;
+    public string $noteDraftTitle = '', $noteDraftBody = '', $easelCardTitle = '', $easelCardText = '';
     // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
     public ?\Closure $onShortcutsChanged = null;
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
@@ -186,7 +191,7 @@ final class BrowserState
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
         $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive();
+        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
@@ -1479,6 +1484,85 @@ final class BrowserState
                 if (!$this->closed) { $this->find->asking = false; }
             }
         });
+    }
+    // --- M6.2: Multi-Window Live Workspace Sync ---
+    public function notifyWorkspaceMutated(): void
+    {
+        if (!$this->isPrivate() && $this->onWorkspaceMutated !== null) { ($this->onWorkspaceMutated)($this); }
+    }
+    public function syncFromSiblingWindow(): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $this->sidebarWidth = $this->profiles->sidebarWidth();
+        $this->searchEngine = $this->profiles->searchEngine();
+        $this->window?->invalidate();
+    }
+    // --- M6.3: Built-in Notes & Easels ---
+    /** @return list<BrowserNoteRecord> */
+    public function spaceNotes(): array
+    {
+        return $this->isPrivate() ? [] : $this->notes->forSpace($this->spaces->selection);
+    }
+    public function activeNote(): ?BrowserNoteRecord
+    {
+        return ($this->activeNoteId !== null && !$this->isPrivate()) ? $this->notes->get($this->activeNoteId) : null;
+    }
+    public function createNote(string $title = 'Untitled Note'): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::NOTE, $title);
+        $this->openNote($row->noteId);
+        $this->notifyWorkspaceMutated();
+        return $row->noteId;
+    }
+    public function createEasel(string $title = 'Untitled Easel'): ?string
+    {
+        if ($this->isPrivate() || $this->closed) { return null; }
+        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::EASEL, $title);
+        $this->openNote($row->noteId);
+        $this->notifyWorkspaceMutated();
+        return $row->noteId;
+    }
+    public function openNote(string $noteId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $row = $this->notes->get($noteId);
+        if ($row === null) { return; }
+        $this->activeNoteId = $row->noteId;
+        $this->noteDraftTitle = $row->title;
+        $this->noteDraftBody = $row->body;
+        $this->easelCardTitle = $this->easelCardText = '';
+    }
+    public function closeNote(): void { $this->activeNoteId = null; }
+    public function saveActiveNote(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
+        $this->notes->update($this->activeNoteId, $this->noteDraftTitle, $this->noteDraftBody);
+        $this->notifyWorkspaceMutated();
+        $this->showToast('doc.text', 'Note saved');
+    }
+    public function addCardToActiveEasel(string $title, string $text, string $url = ''): ?string
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return null; }
+        $cid = $this->notes->addEaselCard($this->activeNoteId, $title, $text, $url);
+        if ($cid !== null) {
+            $this->easelCardTitle = $this->easelCardText = '';
+            $this->notifyWorkspaceMutated();
+        }
+        return $cid;
+    }
+    public function removeCardFromActiveEasel(string $cardId): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
+        $this->notes->removeEaselCard($this->activeNoteId, $cardId);
+        $this->notifyWorkspaceMutated();
+    }
+    public function deleteNote(string $noteId): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        if ($this->activeNoteId === $noteId) { $this->activeNoteId = null; }
+        $this->notes->remove($noteId);
+        $this->notifyWorkspaceMutated();
     }
     // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
     public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
@@ -4223,6 +4307,7 @@ final class BrowserState
             else { $this->tabs->selection = ''; } // never show a tab from another space
         }
         $this->draftNewTab = false;
+        $this->activeNoteId = null;
         $this->address = $this->tabs->displayAddress();
         $this->syncLoadingBar((bool)($this->tabs->active()['loading'] ?? false));
         $this->updateFindMenu(); $this->updateSavedMenu(); $this->updateClosedMenu();
@@ -4654,7 +4739,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

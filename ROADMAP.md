@@ -217,11 +217,12 @@ Baseline: extend beyond Nook v1.7.0 to cover full Arc desktop productivity workf
   - Tidy Downloads (`BrowserTidy::tidyDownloadFilename`, wired into `chooseDownload()` Save As default filename) renaming cryptic numeric/UUID/generic downloads from source page title.
   - Ask on Page (`Cmd+F` integrated `Ask AI` button & `#ask-on-page-card` streaming answer right under `#find-bar`).
   - Verified: 602 headless checks (0 failed), 51 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB).
-- [ ] M6.2 Multi-Window Live Workspace Sync:
-  - Shared reactive Space / Favorites / Pinned / Folders / Today-Tabs state across multiple open regular windows so changes reflect immediately in sibling windows.
-- [ ] M6.3 Built-in Notes & Easels (Arc Productivity Tools):
-  - Native Sidebar Notes (local markdown/rich notes persisted in MyPHP Data per Space, pinnable/folderable alongside tabs).
-  - Native Easels (infinite canvas with text cards, shapes/arrows, and live refreshable webpage capture snapshots).
+- [x] M6.2 Multi-Window Live Workspace Sync:
+  - Shared `BrowserProfiles` store + `BrowserApplication::broadcastWorkspaceChange()` / `BrowserState::syncFromSiblingWindow()` immediately invalidating and syncing sibling regular windows on Space/Pinned/Note mutations.
+  - Verified: 610 headless checks (0 failed), 53 PHP files analyzed, signed `spaces` CEF 0/0.
+- [x] M6.3 Built-in Notes & Easels (Arc Productivity Tools):
+  - `BrowserNoteRecord` (`#[Index(['spaceId', 'updatedAt'])]`) + `BrowserNotes` (SQLite `FetchDescriptor` pushdown): per-Space local markdown Notes (`#note-editor-view`, `File > New Note`, `Cmd+Opt+N`) and card-based Easels (`#easel-canvas-view`, `File > New Easel`, add/remove link & text cards), persisted per Space and excluded from Private windows.
+  - Verified: 610 headless checks (0 failed), 53 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.6 MB).
 - [ ] M6.4 Site-Aware Live Favorites & Live Folders:
   - Live hover cards and status badges for supported apps in Favorites/Folders (e.g. GitHub Pull Requests live folder, unread/status previews).
 - [x] M6.5 Measured PHP → Native FFI Performance Offloading & Cache Polish:

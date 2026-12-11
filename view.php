@@ -206,6 +206,15 @@ return function () {
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
+        Each($this->spaceNotes(), id: 'noteId')(fn(\AgcBrowser\BrowserNoteRecord $n) => HStack(spacing: 8)(
+            Image(systemName: $n->kind === \AgcBrowser\BrowserNoteRecord::EASEL ? 'rectangle.on.rectangle.angled' : 'doc.text')
+                ->font(Font::system(13, Weight::medium))->foregroundStyle($folderTint)->frame(width: 16, height: 16),
+            Text(verbatim: $n->title)->font(Font::system(13, Weight::medium))->lineLimit(1),
+            Spacer(),
+        )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 34, alignment: Alignment::leading)
+            ->background($this->activeNoteId === $n->noteId ? Color::primary->opacity(0.1) : Color::clear)->cornerRadius(10)
+            ->onTapGesture(fn() => $this->openNote($n->noteId))
+            ->contextMenu(Button('Delete', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->deleteNote($n->noteId))))),
         Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename, $folderTint, $ordAboveMap, $ordSelCount) {
             if ($item['type'] === 'saved') { return $renderSavedRow($item['entry']); }
             $row = $item['tab'];
@@ -471,8 +480,46 @@ return function () {
             ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($focused ? $folderTint->opacity(0.55) : Color::primary->opacity(0.08), $focused ? 1.5 : 1)->allowsHitTesting(false))
             ->id('split-pane-' . $side);
     };
+    $activeNote = $this->activeNote();
+    $noteOrEaselView = $activeNote === null ? null : ($activeNote->kind === \AgcBrowser\BrowserNoteRecord::EASEL
+        ? VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+            HStack(spacing: 8)(
+                Image(systemName: 'rectangle.on.rectangle.angled')->font(Font::system(16))->foregroundStyle($folderTint),
+                TextField('Easel Title', text: $this->noteDraftTitle)->labelsHidden()->font(Font::title3)->frame(maxWidth: INF),
+                Button('Save Title', action: fn() => $this->saveActiveNote())->buttonStyle(ButtonStyle::bordered),
+                Button('Close', action: fn() => $this->closeNote())->buttonStyle(ButtonStyle::borderless),
+            ),
+            HStack(spacing: 8)(
+                TextField('Card title', text: $this->easelCardTitle)->labelsHidden()->frame(width: 160),
+                TextField('Card note or URL…', text: $this->easelCardText)->labelsHidden()->frame(maxWidth: INF),
+                Button('Add Card', systemImage: 'plus', action: fn() => $this->addCardToActiveEasel($this->easelCardTitle, $this->easelCardText))->buttonStyle(ButtonStyle::borderedProminent),
+            ),
+            ScrollView()(LazyVGrid(columns: [GridItem::flexible(minimum: 200), GridItem::flexible(minimum: 200)], spacing: 12)(
+                Each($activeNote->easelCards(), id: 'id')(fn(array $card) => VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
+                    HStack()(
+                        Text(verbatim: $card['title'])->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                        Spacer(),
+                        Button(action: fn() => $this->removeCardFromActiveEasel($card['id']), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
+                    ),
+                    Text(verbatim: $card['text'])->font(Font::system(12))->foregroundStyle(Color::secondary),
+                    $card['url'] !== '' ? Button('Open Link', action: fn() => App::later(fn() => $this->openTab($card['url'], true)))->buttonStyle(ButtonStyle::borderless)->font(Font::caption) : null,
+                )->padding(12)->frame(maxWidth: INF, alignment: Alignment::topLeading)->background(Color::secondarySystemBackground)->cornerRadius(12)
+                    ->overlay(RoundedRectangle(cornerRadius: 12)->stroke(Color::primary->opacity(0.1), 1)->allowsHitTesting(false))),
+            ))->frame(maxWidth: INF, maxHeight: INF),
+        )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('easel-canvas-view')
+        : VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
+            HStack(spacing: 8)(
+                Image(systemName: 'doc.text')->font(Font::system(16))->foregroundStyle($folderTint),
+                TextField('Note Title', text: $this->noteDraftTitle)->labelsHidden()->font(Font::title3)->frame(maxWidth: INF),
+                Button('Save Note', action: fn() => $this->saveActiveNote())->buttonStyle(ButtonStyle::borderedProminent),
+                Button('Close', action: fn() => $this->closeNote())->buttonStyle(ButtonStyle::borderless),
+            ),
+            TextField('Write your note here…', text: $this->noteDraftBody)->labelsHidden()->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
+        )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(14)->padding(8)->id('note-editor-view'));
     $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
-    $detail = ($showSplit
+    $detail = ($noteOrEaselView !== null
+            ? $noteOrEaselView
+            : ($showSplit
             ? GeometryReader(function (GeometryProxy $g) use ($renderPane, $folderTint) {
                 $totalW = max(120.0, $g->size[0] - 24.0);
                 $leftW = max(80.0, ($totalW - 8.0) * $this->splitFraction);
@@ -536,7 +583,7 @@ return function () {
                         ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                         ->id('pdf-controls-bar'),
                 )->padding(Edge::horizontal, 16)->padding(Edge::bottom, 8) : null,
-            )))))->id($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty'))
+            ))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {

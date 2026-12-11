@@ -18,6 +18,7 @@ final class BrowserProfiles
     private ?BrowserHistory $history = null;
     private ?BrowserDownloadHistory $downloadHistory = null;
     private ?BrowserArchive $archive = null;
+    private ?BrowserNotes $notes = null;
     private ?BrowserPreferences $preferences = null;
     /** @var array<string, mixed> memoized decoded JSON preference arrays (invalidated on write) */
     private array $jsonCache = [];
@@ -33,11 +34,11 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     private function preferences(): BrowserPreferences
@@ -485,6 +486,7 @@ final class BrowserProfiles
     public function history(): BrowserHistory { return $this->history ??= new BrowserHistory($this->context); }
     public function downloadHistory(): BrowserDownloadHistory { return $this->downloadHistory ??= new BrowserDownloadHistory($this->context); }
     public function archive(): BrowserArchive { return $this->archive ??= new BrowserArchive($this->context); }
+    public function notes(): BrowserNotes { return $this->notes ??= new BrowserNotes($this->context); }
 
     public function name(?string $id): string
     {
