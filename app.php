@@ -63,6 +63,7 @@ App::whenReady(static function () use ($browser, $profiles): void {
         App::later(static function () use ($state): void {
             if ($state->window === null || $state->window->isDestroyed() || $state->onboardingVisible) { return; }
             $state->tabs->selection = '';
+            $state->selectionChanged();
             $state->address = '';
             $state->openTab();
         });

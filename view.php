@@ -530,9 +530,7 @@ return function () {
             : ($web === null || !($tab['showWeb'] ?? false)
             ? ($this->isPrivate()
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
-                : RoundedRectangle(cornerRadius: 14)->fill(Color::primary->opacity(0.025))
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.06), 1)->allowsHitTesting(false))
-                    ->padding(8)->frame(maxWidth: INF, maxHeight: INF))
+                : Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF))
             : VStack(spacing: 0)(
                 $this->find->visible ? HStack(spacing: 8)(
                     Spacer(),
@@ -838,8 +836,9 @@ return function () {
                 $toastView === null ? null : HStack()(Spacer(), $toastView)->padding(Edge::top, 16)->padding(Edge::trailing, 16)->allowsHitTesting(false),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
-        $width = $palette ? min(765, max(200, $w - 20)) : min(440, max(240, $w - 32));
-        $radius = $palette ? 24 : 15;
+        $availW = $sidebarVisible ? max(240.0, $w - $sidebarWidth) : $w;
+        $width = $palette ? min(680, max(240, $availW - 48)) : min(440, max(240, $w - 32));
+        $radius = $palette ? 16 : 15;
         $panel = VStack(alignment: HorizontalAlignment::leading, spacing: $palette ? 6 : 0)(
             HStack(spacing: $palette ? 15 : 12)(
                 Image(systemName: $palette && NavigationInput::isAddress($this->address) ? 'globe' : 'magnifyingglass')
@@ -850,16 +849,18 @@ return function () {
                     : null,
             )->padding(Edge::horizontal, $palette ? 8 : 16)->padding(Edge::vertical, $palette ? 8 : 0)->frame(height: $palette ? null : 50),
             $suggestions === [] ? null : Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 0.5)->padding(Edge::horizontal, $palette ? 0 : 10),
-            $suggestions === [] ? null : VStack(spacing: $palette ? 5 : 0)(Each($suggestions, id: 'id')(function (array $row) use ($chosen, $palette) {
+            $suggestions === [] ? null : VStack(spacing: $palette ? 5 : 0)(Each($suggestions, id: 'id')(function (array $row) use ($chosen, $palette, $folderTint) {
                 $selected = $chosen === $row['id']; $typed = $row['id'] === 'typed'; $isHist = str_starts_with($row['id'], 'history:');
-                $icon = $row['favicon'] !== null ? Image($row['favicon'])->resizable()->scaledToFit() : Image(systemName: $row['symbol'])->font(Font::system(13, Weight::regular))->foregroundStyle(Color::secondary);
+                $fg = $palette && $selected ? Color::white : Color::primary;
+                $subFg = $palette && $selected ? Color::white->opacity(0.85) : Color::secondary;
+                $icon = $row['favicon'] !== null ? Image($row['favicon'])->resizable()->scaledToFit() : Image(systemName: $row['symbol'])->font(Font::system(13, Weight::regular))->foregroundStyle($subFg);
                 $label = $palette ? HStack(spacing: 9)(
-                    $icon->frame(width: 14, height: 14)->frame(width: 24, height: 24)->background($typed ? Color::clear : Color::primary->opacity(0.045))->cornerRadius(4),
-                    Text(verbatim: $row['title'])->font(Font::system(13, Weight::semibold))->lineLimit(1)->layoutPriority(1), Spacer(),
-                    $typed ? null : ($isHist ? Text(verbatim: $row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1) : HStack(spacing: 10)(
-                        Text($row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
-                        Image(systemName: 'arrow.right')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16)
-                            ->frame(width: 24, height: 24)->background(Color::primary->opacity(0.045))->cornerRadius(4),
+                    $icon->frame(width: 14, height: 14)->frame(width: 24, height: 24)->background($typed ? Color::clear : ($selected ? Color::white->opacity(0.18) : Color::primary->opacity(0.045)))->cornerRadius(6),
+                    Text(verbatim: $row['title'])->font(Font::system(13, Weight::semibold))->foregroundStyle($fg)->lineLimit(1)->layoutPriority(1), Spacer(),
+                    $typed ? null : ($isHist ? Text(verbatim: $row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle($subFg)->lineLimit(1) : HStack(spacing: 10)(
+                        Text($row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle($subFg)->lineLimit(1),
+                        Image(systemName: 'arrow.right')->font(Font::system(13, Weight::semibold))->foregroundStyle($selected ? $folderTint : Color::secondary)->frame(width: 16, height: 16)
+                            ->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.045))->cornerRadius(6),
                     )),
                 ) : HStack(spacing: 12)(
                     $icon->frame(width: 20, height: 20),
@@ -867,19 +868,20 @@ return function () {
                     $row['host'] === '' ? null : Text(verbatim: '— ' . $row['host'])->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1)->truncationMode(TruncationMode::head), Spacer(),
                 );
                 return Button(action: fn() => $this->chooseAddressSuggestion($row['id']), label: $label->padding(Edge::horizontal, $palette ? 10 : 12)->frame(maxWidth: INF, height: $palette ? 46 : 45))
-                    ->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($selected ? 0.08 : ($this->addressHoverChoice === $row['id'] ? 0.045 : 0)))
-                    ->cornerRadius($palette ? 6 : 7)->onHover(function (bool $inside) use ($row) {
+                    ->buttonStyle(ButtonStyle::plain)->background($palette && $selected ? $folderTint : Color::primary->opacity($selected ? 0.08 : ($this->addressHoverChoice === $row['id'] ? 0.045 : 0)))
+                    ->cornerRadius($palette ? 8 : 7)->onHover(function (bool $inside) use ($row) {
                         if ($inside) { $this->addressHoverChoice = $row['id']; }
                         elseif ($this->addressHoverChoice === $row['id']) { $this->addressHoverChoice = null; }
                     })->accessibilityLabel($row['title'] . ' — ' . $row['detail']);
             }))->padding($palette ? 0 : 6),
         )->padding($palette ? 10 : 0)->frame(width: $width)->background($palette ? Color::secondarySystemBackground : Color::background)->cornerRadius($radius)
             ->overlay(RoundedRectangle(cornerRadius: $radius)->stroke(Color::primary->opacity($palette ? 0.08 : 0.2), lineWidth: $palette ? 1 : 0.5)->allowsHitTesting(false))
-            ->shadow(Color::black->opacity($palette ? 0.16 : 0.32), radius: $palette ? 32 : 24, y: $palette ? 12 : 10)
+            ->shadow(Color::black->opacity($palette ? 0.28 : 0.32), radius: $palette ? 32 : 24, y: $palette ? 12 : 10)
             ->onTapGesture(static function () {})->accessibilityLabel('Address Search Panel');
+        $paletteX = $sidebarVisible ? $sidebarWidth + max(16.0, ($availW - $width) / 2.0) : max(10.0, ($w - $width) / 2.0);
         return ZStack(alignment: Alignment::topLeading)(
             Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissAddress())->id('address-dismiss'),
-            $panel->padding(Edge::leading, $palette ? max(10, ($w - $width) / 2) : 8)->padding(Edge::top, $palette ? max(10, ($h - 328) / 2) : 44)->id('address-panel'),
+            $panel->padding(Edge::leading, $palette ? $paletteX : 8)->padding(Edge::top, $palette ? max(10, ($h - 328) / 2) : 44)->id('address-panel'),
         )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
     })->frame(maxWidth: INF, maxHeight: INF), Alignment::topLeading);
 };

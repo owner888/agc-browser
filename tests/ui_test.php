@@ -331,7 +331,7 @@ $panel = $keys->byLabel('Address Search Panel');
 check($panel !== null, 'New Tab opens an address search overlay');
 if ($panel !== null) {
     [$x, $y, $w, $hPanel] = $keys->rect($panel);
-    check(abs($w - 765) < 1 && abs($x - (1120 - 765) / 2) < 2 && abs($y - (760 - 328) / 2) < 2, 'global command bar follows Nook centered 765pt geometry: ' . json_encode([$x, $y, $w, $hPanel]));
+    check(abs($w - 680) < 1 && abs($x - (260 + (1120 - 260 - 680) / 2)) < 2 && abs($y - (760 - 328) / 2) < 2, 'global command bar centers cleanly inside detail pane at 680pt: ' . json_encode([$x, $y, $w, $hPanel]));
 }
 check($keys->byText('Switch to Tab') !== null, 'panel displays actual open tabs');
 $field = $keys->byLabel('Search or Enter URL');
@@ -410,7 +410,7 @@ $globalField = $h->byLabel('Search or Enter URL');
 check($globalField->fontSize === 17.0 && $globalField->edit->anchor !== $globalField->edit->cursor, 'global current URL is selected all');
 $h->w = 640; $h->frame(3);
 [$gx, , $gw] = $h->rect($h->byLabel('Address Search Panel'));
-check(abs($gx - 10) < 2 && abs($gw - 620) < 1, 'small window shrinks global panel to width minus 20');
+check($gx >= 260 && abs($gw - (640 - 260 - 48)) < 1, 'small window shrinks global panel inside content pane');
 $state->dismissAddress(); $h->w = 1120; $h->frame(3);
 $state->focusAddress(); $h->frame(3);
 $state->focusAddress(); $h->frame();
