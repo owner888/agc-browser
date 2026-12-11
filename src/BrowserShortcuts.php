@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-/** Customizable keyboard shortcuts registry, validation and conflict detection (ref: Nook KeyboardShortcutManager). */
+use MyPHP\Shortcuts\ShortcutRegistry;
+
+/** AGC Browser shortcut action catalog delegating normalization/conflict checks to MyPHP\Shortcuts\ShortcutRegistry. */
 final class BrowserShortcuts
 {
     /** @var array<string, array{label:string,default:string}> */
@@ -27,56 +29,17 @@ final class BrowserShortcuts
         'ai_assistant' => ['label' => 'Toggle AI Assistant', 'default' => 'CmdOrCtrl+Shift+A'],
     ];
 
-    /** Normalizes and validates a menu accelerator (requires at least one modifier + key). */
-    public static function normalize(string $input): ?string
-    {
-        $raw = trim($input);
-        if ($raw === '' || strlen($raw) > 40) { return null; }
-        $parts = array_values(array_filter(array_map('trim', explode('+', $raw)), static fn(string $p) => $p !== ''));
-        if (count($parts) < 2) { return null; }
-        $key = array_pop($parts);
-        $mods = [];
-        foreach ($parts as $m) {
-            $canon = match (strtolower($m)) {
-                'cmd', 'command', 'cmdorctrl', 'super' => 'CmdOrCtrl',
-                'ctrl', 'control' => 'Ctrl',
-                'alt', 'opt', 'option' => 'Alt',
-                'shift' => 'Shift',
-                default => null,
-            };
-            if ($canon === null) { return null; }
-            $mods[$canon] = true;
-        }
-        if ($mods === []) { return null; }
-        $keyNorm = strlen($key) === 1 ? strtoupper($key) : ucfirst(strtolower($key));
-        if (preg_match('/^(?:[A-Z0-9.,\/\[\]\-;=]|Tab|Escape|Return|Space|Up|Down|Left|Right)$/', $keyNorm) !== 1) {
-            return null;
-        }
-        $ordered = [];
-        foreach (['CmdOrCtrl', 'Ctrl', 'Alt', 'Shift'] as $ord) {
-            if (isset($mods[$ord])) { $ordered[] = $ord; }
-        }
-        $ordered[] = $keyNorm;
-        return implode('+', $ordered);
-    }
+    public static function normalize(string $input): ?string { return ShortcutRegistry::normalize($input); }
 
-    /** Returns the conflicting action ID if another action already uses $accel, else null.
-     * @param array<string,string> $overrides */
+    /** @param array<string,string> $overrides */
     public static function conflict(string $actionId, string $accel, array $overrides): ?string
     {
-        $norm = self::normalize($accel);
-        if ($norm === null) { return null; }
-        foreach (self::ACTIONS as $id => $meta) {
-            if ($id === $actionId) { continue; }
-            $effective = $overrides[$id] ?? $meta['default'];
-            if (strcasecmp($effective, $norm) === 0) { return $id; }
-        }
-        return null;
+        return ShortcutRegistry::conflict($actionId, $accel, self::ACTIONS, $overrides);
     }
 
     /** @param array<string,string> $overrides */
     public static function resolve(string $actionId, array $overrides): string
     {
-        return $overrides[$actionId] ?? (self::ACTIONS[$actionId]['default'] ?? '');
+        return ShortcutRegistry::resolve($actionId, self::ACTIONS, $overrides);
     }
 }
