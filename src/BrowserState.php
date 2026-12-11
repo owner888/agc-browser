@@ -339,6 +339,10 @@ final class BrowserState
     public function showQuitHud(float $duration = 1.5): void
     {
         if ($this->closed) { return; }
+        if ($this->window !== null && method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'showQuitHud')
+            && \MyPHP\Plugins\Chromium\Runtime::showQuitHud('Hold ⌘Q to Quit', $duration)) {
+            return;
+        }
         $this->quitHudVisible = true;
         $gen = ++$this->quitHudGen;
         if ($this->window === null || $duration <= 0.0) { return; }
