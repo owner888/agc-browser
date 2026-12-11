@@ -207,6 +207,30 @@ Gate: supported targets each pass browser, platform and package tests; no unveri
 
 Gate: individual security review and acceptance validation for each advanced feature.
 
+## M6 — Arc Full Feature Parity & Native FFI Offloading
+
+Baseline: extend beyond Nook v1.7.0 to cover full Arc desktop productivity workflows while keeping browser business logic in PHP and offloading measured CPU/memory hot paths to native C++/FFI.
+
+- [ ] M6.1 Arc Max / Tidy Suite & Full Media Mini-Player:
+  - Media Mini-Player full playback controls (Play/Pause, Previous/Next track, progress) + automatic PiP when leaving a playing video tab.
+  - Tidy Tab Titles (deterministic + optional AI shortening of verbose titles when pinned or tidied).
+  - Tidy Downloads (context-aware automatic renaming of cryptic download filenames using source page title/host).
+  - Ask on Page (`Cmd+F` integrated AI Q&A over active page visible text when AI Assistant is enabled).
+  - 5-Second Previews (Shift-hover Link Preview enriched with optional AI summary).
+- [ ] M6.2 Multi-Window Live Workspace Sync:
+  - Shared reactive Space / Favorites / Pinned / Folders / Today-Tabs state across multiple open regular windows so changes reflect immediately in sibling windows.
+- [ ] M6.3 Built-in Notes & Easels (Arc Productivity Tools):
+  - Native Sidebar Notes (local markdown/rich notes persisted in MyPHP Data per Space, pinnable/folderable alongside tabs).
+  - Native Easels (infinite canvas with text cards, shapes/arrows, and live refreshable webpage capture snapshots).
+- [ ] M6.4 Site-Aware Live Favorites & Live Folders:
+  - Live hover cards and status badges for supported apps in Favorites/Folders (e.g. GitHub Pull Requests live folder, unread/status previews).
+- [ ] M6.5 Measured PHP → Native FFI Performance Offloading & Cache Polish:
+  - Offload `BrowserFilterLists` (150k+ line EasyList/uBO network + cosmetic rule parser & domain lookup) from PHP to native C++/FFI (eliminate ~40–60 MB PHP heap & parse in <10 ms).
+  - Offload `BrowserThemeTexture` (300×300 / 192×192 nested RGBA noise-tile pixel loops) to native C/FFI (<0.5 ms generation).
+  - Memoize decoded JSON preferences in `BrowserProfiles` so `view.php` renders perform zero per-frame `json_decode`.
+
+Gate: each M6 milestone passes headless UI tests, real signed CEF lifecycle probes, and before/after measured benchmarks for every FFI offload.
+
 ## Security and releases
 
 All third-party webpages are untrusted. No native application bridge or filesystem privileges are exposed to them. Chromium sandboxing, security updates, verified distribution artifacts and license compliance are release requirements. No unsupported Chromium build is shipped for daily use. Product releases are independent of framework releases and depend on tested versions.
