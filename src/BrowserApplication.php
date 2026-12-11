@@ -17,6 +17,7 @@ final class BrowserApplication
     private ?BrowserState $regular = null;
     private ?int $lastActive = null;
     private bool $hibernationScheduled = false;
+    private float $quitArmedUntil = 0.0;
 
     public function __construct(private readonly BrowserProfiles $profiles, private readonly bool $fixture = false) {}
 
@@ -340,6 +341,20 @@ final class BrowserApplication
         foreach ($this->windows as $state) {
             if (!$state->mayCloseDownloads()) { $state->window?->focus(); return false; }
         }
+        return true;
+    }
+
+    /** Chrome/Arc "Hold ⌘Q to Quit" guard: first ⌘Q shows HUD and cancels quit; holding (key-repeat) or pressing again within 1.5s quits. */
+    public function shouldConfirmQuit(?float $now = null): bool
+    {
+        if (!$this->profiles->warnBeforeQuitting() || $this->windows === []) { return false; }
+        $t = $now ?? microtime(true);
+        if ($t <= $this->quitArmedUntil) {
+            $this->quitArmedUntil = 0.0;
+            return false;
+        }
+        $this->quitArmedUntil = $t + 1.5;
+        ($this->active() ?? array_first($this->windows))?->showQuitHud(1.5);
         return true;
     }
 }

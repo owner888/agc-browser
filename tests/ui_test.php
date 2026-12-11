@@ -1796,6 +1796,16 @@ same('hologram', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon 
 $winA->settingsVisible = true;
 $m63UI->frame(3);
 check($m63UI->byText('App Icon') !== null && $m63UI->byLabel('App Icon: Hologram') !== null, 'Settings renders 6-variant App Icon gallery');
+// Hold ⌘Q to Quit HUD confirmation guard.
+$qWins = new \ReflectionProperty($m63App, 'windows');
+$qWins->setValue($m63App, [1 => $winA]);
+$winA->settingsVisible = false;
+check($m63App->shouldConfirmQuit(100.0) && $winA->quitHudVisible, 'first Cmd+Q arms quit confirmation and displays Hold ⌘Q HUD');
+$m63UI->frame(3);
+check($m63UI->byText('Hold ⌘Q to Quit') !== null, 'Hold ⌘Q HUD pill renders centered over window');
+check(!$m63App->shouldConfirmQuit(100.4), 'holding/repeating Cmd+Q within 1.5s confirms quit');
+$winA->setWarnBeforeQuitting(false);
+check(!$m63App->shouldConfirmQuit(200.0), 'disabling Warn before quitting allows immediate Cmd+Q');
 unset($m63UI, $winA, $winB, $m63App, $m63Profiles); @unlink($m63File);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');

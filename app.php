@@ -43,7 +43,9 @@ if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true,
 App::use(\MyPHP\Plugins\Updater\Native\Native::plugin());
 // Native menu accelerators also work when the Chromium page has focus.
 App::setMenu($browser->menu());
-App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void { if (!$browser->mayQuit()) { $event->cancel(); } });
+App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
+    if (!$browser->mayQuit() || $browser->shouldConfirmQuit()) { $event->cancel(); }
+});
 // Standard macOS browser lifecycle (like Arc/Safari/Chrome): closing the last window keeps the app alive;
 // clicking the Dock icon reopens a window, and only Cmd+Q quits.
 App::onWindowAllClosed(static function (): void {});

@@ -32,7 +32,8 @@ final class BrowserState
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
-    public bool $restoreSession = true;
+    public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false;
+    private int $quitHudGen = 0;
     public int $idleUnloadMinutes = 30, $autoArchiveHours = 12;
     private ?\Closure $unsubscribeUpdater = null;
     /** @var array<string,float> monotonic seconds when each tab was last active */
@@ -233,6 +234,7 @@ final class BrowserState
         $this->autoPiP = $profiles->autoPiP();
         $this->liveGithubRepo = $this->liveGithubRepoDraft = $profiles->liveGithubRepo();
         $this->appIcon = $profiles->appIcon();
+        $this->warnBeforeQuitting = $profiles->warnBeforeQuitting();
         $envKey = getenv('AGC_AI_API_KEY');
         if (is_string($envKey) && trim($envKey) !== '') { $this->aiApiKey = trim($envKey); }
         $this->newRuleSpaceId = $this->spaces->selection;
@@ -326,6 +328,25 @@ final class BrowserState
         try { $this->profiles->setAppIcon($id); } catch (Throwable $e) { $this->report($e->getMessage()); return; }
         if ($this->window !== null) { BrowserAppIcons::apply($id); }
         $this->showToast('app.badge', 'App icon changed to ' . BrowserAppIcons::CATALOG[$id]);
+    }
+    public function setWarnBeforeQuitting(bool $on): void
+    {
+        $this->warnBeforeQuitting = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setWarnBeforeQuitting($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function showQuitHud(float $duration = 1.5): void
+    {
+        if ($this->closed) { return; }
+        $this->quitHudVisible = true;
+        $gen = ++$this->quitHudGen;
+        if ($this->window === null || $duration <= 0.0) { return; }
+        $weak = WeakReference::create($this);
+        App::after($duration, static function () use ($weak, $gen): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->quitHudGen === $gen) { $s->quitHudVisible = false; }
+        });
     }
     public function toggleSidebar(): void
     {
@@ -1440,7 +1461,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];

@@ -51,4 +51,5 @@ final class BrowserPreferences
     public bool $autoPiP = false;
     public string $liveGithubRepo = '';
     public string $appIcon = 'classic';
+    public bool $warnBeforeQuitting = true;
 }

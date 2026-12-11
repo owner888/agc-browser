@@ -95,6 +95,7 @@ final class BrowserSheets
     {
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->restoreSession, fn(bool $v) => $s->setRestoreSession($v));
+            $warnQuitBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
             $archiveBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
             $launcherBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->allowLauncherUrls, fn(bool $v) => $s->setAllowLauncherUrls($v));
@@ -118,6 +119,7 @@ final class BrowserSheets
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),
                         ),
                         Toggle('Restore tabs on startup', isOn: $restoreBinding),
+                        Toggle('Warn before quitting (Hold ⌘Q)', isOn: $warnQuitBinding),
                         Picker('Unload inactive tabs after', selection: $idleBinding)(
                             ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), \AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS),
                         ),

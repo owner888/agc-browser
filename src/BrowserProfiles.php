@@ -496,6 +496,12 @@ final class BrowserProfiles
         $this->preferences()->appIcon = $id;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function warnBeforeQuitting(): bool { return $this->preferences()->warnBeforeQuitting; }
+    public function setWarnBeforeQuitting(bool $on): void
+    {
+        $this->preferences()->warnBeforeQuitting = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
