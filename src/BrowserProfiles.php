@@ -479,6 +479,12 @@ final class BrowserProfiles
         $this->preferences()->autoPiP = $on;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function liveGithubRepo(): string { return $this->preferences()->liveGithubRepo; }
+    public function setLiveGithubRepo(string $repo): void
+    {
+        $this->preferences()->liveGithubRepo = BrowserLiveFeeds::normalizeRepo($repo);
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

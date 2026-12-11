@@ -206,6 +206,24 @@ return function () {
                 ->foregroundStyle(Color::secondary)->buttonStyle(ButtonStyle::plain)->background(Color::primary->opacity($this->newTabHovered ? 0.045 : 0))->cornerRadius(8)
                 ->padding(Edge::vertical, 2)->onHover(fn(bool $inside) => $this->newTabHovered = $inside)->help('New Tab')
                 ->contextMenu($this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder()))),
+        !$this->isPrivate() && $this->liveGithubRepo !== '' ? VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+            HStack(spacing: 6)(
+                Image(systemName: $this->livePrsExpanded ? 'chevron.down' : 'chevron.right')->font(Font::system(10, Weight::semibold))->foregroundStyle(Color::secondary),
+                Image(systemName: 'arrow.triangle.pull')->font(Font::system(13, Weight::medium))->foregroundStyle($folderTint),
+                Text(verbatim: 'PRs · ' . $this->liveGithubRepo)->font(Font::system(12, Weight::semibold))->lineLimit(1),
+                Spacer(),
+                Text(verbatim: (string)count($this->livePrs))->font(Font::caption)->foregroundStyle(Color::secondary),
+                Button(action: fn() => App::later(fn() => $this->refreshLivePrs()), label: Label('Refresh Pull Requests', systemImage: 'arrow.clockwise'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
+            )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, height: 32)->onTapGesture(fn() => $this->toggleLivePrsExpanded())->id('live-pr-folder'),
+            $this->livePrsExpanded ? Each($this->livePrs, id: 'number')(fn(array $pr) => Button(
+                action: fn() => App::later(fn() => $this->openTab($pr['url'], true)),
+                label: HStack(spacing: 6)(
+                    Text(verbatim: '#' . $pr['number'])->font(Font::caption)->foregroundStyle($folderTint),
+                    Text(verbatim: $pr['title'])->font(Font::system(12, Weight::medium))->lineLimit(1),
+                    Spacer(),
+                )->padding(Edge::leading, 24)->padding(Edge::trailing, 8)->frame(maxWidth: INF, height: 30, alignment: Alignment::leading),
+            )->buttonStyle(ButtonStyle::plain)) : null,
+        ) : null,
         Each($this->spaceNotes(), id: 'noteId')(fn(\AgcBrowser\BrowserNoteRecord $n) => HStack(spacing: 8)(
             Image(systemName: $n->kind === \AgcBrowser\BrowserNoteRecord::EASEL ? 'rectangle.on.rectangle.angled' : 'doc.text')
                 ->font(Font::system(13, Weight::medium))->foregroundStyle($folderTint)->frame(width: 16, height: 16),
@@ -813,7 +831,11 @@ return function () {
                             Button('Remove', action: fn() => $this->removeAdBlockerAllowlist($dom))->buttonStyle(ButtonStyle::borderless),
                         )),
                     ),
-                    $this->isPrivate() ? null : Section('Site Tweaks & Boosts')(
+                    $this->isPrivate() ? null : Section('Site Tweaks, Boosts & Live Folders')(
+                        HStack(spacing: 6)(
+                            TextField('GitHub repo (owner/repo)', text: $this->liveGithubRepoDraft)->labelsHidden()->frame(maxWidth: INF),
+                            Button('Set Live PRs', action: fn() => $this->setLiveGithubRepo($this->liveGithubRepoDraft))->buttonStyle(ButtonStyle::bordered),
+                        ),
                         ...array_map(function (string $k, string $label) {
                             $b = new \MyPHP\UI\Declarative\Binding(fn() => !empty($this->siteTweaks()[$k]), fn(bool $v) => $this->setSiteTweak($k, $v));
                             return Toggle($label, isOn: $b);
@@ -1204,173 +1226,8 @@ return function () {
                     ->padding(Edge::leading, 8)->padding(Edge::top, $h < 520 ? 10 : 70)->id('theme-editor'),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
-        if ($this->activeExtensionPopup !== null && !$this->addressFocused) {
-            $ep = $this->activeExtensionPopup;
-            return ZStack(alignment: Alignment::topLeading)(
-                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeExtensionPopup())->id('ext-popup-dismiss'),
-                VStack(spacing: 0)(
-                    HStack(spacing: 8)(
-                        Image(systemName: 'puzzlepiece.extension.fill')->font(Font::system(12))->foregroundStyle($folderTint),
-                        Text(verbatim: $ep['name'])->font(Font::system(13, Weight::semibold))->lineLimit(1),
-                        Spacer(),
-                        Button(action: fn() => $this->closeExtensionPopup(), label: Label('Close Extension Popup', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
-                    )->padding(Edge::horizontal, 12)->frame(height: 36)->background(Color::secondarySystemBackground),
-                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
-                    $ep['view'] !== null
-                        ? WebView($ep['view'])->frame(width: 360, height: 400)->id('ext-popup-web')
-                        : VStack(spacing: 8)(Spacer(), Text(verbatim: $ep['name'])->font(Font::headline), Spacer())->frame(width: 360, height: 220)->background(Color::systemBackground),
-                )->frame(width: 360)->background(Color::systemBackground)->cornerRadius(14)
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.32), radius: 18, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('extension-popup-panel'),
-            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeExtensionPopup(); return KeyPressResult::handled; });
-        }
-        if ($this->lookupResult !== null && !$this->addressFocused) {
-            $lu = $this->lookupResult;
-            return ZStack(alignment: Alignment::center)(
-                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissLookItUp())->id('lookup-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-                    HStack(spacing: 8)(
-                        Image(systemName: 'sparkle.magnifyingglass')->font(Font::system(18))->foregroundStyle($folderTint),
-                        Text(verbatim: 'Look It Up · ' . $lu['query'])->font(Font::headline)->lineLimit(1),
-                        Spacer(),
-                        Button(action: fn() => $this->dismissLookItUp(), label: Label('Close Look It Up', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
-                    ),
-                    ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
-                        Text(verbatim: $lu['summary'])->font(Font::system(13)),
-                        $lu['sources'] === [] ? null : Text('Sources')->font(Font::system(12, Weight::semibold))->foregroundStyle(Color::secondary),
-                        Each($lu['sources'], id: 'url')(fn(array $src) => HStack(spacing: 8)(
-                            VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                                Text(verbatim: $src['title'])->font(Font::system(12, Weight::semibold))->lineLimit(1),
-                                Text(verbatim: $src['host'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
-                            )->frame(maxWidth: INF, alignment: Alignment::leading),
-                            Button('Peek', action: fn() => App::later(function () use ($src): void { $this->dismissLookItUp(); $this->openPeek($src['url'], $src['title']); }))->buttonStyle(ButtonStyle::bordered),
-                            Button('Open', action: fn() => App::later(function () use ($src): void { $this->dismissLookItUp(); $this->openTab($src['url'], true); }))->buttonStyle(ButtonStyle::borderedProminent),
-                        )->padding(8)->background(Color::primary->opacity(0.04))->cornerRadius(10)),
-                    ))->frame(maxHeight: 420),
-                )->padding(18)->frame(width: min(640, max(360, $w - 48)))->background(Color::secondarySystemBackground)->cornerRadius(16)
-                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.38), radius: 22, y: 10)->id('lookup-panel'),
-            )->frame(maxWidth: INF, maxHeight: INF)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->dismissLookItUp(); return KeyPressResult::handled; });
-        }
-        if ($this->organizePreview !== null && !$this->addressFocused) {
-            $op = $this->organizePreview;
-            return ZStack(alignment: Alignment::center)(
-                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->cancelOrganizePreview())->id('organize-preview-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-                    HStack(spacing: 8)(
-                        Image(systemName: 'sparkles')->font(Font::system(18))->foregroundStyle($folderTint),
-                        Text('Organize Tabs Preview')->font(Font::headline),
-                    ),
-                    $op['duplicates'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                        Text(verbatim: 'Close ' . count($op['duplicates']) . ' duplicate tab(s):')->font(Font::system(12, Weight::semibold)),
-                        Each($op['duplicates'], id: 'id')(fn(array $d) => Text(verbatim: '• ' . $d['title'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1)),
-                    ),
-                    $op['groups'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                        Text(verbatim: 'Group into ' . count($op['groups']) . ' folder(s):')->font(Font::system(12, Weight::semibold)),
-                        Each($op['groups'], id: 'domain')(fn(array $g) => Text(verbatim: '• ' . $g['name'] . ' (' . count($g['tabs']) . ' tabs)')->font(Font::caption)->foregroundStyle(Color::secondary)),
-                    ),
-                    HStack(spacing: 8)(
-                        Spacer(),
-                        Button('Cancel', action: fn() => $this->cancelOrganizePreview())->buttonStyle(ButtonStyle::bordered),
-                        Button('Apply Organization', action: fn() => App::later(fn() => $this->applyOrganizePreview()))->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(18)->frame(width: 400)->background(Color::secondarySystemBackground)->cornerRadius(16)
-                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.35), radius: 22, y: 10)->id('organize-preview-sheet'),
-            )->frame(maxWidth: INF, maxHeight: INF)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->cancelOrganizePreview(); return KeyPressResult::handled; });
-        }
-        if ($this->cookieInspectorVisible && !$this->addressFocused && $this->currentHost() !== '') {
-            $ciHost = $this->currentHost();
-            return ZStack(alignment: Alignment::topLeading)(
-                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeCookieInspector())->id('cookie-inspector-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
-                    HStack(spacing: 6)(
-                        Image(systemName: 'key.viewfinder')->font(Font::system(13, Weight::semibold)),
-                        Text(verbatim: 'Cookies · ' . $ciHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
-                        Spacer(),
-                        Button(action: fn() => $this->closeCookieInspector(), label: Label('Close Cookie Inspector', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
-                    ),
-                    $this->inspectedCookies === []
-                        ? Text('No visited cookies loaded yet. Delete by name or click Refresh.')->font(Font::caption)->foregroundStyle(Color::secondary)
-                        : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                            Each($this->inspectedCookies)(fn(array $c) => HStack(spacing: 6)(
-                                VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
-                                    Text(verbatim: (string)$c['name'])->font(Font::system(12, Weight::medium))->lineLimit(1),
-                                    Text(verbatim: (string)$c['domain'] . (($c['secure'] ?? false) ? ' · Secure' : '') . (($c['httponly'] ?? false) ? ' · HttpOnly' : ''))->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
-                                )->frame(maxWidth: INF, alignment: Alignment::leading),
-                                Button(action: fn() => App::later(fn() => $this->deleteNamedSiteCookie((string)$c['name'])), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
-                            )->padding(Edge::horizontal, 6)->padding(Edge::vertical, 4)->background(Color::primary->opacity(0.04))->cornerRadius(6)),
-                        ))->frame(maxHeight: 160),
-                    HStack(spacing: 6)(
-                        TextField('Cookie name (e.g. _ga)', text: $this->deleteCookieNameDraft)->labelsHidden()->frame(maxWidth: INF),
-                        Button('Delete', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->deleteNamedSiteCookie($this->deleteCookieNameDraft)))->buttonStyle(ButtonStyle::bordered)->disabled(trim($this->deleteCookieNameDraft) === ''),
-                    ),
-                    HStack(spacing: 8)(
-                        Button('Refresh', action: fn() => App::later(fn() => $this->refreshSiteCookies()))->buttonStyle(ButtonStyle::borderless),
-                        Button('Clear All', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->clearCookies(true)))->buttonStyle(ButtonStyle::borderless),
-                        Spacer(),
-                        Button('Done', action: fn() => $this->closeCookieInspector())->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(14)->frame(width: 310)->background(Color::secondarySystemBackground)->cornerRadius(14)
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('cookie-inspector-panel'),
-            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeCookieInspector(); return KeyPressResult::handled; });
-        }
-        if ($this->privacyCleanupVisible && !$this->addressFocused) {
-            return ZStack(alignment: Alignment::center)(
-                Rectangle()->fill(Color::black->opacity(0.3))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->privacyCleanupVisible = false)->id('privacy-cleanup-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-                    HStack(spacing: 8)(
-                        Image(systemName: 'checkmark.shield.fill')->font(Font::system(20))->foregroundStyle($folderTint),
-                        VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                            Text('Privacy Cleanup')->font(Font::headline),
-                            Text('Choose what to clear. Spaces, Favorites and Pinned tabs are kept.')->font(Font::caption)->foregroundStyle(Color::secondary),
-                        ),
-                    ),
-                    $this->isPrivate() ? null : Toggle('Browsing History', isOn: $this->cleanupHistory),
-                    $this->isPrivate() ? null : Toggle('Tab Archive', isOn: $this->cleanupArchive),
-                    $this->isPrivate() ? null : Toggle('Download History', isOn: $this->cleanupDownloads),
-                    Toggle('Favicon Cache', isOn: $this->cleanupFavicons),
-                    Toggle('All Cookies in Current Profile', isOn: $this->cleanupCookies),
-                    Picker('Time Range', selection: $this->cleanupRange)(
-                        ...array_map(static fn(string $k, string $lbl) => Text($lbl)->tag($k), array_keys(\AgcBrowser\BrowserState::CLEANUP_RANGES), \AgcBrowser\BrowserState::CLEANUP_RANGES),
-                    ),
-                    HStack(spacing: 8)(
-                        Spacer(),
-                        Button('Cancel', action: fn() => $this->privacyCleanupVisible = false)->buttonStyle(ButtonStyle::bordered),
-                        Button('Clean Selected', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->runPrivacyCleanup()))->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(18)->frame(width: 380)->background(Color::secondarySystemBackground)->cornerRadius(16)
-                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.35), radius: 22, y: 10)->id('privacy-cleanup-sheet'),
-            )->frame(maxWidth: INF, maxHeight: INF)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->privacyCleanupVisible = false; return KeyPressResult::handled; });
-        }
-        if ($this->linkPreview !== null && !$this->addressFocused) {
-            $lp = $this->linkPreview;
-            return ZStack(alignment: Alignment::bottomLeading)(
-                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->dismissLinkPreview())->id('link-preview-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
-                    HStack(spacing: 6)(
-                        Image(systemName: 'link')->font(Font::system(11, Weight::semibold))->foregroundStyle($folderTint),
-                        Text(verbatim: $lp['host'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
-                        Spacer(),
-                        Button(action: fn() => $this->dismissLinkPreview(), label: Label('Close Preview', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
-                    ),
-                    Text(verbatim: $lp['title'])->font(Font::system(13, Weight::semibold))->lineLimit(2),
-                    Text(verbatim: $lp['summary'])->font(Font::system(12))->foregroundStyle(Color::secondary)->lineLimit(3),
-                    HStack(spacing: 8)(
-                        Button('Open in Peek', action: fn() => App::later(fn() => $this->openLinkPreviewInPeek()))->buttonStyle(ButtonStyle::bordered),
-                        Button('Open Tab', action: fn() => App::later(fn() => $this->openLinkPreviewInTab()))->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(14)->frame(width: 340)->background(Color::secondarySystemBackground)->cornerRadius(14)
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.32), radius: 18, y: 6)->padding(Edge::leading, $sidebarVisible ? $sidebarWidth + 16 : 16)->padding(Edge::bottom, 20)->id('link-preview-card'),
-            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::bottomLeading);
+        if (($modal = \AgcBrowser\BrowserOverlays::modalOverlay($this, $w, $h, $folderTint, $sidebarVisible, $sidebarWidth)) !== null) {
+            return $modal;
         }
         $floatingPiP = (($fPip = $this->activePiPTab()) !== null && $this->pipMode === 'floating')
             ? VStack(spacing: 6)(
@@ -1388,117 +1245,6 @@ return function () {
                 ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
                 ->shadow(Color::black->opacity(0.35), radius: 18, y: 8)->id('floating-pip-panel')
             : null;
-        if ($this->pendingExtensionConsent !== null && !$this->addressFocused) {
-            $ec = $this->pendingExtensionConsent;
-            $lines = $ec['consentLines'];
-            return ZStack(alignment: Alignment::center)(
-                Rectangle()->fill(Color::black->opacity(0.32))->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->cancelInstallExtension())->id('ext-consent-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-                    HStack(spacing: 10)(
-                        Image(systemName: 'puzzlepiece.extension.fill')->font(Font::system(22))->foregroundStyle($folderTint),
-                        VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                            Text(verbatim: 'Add "' . $ec['name'] . '"?')->font(Font::headline),
-                            Text(verbatim: 'Version ' . $ec['version'] . ' · Manifest V' . $ec['manifestVersion'])->font(Font::caption)->foregroundStyle(Color::secondary),
-                        ),
-                    ),
-                    $ec['description'] !== '' ? Text(verbatim: $ec['description'])->font(Font::system(12))->foregroundStyle(Color::secondary) : null,
-                    Text('This extension requests permission to:')->font(Font::system(12, Weight::semibold)),
-                    $lines === []
-                        ? Text('No special permissions requested.')->font(Font::caption)->foregroundStyle(Color::secondary)
-                        : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                            Each($lines)(fn(string $line) => HStack(spacing: 6)(
-                                Image(systemName: 'exclamationmark.shield')->font(Font::system(11))->foregroundStyle(Color::orange),
-                                Text(verbatim: $line)->font(Font::system(12)),
-                            )),
-                        ),
-                    HStack(spacing: 8)(
-                        Spacer(),
-                        Button('Cancel', action: fn() => $this->cancelInstallExtension())->buttonStyle(ButtonStyle::bordered),
-                        Button('Install Extension', action: fn() => App::later(fn() => $this->confirmInstallExtension()))->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(18)->frame(width: 420)->background(Color::secondarySystemBackground)->cornerRadius(16)
-                    ->overlay(RoundedRectangle(cornerRadius: 16)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.38), radius: 22, y: 10)->id('extension-consent-sheet'),
-            )->frame(maxWidth: INF, maxHeight: INF)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->cancelInstallExtension(); return KeyPressResult::handled; });
-        }
-        if ($this->aiSidebarVisible && $this->aiAssistantEnabled && !$this->isPrivate() && !$this->addressFocused) {
-            return ZStack(alignment: Alignment::topTrailing)(
-                VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
-                    HStack(spacing: 8)(
-                        Image(systemName: 'sparkles')->font(Font::system(13, Weight::semibold))->foregroundStyle($folderTint),
-                        Text('AI Assistant')->font(Font::system(13, Weight::semibold)),
-                        Spacer(),
-                        $this->aiMessages !== [] ? Button('Clear', action: fn() => $this->clearAiChat())->buttonStyle(ButtonStyle::borderless)->font(Font::system(11)) : null,
-                        Button(action: fn() => $this->toggleAiSidebar(), label: Label('Close AI Assistant', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
-                    )->padding(Edge::horizontal, 12)->padding(Edge::top, 10),
-                    Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
-                    $this->aiMessages === []
-                        ? ContentUnavailableView('Ask AGC Assistant', systemImage: 'sparkles', description: 'Ask about the current page or anything else.')->frame(maxWidth: INF, maxHeight: INF)
-                        : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
-                            Each($this->aiMessages, id: 'id')(fn(array $m) => VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                                Text($m['role'] === 'user' ? 'You' : 'Assistant')->font(Font::caption)->foregroundStyle(Color::secondary),
-                                Text(verbatim: $m['content'])->font(Font::system(12)),
-                            )->padding(8)->frame(maxWidth: INF, alignment: Alignment::leading)
-                                ->background(Color::primary->opacity($m['role'] === 'user' ? 0.08 : 0.03))->cornerRadius(10)),
-                        )->padding(Edge::horizontal, 12))->frame(maxWidth: INF, maxHeight: INF),
-                    HStack(spacing: 6)(
-                        TextField('Ask a question…', text: $this->aiDraft)->labelsHidden()->frame(maxWidth: INF)
-                            ->onSubmit(fn() => App::later(fn() => $this->sendAiMessage())),
-                        Button('Send', action: fn() => App::later(fn() => $this->sendAiMessage()))->buttonStyle(ButtonStyle::borderedProminent)->disabled($this->aiLoading || trim($this->aiDraft) === ''),
-                    )->padding(10),
-                )->frame(width: 320, height: max(220, $h - 16))->background(Color::secondarySystemBackground)->cornerRadius(14)
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.28), radius: 18, x: -4, y: 4)->padding(8)->id('ai-sidebar-panel'),
-            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topTrailing);
-        }
-        if ($this->boostEditorVisible && !$this->addressFocused) {
-            $bFontBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->boostDraftFont, fn(string $v) => $this->boostDraftFont = $v);
-            $bEnabledBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->boostDraftEnabled, fn(bool $v) => $this->boostDraftEnabled = $v);
-            return ZStack(alignment: Alignment::topLeading)(
-                Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeBoostEditor())->id('boost-dismiss'),
-                VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
-                    HStack()(
-                        Image(systemName: 'paintbrush.pointed')->font(Font::system(13, Weight::semibold)),
-                        Text(verbatim: 'Boost · ' . $this->boostDraftHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
-                        Spacer(),
-                        Toggle('On', isOn: $bEnabledBinding)->labelsHidden(),
-                    ),
-                    Picker('Font', selection: $bFontBinding)(
-                        ...array_map(static fn(string $f, string $lbl) => Text($lbl)->tag($f), array_keys(\AgcBrowser\BrowserBoosts::FONT_FAMILIES), \AgcBrowser\BrowserBoosts::FONT_FAMILIES),
-                    ),
-                    HStack(spacing: 6)(
-                        Text('Size')->font(Font::system(12)),
-                        Spacer(),
-                        Button('-', action: fn() => $this->boostDraftScale = max(75, $this->boostDraftScale - 5))->buttonStyle(ButtonStyle::bordered),
-                        Text(verbatim: $this->boostDraftScale . '%')->font(Font::system(12))->frame(width: 44),
-                        Button('+', action: fn() => $this->boostDraftScale = min(150, $this->boostDraftScale + 5))->buttonStyle(ButtonStyle::bordered),
-                    ),
-                    Text('Hidden Elements (Zap Selectors)')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
-                    Each($this->boostDraftZaps)(fn(string $sel) => HStack(spacing: 6)(
-                        Text(verbatim: $sel)->font(Font::caption)->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
-                        Button(action: fn() => $this->removeBoostZap($sel), label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
-                    )),
-                    HStack(spacing: 6)(
-                        TextField('.promo-banner', text: $this->boostDraftZapInput)->labelsHidden()->frame(maxWidth: INF),
-                        Button('Add', action: fn() => $this->addBoostZap($this->boostDraftZapInput))->buttonStyle(ButtonStyle::bordered),
-                        Button('Pick on Page', action: fn() => App::later(fn() => $this->startInteractiveZap()))->buttonStyle(ButtonStyle::bordered)->disabled($this->activeView() === null),
-                    ),
-                    Text('Custom CSS')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::secondary),
-                    TextField('body { ... }', text: $this->boostDraftCss)->labelsHidden()->frame(maxWidth: INF),
-                    HStack(spacing: 6)(
-                        Button('Copy JSON', action: fn() => $this->exportBoostJson())->buttonStyle(ButtonStyle::borderless)->font(Font::caption),
-                        Spacer(),
-                        $this->boostDraftId !== '' ? Button('Delete', role: ButtonRole::destructive, action: fn() => $this->deleteBoost($this->boostDraftId))->buttonStyle(ButtonStyle::borderless) : null,
-                        Button('Cancel', action: fn() => $this->closeBoostEditor())->buttonStyle(ButtonStyle::bordered),
-                        Button('Save Boost', action: fn() => $this->saveBoostDraft())->buttonStyle(ButtonStyle::borderedProminent),
-                    ),
-                )->padding(14)->frame(width: 300)->background(Color::secondarySystemBackground)->cornerRadius(14)
-                    ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
-                    ->shadow(Color::black->opacity(0.28), radius: 16, y: 6)->padding(Edge::leading, 12)->padding(Edge::top, 84)->id('boost-editor-panel'),
-            )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading)
-                ->onKeyPress(KeyEquivalent::escape, function () { $this->closeBoostEditor(); return KeyPressResult::handled; });
-        }
         if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') {
             $ssHost = $this->currentHost();
             $ssZoom = (int)round(($this->tabs->active()['zoom'] ?? $this->savedZoomForHost($ssHost)) * 100);

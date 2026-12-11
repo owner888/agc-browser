@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+ini_set('memory_limit', '256M');
 
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test')) . '/tests/Headless.php';
 require __DIR__ . '/../src/bootstrap.php';
@@ -1411,7 +1412,7 @@ $m311->setSiteTweak('youtubeHideShorts', true);
 same(['youtubeHideShorts' => true], BrowserProfiles::open($m311File)->siteTweaks(), 'Site Tweaks persist across reload');
 $m311->settingsVisible = true;
 $m311UI->frame(3);
-check($m311UI->byText('Site Tweaks & Boosts') !== null && $m311UI->byText('Hide YouTube Shorts') !== null, 'Settings renders Site Tweaks & Boosts section');
+check($m311UI->byText('Site Tweaks, Boosts & Live Folders') !== null && $m311UI->byText('Hide YouTube Shorts') !== null, 'Settings renders Site Tweaks, Boosts & Live Folders section');
 $m311->deleteBoost($bId);
 same(0, count(BrowserProfiles::open($m311File)->boosts()), 'deleteBoost removes saved Boost');
 unset($m311UI, $m311, $m311Profiles); @unlink($m311File);
@@ -1516,7 +1517,7 @@ $m51->uninstallExtension($extId);
 same(0, count(BrowserProfiles::open($extStore)->extensions()), 'uninstallExtension removes metadata and staged directory');
 \AgcBrowser\BrowserExtensions::removeDirectory($extSrc);
 \AgcBrowser\BrowserExtensions::removeDirectory($extStage);
-unset($m51UI, $m51, $m51Priv, $extProfiles); @unlink($extStore);
+unset($m51UI, $m51, $m51Priv, $extProfiles); @unlink($extStore); gc_collect_cycles();
 
 // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
 same('CmdOrCtrl+Shift+K', \AgcBrowser\BrowserShortcuts::normalize('cmd + shift + k'), 'BrowserShortcuts normalizes modifier+key');
@@ -1730,7 +1731,7 @@ $m61->find->visible = true;
 $m61->find->query = 'What is the main takeaway?';
 $m61->askOnPage('CEF runs isolated renderer processes.');
 same('CEF runs isolated renderer processes.', $m61->find->askAnswer, 'askOnPage populates FindState askAnswer');
-unset($m61UI, $m61);
+unset($m61UI, $m61); gc_collect_cycles();
 
 // M6.2 & M6.3: Multi-Window Live Workspace Sync + Built-in Notes & Easels (SQLite FetchDescriptor).
 $m63File = sys_get_temp_dir() . '/agc-m63-test-' . bin2hex(random_bytes(4)) . '.store';
@@ -1758,6 +1759,17 @@ $winA->deleteNote($easelId);
 same(0, count(BrowserProfiles::open($m63File)->notes()->forSpace($winA->spaces->selection)), 'deleteNote removes Note/Easel cleanly');
 same('New Note', $m63App->menu()->itemById('browser-new-note')?->label, 'New Note menu item registered');
 same('New Easel', $m63App->menu()->itemById('browser-new-easel')?->label, 'New Easel menu item registered');
+
+// M6.4: Site-Aware Live Folders (GitHub Pull Requests).
+same('owner888/agc-browser', \AgcBrowser\BrowserLiveFeeds::normalizeRepo('https://github.com/owner888/agc-browser/pulls'), 'BrowserLiveFeeds normalizes GitHub URL to owner/repo');
+$winA->setLiveGithubRepo('owner888/agc-browser');
+same('owner888/agc-browser', BrowserProfiles::open($m63File)->liveGithubRepo(), 'liveGithubRepo persists across store reload');
+$winA->refreshLivePrs(json_encode([
+    ['number' => 42, 'title' => 'Add FFI filter engine', 'html_url' => 'https://github.com/owner888/agc-browser/pull/42', 'user' => ['login' => 'dev'], 'draft' => false],
+]));
+$m63UI->frame(3);
+same(1, count($winA->livePrs), 'refreshLivePrs populates GitHub PR live folder');
+check($m63UI->byText('PRs · owner888/agc-browser') !== null && $m63UI->byText('Add FFI filter engine') !== null, 'Live PR folder renders PR items in sidebar');
 unset($m63UI, $winA, $winB, $m63App, $m63Profiles); @unlink($m63File);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');

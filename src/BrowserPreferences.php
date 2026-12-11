@@ -49,4 +49,5 @@ final class BrowserPreferences
     public bool $tidyTabTitles = false;
     public bool $tidyDownloads = false;
     public bool $autoPiP = false;
+    public string $liveGithubRepo = '';
 }

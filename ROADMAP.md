@@ -223,8 +223,10 @@ Baseline: extend beyond Nook v1.7.0 to cover full Arc desktop productivity workf
 - [x] M6.3 Built-in Notes & Easels (Arc Productivity Tools):
   - `BrowserNoteRecord` (`#[Index(['spaceId', 'updatedAt'])]`) + `BrowserNotes` (SQLite `FetchDescriptor` pushdown): per-Space local markdown Notes (`#note-editor-view`, `File > New Note`, `Cmd+Opt+N`) and card-based Easels (`#easel-canvas-view`, `File > New Easel`, add/remove link & text cards), persisted per Space and excluded from Private windows.
   - Verified: 610 headless checks (0 failed), 53 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.6 MB).
-- [ ] M6.4 Site-Aware Live Favorites & Live Folders:
-  - Live hover cards and status badges for supported apps in Favorites/Folders (e.g. GitHub Pull Requests live folder, unread/status previews).
+- [x] M6.4 Site-Aware Live Favorites & Live Folders:
+  - `BrowserLiveFeeds` + `BrowserPreferences::$liveGithubRepo`: opt-in GitHub Pull Requests Live Folder (`owner/repo`, `GITHUB_TOKEN` optional) rendered in sidebar with open PR count badge, manual refresh, and one-click PR opening; configured in Settings > `Site Tweaks, Boosts & Live Folders`.
+  - Extracted standalone modal overlays into `BrowserOverlays` (resolved PHP 8.6 JIT SIGSEGV on oversized single closure in `view.php`).
+  - Verified: 614 headless checks (0 failed) under `opcache.jit=1255`, 55 PHP files analyzed, `AGC Browser.app` (318.0 MB) & `.dmg` (111.5 MB) strict deep codesign passed.
 - [x] M6.5 Measured PHP → Native FFI Performance Offloading & Cache Polish:
   - Offloaded `BrowserFilterLists` (100k-line EasyList/uBO network + cosmetic rule parser) to C++/FFI (`host-macos.mm` `myphp_cef_filter_*`): **34.32 ms → 23.40 ms** and **17.0 MB → 0.0 MB PHP heap** (direct IO-thread sync, zero FFI string marshaling).
   - Offloaded `BrowserThemeTexture` (4 noise tiles: grain/sand/denim/tweed) to C++/FFI (`myphp_cef_generate_noise_tile`): **43.19 ms → 14.90 ms** (**2.9× faster**).

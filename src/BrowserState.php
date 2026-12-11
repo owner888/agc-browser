@@ -103,6 +103,11 @@ final class BrowserState
     public ?\Closure $onWorkspaceMutated = null;
     public ?string $activeNoteId = null;
     public string $noteDraftTitle = '', $noteDraftBody = '', $easelCardTitle = '', $easelCardText = '';
+    // M6.4: Site-Aware Live Folders (GitHub Pull Requests).
+    public string $liveGithubRepo = '', $liveGithubRepoDraft = '';
+    /** @var list<array{number:int,title:string,url:string,author:string,draft:bool}> */
+    public array $livePrs = [];
+    public bool $livePrsLoading = false, $livePrsExpanded = true;
     // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
     public ?\Closure $onShortcutsChanged = null;
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
@@ -209,6 +214,7 @@ final class BrowserState
         $this->tidyTabTitles = $profiles->tidyTabTitles();
         $this->tidyDownloads = $profiles->tidyDownloads();
         $this->autoPiP = $profiles->autoPiP();
+        $this->liveGithubRepo = $this->liveGithubRepoDraft = $profiles->liveGithubRepo();
         $envKey = getenv('AGC_AI_API_KEY');
         if (is_string($envKey) && trim($envKey) !== '') { $this->aiApiKey = trim($envKey); }
         $this->newRuleSpaceId = $this->spaces->selection;
@@ -1563,6 +1569,39 @@ final class BrowserState
         if ($this->activeNoteId === $noteId) { $this->activeNoteId = null; }
         $this->notes->remove($noteId);
         $this->notifyWorkspaceMutated();
+    }
+    // --- M6.4: Site-Aware Live Folders (GitHub PRs) ---
+    public function setLiveGithubRepo(string $repo): void
+    {
+        if ($this->isPrivate() || $this->closed) { return; }
+        $norm = BrowserLiveFeeds::normalizeRepo($repo);
+        $this->liveGithubRepo = $this->liveGithubRepoDraft = $norm;
+        $this->livePrs = [];
+        try { $this->profiles->setLiveGithubRepo($norm); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        if ($norm !== '') { $this->showToast('arrow.triangle.pull', 'Live PR folder set to ' . $norm); }
+    }
+    public function toggleLivePrsExpanded(): void { $this->livePrsExpanded = !$this->livePrsExpanded; }
+    public function refreshLivePrs(?string $mockJson = null): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->liveGithubRepo === '') { return; }
+        if ($mockJson !== null) {
+            $this->livePrsLoading = false;
+            $this->livePrs = BrowserLiveFeeds::parseGitHubPrsJson($mockJson);
+            return;
+        }
+        if ($this->livePrsLoading) { return; }
+        $this->livePrsLoading = true;
+        $repo = $this->liveGithubRepo;
+        $tok = getenv('GITHUB_TOKEN');
+        $token = is_string($tok) ? trim($tok) : '';
+        App::go(function () use ($repo, $token): void {
+            try {
+                $prs = BrowserLiveFeeds::fetchGitHubPrs($repo, $token);
+                if (!$this->closed && $this->liveGithubRepo === $repo) { $this->livePrs = $prs; }
+            } finally {
+                if (!$this->closed) { $this->livePrsLoading = false; }
+            }
+        });
     }
     // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
     public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
