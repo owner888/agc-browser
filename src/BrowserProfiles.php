@@ -460,6 +460,24 @@ final class BrowserProfiles
         unset($this->jsonCache['mcpServers']);
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function tidyTabTitles(): bool { return $this->preferences()->tidyTabTitles; }
+    public function setTidyTabTitles(bool $on): void
+    {
+        $this->preferences()->tidyTabTitles = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function tidyDownloads(): bool { return $this->preferences()->tidyDownloads; }
+    public function setTidyDownloads(bool $on): void
+    {
+        $this->preferences()->tidyDownloads = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
+    public function autoPiP(): bool { return $this->preferences()->autoPiP; }
+    public function setAutoPiP(bool $on): void
+    {
+        $this->preferences()->autoPiP = $on;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
 
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }

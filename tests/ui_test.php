@@ -1699,6 +1699,38 @@ $m314->runLookItUp('PHP 8.5', $ddgParsed);
 $m314UI->frame(3);
 check($m314->lookupResult !== null && $m314UI->byText('Look It Up · PHP 8.5') !== null && $m314UI->byText('PHP 8.5 Release') !== null, 'Look It Up panel renders synthesized digest and clickable sources');
 $m314->dismissLookItUp();
+
+// M6.1: Tidy Tab Titles, Tidy Downloads, Auto-PiP, Media Mini-Player controls, and Ask on Page (Cmd+F AI).
+same('Architecture Review', \AgcBrowser\BrowserTidy::tidyTitle('(4) Architecture Review | Notion'), 'BrowserTidy strips unread counter and site suffix');
+same('Q4-Budget-Report.pdf', \AgcBrowser\BrowserTidy::tidyDownloadFilename('387494876.pdf', 'Q4 Budget Report | Notion', 'https://notion.so/q4'), 'BrowserTidy renames cryptic numeric PDF from page title');
+same('myphp-1.213.0-arm64.dmg', \AgcBrowser\BrowserTidy::tidyDownloadFilename('myphp-1.213.0-arm64.dmg', 'Releases · GitHub'), 'BrowserTidy preserves already-meaningful filenames');
+check(!\AgcBrowser\BrowserTidy::allowsAutoPiP('https://www.youtube.com/shorts/abc'), 'Auto-PiP skips YouTube Shorts feed');
+check(\AgcBrowser\BrowserTidy::allowsAutoPiP('https://www.youtube.com/watch?v=abc'), 'Auto-PiP allows normal YouTube videos');
+
+$m61 = new BrowserState(BrowserProfiles::memory());
+$m61Sp = $m61->spaces->selection;
+$m61Vid = $m61->tabs->add('https://www.youtube.com/watch?v=xyz', true, null, $m61Sp);
+$m61->tabs->titleChanged($m61Vid, '(2) Deep Dive Into CEF - YouTube');
+$m61->selectionChanged();
+check($m61->tidyTabTitle($m61Vid) && $m61->tabLabel($m61->tabs->items[$m61Vid]) === 'Deep Dive Into CEF', 'tidyTabTitle cleans verbose tab title in-place');
+$m61->setTidyDownloads(true);
+same('Deep-Dive-Into-CEF.pdf', $m61->suggestedDownloadName('download.pdf', $m61Vid), 'suggestedDownloadName applies Tidy Downloads when enabled');
+$m61->setAutoPiP(true);
+$m61->setTabAudible($m61Vid, true);
+$m61Other = $m61->tabs->add('https://docs.example/', true, null, $m61Sp);
+$m61->selectionChanged();
+same($m61Vid, $m61->pipTabId, 'switching away from audible video tab auto-docks it into sidebar PiP when autoPiP is on');
+$m61->closePiP();
+$m61UI = new Headless(Content::file(__DIR__ . '/../view.php', $m61)->view, 1120, 760);
+$m61UI->frame(3);
+check($m61UI->byLabel('Play / Pause') !== null && $m61UI->byLabel('Next Track') !== null && $m61UI->byLabel('Previous Track') !== null, 'Media Mini-Player renders Play/Pause and Previous/Next track controls');
+// Ask on Page inside Cmd+F bar.
+$m61->setAiAssistantEnabled(true);
+$m61->find->visible = true;
+$m61->find->query = 'What is the main takeaway?';
+$m61->askOnPage('CEF runs isolated renderer processes.');
+same('CEF runs isolated renderer processes.', $m61->find->askAnswer, 'askOnPage populates FindState askAnswer');
+unset($m61UI, $m61);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');
 $exported = $m314->exportBoostJson();

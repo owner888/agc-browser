@@ -46,4 +46,7 @@ final class BrowserPreferences
     public string $extensionsJson = '[]';
     public string $shortcutsJson = '{}';
     public string $mcpServersJson = '[]';
+    public bool $tidyTabTitles = false;
+    public bool $tidyDownloads = false;
+    public bool $autoPiP = false;
 }

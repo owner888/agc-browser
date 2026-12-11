@@ -96,6 +96,8 @@ final class BrowserState
     /** @var ?array{query:string,summary:string,sources:list<array{title:string,host:string,url:string,snippet:string}>} */
     public ?array $lookupResult = null;
     public bool $lookupLoading = false;
+    // M6.1: Arc Max / Tidy suite & Auto-PiP preferences.
+    public bool $tidyTabTitles = false, $tidyDownloads = false, $autoPiP = false;
     // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
     public ?\Closure $onShortcutsChanged = null;
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
@@ -199,6 +201,9 @@ final class BrowserState
         $this->aiEndpoint = $profiles->aiEndpoint();
         $this->aiModel = $profiles->aiModel();
         $this->devMcpEnabled = $profiles->devMcpEnabled();
+        $this->tidyTabTitles = $profiles->tidyTabTitles();
+        $this->tidyDownloads = $profiles->tidyDownloads();
+        $this->autoPiP = $profiles->autoPiP();
         $envKey = getenv('AGC_AI_API_KEY');
         if (is_string($envKey) && trim($envKey) !== '') { $this->aiApiKey = trim($envKey); }
         $this->newRuleSpaceId = $this->spaces->selection;
@@ -1393,6 +1398,88 @@ final class BrowserState
         });
     }
     public function dismissLookItUp(): void { $this->lookupResult = null; $this->lookupLoading = false; }
+    // --- M6.1: Arc Max / Tidy Suite, Media Mini-Player & Ask on Page ---
+    public function setTidyTabTitles(bool $on): void
+    {
+        $this->tidyTabTitles = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setTidyTabTitles($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function setTidyDownloads(bool $on): void
+    {
+        $this->tidyDownloads = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setTidyDownloads($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    public function setAutoPiP(bool $on): void
+    {
+        $this->autoPiP = $on;
+        if (!$this->isPrivate() && !$this->closed) {
+            try { $this->profiles->setAutoPiP($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+    }
+    /** Controls HTML5 media playback on $tabId (0 = play/pause, 1 = next, -1 = previous). */
+    public function mediaControl(string $tabId, int $action): void
+    {
+        $view = $this->views[$tabId] ?? null;
+        if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'mediaControl')) {
+            try { $view->page()->mediaControl($action); } catch (Throwable) {}
+        }
+    }
+    /** Shortens a tab's title using BrowserTidy::tidyTitle() and sets it as customTitle. */
+    public function tidyTabTitle(string $id): bool
+    {
+        $row = $this->tabs->items[$id] ?? null;
+        if ($row === null) { return false; }
+        $clean = BrowserTidy::tidyTitle($row['customTitle'] ?? $row['title']);
+        if ($clean === '' || $clean === ($row['customTitle'] ?? $row['title'])) { return false; }
+        $this->tabs->update($id, ['customTitle' => $clean]);
+        if (($sid = $row['savedId'] ?? null) !== null && !$this->isPrivate()) {
+            try { $this->saved->rename($sid, $clean); } catch (Throwable) {}
+        }
+        $this->persistSession();
+        return true;
+    }
+    /** Computes suggested download filename, applying Tidy Downloads when enabled. */
+    public function suggestedDownloadName(string $rawName, ?string $tabId = null): string
+    {
+        if (!$this->tidyDownloads) { return $rawName; }
+        $tab = $tabId !== null ? ($this->tabs->items[$tabId] ?? null) : $this->tabs->active();
+        return BrowserTidy::tidyDownloadFilename($rawName, $tab['title'] ?? '', $tab['url'] ?? '');
+    }
+    /** Arc Max Ask on Page: answers $this->find->query about the active tab inside Cmd+F bar. */
+    public function askOnPage(?string $overrideAnswer = null): void
+    {
+        if ($this->isPrivate() || $this->closed || !$this->aiAssistantEnabled) { return; }
+        $q = trim($this->find->query);
+        if ($q === '') { return; }
+        if ($overrideAnswer !== null) {
+            $this->find->asking = false;
+            $this->find->askAnswer = trim($overrideAnswer);
+            return;
+        }
+        $tab = $this->tabs->active();
+        $ctx = ($tab !== null && $tab['url'] !== 'about:blank') ? ['title' => $tab['title'], 'url' => $tab['url']] : null;
+        $this->find->asking = true;
+        $this->find->askAnswer = '…';
+        $ep = $this->aiEndpoint; $model = $this->aiModel; $key = $this->aiApiKey;
+        App::go(function () use ($ep, $model, $key, $q, $ctx): void {
+            try {
+                $ans = BrowserAIAssistant::streamChat($ep, $model, $key, [
+                    ['id' => 'ask', 'role' => 'user', 'content' => $q],
+                ], $ctx, function (string $_c, string $full): void {
+                    if (!$this->closed && $this->find->visible) { $this->find->askAnswer = $full; }
+                });
+                if (!$this->closed && $this->find->visible) { $this->find->askAnswer = $ans; }
+            } catch (Throwable $e) {
+                if (!$this->closed && $this->find->visible) { $this->find->askAnswer = 'Error: ' . $e->getMessage(); }
+            } finally {
+                if (!$this->closed) { $this->find->asking = false; }
+            }
+        });
+    }
     // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
     public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
     public function startEditShortcut(string $actionId): void
@@ -3825,7 +3912,7 @@ final class BrowserState
     {
         if ($this->window === null || $this->window->isDestroyed() || !isset($this->views[$tab])) { $event->preventDefault(); return; }
         $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Download',
-            defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $event->suggestedName));
+            defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $this->suggestedDownloadName($event->suggestedName, $tab)));
         if ($path === '') { $event->preventDefault(); }
         else { $event->path = $path; }
     }
@@ -4121,6 +4208,14 @@ final class BrowserState
         $tab = $this->tabs->active();
         if ($tab !== null) {
             if ($this->tabVisibleInSpace($tab, $this->spaces->selection)) {
+                $prevActive = $this->recentTabIds[0] ?? null;
+                if ($this->autoPiP && $prevActive !== null && $prevActive !== $tab['id'] && $this->pipTabId === null) {
+                    $prevRow = $this->tabs->items[$prevActive] ?? null;
+                    if ($prevRow !== null && ($prevRow['audible'] ?? false) && BrowserTidy::allowsAutoPiP((string)($prevRow['pendingUrl'] ?? $prevRow['url']))) {
+                        $this->pipTabId = $prevActive;
+                        $this->pipMode = 'docked';
+                    }
+                }
                 $this->selectedBySpace[$this->spaces->selection] = $tab['id'];
                 $this->touchTab($tab['id']);
                 $this->recordRecentTab($tab['id']);

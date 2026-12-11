@@ -236,6 +236,7 @@ return function () {
                     !$batchActive && !$this->isPrivate() ? $addToFolderMenu(fn(string $fid) => $this->pinTab($row['id'], BrowserSavedItems::PINNED, $fid)) : null,
                     !$batchActive && !$this->isPrivate() ? Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())) : null,
                     !$batchActive ? Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row['id'], $row['customTitle'] ?? $row['title']))) : null,
+                    !$batchActive ? Button('Tidy Tab Title', systemImage: 'sparkles', action: fn() => App::later(fn() => $this->tidyTabTitle($row['id']))) : null,
                     !$batchActive && ($row['customTitle'] ?? null) !== null ? Button('Reset Tab Name', systemImage: 'arrow.uturn.backward', action: fn() => App::later(fn() => $this->resetTabName($row['id']))) : null,
                     Button($multiSelected ? 'Deselect Tab' : 'Select Tab', systemImage: $multiSelected ? 'checkmark.circle.fill' : 'circle', action: fn() => App::later(fn() => $this->toggleTabSelection($row['id']))),
                     !$batchActive && $this->tabs->selection !== '' && $this->tabs->selection !== $row['id'] && !$this->isInSplit($row['id']) ? Button('Open in Split View', systemImage: 'rectangle.split.2x1', action: fn() => App::later(fn() => $this->enterSplit($row['id'], 'right'))) : null,
@@ -514,8 +515,16 @@ return function () {
                         ->disabled(!$this->find->canAdvance())->help('Previous Match'),
                     Button(action: fn() => App::later(fn() => $this->searchFind(true)), label: Label('Next Match', systemImage: 'chevron.down'))
                         ->disabled(!$this->find->canAdvance())->help('Next Match'),
+                    !$this->isPrivate() && $this->aiAssistantEnabled && trim($this->find->query) !== ''
+                        ? Button('Ask AI', systemImage: 'sparkles', action: fn() => App::later(fn() => $this->askOnPage()))->buttonStyle(ButtonStyle::bordered)->disabled($this->find->asking)
+                        : null,
                     Button(action: fn() => App::later(fn() => $this->closeFind()), label: Label('Close Find', systemImage: 'xmark'))->help('Close Find'),
                 )->padding(8)->buttonStyle(ButtonStyle::borderless)->labelStyle(LabelStyle::iconOnly)->id('find-bar') : null,
+                $this->find->visible && $this->find->askAnswer !== '' ? HStack(spacing: 8)(
+                    Image(systemName: 'sparkles')->font(Font::system(12, Weight::semibold))->foregroundStyle($folderTint),
+                    Text(verbatim: $this->find->askAnswer)->font(Font::system(12))->frame(maxWidth: INF, alignment: Alignment::leading),
+                    Button(action: fn() => $this->find->askAnswer = '', label: Image(systemName: 'xmark')->font(Font::system(10)))->buttonStyle(ButtonStyle::borderless),
+                )->padding(10)->background(Color::secondarySystemBackground)->cornerRadius(10)->padding(Edge::horizontal, 12)->id('ask-on-page-card') : null,
                 WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
                 $this->isCurrentPagePdf() ? HStack(spacing: 6)(
                     Spacer(),
@@ -554,10 +563,16 @@ return function () {
                 )->padding(6)->background(Color::primary->opacity(0.08))->cornerRadius(10)->id('sidebar-pip-panel')
                 : null,
             ($mediaTab = $this->audibleBackgroundTab()) !== null && ($this->pipTabId !== $mediaTab['id'])
-                ? HStack(spacing: 6)(
+                ? HStack(spacing: 4)(
                     Image(systemName: ($mediaTab['muted'] ?? false) ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
                         ->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor)->frame(width: 14),
                     Text(verbatim: $this->tabLabel($mediaTab))->font(Font::system(11, Weight::medium))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
+                    Button(action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], -1)), label: Label('Previous Track', systemImage: 'backward.end.fill'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Previous'),
+                    Button(action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 0)), label: Label('Play / Pause', systemImage: 'playpause.fill'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Play / Pause'),
+                    Button(action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 1)), label: Label('Next Track', systemImage: 'forward.end.fill'))
+                        ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Next'),
                     Button(action: fn() => App::later(fn() => $this->toggleTabMute($mediaTab['id'])), label: Label(($mediaTab['muted'] ?? false) ? 'Unmute Media' : 'Mute Media', systemImage: ($mediaTab['muted'] ?? false) ? 'speaker.slash' : 'speaker.wave.2'))
                         ->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help(($mediaTab['muted'] ?? false) ? 'Unmute' : 'Mute'),
                     Button(action: fn() => App::later(fn() => $this->returnToMediaTab($mediaTab['id'])), label: Label('Return to Tab', systemImage: 'arrow.uturn.backward'))
@@ -672,6 +687,9 @@ return function () {
             $adBlockBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->adBlockerEnabled, fn(bool $v) => $this->setAdBlockerEnabled($v));
             $stripBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->stripTrackingParams, fn(bool $v) => $this->setStripTrackingParams($v));
             $aiOnBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->aiAssistantEnabled, fn(bool $v) => $this->setAiAssistantEnabled($v));
+            $tidyTitleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->tidyTabTitles, fn(bool $v) => $this->setTidyTabTitles($v));
+            $tidyDlBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->tidyDownloads, fn(bool $v) => $this->setTidyDownloads($v));
+            $autoPipBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->autoPiP, fn(bool $v) => $this->setAutoPiP($v));
             $aiProvBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->aiProvider, fn(string $v) => $this->setAiConfig($v, \AgcBrowser\BrowserAIAssistant::PROVIDERS[$v]['endpoint'] ?? $this->aiEndpoint, \AgcBrowser\BrowserAIAssistant::PROVIDERS[$v]['model'] ?? $this->aiModel));
             $mcpOnBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->devMcpEnabled, fn(bool $v) => $this->setDevMcpEnabled($v));
             $ruleSpaceBinding = new \MyPHP\UI\Declarative\Binding(fn() => $this->newRuleSpaceId !== '' && isset($this->spaces->items[$this->newRuleSpaceId]) ? $this->newRuleSpaceId : $this->spaces->selection, fn(string $v) => $this->newRuleSpaceId = $v);
@@ -793,7 +811,10 @@ return function () {
                         Button('Reset All Shortcuts', action: fn() => $this->resetAllShortcuts())->buttonStyle(ButtonStyle::borderless),
                     ),
                     $this->isPrivate() ? null : Section('AI & Developer')(
-                        Toggle('Enable AI Sidebar Assistant (⇧⌘A)', isOn: $aiOnBinding),
+                        Toggle('Enable AI Sidebar Assistant (⇧⌘A) & Ask on Page', isOn: $aiOnBinding),
+                        Toggle('Tidy Tab Titles (auto-shorten verbose titles)', isOn: $tidyTitleBinding),
+                        Toggle('Tidy Downloads (rename cryptic downloads from page title)', isOn: $tidyDlBinding),
+                        Toggle('Auto Picture-in-Picture when leaving playing video', isOn: $autoPipBinding),
                         Picker('AI Provider', selection: $aiProvBinding)(
                             ...array_map(static fn(string $k, array $info) => Text($info['label'])->tag($k), array_keys(\AgcBrowser\BrowserAIAssistant::PROVIDERS), \AgcBrowser\BrowserAIAssistant::PROVIDERS),
                         ),

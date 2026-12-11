@@ -11,6 +11,8 @@ final class FindState
     public bool $visible = false, $focused = false, $matchCase = false, $searching = false;
     public string $query = '', $tab = '';
     public int $matches = 0, $active = 0;
+    public string $askAnswer = '';
+    public bool $asking = false;
     private int $generation = 0;
     private string $requestedQuery = '';
     private bool $requestedCase = false;
@@ -47,6 +49,7 @@ final class FindState
     {
         $this->invalidate();
         $this->visible = $this->focused = false;
-        $this->query = $this->tab = '';
+        $this->query = $this->tab = $this->askAnswer = '';
+        $this->asking = false;
     }
 }

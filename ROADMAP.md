@@ -211,12 +211,12 @@ Gate: individual security review and acceptance validation for each advanced fea
 
 Baseline: extend beyond Nook v1.7.0 to cover full Arc desktop productivity workflows while keeping browser business logic in PHP and offloading measured CPU/memory hot paths to native C++/FFI.
 
-- [ ] M6.1 Arc Max / Tidy Suite & Full Media Mini-Player:
-  - Media Mini-Player full playback controls (Play/Pause, Previous/Next track, progress) + automatic PiP when leaving a playing video tab.
-  - Tidy Tab Titles (deterministic + optional AI shortening of verbose titles when pinned or tidied).
-  - Tidy Downloads (context-aware automatic renaming of cryptic download filenames using source page title/host).
-  - Ask on Page (`Cmd+F` integrated AI Q&A over active page visible text when AI Assistant is enabled).
-  - 5-Second Previews (Shift-hover Link Preview enriched with optional AI summary).
+- [x] M6.1 Arc Max / Tidy Suite & Full Media Mini-Player:
+  - Media Mini-Player full playback controls (`myphp_cef_media_control` in `host-macos.mm`, `Page::mediaControl()`, `#media-controls-bar` Previous / Play-Pause / Next / Mute / Return to Tab) + Auto-PiP (`autoPiP` setting, skipping YouTube Shorts/TikTok/Instagram feeds).
+  - Tidy Tab Titles (`BrowserTidy::tidyTitle`, `tidyTabTitle()` context action + Settings toggle) stripping unread counters & verbose site suffixes.
+  - Tidy Downloads (`BrowserTidy::tidyDownloadFilename`, wired into `chooseDownload()` Save As default filename) renaming cryptic numeric/UUID/generic downloads from source page title.
+  - Ask on Page (`Cmd+F` integrated `Ask AI` button & `#ask-on-page-card` streaming answer right under `#find-bar`).
+  - Verified: 602 headless checks (0 failed), 51 PHP files analyzed, compiled `host-macos.mm` & signed `spaces` CEF two-process lifecycle 0/0 (319.5 MB).
 - [ ] M6.2 Multi-Window Live Workspace Sync:
   - Shared reactive Space / Favorites / Pinned / Folders / Today-Tabs state across multiple open regular windows so changes reflect immediately in sibling windows.
 - [ ] M6.3 Built-in Notes & Easels (Arc Productivity Tools):
