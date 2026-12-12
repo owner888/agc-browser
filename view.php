@@ -685,6 +685,8 @@ return function () {
                     ->background(Color::black->opacity(0.38))->cornerRadius(22)->id('quit-hud'),
             )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false);
         }
+        // A download opened in place, over all else in the window.
+        if ($this->previewingDownload !== null && ($preview = \AgcBrowser\BrowserDownloadPreviewOverlay::view($this, $w, $h)) !== null) { return $preview; }
         if ($this->peek !== null && !$this->addressFocused) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }
         if ($this->themeEditorVisible && !$this->addressFocused) {
             $panel = $themePanel();

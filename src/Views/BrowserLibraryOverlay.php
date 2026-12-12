@@ -108,10 +108,13 @@ final class BrowserLibraryOverlay
      */
     private static function swipeSurface(BrowserState $s, float $width): View
     {
-        return Color(Color::clear)
-            ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0): bool => $s->swipeLibrary($dx, $dy, $precise, $momentum, $phase, $width))
-            // Not in Nook: Escape closes the Library, as it closes AGC Browser's other panels.
-            ->onKeyPress(KeyEquivalent::escape, function () use ($s): KeyPressResult { $s->closeLibrary(); return KeyPressResult::handled; })
-            ->id('library-swipe');
+        $surface = Color(Color::clear)
+            ->onScrollWheel(fn(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0): bool => $s->swipeLibrary($dx, $dy, $precise, $momentum, $phase, $width));
+        // Not in Nook: Escape closes the Library, as it closes AGC Browser's other panels. While a download is previewed
+        // over the Library the key is the preview's: a view that asks for a key takes it, whatever its handler answers.
+        if ($s->previewingDownload === null) {
+            $surface = $surface->onKeyPress(KeyEquivalent::escape, function () use ($s): KeyPressResult { $s->closeLibrary(); return KeyPressResult::handled; });
+        }
+        return $surface->id('library-swipe');
     }
 }

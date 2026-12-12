@@ -282,27 +282,28 @@ check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible &&
 $downloadState = new BrowserState(BrowserProfiles::memory());
 $source = $modelTab($downloadState);
 $store = $downloadState->downloads;
-$store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096));
+$store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096), 1_700_000_001_000);
 same(1, $store->active($source), 'pending save is an active source download');
 check(!$downloadState->mayCloseDownloads($source), 'pending destination blocks source close');
-$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', '/fixture/fixture.txt', received: 1024, total: 4096));
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', '/fixture/fixture.txt', received: 1024, total: 4096), 1_700_000_002_000);
 same([1024, 4096], [$store->items[1]['received'], $store->items[1]['total']], 'download progress records native bytes');
-$store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https://example.com/file', received: 1024, total: 4096));
+$store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https://example.com/file', received: 1024, total: 4096), 1_700_000_003_000);
 same(DownloadStatus::Paused, $store->items[1]['status'], 'paused remains active');
 $downloadState->closeTab($source);
 check(isset($downloadState->tabs->items[$source]), 'active download cannot close source tab');
 same([true, 'downloads'], [$downloadState->libraryVisible, $downloadState->libraryTab], 'and the close held back shows what is still coming down, on the Library\'s Downloads page');
 $downloadState->closeLibrary();
-$store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true));
-$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048));
+$store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true), 1_700_000_004_000);
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048), 1_700_000_005_000);
 same(DownloadStatus::Completed, $store->items[1]['status'], 'late progress cannot resurrect completed download');
 check($store->items[1]['quarantined'], 'completed row retains quarantine evidence');
 check($downloadState->mayCloseDownloads($source), 'terminal download allows source close');
 $downloadState->closeTab($source);
 same(0, count($downloadState->tabs->items), 'completed download row survives source tab close');
 same('Unknown', DownloadStore::bytes(-1), 'unknown total is not zero');
-$store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'));
-$store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10));
+same(['https://example.com/file', 1_700_000_001_000], [$store->items[1]['url'], $store->items[1]['started']], 'a download keeps where it comes from and when it was first heard of, through its later events');
+$store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'), 1_700_000_006_000);
+$store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10), 1_700_000_007_000);
 check(!$store->items[2]['quarantined'], 'completion without quarantine remains explicitly unverified');
 
 // Favicon cache keys include scheme and port, no disk or cross-origin fallback.
@@ -795,6 +796,24 @@ same(['duckduckgo', false, []], [$pReloaded->searchEngine, $pReloaded->restoreSe
 same('report.pdf', $pReloaded->pastDownloads()[0]->name ?? null, 'download history survives disk reload');
 $pReloaded->clearDownloadHistory();
 same([], $pReloaded->pastDownloads(), 'clearDownloadHistory empties persisted downloads');
+// A store made before downloads kept their address and start time: it opens, the two columns are added, and its record is listed by the time it finished.
+$oldDownloadsFile = tempnam(sys_get_temp_dir(), 'agc-old-downloads-');
+unlink($oldDownloadsFile);
+$oldDownloads = new BrowserState(BrowserProfiles::open($oldDownloadsFile));
+$oldDownloads->downloadProgressed('tab-1', new DownloadProgress(5, DownloadStatus::AwaitingDestination, 'https://old.example/old.zip', '/tmp/old.zip', 'old.zip', 0, 8));
+$oldDownloads->downloadProgressed('tab-1', new DownloadProgress(5, DownloadStatus::Completed, 'https://old.example/old.zip', '/tmp/old.zip', 'old.zip', 8, 8, 0, true));
+$oldFinished = $oldDownloads->pastDownloads()[0]->finishedAt;
+unset($oldDownloads);
+$oldDb = \MyPHP\Plugins\Sqlite\Sqlite::open($oldDownloadsFile);
+$oldDb->execute('ALTER TABLE "BrowserDownloadRecord" DROP COLUMN "url"');
+$oldDb->execute('ALTER TABLE "BrowserDownloadRecord" DROP COLUMN "startedAt"');
+$oldDb->close();
+$oldDownloads = new BrowserState(BrowserProfiles::open($oldDownloadsFile));
+same([['old.zip', '', 0, $oldFinished]], array_map(static fn(\AgcBrowser\BrowserDownloadRecord $r): array => [$r->name, $r->url, $r->startedAt, $r->finishedAt], $oldDownloads->pastDownloads()),
+    'a store made before a download\'s address and start time were kept opens, with neither for the records it has');
+same([['old.zip', 'Archive', $oldFinished]], array_map(static fn(array $d): array => [$d['name'], $d['detail'], $d['started']], \AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($oldDownloads)),
+    'such a record says what the file is alone, and is listed by the time it finished');
+unset($oldDownloads, $oldDb);
 $privPref = new BrowserState(BrowserProfiles::open($prefFile), $privFixture);
 $privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::AwaitingDestination, 'https://example.com/secret.pdf', '/tmp/secret.pdf', 'secret.pdf', 0, 100));
 $privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::Completed, 'https://example.com/secret.pdf', '/tmp/secret.pdf', 'secret.pdf', 100, 100, 0, true));
@@ -806,8 +825,8 @@ $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
 same(1, $pState->hibernateIdleTabs(2000.0), 'idle hibernation unloads background tab past threshold only');
 check(!$pState->tabs->items[$idleTab1]['showWeb'] && $pState->tabs->items[$idleTab2]['showWeb'], 'active tab stays loaded while idle background tab unloads');
 $idleTab3 = $modelTab($pState, 'https://dl.example/'); $pState->touchTab($idleTab3, 100.0);
-$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::AwaitingDestination, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 0, 100));
-$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::Downloading, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 50, 100));
+$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::AwaitingDestination, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 0, 100), 1_700_000_000_000);
+$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::Downloading, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 50, 100), 1_700_000_000_000);
 $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
 $pState->unloadInactiveTabs();
 check($pState->tabs->items[$idleTab3]['showWeb'] && !$pState->tabs->items[$pTab]['showWeb'], 'background tab with active download is protected from unloading while other inactive tabs unload');
@@ -1372,7 +1391,7 @@ same([['Today', 2], ['Last Week', 1]], array_map(static fn(array $section): arra
     \AgcBrowser\BrowserSidebarMenuHistoryTab::sections([['visited' => $libNoon - 5 * 86400], ['visited' => $libNoon - 60], ['visited' => $libNoon - 30]], $libNoon, 1)), 'its sections come newest first, their entries too');
 same(['Today', 'Yesterday', date('l, F j', $libNoon - 3 * 86400)], array_column(\AgcBrowser\BrowserSidebarMenuArchiveTab::sections([['archived' => $libNoon - 3 * 86400], ['archived' => $libNoon - 10], ['archived' => $libNoon - 86400]], $libNoon), 'title'),
     'the Archive is by day, the newest first: today, yesterday, then the day by its name');
-same(['Today', '3 days ago', date('F j, Y', $libNoon - 9 * 86400)], array_column(\AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => $libNoon], ['started' => $libNoon - 3 * 86400], ['started' => $libNoon - 9 * 86400]], $libNoon), 'title'),
+same(['Today', '3 days ago', date('F j, Y', $libNoon - 9 * 86400)], array_column(\AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => $libNoon * 1000], ['started' => ($libNoon - 3 * 86400) * 1000], ['started' => ($libNoon - 9 * 86400) * 1000]], $libNoon), 'title'),
     'downloads are by day in the order they come: days ago for a week, then the date');
 same(['Disk Image', 'PDF', 'Image', 'Archive', 'Video', 'Audio', 'Document', 'Download'], array_map(\AgcBrowser\BrowserSidebarMenuDownloadsTab::kind(...), ['a.dmg', 'B.PDF', 'c.png', 'd.tar.gz', 'e.mov', 'f.mp3', 'g.docx', 'h.bin']), 'a download is named for what its file is');
 
@@ -1538,21 +1557,82 @@ $lib->switchSpace($libA); $libUI->frame(2);
 // Downloads: what is coming down, then the history; a finished download is the history's alone.
 $lib->downloadProgressed($libTab, new DownloadProgress(31, DownloadStatus::AwaitingDestination, 'https://lib.example/big.iso', '/tmp/agc-lib/big.iso', 'big.iso', 0, 4194304));
 $lib->downloadProgressed($libTab, new DownloadProgress(31, DownloadStatus::Downloading, 'https://lib.example/big.iso', '/tmp/agc-lib/big.iso', 'big.iso', 1048576, 4194304));
-$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::AwaitingDestination, 'https://lib.example/done.dmg', '/tmp/agc-lib/done.dmg', 'done.dmg', 0, 10));
-$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::Completed, 'https://lib.example/done.dmg', '/tmp/agc-lib/done.dmg', 'done.dmg', 10, 10, 0, true));
+usleep(3000); // the next starts later, to the millisecond
+$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::AwaitingDestination, 'https://user:secret@files.lib.example:8443/get/done.dmg?token=abc#part', '/tmp/agc-lib/done.dmg', 'done.dmg', 0, 10));
+$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::Completed, '', '/tmp/agc-lib/done.dmg', 'done.dmg', 10, 10, 0, true));
 $lib->openLibrary('downloads'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
-same([['big.iso', 'downloading', 'Downloading · 1.0 MiB / 4.0 MiB'], ['done.dmg', 'completed', 'Disk Image']],
-    array_map(static fn(array $d): array => [$d['name'], $d['state'], $d['detail']], \AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($lib)), 'Downloads lists what is coming down, then what the history keeps, once each');
-check($libUI->byText('big.iso') !== null && $libUI->byText('Disk Image') !== null && $libUI->byText('Today') !== null, 'and shows them by day, a name over what the file is');
+same([['done.dmg', 'completed', 'Disk Image from files.lib.example'], ['big.iso', 'downloading', 'Downloading · 1.0 MiB / 4.0 MiB']],
+    array_map(static fn(array $d): array => [$d['name'], $d['state'], $d['detail']], \AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($lib)), 'Downloads lists what is coming down and what the history keeps, once each, the one started last first');
+check($libUI->byText('big.iso') !== null && $libUI->byText('Disk Image from files.lib.example') !== null && $libUI->byText('Today') !== null, 'and shows them by day, a name over what the file is and where it came from');
+$libDone = array_key_first($lib->downloadHistory->items);
+$libDoneRecord = $lib->downloadHistory->items[$libDone];
+same(['https://files.lib.example:8443/get/done.dmg', $lib->downloads->items[32]['started']], [$libDoneRecord->url, $libDoneRecord->startedAt], 'the history keeps where a download came from, less its query, fragment and credentials, and when it started');
+check($libDoneRecord->startedAt > $lib->downloads->items[31]['started'] && $libDoneRecord->startedAt <= $libDoneRecord->finishedAt && $libDoneRecord->startedAt > 1_700_000_000_000, 'a download starts when it is first heard of, in milliseconds, not when it ends');
+same(['Download', 'PDF from example.com', 'Image', 'mailto:someone', 'https://example.com/a/b.zip'], [\AgcBrowser\BrowserSidebarMenuDownloadsTab::subtitle('file', ''), \AgcBrowser\BrowserSidebarMenuDownloadsTab::subtitle('a.pdf', 'https://example.com/x/a.pdf'),
+    \AgcBrowser\BrowserSidebarMenuDownloadsTab::subtitle('a.png', 'blob:null/1234'), \AgcBrowser\BrowserDownloadHistory::strippingQuery('mailto:someone'), \AgcBrowser\BrowserDownloadHistory::strippingQuery('https://u:p@example.com/a/b.zip?sig=1#x')],
+    'a row says what the file is and the host it came from, what it is alone without a host; an address that is no URL with a host is kept as it is');
 $libUI->clickText('Search downloads...'); $libUI->type('DONE'); $libUI->frame(2);
 check($libUI->byText('done.dmg') !== null && $libUI->byText('big.iso') === null, 'its search is of names, whatever their case');
-$libDone = array_key_first($lib->downloadHistory->items);
+$lib->libraryQuery = 'FILES.LIB'; $libUI->frame(2);
+check($libUI->byText('done.dmg') !== null && $libUI->byText('big.iso') === null, 'and of the addresses the files came from');
+$lib->libraryQuery = 'DONE'; $libUI->frame(2);
 $lib->openDownloadedFile($libDone); $lib->copyDownloadedFile($libDone); $lib->revealDownloadedFile($libDone);
 check(!$lib->showError, 'a file that is gone is neither opened, copied nor shown, and that is no error');
 $lib->trashDownload($libDone);
 same([], $lib->pastDownloads(), 'Move to Trash forgets a download whose file is gone already');
 $lib->trashDownload(31);
 check(isset($lib->downloads->items[31]), 'and one still coming down is cancelled, not forgotten');
+// A finished download opens in place: a Quick Look card over the window (DownloadPreviewOverlay), stepping through those still on disk.
+$pvDir = sys_get_temp_dir() . '/agc-preview-' . getmypid();
+if (!is_dir($pvDir)) { mkdir($pvDir); }
+file_put_contents("$pvDir/one.pdf", '%PDF-1.4'); file_put_contents("$pvDir/two.png", 'png');
+$pv = new BrowserState(BrowserProfiles::memory());
+$pvTab = $pv->tabs->selection;
+foreach ([41 => 'one.pdf', 42 => 'two.png', 43 => 'gone.zip'] as $pvId => $pvName) {
+    $pv->downloadProgressed($pvTab, new DownloadProgress($pvId, DownloadStatus::AwaitingDestination, "https://pv.example/$pvName", "$pvDir/$pvName", $pvName, 0, 8));
+    $pv->downloadProgressed($pvTab, new DownloadProgress($pvId, DownloadStatus::Completed, '', "$pvDir/$pvName", $pvName, 8, 8, 0, true));
+    usleep(3000);
+}
+$pvKey = array_column(array_map(static fn(\AgcBrowser\BrowserDownloadRecord $r): array => [$r->name, $r->recordId], $pv->pastDownloads()), 1, 0);
+same(['two.png', 'one.pdf'], array_column($pv->previewableDownloads(), 'name'), 'the preview steps through the finished downloads whose file is there, the one started last first');
+$pv->libraryQuery = 'nothing'; same(2, count($pv->previewableDownloads()), 'whatever the Library\'s search holds'); $pv->libraryQuery = '';
+$pvUI = new Headless(Content::file(__DIR__ . '/../view.php', $pv)->view, 1120, 760);
+$pvUI->rt->quickLookViews = true; // as a macOS window's
+$pvNow = 4_000_000 * 1_000_000_000;
+$pvUI->rt->clock = static function () use (&$pvNow): int { return $pvNow; };
+$pvSettle = static function () use ($pvUI, &$pvNow): void { $pvUI->frame(2); \MyPHP\App::dispatch(); $pvNow += 2_000_000_000; $pvUI->frame(2); };
+$pv->openLibrary('downloads'); $pvSettle();
+$pv->previewDownload($pvKey['gone.zip']);
+same(null, $pv->previewingDownload, 'a download whose file is gone does not open');
+$pvUI->clickText('one.pdf'); $pvSettle();
+same([$pvKey['one.pdf'], true], [$pv->previewingDownload, $pv->downloadPreviewAppeared], 'a click on a row opens its download in the preview, which comes in');
+$pvCard = $pvUI->rect($keyed($pvUI, 'download-preview'));
+same([112.0, 83.6, 896.0, 592.8], array_map(static fn(float $v): float => round($v, 1), $pvCard), 'the card: four fifths of the window wide, 78% of it high, in its middle');
+$pvUI->paint();
+$pvPlace = $pvUI->rt->previewPlaces[0] ?? null;
+same(["$pvDir/one.pdf", [0xe6e6e6, 1.0], [112.0, 148.0, 896.0, 516.0]], [$pvPlace['path'] ?? null, $pvPlace['color'] ?? null, array_map(static fn(float $v): float => round($v, 1), $pvPlace['frame'] ?? [])],
+    'the file in the system\'s Quick Look view under the 52-point bar, 12 points from it and from the card\'s foot to the nearest pixel, on the card\'s pale gray');
+check($keyed($pvUI, 'download-preview-name') !== null && $pvUI->byLabel('Previous') !== null && $pvUI->byLabel('Next') !== null && $pvUI->byText('Open') !== null, 'the bar: close, previous, next, the name, Open');
+$pv->stepDownloadPreview(1);
+same($pvKey['one.pdf'], $pv->previewingDownload, 'the oldest has no next');
+$pvUI->key(123, 'moveLeft:'); $pvSettle();
+$pvUI->paint();
+same([$pvKey['two.png'], "$pvDir/two.png", $pvPlace['id']], [$pv->previewingDownload, $pvUI->rt->previewPlaces[0]['path'] ?? null, $pvUI->rt->previewPlaces[0]['id'] ?? null], 'the left arrow steps to the one started after it, shown in the same view');
+$pvUI->escape(); $pvSettle();
+same([null, false, true, true], [$pv->previewingDownload, $pv->downloadPreviewAppeared, $keyed($pvUI, 'download-preview') === null, $pv->libraryVisible], 'Escape closes the preview, and the Library under it stays');
+$pv->previewDownload($pvKey['two.png']); $pvSettle();
+$pvUI->click(20.0, 20.0); $pvSettle();
+same(null, $pv->previewingDownload, 'so does a click on the window beside the card');
+unlink("$pvDir/one.pdf");
+$pv->previewDownload($pvKey['two.png']); $pvSettle();
+$pv->stepDownloadPreview(1);
+same([$pvKey['two.png'], ['two.png']], [$pv->previewingDownload, array_column($pv->previewableDownloads(), 'name')], 'a file deleted meanwhile is no longer stepped to');
+$pv->closeDownloadPreview(); $pvSettle();
+unlink("$pvDir/two.png"); rmdir($pvDir);
+same(['now', '1 second ago', '59 seconds ago', '1 minute ago', '5 minutes ago', '1 hour ago', '23 hours ago', 'yesterday', '3 days ago', 'last week', '3 weeks ago', 'last month', '11 months ago', 'last year', '2 years ago'],
+    array_map(static fn(int $s): string => \AgcBrowser\BrowserDownloadPreviewOverlay::ago(1_800_000_000 - $s, 1_800_000_000), [0, 1, 59, 60, 300, 3600, 82800, 86400, 259200, 604800, 1814400, 2592000, 28512000, 31536000, 63072000]),
+    'how long ago a download started, in the largest whole unit, by name where one unit has one');
+unset($pv, $pvUI);
 // A click on the page beside the Library brings the page back; Escape and the way back shut it too.
 $libUI->click(1000.0, 300.0); $libUI->frame(2);
 check(!$lib->libraryVisible, 'a click on the page beside the Library shuts it');

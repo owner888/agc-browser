@@ -11,6 +11,11 @@ final class BrowserDownloadRecord
 {
     use PersistentModel;
 
+    /** Where the file came from, without query, fragment or credentials; empty in records made before it was kept. */
+    public string $url = '';
+    /** When the download started, in milliseconds since the epoch; 0 in records made before it was kept. */
+    public int $startedAt = 0;
+
     public function __construct(
         public string $recordId,
         public string $name,

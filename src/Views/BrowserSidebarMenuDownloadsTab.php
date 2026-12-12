@@ -18,8 +18,9 @@ use Weight;
 /**
  * Downloads page of the Library: a search field above the downloads, grouped by day.
  *
- * Follows Nook v1.7.0 (d4cc502) SidebarMenuDownloadsTab.swift. Active downloads of this session come first, then
- * the stored download history. The search matches the file name and the path, ignoring case.
+ * Follows Nook v1.7.0 (d4cc502) SidebarMenuDownloadsTab.swift. Downloads of this session that are still active and
+ * the stored download history make one list, the one started last first. The search matches the file name, the
+ * address it came from and, which Nook does not, the path, ignoring case.
  */
 final class BrowserSidebarMenuDownloadsTab
 {
@@ -49,41 +50,53 @@ final class BrowserSidebarMenuDownloadsTab
      * The rows to list. Session downloads are included only while active, because a finished one is written to the
      * history and would otherwise appear twice. A private window writes no history, so there all session downloads
      * are listed. 'key' is the id the state's download actions take: an int for a session download, a string for a
-     * history record.
-     * @return list<array{id: string, key: int|string, name: string, path: string, started: int, state: string, detail: string}>
+     * history record. 'started' is when the download started, in milliseconds since the epoch; a record made before
+     * that was kept has only the time it finished, which stands in for it.
+     * With $filtered false the Library's search is not applied.
+     * @return list<array{id: string, key: int|string, name: string, path: string, url: string, started: int, state: string, detail: string}>
      */
-    public static function downloads(BrowserState $s): array
+    public static function downloads(BrowserState $s, bool $filtered = true): array
     {
-        $query = mb_strtolower(trim($s->libraryQuery));
-        $shows = static fn(string $name, string $path): bool => $query === '' || str_contains(mb_strtolower($name), $query) || str_contains(mb_strtolower($path), $query);
+        $query = $filtered ? mb_strtolower(trim($s->libraryQuery)) : '';
+        $shows = static fn(string $name, string $path, string $url): bool => $query === '' || str_contains(mb_strtolower($name), $query) || str_contains(mb_strtolower($url), $query) || str_contains(mb_strtolower($path), $query);
         $downloads = [];
         foreach (array_reverse($s->downloads->items, true) as $row) {
-            if ((!$row['status']->active() && !$s->isPrivate()) || !$shows($row['name'], $row['path'])) { continue; }
+            if ((!$row['status']->active() && !$s->isPrivate()) || !$shows($row['name'], $row['path'], $row['url'])) { continue; }
             $state = match ($row['status']) {
                 DownloadStatus::AwaitingDestination => 'waiting', DownloadStatus::Downloading => 'downloading', DownloadStatus::Paused => 'paused',
                 DownloadStatus::Completed => 'completed', DownloadStatus::Canceled => 'canceled', DownloadStatus::Interrupted => 'interrupted',
             };
-            $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'started' => time(), 'state' => $state,
+            $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'url' => $row['url'], 'started' => $row['started'], 'state' => $state,
                 'detail' => match ($state) {
                     'waiting' => 'Choose destination',
                     'downloading', 'paused' => ucfirst($state) . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
-                    'completed' => self::kind($row['name']),
+                    'completed' => self::subtitle($row['name'], $row['url']),
                     default => ucfirst($state),
                 }];
         }
         foreach ($s->pastDownloads() as $record) {
-            if (!$shows($record->name, $record->path)) { continue; }
-            $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'started' => intdiv($record->finishedAt, 1000),
-                'state' => $record->status, 'detail' => $record->status === 'completed' ? self::kind($record->name) : ucfirst($record->status)];
+            if (!$shows($record->name, $record->path, $record->url)) { continue; }
+            $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'url' => $record->url,
+                'started' => $record->startedAt > 0 ? $record->startedAt : $record->finishedAt,
+                'state' => $record->status, 'detail' => $record->status === 'completed' ? self::subtitle($record->name, $record->url) : ucfirst($record->status)];
         }
+        usort($downloads, static fn(array $a, array $b): int => $b['started'] <=> $a['started']); // DownloadManager.allDownloads: the one started last first
         return $downloads;
     }
 
+    /** DownloadItem.subtitle: what the file is and the host it came from, "Disk Image from github.com"; what it is alone when no host is known. */
+    public static function subtitle(string $name, string $url): string
+    {
+        $host = (string)(parse_url($url, PHP_URL_HOST) ?? '');
+        return self::kind($name) . ($host === '' ? '' : ' from ' . $host);
+    }
+
     /**
-     * DownloadItem. A 36-point file icon, the name above a description, and on hover a menu of actions. The Finder
+     * DownloadItem. A 36-point file icon, the name above a description, and on hover a menu of actions; a click opens
+     * a finished download in the in-window preview (BrowserDownloadPreviewOverlay). The Finder
      * icon is requested when the row first appears (BrowserState::loadDownloadIcon); a symbol for the file's kind
      * is shown until it arrives, and permanently if the file no longer exists.
-     * @param array{id: string, key: int|string, name: string, path: string, started: int, state: string, detail: string} $download
+     * @param array{id: string, key: int|string, name: string, path: string, url: string, started: int, state: string, detail: string} $download
      */
     private static function item(BrowserState $s, array $download): View
     {
@@ -115,20 +128,22 @@ final class BrowserSidebarMenuDownloadsTab
         )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)
             ->background(BrowserSidebarMenu::hoverFill($isHovering, 8))
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
+            ->onTapGesture(fn() => $s->previewDownload($key)) // a finished download whose file is there opens in place
             ->onAppear(fn() => $s->loadDownloadIcon($download['path']))
             ->id($id);
     }
 
     /**
-     * Groups downloads by calendar day, keeping the input order of days and of downloads. Headings: Today,
-     * Yesterday, "N days ago" up to 6 days, after that the full date.
+     * Groups downloads by the calendar day they started on ('started', in milliseconds), keeping the input order of
+     * days and of downloads. Headings: Today, Yesterday, "N days ago" up to 6 days, after that the full date. $now
+     * is in seconds.
      * @param list<array{started: int}> $downloads
      * @return list<array{title: string, downloads: list<array>}>
      */
     public static function days(array $downloads, int $now): array
     {
         $byDay = [];
-        foreach ($downloads as $download) { $byDay[date('Y-m-d', $download['started'])][] = $download; }
+        foreach ($downloads as $download) { $byDay[date('Y-m-d', intdiv($download['started'], 1000))][] = $download; }
         $today = new \DateTimeImmutable(date('Y-m-d', $now));
         $days = [];
         foreach ($byDay as $day => $list) {

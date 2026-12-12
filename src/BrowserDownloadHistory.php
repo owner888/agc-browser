@@ -31,7 +31,8 @@ final class BrowserDownloadHistory
 
     private function save(): void { try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; } }
 
-    public function record(string $name, string $path, int $size, string $status, bool $quarantined): string
+    /** $url is where the file came from; $startedAt when the download started, in milliseconds since the epoch. */
+    public function record(string $name, string $path, int $size, string $status, bool $quarantined, string $url, int $startedAt): string
     {
         if (!in_array($status, self::STATUSES, true)) { throw new \InvalidArgumentException('Invalid download status'); }
         $row = new BrowserDownloadRecord(
@@ -43,6 +44,8 @@ final class BrowserDownloadHistory
             $quarantined,
             (int)(microtime(true) * 1000),
         );
+        $row->url = mb_substr(self::strippingQuery($url), 0, 2048);
+        $row->startedAt = max(0, $startedAt);
         $this->context->insert($row);
         $this->items = [$row->recordId => $row] + $this->items;
         if (count($this->items) > self::MAX_ENTRIES) {
@@ -53,6 +56,17 @@ final class BrowserDownloadHistory
         }
         $this->save();
         return $row->recordId;
+    }
+
+    /**
+     * DownloadHistoryStore.strippingQuery. $url without its query, fragment, user and password, which can carry a
+     * token of the download; a URL that does not parse is kept as it is.
+     */
+    public static function strippingQuery(string $url): string
+    {
+        $parts = parse_url($url);
+        if ($parts === false || !isset($parts['scheme'], $parts['host'])) { return $url; }
+        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '');
     }
 
     /** @return list<BrowserDownloadRecord> */

@@ -439,6 +439,63 @@ trait BrowserStateOnboardingHistory
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     /**
+     * DownloadManager.previewable: the finished downloads whose file is still on disk, the one started last first,
+     * which the in-window preview steps through. Rows as BrowserSidebarMenuDownloadsTab::downloads() lists them,
+     * whatever the Library's search holds.
+     * @return list<array{id: string, key: int|string, name: string, path: string, url: string, started: int, state: string, detail: string}>
+     */
+    public function previewableDownloads(): array
+    {
+        return array_values(array_filter(BrowserSidebarMenuDownloadsTab::downloads($this, filtered: false), fn(array $d): bool => $this->downloadedFile($d['key']) !== null));
+    }
+    /** A click on a row of the Downloads page: the download opens in the in-window preview, if it is finished and its file is there. */
+    public function previewDownload(int|string $id): void
+    {
+        if ($this->closed || $this->downloadedFile($id) === null) { return; }
+        ++$this->downloadPreviewGen; // a close on its way no longer ends this preview
+        if ($this->previewingDownload === null) { $this->downloadPreviewAppeared = false; }
+        $this->previewingDownload = $id;
+    }
+    /** The preview's card is built: it comes in with DownloadPreviewOverlay's spring (response 0.32 s, damping 0.88). */
+    public function downloadPreviewDidAppear(): void
+    {
+        \withAnimation(\MyPHP\UI\Animation::spring(duration: 0.32, bounce: 0.12), fn() => $this->downloadPreviewAppeared = true);
+    }
+    /** The previous (-1) or next (1) of the downloads the preview steps through, if there is one. */
+    public function stepDownloadPreview(int $by): void
+    {
+        $list = $this->previewableDownloads();
+        $index = array_find_key($list, fn(array $d): bool => $d['key'] === $this->previewingDownload);
+        if ($index !== null && isset($list[$index + $by])) { $this->previewingDownload = $list[$index + $by]['key']; }
+    }
+    /** Closes the preview: its card goes out (a spring of 0.25 s without bounce) and the preview ends 0.18 s later. */
+    public function closeDownloadPreview(): void
+    {
+        if ($this->previewingDownload === null) { return; }
+        \withAnimation(\MyPHP\UI\Animation::spring(duration: 0.25), fn() => $this->downloadPreviewAppeared = false);
+        $gen = ++$this->downloadPreviewGen;
+        if ($this->window === null) { $this->previewingDownload = null; return; }
+        $weak = WeakReference::create($this);
+        App::after(0.18, static function () use ($weak, $gen): void {
+            $s = $weak->get();
+            if ($s !== null && !$s->closed && $s->downloadPreviewGen === $gen) { $s->previewingDownload = null; }
+        });
+    }
+    /** The preview's Open: the file goes to its default application and the preview closes. */
+    public function openPreviewedDownload(): void
+    {
+        if ($this->previewingDownload === null) { return; }
+        $this->openDownloadedFile($this->previewingDownload);
+        $this->closeDownloadPreview();
+    }
+    /** The preview's Move to Trash: the preview closes and the file goes to the Trash, its row leaving the list. */
+    public function trashPreviewedDownload(): void
+    {
+        if (($id = $this->previewingDownload) === null) { return; }
+        $this->closeDownloadPreview();
+        $this->trashDownload($id);
+    }
+    /**
      * Loads the Finder icon for the downloaded file at $path into $downloadIcons, once per path and in a fiber so
      * that no frame waits for it. The Downloads page shows it once it is there. A missing file keeps its null entry.
      */
@@ -458,7 +515,7 @@ trait BrowserStateOnboardingHistory
     }
     public function downloadProgressed(string $tab, DownloadProgress $e): void
     {
-        $this->downloads->update($tab, $e);
+        $this->downloads->update($tab, $e, (int)(microtime(true) * 1000));
         if ($this->isPrivate() || $e->status->active() || isset($this->recordedDownloads[$e->id])) { return; }
         $row = $this->downloads->items[$e->id] ?? null;
         if ($row === null) { return; }
@@ -468,7 +525,7 @@ trait BrowserStateOnboardingHistory
             DownloadStatus::Canceled => 'canceled',
             default => 'interrupted',
         };
-        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined']); }
+        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined'], $row['url'], $row['started']); }
         catch (Throwable) { Logger::warn('Browser could not persist download history', 'browser'); }
     }
 

@@ -49,6 +49,11 @@ trait BrowserStateLibraryMotion
     public int $libraryHistoryShown = BrowserSidebarMenuHistoryTab::PAGE;
     /** @var array<string, ?Image> Finder icons for downloaded files, keyed by path (loadDownloadIcon). Null until the icon has arrived, and for a file without one. */
     public array $downloadIcons = [];
+    /** The download open in the in-window preview: the id its row acts by (an int for one of this session, a string for a history record), null for none. */
+    public int|string|null $previewingDownload = null;
+    /** Whether the preview's card has come in: false as it opens and as it closes, which it animates from and to. */
+    public bool $downloadPreviewAppeared = false;
+    private int $downloadPreviewGen = 0;
 
     /** Set by the Space pager for as long as its swipe is past the first Space (PlatformPageView's leadingPull): the distance pulled. */
     private ?float $libraryLeadingPull = null;
