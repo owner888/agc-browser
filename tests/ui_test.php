@@ -642,6 +642,9 @@ $fUI->frame(3);
 $projNode = $fUI->byText('Projects'); $backNode = $fUI->byText('Backend'); $compNode = $fUI->byText('Components');
 check($projNode !== null && $backNode !== null && $compNode !== null, 'nested folders render in sidebar outline');
 check($fUI->rect($backNode)[0] >= $fUI->rect($projNode)[0] + 19 && $fUI->rect($compNode)[0] >= $fUI->rect($backNode)[0] + 19, 'nested folders indent by 20pt per depth level');
+// A frame leaves the collector nothing: the outlines are built every frame, and a closure that holds itself (use (&$walk)) left a cycle each time.
+gc_collect_cycles(); $fUI->frame(20);
+same(0, gc_collect_cycles(), 'twenty frames of a window with nested folders, pinned and ordinary tabs leave no reference cycles');
 
 // Clicking a folder row toggles collapse/expand and keeps $ord1 selected.
 $fUI->clickText('Projects'); $fUI->frame(3);

@@ -115,6 +115,7 @@ final class BrowserSavedItems
             }
         };
         $walk(null, 0, $rootKinds);
+        $walk = null; // it holds itself by reference: let go, or every call leaves a cycle
         return $out;
     }
     /** @return list<array{row:BrowserSavedRecord,depth:int}> All folders in $space in tree order */
@@ -130,6 +131,7 @@ final class BrowserSavedItems
             }
         };
         $walk(null, 0, [self::FOLDER, self::TAB_FOLDER]);
+        $walk = null;
         return $out;
     }
     public function validateParent(string $space, ?string $parentId, bool $isFolder, ?string $movingId = null): void

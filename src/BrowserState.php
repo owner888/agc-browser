@@ -635,6 +635,7 @@ final class BrowserState
             if ($r['kind'] === 'saved') { $walkSaved($r['row'], 0); }
             else { $out[] = ['key' => 'tab:' . $r['id'], 'type' => 'tab', 'depth' => 0, 'tab' => $r['tab']]; }
         }
+        $walkSaved = null; // it holds itself by reference: let go, or every call leaves a cycle
         return $out;
     }
     /** @param list<array{kind:string,id:string}> $orderedRoots Persists shared 0..N order across TAB_FOLDERs and ordinary tabs. */
