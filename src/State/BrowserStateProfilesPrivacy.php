@@ -262,12 +262,26 @@ trait BrowserStateProfilesPrivacy
     {
         $view = $this->views[$id] ?? null;
         $origin = FaviconCache::origin($request->origin);
-        if ($this->permissionPrompt || $this->filePrompt || $this->authPrompt || $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() || !$this->window->isFocused()
-            || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) {
-            return PermissionDecision::Dismiss; // hidden/stale sites never prompt
+        // Hidden and stale sites never prompt. The log says which it was: the site is told nothing, and its request just fails.
+        $why = match (true) {
+            $this->permissionPrompt || $this->filePrompt || $this->authPrompt => 'another prompt is open',
+            $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() => 'the window is not shown',
+            !$this->window->isFocused() => 'the window does not have the focus',
+            $this->tabs->selection !== $id => 'its tab is not the selected one',
+            $view === null || $view->isDestroyed() => 'its page is gone',
+            $origin === null || FaviconCache::origin($view->page()->url()) !== $origin => 'it is not from the page\'s own origin',
+            default => null,
+        };
+        if ($why !== null) {
+            Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ") dismissed without asking: $why", 'browser');
+            return PermissionDecision::Dismiss;
         }
         $question = self::permissionQuestion($origin, $request->permissions);
-        if ($question === null) { return PermissionDecision::Deny; }
+        if ($question === null) {
+            Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ') denied without asking: a kind the browser has no words for', 'browser');
+            return PermissionDecision::Deny;
+        }
+        Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ') asked of the user', 'browser');
         $this->permissionPrompt = true;
         try {
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Website Permission',
