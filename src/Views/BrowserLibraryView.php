@@ -95,10 +95,10 @@ final class BrowserLibraryView
                         Spacer(),
                         $ssHasWeb ? Button('Reset', action: fn() => App::later(fn() => $s->resetSiteSettingsPermissions()))->buttonStyle(ButtonStyle::borderless)->font(Font::system(11, Weight::medium)) : null,
                     ),
-                    Each(['camera' => 'Camera', 'microphone' => 'Microphone', 'geolocation' => 'Location', 'notifications' => 'Notifications'])(fn(string $label, string $key) => HStack()(
+                    Each(BrowserState::PERMISSION_LABELS)(fn(string $label, string $key) => HStack()(
                         Text($label)->font(Font::system(12))->foregroundStyle(Color::secondary),
                         Spacer(),
-                        Text(verbatim: ucfirst($ssPerms[$key] ?? 'Ask'))->font(Font::system(12, Weight::medium)),
+                        Text(verbatim: ucfirst(($ssPerms[$key] ?? \MyPHP\SitePermissionState::Ask)->value))->font(Font::system(12, Weight::medium)),
                     )),
                 ),
                 Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),

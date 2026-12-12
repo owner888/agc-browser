@@ -239,8 +239,23 @@ trait BrowserStateProfilesPrivacy
         } finally { $this->authPrompt = false; }
     }
 
-    private const PERMISSION_LABELS = [PermissionRequest::CAMERA => 'Camera', PermissionRequest::MICROPHONE => 'Microphone',
-        PermissionRequest::GEOLOCATION => 'Location', PermissionRequest::NOTIFICATIONS => 'Notifications'];
+    public const PERMISSION_LABELS = [PermissionRequest::CAMERA => 'Camera', PermissionRequest::MICROPHONE => 'Microphone',
+        PermissionRequest::GEOLOCATION => 'Location', PermissionRequest::NOTIFICATIONS => 'Notifications',
+        PermissionRequest::LOCAL_NETWORK => 'Local Network', PermissionRequest::LOOPBACK_NETWORK => 'Apps on This Mac'];
+    /** What a site asks to connect to with Chromium's Local Network Access permissions, as the prompt words it. */
+    private const PERMISSION_NETWORK_TARGETS = [PermissionRequest::LOCAL_NETWORK => 'devices on your local network', PermissionRequest::LOOPBACK_NETWORK => 'apps and services on this Mac'];
+
+    /** The prompt's sentence for the permissions a site asks for together, null when one of them is not known. @param list<string> $kinds */
+    public static function permissionQuestion(string $origin, array $kinds): ?string
+    {
+        $uses = []; $targets = [];
+        foreach ($kinds as $kind) {
+            if (!isset(self::PERMISSION_LABELS[$kind])) { return null; }
+            if (isset(self::PERMISSION_NETWORK_TARGETS[$kind])) { $targets[] = self::PERMISSION_NETWORK_TARGETS[$kind]; } else { $uses[] = self::PERMISSION_LABELS[$kind]; }
+        }
+        $wants = [...($uses === [] ? [] : ['use ' . implode(' and ', $uses)]), ...($targets === [] ? [] : ['connect to ' . implode(' and to ', $targets)])];
+        return $wants === [] ? null : $origin . ' wants to ' . implode(' and to ', $wants) . '.';
+    }
 
     private function permissionRequested(string $id, PermissionRequest $request): PermissionDecision
     {
@@ -250,15 +265,12 @@ trait BrowserStateProfilesPrivacy
             || $this->tabs->selection !== $id || $view === null || $view->isDestroyed() || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) {
             return PermissionDecision::Dismiss; // hidden/stale sites never prompt
         }
-        $labels = [];
-        foreach ($request->permissions as $kind) {
-            if (!isset(self::PERMISSION_LABELS[$kind])) { return PermissionDecision::Deny; }
-            $labels[] = self::PERMISSION_LABELS[$kind];
-        }
+        $question = self::permissionQuestion($origin, $request->permissions);
+        if ($question === null) { return PermissionDecision::Deny; }
         $this->permissionPrompt = true;
         try {
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Website Permission',
-                message: $origin . ' wants to use ' . implode(' and ', $labels) . '.',
+                message: $question,
                 detail: 'Only allow if you trust this site. Chromium may remember your choice ' . ($this->isPrivate() ? 'until this private window closes.' : 'in this browser profile.') . ' macOS may also require system authorization.',
                 buttons: ['Allow', 'Block', 'Cancel'], defaultButton: 2, cancelButton: 2));
             if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()

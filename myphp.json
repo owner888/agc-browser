@@ -6,16 +6,26 @@
     "icon": "assets/icons/classic.png",
     "myphp": "1.215.0",
     "chromium": true,
-  "chromiumLocales": ["en", "en_GB", "zh_CN", "zh_TW"],
+    "chromiumLocales": [
+        "en",
+        "en_GB",
+        "zh_CN",
+        "zh_TW"
+    ],
     "macos": {
         "infoPlist": {
             "NSCameraUsageDescription": "Allow a website you approve to use the camera.",
             "NSMicrophoneUsageDescription": "Allow a website you approve to use the microphone.",
             "NSLocationUsageDescription": "Allow a website you approve to request your location.",
+            "NSLocalNetworkUsageDescription": "Open websites on your local network, and let a website you approve connect to devices on it.",
             "CFBundleURLTypes": [
                 {
                     "CFBundleURLName": "AGC Browser Launcher",
-                    "CFBundleURLSchemes": ["agc-browser", "http", "https"]
+                    "CFBundleURLSchemes": [
+                        "agc-browser",
+                        "http",
+                        "https"
+                    ]
                 }
             ]
         }

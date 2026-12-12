@@ -1257,6 +1257,23 @@ $m35UI->frame(3);
 $m35->openSiteSettings();
 $m35UI->frame(3);
 check($m35->siteSettingsVisible && $m35UI->byText('110%') !== null && $m35UI->byText('Permissions') !== null && $m35UI->byText('Inspect / DevTools') !== null, 'Site Settings popover mounts host zoom, permissions and DevTools action');
+// Site Settings lists the six permissions with the states Chromium reports, the two of Local Network Access among them.
+check($m35UI->byText('Local Network') !== null && $m35UI->byText('Apps on This Mac') !== null && $m35UI->byText('Notifications') !== null, 'Site Settings lists Local Network and Apps on This Mac with the other permissions');
+$m35->siteSettingsPermissions = [\MyPHP\PermissionRequest::CAMERA => \MyPHP\SitePermissionState::Allow, \MyPHP\PermissionRequest::LOCAL_NETWORK => \MyPHP\SitePermissionState::Block];
+$m35UI->frame(3);
+check($m35UI->byText('Allow') !== null && $m35UI->byText('Block') !== null, 'Site Settings shows the states a page reports, which are enum cases');
+$m35->siteSettingsPermissions = [];
+$m35UI->frame(3);
+same(['https://cam.example wants to use Camera and Microphone.', 'https://home.example wants to connect to devices on your local network.', 'https://dev.example wants to connect to apps and services on this Mac.',
+    'https://both.example wants to connect to devices on your local network and to apps and services on this Mac.', null], [
+    BrowserState::permissionQuestion('https://cam.example', [\MyPHP\PermissionRequest::CAMERA, \MyPHP\PermissionRequest::MICROPHONE]),
+    BrowserState::permissionQuestion('https://home.example', [\MyPHP\PermissionRequest::LOCAL_NETWORK]),
+    BrowserState::permissionQuestion('https://dev.example', [\MyPHP\PermissionRequest::LOOPBACK_NETWORK]),
+    BrowserState::permissionQuestion('https://both.example', [\MyPHP\PermissionRequest::LOCAL_NETWORK, \MyPHP\PermissionRequest::LOOPBACK_NETWORK]),
+    BrowserState::permissionQuestion('https://odd.example', [\MyPHP\PermissionRequest::CAMERA, 'clipboard']),
+], 'permission prompt: what a site wants to use, what it wants to connect to, and no question for a kind the browser does not know');
+same('Open websites on your local network, and let a website you approve connect to devices on it.',
+    json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['macos']['infoPlist']['NSLocalNetworkUsageDescription'] ?? null, 'the bundle tells macOS why the browser reaches the local network');
 $m35->zoom(0);
 $m35UI->frame(3);
 same(1.0, BrowserProfiles::open($zoomFile)->siteZoom('docs.example'), 'resetting zoom to 100% clears stored non-default entry');
