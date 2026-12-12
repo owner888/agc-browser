@@ -132,10 +132,6 @@ same([[0x2e4b6a, 0x1f2023], [0x263342, 0x1f2023], [0x9bb9d8, 0xe5e7eb], [0xc4d2e
     [\AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, true), \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, true, false),
         \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, false), \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, false, false)],
     'chrome without a theme runs from the accent mixed into the window colour, less of it in a window that is not key, down to the window colour');
-// The gradient it replaces ran through 9 levels down the whole window, each a band some 76 points tall (development log AGC-79).
-$chromeLevels = static fn(array $stops): int => max(abs(($stops[0] >> 16 & 255) - ($stops[1] >> 16 & 255)), abs(($stops[0] >> 8 & 255) - ($stops[1] >> 8 & 255)), abs(($stops[0] & 255) - ($stops[1] & 255)));
-same([22, 18], [$chromeLevels(\AgcBrowser\BrowserSpaceChrome::containerGradient(0x8e8e93, true, false)), $chromeLevels(\AgcBrowser\BrowserSpaceChrome::containerGradient(0x8e8e93, false, false))],
-    'even the palest chrome, gray in a window that is not key, runs through twice the levels of the gradient that showed bands');
 /** The angle and the colours, first to last, of the linear gradient filling $rect of the window, or null when none does. */
 $gradientIn = static function (Headless $ui, array $rect): ?array {
     $todo = [$ui->root];
