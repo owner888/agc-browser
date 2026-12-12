@@ -255,7 +255,9 @@ trait BrowserStateProfilesPrivacy
             if (isset(self::PERMISSION_NETWORK_TARGETS[$kind])) { $targets[] = self::PERMISSION_NETWORK_TARGETS[$kind]; } else { $uses[] = self::PERMISSION_LABELS[$kind]; }
         }
         $wants = [...($uses === [] ? [] : ['use ' . implode(' and ', $uses)]), ...($targets === [] ? [] : ['connect to ' . implode(' and to ', $targets)])];
-        return $wants === [] ? null : $origin . ' wants to ' . implode(' and to ', $wants) . '.';
+        // The site is named as an address shows it: the scheme's own port is not written.
+        $site = preg_replace('~^(https://.+):443$|^(http://.+):80$~', '$1$2', $origin);
+        return $wants === [] ? null : $site . ' wants to ' . implode(' and to ', $wants) . '.';
     }
 
     private function permissionRequested(string $id, PermissionRequest $request): PermissionDecision

@@ -1294,6 +1294,9 @@ same(['https://cam.example wants to use Camera and Microphone.', 'https://home.e
     BrowserState::permissionQuestion('https://both.example', [\MyPHP\PermissionRequest::LOCAL_NETWORK, \MyPHP\PermissionRequest::LOOPBACK_NETWORK]),
     BrowserState::permissionQuestion('https://odd.example', [\MyPHP\PermissionRequest::CAMERA, 'clipboard']),
 ], 'permission prompt: what a site wants to use, what it wants to connect to, and no question for a kind the browser does not know');
+same(['https://secure.example wants to use Camera.', 'http://plain.example wants to use Camera.', 'http://localhost:8080 wants to use Camera.', 'https://odd.example:8443 wants to use Camera.'],
+    array_map(fn(string $origin) => BrowserState::permissionQuestion($origin, [\MyPHP\PermissionRequest::CAMERA]), ['https://secure.example:443', 'http://plain.example:80', 'http://localhost:8080', 'https://odd.example:8443']),
+    'permission prompt: the site is named without its scheme\'s own port, and with any other');
 same('Open websites on your local network, and let a website you approve connect to devices on it.',
     json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['macos']['infoPlist']['NSLocalNetworkUsageDescription'] ?? null, 'the bundle tells macOS why the browser reaches the local network');
 $m35->zoom(0);
