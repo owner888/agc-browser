@@ -1582,6 +1582,7 @@ $lib->trashDownload($libDone);
 same([], $lib->pastDownloads(), 'Move to Trash forgets a download whose file is gone already');
 $lib->trashDownload(31);
 check(isset($lib->downloads->items[31]), 'and one still coming down is cancelled, not forgotten');
+check(str_contains((string)file_get_contents(__DIR__ . '/../app.php'), "putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading');"), 'the app turns on Chromium\'s parallel downloading before the engine starts');
 // A finished download opens in place: a Quick Look card over the window (DownloadPreviewOverlay), stepping through those still on disk.
 $pvDir = sys_get_temp_dir() . '/agc-preview-' . getmypid();
 if (!is_dir($pvDir)) { mkdir($pvDir); }

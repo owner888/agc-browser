@@ -35,6 +35,9 @@ $profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.sto
 if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
     putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
 }
+// Chromium's own parallel downloading, off by default on the desktop: a large download goes over several connections
+// when the server allows byte ranges.
+putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading');
 $browser = new BrowserApplication($profiles, $profileFixture);
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
