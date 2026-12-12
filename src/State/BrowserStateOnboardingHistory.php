@@ -427,6 +427,12 @@ trait BrowserStateOnboardingHistory
         if (($path = $this->downloadedFile($id)) === null) { return; }
         try { Clipboard::writeFiles($path); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    /** Download.dragItemProvider: what a row of the Downloads page drags out, the file itself; null for a download without a finished file, whose row does not drag. */
+    public function downloadDragData(int|string $id): ?\MyPHP\Transfer\Data
+    {
+        $path = $this->downloadedFile($id);
+        return $path === null ? null : \MyPHP\Transfer\Data::files($path);
+    }
     /** "Move to Trash" of the same menu. An active download is cancelled. Otherwise the file, if it still exists, goes to the Trash and the entry is removed from the list. */
     public function trashDownload(int|string $id): void
     {
@@ -484,8 +490,11 @@ trait BrowserStateOnboardingHistory
     /** The preview's Open: the file goes to its default application and the preview closes. */
     public function openPreviewedDownload(): void
     {
-        if ($this->previewingDownload === null) { return; }
-        $this->openDownloadedFile($this->previewingDownload);
+        if ($this->previewingDownload === null || ($path = $this->downloadedFile($this->previewingDownload)) === null) { return; }
+        try {
+            $with = $this->downloadOpener($path)[1];
+            $with === null ? Shell::openPath($path) : Shell::openPathWith($path, $with);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
         $this->closeDownloadPreview();
     }
     /** The preview's Move to Trash: the preview closes and the file goes to the Trash, its row leaving the list. */
@@ -495,9 +504,42 @@ trait BrowserStateOnboardingHistory
         $this->closeDownloadPreview();
         $this->trashDownload($id);
     }
+    /** The name a download's profile goes by in its row and in the Downloads page's filter: the profile's id, 'default' for the original profile. */
+    public static function downloadProfile(?string $profileId): string { return $profileId ?? 'default'; }
+    /** Download.shouldGenerateThumbnail: the kinds of file Quick Look is asked for a thumbnail of; any other keeps its Finder icon. */
+    public const THUMBNAIL_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'heic', 'webp', 'ico', 'svg', 'mp4', 'mov', 'avi', 'mkv', 'wmv', 'flv', 'webm', 'm4v',
+        'pdf', 'doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'pages', 'numbers', 'keynote', 'txt', 'rtf', 'html', 'htm', 'md', 'swift', 'js', 'css', 'json', 'xml', 'mp3', 'm4a', 'flac', 'aac'];
+    /** Download.loadThumbnail's size: 80 points, at two pixels a point. */
+    private const THUMBNAIL_PIXELS = 160;
+    public static function wantsThumbnail(string $path): bool { return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::THUMBNAIL_EXTENSIONS, true); }
     /**
-     * Loads the Finder icon for the downloaded file at $path into $downloadIcons, once per path and in a fiber so
-     * that no frame waits for it. The Downloads page shows it once it is there. A missing file keeps its null entry.
+     * DownloadPreviewOverlay.openTitle and openExternally for the file at $path: Preview for what it shows, a PDF or
+     * a picture, as on a Mac; else the application that opens the file by default, by name; "Open" when none is
+     * known. @return array{0: string, 1: ?\MyPHP\InstalledApp} the button's title, and the application to open the file with, null for its default
+     */
+    private function downloadOpener(string $path): array
+    {
+        if (!App::isMacOS()) { return ['Open', null]; } // the applications are asked of AppKit
+        if (self::opensInPreview($path)) {
+            return ['Open in Preview', new \MyPHP\InstalledApp('Preview', 'com.apple.Preview', self::PREVIEW_APP)];
+        }
+        $app = Shell::defaultApp($path);
+        return [$app === null ? 'Open' : 'Open in ' . $app->name, null];
+    }
+    private const PREVIEW_APP = '/System/Applications/Preview.app';
+    /** DownloadPreviewOverlay.opensInPreview: a PDF or a picture, by the file's extension. */
+    public static function opensInPreview(string $path): bool { return in_array(BrowserSidebarMenuDownloadsTab::kind($path), ['PDF', 'Image'], true); }
+    /** The title of the preview's Open button for the file at $path, worked out once per path. */
+    public function downloadOpenTitle(string $path): string
+    {
+        try { return $this->downloadOpenTitles[$path] ??= $this->downloadOpener($path)[0]; }
+        catch (Throwable $e) { Logger::warn('Browser could not name the application for a download: ' . $e->getMessage(), 'browser'); return $this->downloadOpenTitles[$path] = 'Open'; }
+    }
+    /**
+     * Loads the picture for the downloaded file at $path into $downloadIcons, once per path and in a fiber so that
+     * no frame waits for it: the Finder icon first, then Quick Look's thumbnail of a kind that has one
+     * (Download.loadThumbnail), which takes its place when it comes. The Downloads page shows what is there. A
+     * missing file keeps its null entry.
      */
     public function loadDownloadIcon(string $path): void
     {
@@ -511,13 +553,21 @@ trait BrowserStateOnboardingHistory
             if ($state === null || $state->closed || !array_key_exists($path, $state->downloadIcons)) { return; }
             $state->downloadIcons[$path] = $image;
             $state->window?->invalidate();
+            if (!App::isMacOS() || !self::wantsThumbnail($path)) { return; }
+            unset($state);
+            try { $png = Shell::fileThumbnail($path, self::THUMBNAIL_PIXELS); } // waits for the system, the app running on
+            catch (Throwable $e) { Logger::warn('Browser could not make a download\'s thumbnail: ' . $e->getMessage(), 'browser'); return; }
+            $state = $weak->get();
+            if ($png === null || $state === null || $state->closed || !array_key_exists($path, $state->downloadIcons)) { return; }
+            $state->downloadIcons[$path] = Image::fromBytes($png, self::THUMBNAIL_PIXELS);
+            $state->window?->invalidate();
         });
     }
     public function downloadProgressed(string $tab, DownloadProgress $e): void
     {
         // The PDF fetched for Open in Preview is not a download the user asked for: not listed, not recorded.
         if (($e->status === DownloadStatus::AwaitingDestination && $this->pdfOpenStarted($tab, $e)) || ($this->pdfOpening[$tab]['id'] ?? null) === $e->id) { $this->pdfOpenProgressed($tab, $e); return; }
-        $this->downloads->update($tab, $e, (int)(microtime(true) * 1000));
+        $this->downloads->update($tab, $e, (int)(microtime(true) * 1000), self::downloadProfile($this->tabs->items[$tab]['profileId'] ?? null));
         if ($this->isPrivate() || $e->status->active() || isset($this->recordedDownloads[$e->id])) { return; }
         $row = $this->downloads->items[$e->id] ?? null;
         if ($row === null) { return; }
@@ -527,7 +577,7 @@ trait BrowserStateOnboardingHistory
             DownloadStatus::Canceled => 'canceled',
             default => 'interrupted',
         };
-        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined'], $row['url'], $row['started']); }
+        try { $this->downloadHistory->record($row['name'], $row['path'], max($row['received'], $row['total']), $status, $row['quarantined'], $row['url'], $row['started'], $row['profile']); }
         catch (Throwable) { Logger::warn('Browser could not persist download history', 'browser'); }
     }
 

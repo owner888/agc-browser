@@ -43,6 +43,10 @@ trait BrowserStateLibraryMotion
     public string $libraryHover = '';
     /** True while the search field of the page has keyboard focus. */
     public bool $libraryQueryFocused = false;
+    /** Downloads page: the profile whose downloads are listed (SidebarMenuDownloadsTab.profileID), as downloadProfile() names it; '' for all. */
+    public string $libraryDownloadsProfile = '';
+    /** @var array<string,string> the title of the preview's Open button for the file at each path, once worked out (openTitle) */
+    public array $downloadOpenTitles = [];
     /** History page: whether the filter chips are unfolded, the range picked ('today', 'week', 'month', 'all'), and the number of entries listed, which grows by a page when the list's last row is reached. */
     public bool $libraryFiltersShown = false;
     public string $libraryRange = 'week';
@@ -199,6 +203,7 @@ trait BrowserStateLibraryMotion
         $this->libraryQuery = '';
         $this->libraryQueryFocused = false;
         $this->libraryFiltersShown = false;
+        $this->libraryDownloadsProfile = '';
         $this->libraryRange = 'week';
         $this->libraryHistoryShown = BrowserSidebarMenuHistoryTab::PAGE;
         $this->libraryHover = '';

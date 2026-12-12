@@ -62,7 +62,8 @@ final class BrowserDownloadPreviewOverlay
 
     /**
      * The bar over the file: close, previous and next, the file's name and how long ago it started, a menu of what
-     * to do with the file, and Open. White on the gray bar whatever the window's appearance.
+     * to do with the file, and Open, which names the application the file opens in (openTitle). White on the gray bar
+     * whatever the window's appearance.
      * @param array{key: int|string, name: string, path: string, started: int} $download
      */
     private static function header(BrowserState $s, array $download, int $index, int $count): View
@@ -83,7 +84,7 @@ final class BrowserDownloadPreviewOverlay
                 Divider(),
                 Button('Move to Trash', systemImage: 'trash', action: fn() => App::later(fn() => $s->trashPreviewedDownload())),
             )->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->foregroundStyle(Color::white)->id('download-preview-more'),
-            Button(action: fn() => App::later(fn() => $s->openPreviewedDownload()), label: HStack(spacing: 4)(Text('Open'), Image(systemName: 'arrow.up.forward'))
+            Button(action: fn() => App::later(fn() => $s->openPreviewedDownload()), label: HStack(spacing: 4)(Text(verbatim: $s->downloadOpenTitle($download['path'])), Image(systemName: 'arrow.up.forward'))
                 ->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::white)
                 ->padding(Edge::horizontal, 8)->frame(height: 28)->background(Color::white->opacity(0.18))->cornerRadius(8))
                 ->buttonStyle(ButtonStyle::plain)->id('download-preview-open'),

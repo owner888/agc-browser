@@ -31,8 +31,8 @@ final class BrowserDownloadHistory
 
     private function save(): void { try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; } }
 
-    /** $url is where the file came from; $startedAt when the download started, in milliseconds since the epoch. */
-    public function record(string $name, string $path, int $size, string $status, bool $quarantined, string $url, int $startedAt): string
+    /** $url is where the file came from; $startedAt when the download started, in milliseconds since the epoch; $profile the profile it belongs to. */
+    public function record(string $name, string $path, int $size, string $status, bool $quarantined, string $url, int $startedAt, string $profile): string
     {
         if (!in_array($status, self::STATUSES, true)) { throw new \InvalidArgumentException('Invalid download status'); }
         $row = new BrowserDownloadRecord(
@@ -46,6 +46,7 @@ final class BrowserDownloadHistory
         );
         $row->url = mb_substr(self::strippingQuery($url), 0, 2048);
         $row->startedAt = max(0, $startedAt);
+        $row->profileId = $profile;
         $this->context->insert($row);
         $this->items = [$row->recordId => $row] + $this->items;
         if (count($this->items) > self::MAX_ENTRIES) {

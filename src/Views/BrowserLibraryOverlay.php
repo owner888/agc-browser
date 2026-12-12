@@ -61,7 +61,8 @@ final class BrowserLibraryOverlay
             $shown = $s->libraryShown($width);
             $at = self::stand($width, $shown, $sidebarWidth);
             // LibraryFade. Hit testing goes off as soon as anything of the Library shows, because the Library is then partly under the sidebar and must get the clicks.
-            $sidebar->opacity($at['sidebarOpacity'])->allowsHitTesting($at['progress'] == 0.0);
+            // The same for assistive technology: a control of the sidebar under the Library is not to be read or pressed.
+            $sidebar->opacity($at['sidebarOpacity'])->allowsHitTesting($at['progress'] == 0.0)->accessibilityHidden($at['progress'] > 0.0);
             return ZStack(alignment: Alignment::topLeading)(
                 self::trafficLights($s, $at['lights']),
                 // LibraryPanel. It exists only while $shown > 0 and has no transition: on a button click it is

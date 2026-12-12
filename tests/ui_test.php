@@ -282,19 +282,19 @@ check(!$find->accept('tab-b', $case, new FindResult(1, 1)) && !$find->visible &&
 $downloadState = new BrowserState(BrowserProfiles::memory());
 $source = $modelTab($downloadState);
 $store = $downloadState->downloads;
-$store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096), 1_700_000_001_000);
+$store->update($source, new DownloadProgress(1, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'fixture.txt', total: 4096), 1_700_000_001_000, 'default');
 same(1, $store->active($source), 'pending save is an active source download');
 check(!$downloadState->mayCloseDownloads($source), 'pending destination blocks source close');
-$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', '/fixture/fixture.txt', received: 1024, total: 4096), 1_700_000_002_000);
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', '/fixture/fixture.txt', received: 1024, total: 4096), 1_700_000_002_000, 'default');
 same([1024, 4096], [$store->items[1]['received'], $store->items[1]['total']], 'download progress records native bytes');
-$store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https://example.com/file', received: 1024, total: 4096), 1_700_000_003_000);
+$store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https://example.com/file', received: 1024, total: 4096), 1_700_000_003_000, 'default');
 same(DownloadStatus::Paused, $store->items[1]['status'], 'paused remains active');
 $downloadState->closeTab($source);
 check(isset($downloadState->tabs->items[$source]), 'active download cannot close source tab');
 same([true, 'downloads'], [$downloadState->libraryVisible, $downloadState->libraryTab], 'and the close held back shows what is still coming down, on the Library\'s Downloads page');
 $downloadState->closeLibrary();
-$store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true), 1_700_000_004_000);
-$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048), 1_700_000_005_000);
+$store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true), 1_700_000_004_000, 'default');
+$store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048), 1_700_000_005_000, 'default');
 same(DownloadStatus::Completed, $store->items[1]['status'], 'late progress cannot resurrect completed download');
 check($store->items[1]['quarantined'], 'completed row retains quarantine evidence');
 check($downloadState->mayCloseDownloads($source), 'terminal download allows source close');
@@ -302,8 +302,8 @@ $downloadState->closeTab($source);
 same(0, count($downloadState->tabs->items), 'completed download row survives source tab close');
 same('Unknown', DownloadStore::bytes(-1), 'unknown total is not zero');
 same(['https://example.com/file', 1_700_000_001_000], [$store->items[1]['url'], $store->items[1]['started']], 'a download keeps where it comes from and when it was first heard of, through its later events');
-$store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'), 1_700_000_006_000);
-$store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10), 1_700_000_007_000);
+$store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'), 1_700_000_006_000, 'default');
+$store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10), 1_700_000_007_000, 'default');
 check(!$store->items[2]['quarantined'], 'completion without quarantine remains explicitly unverified');
 
 // Favicon cache keys include scheme and port, no disk or cross-origin fallback.
@@ -828,8 +828,8 @@ $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
 same(1, $pState->hibernateIdleTabs(2000.0), 'idle hibernation unloads background tab past threshold only');
 check(!$pState->tabs->items[$idleTab1]['showWeb'] && $pState->tabs->items[$idleTab2]['showWeb'], 'active tab stays loaded while idle background tab unloads');
 $idleTab3 = $modelTab($pState, 'https://dl.example/'); $pState->touchTab($idleTab3, 100.0);
-$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::AwaitingDestination, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 0, 100), 1_700_000_000_000);
-$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::Downloading, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 50, 100), 1_700_000_000_000);
+$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::AwaitingDestination, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 0, 100), 1_700_000_000_000, 'default');
+$pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::Downloading, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 50, 100), 1_700_000_000_000, 'default');
 $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
 $pState->unloadInactiveTabs();
 check($pState->tabs->items[$idleTab3]['showWeb'] && !$pState->tabs->items[$pTab]['showWeb'], 'background tab with active download is protected from unloading while other inactive tabs unload');
@@ -1627,6 +1627,37 @@ same([null, false, true, true], [$pv->previewingDownload, $pv->downloadPreviewAp
 $pv->previewDownload($pvKey['two.png']); $pvSettle();
 $pvUI->click(20.0, 20.0); $pvSettle();
 same(null, $pv->previewingDownload, 'so does a click on the window beside the card');
+// A finished download's row drags out as the file itself (Download.dragItemProvider); one whose file is gone does not drag.
+check($pv->downloadDragData($pvKey['one.pdf']) instanceof \MyPHP\Transfer\Data && $pv->downloadDragData($pvKey['gone.zip']) === null, 'a download with its file gives the file to a drag, one without gives nothing');
+same([true, false], [$keyed($pvUI, 'library-download-' . $pvKey['one.pdf'])->dataSource !== null, $keyed($pvUI, 'library-download-' . $pvKey['gone.zip'])->dataSource !== null], 'and so its row drags, the other\'s does not');
+// The preview's Open names where the file opens (openTitle): Preview for a PDF or a picture; else the application the system gives, asked on a Mac alone.
+same([true, true, false, 'Open'], [BrowserState::opensInPreview('a.PDF'), BrowserState::opensInPreview('/x/b.heic'), BrowserState::opensInPreview('c.zip'), $pv->downloadOpenTitle("$pvDir/one.pdf")],
+    'a PDF and a picture open in Preview, by the file\'s kind; off a Mac the button says Open');
+same([true, true, false, false], array_map(BrowserState::wantsThumbnail(...), ['a.JPG', '/x/b.docx', 'c.dmg', 'noextension']), 'Quick Look is asked for a thumbnail of the kinds it draws, and of no other');
+// Each download belongs to the profile of the tab that started it; the Downloads page lists one profile's when asked (filterMenu).
+same(['default', 'default', null], [$pv->downloads->items[41]['profile'], $pv->downloadHistory->items[$pvKey['one.pdf']]->profileId, $keyed($pvUI, 'library-downloads-filter')],
+    'a download of a tab of the original profile is that profile\'s, in the list and in the history; with one profile there is nothing to filter by');
+$pvWork = $pv->profiles->create('Work');
+$pvWorkTab = $pv->tabs->add('https://work.example/', false, $pvWork, $pv->spaces->selection);
+$pv->downloadProgressed($pvWorkTab, new DownloadProgress(44, DownloadStatus::AwaitingDestination, 'https://work.example/report.pdf', "$pvDir/report.pdf", 'report.pdf', 0, 8));
+$pv->downloadProgressed($pvWorkTab, new DownloadProgress(44, DownloadStatus::Completed, '', "$pvDir/report.pdf", 'report.pdf', 8, 8, 0, true));
+$pvNames = static fn(): array => array_column(\AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($pv), 'name');
+$pvSettle();
+same([['report.pdf', 'gone.zip', 'two.png', 'one.pdf'], true, 'Filter'], [$pvNames(), $keyed($pvUI, 'library-downloads-filter') !== null, $pvUI->byText('Filter') !== null ? 'Filter' : null],
+    'with a second profile the page offers the filter, and lists all downloads until one is chosen');
+$pv->libraryDownloadsProfile = $pvWork; $pvSettle();
+same([['report.pdf'], true, false], [$pvNames(), $pvUI->byText('Work') !== null, $pvUI->byText('one.pdf') !== null], 'one profile chosen, its downloads alone are listed, and the filter says which');
+$pv->libraryDownloadsProfile = 'default';
+same([['gone.zip', 'two.png', 'one.pdf'], 4], [$pvNames(), count(\AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($pv, filtered: false))], 'the original profile is one of the choices; the preview\'s list is of all profiles');
+$pv->libraryDownloadsProfile = $pvWork; $pv->libraryQuery = 'nothing-like-it'; $pvSettle();
+check($pvUI->byText('No downloads found') !== null, 'a profile with no download that matches says none was found');
+// Under the Library the sidebar takes no pointer; it is not read or pressed by assistive technology either.
+$pvRead = static fn(): array => array_map(static fn($n): string => $n->label, $pvUI->rt->automationTree()[0]->nodes);
+check($pvUI->byText('New Tab') !== null && !in_array('New Tab', $pvRead(), true) && in_array('History', $pvRead(), true), 'with the Library open the sidebar\'s New Tab is built but not read, the Library\'s own tabs are');
+$pv->closeLibrary(); $pvSettle();
+check(in_array('New Tab', $pvRead(), true), 'and it is read again once the Library has closed');
+same('', $pv->libraryDownloadsProfile, 'the choice is the page\'s: gone as the Library closes');
+$pv->openLibrary('downloads'); $pvSettle();
 unlink("$pvDir/one.pdf");
 $pv->previewDownload($pvKey['two.png']); $pvSettle();
 $pv->stepDownloadPreview(1);

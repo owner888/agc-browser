@@ -29,7 +29,7 @@ final class BrowserSidebarMenuDownloadsTab
     public static function body(BrowserState $s): View
     {
         $downloads = self::downloads($s);
-        $searching = trim($s->libraryQuery) !== '';
+        $searching = trim($s->libraryQuery) !== '' || $s->libraryDownloadsProfile !== '';
         $rows = $downloads === [] ? [VStack(spacing: 8)(
             Image(systemName: $searching ? 'magnifyingglass' : 'arrow.down.circle')->font(Font::system(20, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.5)),
             Text($searching ? 'No downloads found' : 'No downloads yet')->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary),
@@ -41,9 +41,30 @@ final class BrowserSidebarMenuDownloadsTab
             foreach ($day['downloads'] as $download) { $rows[] = self::item($s, $download); }
         }
         return VStack(spacing: 0)(
-            HStack(spacing: 6)(BrowserSidebarMenu::searchField($s, 'Search downloads...'))->padding(8),
+            HStack(spacing: 6)(BrowserSidebarMenu::searchField($s, 'Search downloads...'), self::filterMenu($s))->padding(8),
             ScrollView()(LazyVStack(alignment: HorizontalAlignment::leading, spacing: 2)(BrowserSidebarMenu::inset($rows))),
         );
+    }
+
+    /**
+     * SidebarMenuDownloadsTab.filterMenu: which profile's downloads to list, all of them by default. Absent while
+     * there is only the original profile to filter by, and in a private window, which has no profiles.
+     */
+    private static function filterMenu(BrowserState $s): ?View
+    {
+        if ($s->isPrivate() || $s->profiles->items === []) { return null; }
+        $names = ['default' => 'Default'];
+        foreach ($s->profiles->items as $id => $profile) { $names[$id] = $profile->name; }
+        $lit = $s->libraryHover === 'library-downloads-filter';
+        return Menu('Filter', label: HStack(spacing: 4)(
+            Image(systemName: 'line.3.horizontal.decrease.circle')->font(Font::system(15, Weight::semibold)),
+            Text(verbatim: $names[$s->libraryDownloadsProfile] ?? 'Filter')->font(Font::system(13, Weight::medium))->lineLimit(1),
+        )->foregroundStyle($lit ? Color::primary : Color::secondary)->padding(Edge::horizontal, 12)->frame(height: 36)
+            ->background(BrowserSidebarMenu::fill($lit, 8, \MyPHP\UI\Animation::easeOut(0.12))))(
+            Picker('Show', selection: $s->libraryDownloadsProfile)(Text('All Downloads')->tag('')),
+            Divider(),
+            Picker('Show', selection: $s->libraryDownloadsProfile)(...array_map(static fn(string $id, string $name): View => Text(verbatim: $name)->tag($id), array_keys($names), $names)),
+        )->buttonStyle(ButtonStyle::plain)->fixedSize()->onHover(BrowserSidebarMenu::hovers($s, 'library-downloads-filter'))->id('library-downloads-filter');
     }
 
     /**
@@ -52,21 +73,24 @@ final class BrowserSidebarMenuDownloadsTab
      * are listed. 'key' is the id the state's download actions take: an int for a session download, a string for a
      * history record. 'started' is when the download started, in milliseconds since the epoch; a record made before
      * that was kept has only the time it finished, which stands in for it.
-     * With $filtered false the Library's search is not applied.
-     * @return list<array{id: string, key: int|string, name: string, path: string, url: string, started: int, state: string, detail: string}>
+     * With $filtered false neither the Library's search nor the profile chosen is applied. 'profile' is the profile
+     * the download belongs to (BrowserState::downloadProfile), '' when a record does not say.
+     * @return list<array{id: string, key: int|string, name: string, path: string, url: string, profile: string, started: int, state: string, detail: string}>
      */
     public static function downloads(BrowserState $s, bool $filtered = true): array
     {
         $query = $filtered ? mb_strtolower(trim($s->libraryQuery)) : '';
-        $shows = static fn(string $name, string $path, string $url): bool => $query === '' || str_contains(mb_strtolower($name), $query) || str_contains(mb_strtolower($url), $query) || str_contains(mb_strtolower($path), $query);
+        $profile = $filtered ? $s->libraryDownloadsProfile : '';
+        $shows = static fn(string $name, string $path, string $url, string $of): bool => ($profile === '' || $of === $profile)
+            && ($query === '' || str_contains(mb_strtolower($name), $query) || str_contains(mb_strtolower($url), $query) || str_contains(mb_strtolower($path), $query));
         $downloads = [];
         foreach (array_reverse($s->downloads->items, true) as $row) {
-            if ((!$row['status']->active() && !$s->isPrivate()) || !$shows($row['name'], $row['path'], $row['url'])) { continue; }
+            if ((!$row['status']->active() && !$s->isPrivate()) || !$shows($row['name'], $row['path'], $row['url'], $row['profile'])) { continue; }
             $state = match ($row['status']) {
                 DownloadStatus::AwaitingDestination => 'waiting', DownloadStatus::Downloading => 'downloading', DownloadStatus::Paused => 'paused',
                 DownloadStatus::Completed => 'completed', DownloadStatus::Canceled => 'canceled', DownloadStatus::Interrupted => 'interrupted',
             };
-            $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'url' => $row['url'], 'started' => $row['started'], 'state' => $state,
+            $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'url' => $row['url'], 'profile' => $row['profile'], 'started' => $row['started'], 'state' => $state,
                 'detail' => match ($state) {
                     'waiting' => 'Choose destination',
                     'downloading', 'paused' => ucfirst($state) . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
@@ -75,8 +99,8 @@ final class BrowserSidebarMenuDownloadsTab
                 }];
         }
         foreach ($s->pastDownloads() as $record) {
-            if (!$shows($record->name, $record->path, $record->url)) { continue; }
-            $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'url' => $record->url,
+            if (!$shows($record->name, $record->path, $record->url, $record->profileId)) { continue; }
+            $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'url' => $record->url, 'profile' => $record->profileId,
                 'started' => $record->startedAt > 0 ? $record->startedAt : $record->finishedAt,
                 'state' => $record->status, 'detail' => $record->status === 'completed' ? self::subtitle($record->name, $record->url) : ucfirst($record->status)];
         }
@@ -93,9 +117,10 @@ final class BrowserSidebarMenuDownloadsTab
 
     /**
      * DownloadItem. A 36-point file icon, the name above a description, and on hover a menu of actions; a click opens
-     * a finished download in the in-window preview (BrowserDownloadPreviewOverlay). The Finder
-     * icon is requested when the row first appears (BrowserState::loadDownloadIcon); a symbol for the file's kind
-     * is shown until it arrives, and permanently if the file no longer exists.
+     * a finished download in the in-window preview (BrowserDownloadPreviewOverlay), and the row drags out as the file
+     * itself (Download.dragItemProvider). The file's picture, its Finder icon and then Quick Look's thumbnail where
+     * it has one, is requested when the row first appears (BrowserState::loadDownloadIcon); a symbol for the file's
+     * kind is shown until it arrives, and permanently if the file no longer exists.
      * @param array{id: string, key: int|string, name: string, path: string, url: string, started: int, state: string, detail: string} $download
      */
     private static function item(BrowserState $s, array $download): View
@@ -105,7 +130,8 @@ final class BrowserSidebarMenuDownloadsTab
         $isHovering = $s->libraryHover === $id || str_starts_with($s->libraryHover, $id . '-');
         $icon = $s->downloadIcons[$download['path']] ?? null;
         $under = in_array($download['state'], ['waiting', 'downloading', 'paused'], true);
-        return HStack(spacing: 8)(
+        $file = $download['state'] === 'completed' ? $s->downloadDragData($key) : null;
+        $row = HStack(spacing: 8)(
             ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: self::symbol(self::kind($download['name'])))->font(Font::system(24))->foregroundStyle(Color::secondary))
                 ->frame(width: self::ICON_SIZE, height: self::ICON_SIZE),
             VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
@@ -131,6 +157,7 @@ final class BrowserSidebarMenuDownloadsTab
             ->onTapGesture(fn() => $s->previewDownload($key)) // a finished download whose file is there opens in place
             ->onAppear(fn() => $s->loadDownloadIcon($download['path']))
             ->id($id);
+        return $file === null ? $row : $row->draggable($file);
     }
 
     /**

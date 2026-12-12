@@ -15,6 +15,8 @@ final class BrowserDownloadRecord
     public string $url = '';
     /** When the download started, in milliseconds since the epoch; 0 in records made before it was kept. */
     public int $startedAt = 0;
+    /** The profile the download belongs to, as BrowserState::downloadProfile() names it; empty in records made before it was kept. */
+    public string $profileId = '';
 
     public function __construct(
         public string $recordId,
