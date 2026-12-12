@@ -10,7 +10,6 @@ final class DownloadStore
 {
     /** @var array<int,array{id:int,tab:string,name:string,path:string,status:DownloadStatus,received:int,total:int,reason:int,quarantined:bool}> */
     public array $items = [];
-    public bool $visible = false;
 
     public function update(string $tab, DownloadProgress $event): void
     {

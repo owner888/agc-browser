@@ -125,6 +125,45 @@ $privateUI = new Headless(Content::file(__DIR__ . '/../view.php', $privateState)
 $privateUI->frame(2);
 check($privateUI->byText('Private Browsing') !== null && $privateState->spaceName() === 'Private' && $privateState->tabs->items === [], 'private blank and heading identify private browsing without placeholder tabs');
 check($privateState->profiles->items === [] && count($privateState->profileMenu()) === 1 && $privateState->profileMenu()[0]->disabled, 'private window does not expose persistent profile actions');
+// A Space without a theme, as Nook's containerGradient: the window's background colour at the bottom and, at the top,
+// the accent mixed into it, 45% accent in the key window and 20% in any other. A private window takes the system gray
+// for the accent and lays a tint over the whole chrome, as Nook's WindowBackground.
+same([[0x2e4b6a, 0x1f2023], [0x263342, 0x1f2023], [0x9bb9d8, 0xe5e7eb], [0xc4d2e2, 0xe5e7eb]],
+    [\AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, true), \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, true, false),
+        \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, false), \AgcBrowser\BrowserSpaceChrome::containerGradient(0x4080c0, false, false)],
+    'chrome without a theme runs from the accent mixed into the window colour, less of it in a window that is not key, down to the window colour');
+// The gradient it replaces ran through 9 levels down the whole window, each a band some 76 points tall (development log AGC-79).
+$chromeLevels = static fn(array $stops): int => max(abs(($stops[0] >> 16 & 255) - ($stops[1] >> 16 & 255)), abs(($stops[0] >> 8 & 255) - ($stops[1] >> 8 & 255)), abs(($stops[0] & 255) - ($stops[1] & 255)));
+same([22, 18], [$chromeLevels(\AgcBrowser\BrowserSpaceChrome::containerGradient(0x8e8e93, true, false)), $chromeLevels(\AgcBrowser\BrowserSpaceChrome::containerGradient(0x8e8e93, false, false))],
+    'even the palest chrome, gray in a window that is not key, runs through twice the levels of the gradient that showed bands');
+/** The angle and the colours, first to last, of the linear gradient filling $rect of the window, or null when none does. */
+$gradientIn = static function (Headless $ui, array $rect): ?array {
+    $todo = [$ui->root];
+    while ($todo !== []) {
+        $node = array_pop($todo);
+        $at = $node->gradient instanceof \MyPHP\UI\LinearGradient ? $ui->rt->rectOf($node->id) : null;
+        if ($at !== null && array_map(static fn(float $v): float => round($v, 1), $ui->rt->windowRect($at)) === $rect) {
+            return [$node->gradient->angle, ...array_map(static fn(\MyPHP\UI\GradientStop $stop): int => $stop->color, $node->gradient->stops)];
+        }
+        foreach ($node->kids as $kid) { $todo[] = $kid; }
+    }
+    return null;
+};
+$keyed = static function (Headless $ui, string $key): ?\MyPHP\UI\Node {
+    $todo = [$ui->root];
+    while ($todo !== []) { $node = array_pop($todo); if ($node->key === $key) { return $node; } foreach ($node->kids as $kid) { $todo[] = $kid; } }
+    return null;
+};
+$systemAccent = \MyPHP\App::theme()->accent; $systemDark = \MyPHP\App::theme()->dark;
+$plainUI = new Headless(Content::file(__DIR__ . '/../view.php', new BrowserState(BrowserProfiles::memory()))->view, 1120, 760);
+$plainUI->frame(2);
+same([[180.0, ...\AgcBrowser\BrowserSpaceChrome::containerGradient($systemAccent, $systemDark)], null], [$gradientIn($plainUI, [0.0, 0.0, 1120.0, 760.0]), $keyed($plainUI, 'private-tint')],
+    'a window on a Space without a theme is filled top to bottom from the system accent, and carries no tint');
+$privateTint = $keyed($privateUI, 'private-tint');
+same([[180.0, ...\AgcBrowser\BrowserSpaceChrome::containerGradient(0x8e8e93, $systemDark)], [0x5c389e, 0.38, [0.0, 0.0, 1120.0, 760.0]]],
+    [$gradientIn($privateUI, [0.0, 0.0, 1120.0, 760.0]), $privateTint === null ? null : [$privateTint->color, $privateTint->bgAlpha, $privateUI->rect($privateTint)]],
+    'a private window is filled from gray instead, under a violet tint over all of its chrome');
+unset($plainUI);
 $applicationMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
 same('CmdOrCtrl+Shift+N', $applicationMenu->itemById('browser-new-private')?->accelerator, 'native new private window shortcut');
 check($applicationMenu->itemById('profile-reset-all')?->disabled === true, 'persistent reset unavailable without a regular window');
@@ -256,7 +295,7 @@ $store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https:/
 same(DownloadStatus::Paused, $store->items[1]['status'], 'paused remains active');
 $downloadState->closeTab($source);
 check(isset($downloadState->tabs->items[$source]), 'active download cannot close source tab');
-same([true, 'downloads', false], [$downloadState->libraryVisible, $downloadState->libraryTab, $downloadState->downloads->visible], 'and the close held back shows what is still coming down, on the Library\'s Downloads page');
+same([true, 'downloads'], [$downloadState->libraryVisible, $downloadState->libraryTab], 'and the close held back shows what is still coming down, on the Library\'s Downloads page');
 $downloadState->closeLibrary();
 $store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true));
 $store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048));
@@ -269,11 +308,6 @@ same('Unknown', DownloadStore::bytes(-1), 'unknown total is not zero');
 $store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'));
 $store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10));
 check(!$store->items[2]['quarantined'], 'completion without quarantine remains explicitly unverified');
-$downloadState->downloads->visible = true; // the downloads sheet by its own flag: nothing opens it since Downloads became the Library's page
-$downloadUI = new Headless(Content::file(__DIR__ . '/../view.php', $downloadState)->view, 1120, 760);
-$downloadUI->frame(2);
-check($downloadUI->byText('fixture.txt') !== null && $downloadUI->byText('Show in Finder') !== null, 'native downloads sheet displays completed file and reveal action');
-check(str_contains(implode(' ', $downloadUI->texts()), 'quarantine unverified'), 'unverified download is labeled in the sheet');
 
 // Favicon cache keys include scheme and port, no disk or cross-origin fallback.
 same('https://example.com:443', FaviconCache::origin('HTTPS://Example.COM/a#part'), 'favicon origin normalized');
@@ -1429,6 +1463,8 @@ same(['spaces', '', 'week', false], [$lib->libraryTab, $lib->libraryQuery, $lib-
 check($libPosed(580.0, 0.0), 'and the browser makes room for its 840 points');
 same([[122.0, 12.0, 300.0, 696.0], [434.0, 12.0, 300.0, 696.0], [746.0, 344.0, 32.0, 32.0]], [$libRect('Personal'), $libRect('Second Library Space'), $libRect('New Space')],
     'the Spaces are Nook\'s columns, 300 wide and 12 apart down the window, with the round button after the last');
+same([[180.0, ...\AgcBrowser\BrowserSpaceChrome::containerGradient($systemAccent, $systemDark)], [180.0, ...\AgcBrowser\BrowserSpaceChrome::containerGradient($systemAccent, $systemDark)]],
+    [$gradientIn($libUI, [122.0, 12.0, 300.0, 696.0]), $gradientIn($libUI, [434.0, 12.0, 300.0, 696.0])], 'a column of a Space without a theme is filled as that Space\'s window is while it is the key window');
 check($libUI->byText('Library Pinned Tab') !== null && $libUI->byText('Library Open Tab') !== null && $libUI->byText('Default') !== null, 'a column shows its Space\'s pinned and open tabs, and its profile');
 $libUI->clickLabel('Second Library Space'); \MyPHP\App::dispatch(); $libUI->frame(1);
 same([$libB, false], [$lib->spaces->selection, $lib->libraryVisible], 'a click on a column opens its Space and shuts the Library');
@@ -1469,7 +1505,7 @@ $libUI->clickLabel('Library'); $libUI->frame(2);
 check($lib->libraryVisible && $lib->libraryTab === 'downloads', 'home again, the sidebar takes its clicks: its Library button opens the page shown last');
 $lib->closeLibrary(); $lib->selectLibraryTab('history'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
 $libUI->clickLabel('Downloads'); $libUI->frame(2);
-same([true, 'downloads', false], [$lib->libraryVisible, $lib->libraryTab, $lib->downloads->visible], 'the sidebar\'s Downloads button opens the Library on its Downloads page, as Nook\'s showDownloads()');
+same([true, 'downloads'], [$lib->libraryVisible, $lib->libraryTab], 'the sidebar\'s Downloads button opens the Library on its Downloads page, as Nook\'s showDownloads()');
 $lib->closeLibrary();
 unset($libUI, $lib);
 // END of the Library's checks

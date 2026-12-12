@@ -8,9 +8,9 @@
 ## 一、侧栏、空间与主题（Spaces & Chrome）
 
 - [ ] **Space 切换与管理**：底部 Dock 点击切换、触控板在侧栏横向双指滑切、`Cmd+Opt+←/→`、`Ctrl+1..9`、右键新建 / 重命名 / 改图标 / 删除 Space。
-- [ ] **Space 渐变主题 & 纹理 & 独立浅/深色**：Space Actions > `Edit Theme Color…` → 1–3 色画布拖拽、色轮、3 页 27 套预设、4 种纹理旋钮点击切换与拖拽强度、**Appearance（System / Light / Dark）单 Space 独立外观**；重启后各 Space 主题独立保留。
+- [ ] **Space 渐变主题 & 纹理 & 独立浅/深色**：Space Actions > `Edit Theme Color…` → 1–3 色画布拖拽、色轮、3 页 27 套预设、4 种纹理旋钮点击切换与拖拽强度、**Appearance（System / Light / Dark）单 Space 独立外观**；重启后各 Space 主题独立保留；未设主题的 Space 是系统强调色到窗口底色的渐变，窗口失去焦点时变淡、看不出色带。
 - [ ] **侧栏拖拽调宽 & 悬停呼出**：拖拽侧栏右边缘（164–500pt、260pt 自动吸附、拖到 <82pt 自动隐藏、双击复原 260pt）；`Cmd+S` 隐藏侧栏后，鼠标贴窗口左边缘自动滑出 `#hover-sidebar-overlay`，点击 `Pin Sidebar` 恢复。
-- [ ] **多 Profile & 隐私窗口**：`Profiles` 菜单新建 / 重命名 / 切换 Profile（站点 Cookie / Storage 互不串数据）；`Cmd+Shift+N` 新建独立隐私窗口（不记录历史 / 归档 / 下载历史 / 域名缩放）。
+- [ ] **多 Profile & 隐私窗口**：`Profiles` 菜单新建 / 重命名 / 切换 Profile（站点 Cookie / Storage 互不串数据）；`Cmd+Shift+N` 新建独立隐私窗口（不记录历史 / 归档 / 下载历史 / 域名缩放），整个界面带紫色罩色。
 
 ---
 

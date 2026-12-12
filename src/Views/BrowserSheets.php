@@ -16,7 +16,7 @@ use HorizontalAlignment;
 use KeyEquivalent;
 use KeyPressResult;
 use LabelStyle;
-use MyPHP\{App, DownloadStatus};
+use MyPHP\App;
 use MyPHP\UI\Declarative\View;
 use TextAlignment;
 use UnitPoint;
@@ -24,47 +24,6 @@ use Weight;
 
 final class BrowserSheets
 {
-    public static function downloads(BrowserState $s): View
-    {
-            $past = $s->pastDownloads();
-            $empty = $s->downloads->items === [] && $past === [];
-            return VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
-                HStack()(
-                    Text('Downloads')->font(Font::title2)->bold(),
-                    Spacer(),
-                    $s->isPrivate() ? null : Button('Clear History', action: fn() => App::later(fn() => $s->clearDownloadHistory()))->disabled($past === []),
-                ),
-                $empty ? ContentUnavailableView('No Downloads', systemImage: 'arrow.down.circle', description: 'Saved files appear here.')
-                    : ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
-                        Each(array_values(array_reverse($s->downloads->items, true)), id: 'id')(fn(array $row) => HStack(spacing: 12)(
-                            VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                                Text(verbatim: $row['name'])->lineLimit(1),
-                                Text(verbatim: match ($row['status']) {
-                                    DownloadStatus::AwaitingDestination => 'Choose destination', DownloadStatus::Downloading => 'Downloading', DownloadStatus::Paused => 'Paused',
-                                    DownloadStatus::Completed => $row['quarantined'] ? 'Completed' : 'Completed — quarantine unverified', DownloadStatus::Canceled => 'Canceled', DownloadStatus::Interrupted => 'Interrupted (' . $row['reason'] . ')',
-                                } . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''))->foregroundStyle(Color::secondary),
-                                $row['status']->active() && $row['status'] !== DownloadStatus::AwaitingDestination
-                                    ? ProgressView(value: $row['total'] > 0 ? min(1, $row['received'] / $row['total']) : null)->id('progress') : null,
-                            )->frame(maxWidth: INF, alignment: Alignment::leading),
-                            $row['status'] === DownloadStatus::Downloading ? Button('Pause', action: fn() => App::later(fn() => $s->downloadControl($row['id'], 'pause')))->id('pause') : null,
-                            $row['status'] === DownloadStatus::Paused ? Button('Resume', action: fn() => App::later(fn() => $s->downloadControl($row['id'], 'resume')))->id('resume') : null,
-                            $row['status']->active() ? Button('Cancel', action: fn() => App::later(fn() => $s->downloadControl($row['id'], 'cancel')))->id('cancel') : null,
-                            $row['status'] === DownloadStatus::Completed ? Button('Show in Finder', action: fn() => App::later(fn() => $s->revealDownload($row['id'])))->disabled(!$row['quarantined'])->id('reveal') : null,
-                        )->padding(Edge::vertical, 6)),
-                        $past === [] ? null : Divider(),
-                        Each($past, id: 'recordId')(fn(\AgcBrowser\BrowserDownloadRecord $rec) => HStack(spacing: 12)(
-                            VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                                Text(verbatim: $rec->name)->lineLimit(1),
-                                Text(verbatim: ucfirst($rec->status) . ' · ' . DownloadStore::bytes($rec->size))->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary),
-                            )->frame(maxWidth: INF, alignment: Alignment::leading),
-                            $rec->status === 'completed' ? Button('Show in Finder', action: fn() => App::later(fn() => $s->revealPastDownload($rec->recordId)))->disabled(!$rec->quarantined || !is_file($rec->path)) : null,
-                            Button(action: fn() => App::later(fn() => $s->removeDownloadHistory($rec->recordId)), label: Image(systemName: 'xmark')->font(Font::system(12, Weight::medium)))->buttonStyle(ButtonStyle::borderless)->accessibilityLabel('Remove download: ' . $rec->name),
-                        )->padding(Edge::vertical, 4)),
-                    ))->frame(maxWidth: INF, maxHeight: INF),
-                HStack()(Spacer(), Button('Done', action: fn() => $s->downloads->visible = false)),
-            )->padding(16)->frame(width: 560, height: 380);
-    }
-
     public static function history(BrowserState $s): View
     {
             $entries = $s->historyEntries();

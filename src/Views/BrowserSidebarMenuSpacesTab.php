@@ -74,7 +74,7 @@ final class BrowserSidebarMenuSpacesTab
             }
             $spaces[] = ['id' => $id, 'name' => $space->name, 'icon' => $space->icon, 'accent' => $theme !== null ? Color::rgb($theme->accent()) : Color::accentColor,
                 'profile' => $s->profiles->name($space->profileId), 'current' => $current, 'scheme' => $dark ? ColorScheme::dark : ColorScheme::light,
-                'background' => BrowserSpaceChrome::background($theme, $dark), 'pinned' => $pinned, 'open' => $open];
+                'background' => BrowserSpaceChrome::background($theme, $theme?->accent() ?? App::theme()->accent, $dark), 'pinned' => $pinned, 'open' => $open];
         }
         return $spaces;
     }

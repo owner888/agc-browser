@@ -377,12 +377,6 @@ trait BrowserStateOnboardingHistory
     {
         return $this->isPrivate() ? [] : $this->downloadHistory->ordered();
     }
-    public function removeDownloadHistory(string $recordId): void
-    {
-        if ($this->isPrivate() || $this->closed) { return; }
-        try { $this->downloadHistory->remove($recordId); }
-        catch (Throwable $e) { $this->report($e->getMessage()); }
-    }
     public function clearDownloadHistory(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }

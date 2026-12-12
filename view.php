@@ -677,11 +677,9 @@ return function () {
     // container, holding the Library and above it the browser, which shifts right to uncover it. Sheets and the
     // overlay are attached to the outer stack, so they stay in window coordinates while the browser is shifted.
     return ZStack(alignment: Alignment::topLeading)(
-        \AgcBrowser\BrowserSpaceChrome::background($spaceTheme, $dark, $this->window?->isFocused() ?? true)
-            ->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false),
+        \AgcBrowser\BrowserSpaceChrome::windowBackground($this, $spaceTheme, $dark)->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false),
         \AgcBrowser\BrowserLibraryOverlay::pushContainer($this, $shell, $sidebar, $sidebarVisible ? $sidebarWidth : 0.0),
     )
-        ->sheet(isPresented: $this->downloads->visible, content: fn() => \AgcBrowser\BrowserSheets::downloads($this))
         ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
         ->sheet(isPresented: $this->settingsVisible, content: fn() => \AgcBrowser\BrowserSheets::settings($this))
         ->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
