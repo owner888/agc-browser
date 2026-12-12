@@ -5,6 +5,7 @@ namespace AgcBrowser;
 
 use Color;
 use MyPHP\App;
+use MyPHP\UI\Animation;
 use MyPHP\UI\Declarative\View;
 use UnitPoint;
 
@@ -20,17 +21,23 @@ final class BrowserSpaceChrome
     private const INCOGNITO_ACCENT = 0x8e8e93;
     /** Tint laid over the chrome of a private window, and how much of it shows: NookDesign.Surface.privateTint. */
     private const PRIVATE_TINT = 0x5c389e, PRIVATE_TINT_OPACITY = 0.38;
+    /** NookDesign.Motion.standard: a spring without bounce, in seconds. */
+    private const STANDARD_DURATION = 0.22;
 
     /**
      * WindowBackground. The chrome of the Space a window shows, muted while the window is not the key window. A
      * private window shows no Space's colour: gray stands in for the accent and a violet tint covers the chrome,
-     * which sets it apart from an ordinary window.
+     * which sets it apart from an ordinary window. Its colours go over to the new ones as the window shows another
+     * Space, becomes or stops being the key window, and as editing of the Space's theme starts or ends; while the
+     * theme is edited they follow the edit at once.
      */
     public static function windowBackground(BrowserState $s, ?BrowserTheme $theme, bool $dark): View
     {
         $private = $s->isPrivate();
+        $active = $s->window?->isFocused() ?? true;
         return ZStack()(
-            self::background($theme, $private ? self::INCOGNITO_ACCENT : ($theme?->accent() ?? App::theme()->accent), $dark, $s->window?->isFocused() ?? true),
+            self::background($theme, $private ? self::INCOGNITO_ACCENT : ($theme?->accent() ?? App::theme()->accent), $dark, $active)
+                ->animation(Animation::spring(duration: self::STANDARD_DURATION), value: [$s->spaces->selection, $s->themeDraft === null, $active]),
             $private ? Rectangle()->fill(Color::rgb(self::PRIVATE_TINT, self::PRIVATE_TINT_OPACITY))->id('private-tint') : null,
         );
     }

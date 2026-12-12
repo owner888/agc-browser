@@ -57,9 +57,6 @@ final class BrowserState
     /** @var ?array{icon:string,text:string,subtitle:?string} */
     public ?array $toast = null;
     private int $toastGen = 0;
-    public float $loadingProgress = 0.0;
-    public bool $loadingBarVisible = false;
-    private int $loadingBarGen = 0;
     public bool $hoverSidebarVisible = false;
     /** Nook ZoomManager zoom ladder: 50%..200% with 90% as first step down from 100%. */
     public const ZOOM_PRESETS = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
@@ -386,45 +383,6 @@ final class BrowserState
     {
         ++$this->toastGen;
         $this->toast = null;
-    }
-    private function syncLoadingBar(bool $loading): void
-    {
-        $gen = ++$this->loadingBarGen;
-        if ($loading) {
-            $this->loadingBarVisible = true;
-            $this->loadingProgress = max(0.18, min(0.85, $this->loadingProgress > 0.0 ? $this->loadingProgress : 0.18));
-            if ($this->window === null) { return; }
-            $weak = WeakReference::create($this);
-            $tick = null;
-            $tick = static function () use ($weak, $gen, &$tick): void {
-                $s = $weak->get();
-                if ($s === null || $s->closed || $s->loadingBarGen !== $gen || !$s->loadingBarVisible) { return; }
-                if ($s->loadingProgress < 0.88) {
-                    $s->loadingProgress = min(0.88, $s->loadingProgress + (0.9 - $s->loadingProgress) * 0.22);
-                    App::after(0.18, $tick);
-                }
-            };
-            App::after(0.18, $tick);
-            return;
-        }
-        if (!$this->loadingBarVisible) {
-            $this->loadingProgress = 0.0;
-            return;
-        }
-        $this->loadingProgress = 1.0;
-        if ($this->window === null) {
-            $this->loadingBarVisible = false;
-            $this->loadingProgress = 0.0;
-            return;
-        }
-        $weak = WeakReference::create($this);
-        App::after(0.28, static function () use ($weak, $gen): void {
-            $s = $weak->get();
-            if ($s !== null && !$s->closed && $s->loadingBarGen === $gen) {
-                $s->loadingBarVisible = false;
-                $s->loadingProgress = 0.0;
-            }
-        });
     }
     /** @return list<string> MRU tab IDs in this window (max $limit). */
     public function recentTabs(int $limit = 8): array
@@ -1050,7 +1008,6 @@ final class BrowserState
         $this->activeNoteId = null;
         $this->hoverStatusUrl = '';
         $this->address = $this->tabs->displayAddress();
-        $this->syncLoadingBar((bool)($this->tabs->active()['loading'] ?? false));
         $this->updateFindMenu(); $this->updateSavedMenu(); $this->updateClosedMenu();
         $this->ensureActiveLoaded();
         $this->persistSession();
@@ -1358,7 +1315,7 @@ final class BrowserState
                 $page->goForward();
             } elseif ($action === 'forceReload') { $page->reloadIgnoringCache(); }
             else { $page->reload(); }
-            $this->tabs->update($id, ['loading' => $page->url() !== 'about:blank']);
+            $this->tabs->update($id, ['loading' => $page->url() !== 'about:blank', 'loadCommitted' => false]);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -1437,8 +1394,9 @@ final class BrowserState
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
-        $this->tabs->update($id, ['loading' => $loading, 'back' => $back, 'forward' => $forward]);
-        if ($this->tabs->selection === $id) { $this->syncLoadingBar($loading); }
+        $changes = ['loading' => $loading, 'back' => $back, 'forward' => $forward];
+        if ($loading && !($this->tabs->items[$id]['loading'] ?? true)) { $changes['loadCommitted'] = false; } // a load the page started itself
+        $this->tabs->update($id, $changes);
         Logger::debug("Browser $id loading " . ($loading ? 'started' : 'ended'), 'browser');
     }
 
@@ -1469,7 +1427,6 @@ final class BrowserState
             $this->syncFavicon($id);
         }
         $this->tabs->update($id, ['loading' => $loading]);
-        if ($this->tabs->selection === $id) { $this->syncLoadingBar($loading); }
         $this->syncAddress($id);
         if ($e->getCode() === -3) { return; } // canceled navigation: retain the committed page
         $failedUrl = $e->url !== '' ? $e->url : ($this->tabs->items[$id]['pendingUrl'] ?? $this->tabs->items[$id]['url'] ?? '');
@@ -1488,7 +1445,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = []; $this->downloadIcons = [];
         $this->downloads->items = []; $this->recordedDownloads = [];

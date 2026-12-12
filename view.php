@@ -385,16 +385,6 @@ return function () {
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
                 $trackPin('address-bar', 36.0),
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
-                ->overlay(GeometryReader(function (GeometryProxy $g): ?\MyPHP\UI\Declarative\View {
-                    if (!$this->loadingBarVisible) { return null; }
-                    $bw = max(8.0, $g->size[0] * max(0.0, min(1.0, $this->loadingProgress)));
-                    return HStack(spacing: 0)(
-                        Rectangle()->fill(LinearGradient([Color::accentColor->opacity(0.85), Color::cyan->opacity(0.6)], UnitPoint::leading, UnitPoint::trailing))
-                            ->frame(width: $bw, height: 2.5),
-                        Spacer(),
-                    )->frame(maxWidth: INF, height: 2.5)->id('loading-progress-bar');
-                })->frame(maxWidth: INF, height: 2.5)->allowsHitTesting(false), Alignment::bottomLeading)
-                ->clipShape(RoundedRectangle(cornerRadius: 12))
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)->id('address-bar'),
             $favoriteGrid(),
             ZStack(alignment: Alignment::topLeading)(
@@ -502,6 +492,7 @@ return function () {
     $activeNote = $this->activeNote();
     $noteOrEaselView = $activeNote === null ? null : \AgcBrowser\BrowserEaselView::render($this, $activeNote, $folderTint);
     $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
+    $pageInset = 8.0; // between the page and the edges of its pane
     $detail = ($noteOrEaselView !== null
             ? $noteOrEaselView
             : ($showSplit
@@ -532,7 +523,7 @@ return function () {
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
                 : Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF))
             : ZStack(alignment: Alignment::topTrailing)(
-                WebView($web)->cornerRadius(14)->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
+                WebView($web)->cornerRadius(14)->padding($pageInset)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
                 $this->find->visible ? VStack(alignment: HorizontalAlignment::trailing, spacing: 6)(
                     HStack(spacing: 8)(
                         TextField('Find in page', text: $this->find->query, prompt: 'Find in page')->labelsHidden()->frame(width: 190)
@@ -590,6 +581,7 @@ return function () {
                         ->id('pdf-controls-bar'),
                 ))->padding(16) : null,
             ))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
+        ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {

@@ -538,6 +538,22 @@ same(0, $countTiles($chrome->root), 'zero grain skips the chrome texture entirel
 $themed->openThemeEditor(); $themed->setThemeGrain($previousGrain); $themed->closeThemeEditor(); $chrome->frame(3);
 $themed->switchSpace($otherSpace); same(null, $themed->activeTheme(), 'other Space retains its own default theme');
 $themed->switchSpace($themeSpace); same($stops, $themed->activeTheme()->stops(true), 'switching back restores saved gradient');
+// The window's background goes over to the colours of the Space it now shows (WindowBackground's Motion.standard, 0.22 s) instead of jumping.
+$chromeNow = 3_000_000 * 1_000_000_000;
+$chrome->rt->clock = static function () use (&$chromeNow): int { return $chromeNow; };
+$chromeBackground = static function (int $afterMs) use ($chrome, $gradientIn, &$chromeNow): array {
+    $chromeNow += $afterMs * 1_000_000; $chrome->frame(1);
+    return array_slice($gradientIn($chrome, [0.0, 0.0, $chrome->w, $chrome->h]) ?? [], 1);
+};
+$chrome->frame(2);
+$ofTheme = $chromeBackground(2000);
+$themed->switchSpace($otherSpace); $chrome->frame(1);
+$onTheWay = $chromeBackground(60);
+$ofOther = $chromeBackground(2000);
+same([$themed->spaces->items[$themeSpace]->theme()->stops($themed->spaces->items[$themeSpace]->theme()->effectiveDark($systemDark), true), \AgcBrowser\BrowserSpaceChrome::containerGradient($systemAccent, $systemDark)], [$ofTheme, $ofOther],
+    'window background: the theme\'s colours at rest on its Space, the plain ones at rest on the other');
+check(count($onTheWay) === 2 && $onTheWay !== $ofTheme && $onTheWay !== $ofOther, 'window background: between the two a moment after the Space changes, not jumped: ' . implode(' ', array_map(static fn(int $rgb): string => sprintf('%06x', $rgb), $onTheWay)));
+$themed->switchSpace($themeSpace); $chrome->frame(1); $chromeBackground(2000);
 $reopened = new BrowserState(BrowserProfiles::open($themeFile));
 same([324.0, $stops], [$reopened->sidebarWidth, $reopened->activeTheme()->stops(true)], 'width and Space theme survive reopening disk store');
 same([$themed->activeTheme()->texture, $themed->activeTheme()->grain], [$reopened->activeTheme()->texture, $reopened->activeTheme()->grain], 'noise texture and amount survive reopening');
@@ -1122,13 +1138,46 @@ $m34->tabs->update($m34T3, ['loadError' => BrowserTabs::classifyLoadError(-106, 
 $m34->tabs->beginNavigation($m34T3, 'https://fresh.example/');
 check($m34->tabs->items[$m34T3]['loadError'] === null, 'beginNavigation clears prior loadError');
 
-// PageLoadingProgressBar mounts when loadingBarVisible is true and hides when false.
-$m34->loadingBarVisible = true; $m34->loadingProgress = 0.55;
-$m34UI->frame(3);
-check($m34->loadingBarVisible && $m34->loadingProgress === 0.55, 'loading progress bar renders cleanly while loading');
-$m34->loadingBarVisible = false; $m34->loadingProgress = 0.0;
-$m34UI->frame(3);
-check(!$m34->loadingBarVisible, 'loading progress bar hides when loading completes');
+// The page's loading indicator: the only loading indication besides Reload turning into Stop. A capsule centred in the
+// inset above the page, as wide as the load is far (WebsiteLoadingIndicator's 150 and 300), gone when the load ends.
+same([0.0, 0.0, 150.0, 300.0], [\AgcBrowser\BrowserPageLoadingIndicator::width(null), \AgcBrowser\BrowserPageLoadingIndicator::width(['loading' => false, 'loadCommitted' => true]),
+    \AgcBrowser\BrowserPageLoadingIndicator::width(['loading' => true, 'loadCommitted' => false]), \AgcBrowser\BrowserPageLoadingIndicator::width(['loading' => true, 'loadCommitted' => true])],
+    'loading indicator: no width with no tab and with no load, 150 for a load not yet committed, 300 for a committed one');
+$loadTabs = new BrowserTabs();
+$loadTab = $loadTabs->add('about:blank');
+$loadSteps = [[$loadTabs->items[$loadTab]['loading'], $loadTabs->items[$loadTab]['loadCommitted']]];
+$loadTabs->beginNavigation($loadTab, 'https://load.example/'); $loadSteps[] = [$loadTabs->items[$loadTab]['loading'], $loadTabs->items[$loadTab]['loadCommitted']];
+$loadTabs->commit($loadTab, 'about:blank'); $loadSteps[] = [$loadTabs->items[$loadTab]['loading'], $loadTabs->items[$loadTab]['loadCommitted']];
+$loadTabs->commit($loadTab, 'https://load.example/'); $loadSteps[] = [$loadTabs->items[$loadTab]['loading'], $loadTabs->items[$loadTab]['loadCommitted']];
+$loadTabs->beginNavigation($loadTab, 'https://next.example/'); $loadSteps[] = [$loadTabs->items[$loadTab]['loading'], $loadTabs->items[$loadTab]['loadCommitted']];
+same([[false, false], [true, false], [true, false], [true, true], [true, false]], $loadSteps,
+    'a tab\'s load: requested, the blank document of a new web view does not commit it, its own document does, the next request starts over');
+$m34Loading = new ReflectionMethod(BrowserState::class, 'loading');
+$m34->tabs->update($m34T3, ['loading' => false, 'loadCommitted' => true]);
+$m34Loading->invoke($m34, $m34T3, true, false, false);
+same([true, false], [$m34->tabs->items[$m34T3]['loading'], $m34->tabs->items[$m34T3]['loadCommitted']], 'a load the page starts itself, as by a link, is not committed yet');
+$m34Now = 2_000_000 * 1_000_000_000;
+$m34UI->rt->clock = static function () use (&$m34Now): int { return $m34Now; };
+/** The capsule once it rests: [width, height, its middle across less the page area's, its top less the page area's]. */
+$m34Capsule = static function () use ($m34UI, $keyed, &$m34Now): array {
+    $m34UI->frame(2); $m34Now += 2_000_000_000; $m34UI->frame(2);
+    $strip = $m34UI->rect($keyed($m34UI, 'page-loading-indicator')); $capsule = $m34UI->rect($keyed($m34UI, 'page-loading-capsule'));
+    return [round($capsule[2], 2), $capsule[3], round($capsule[0] + $capsule[2] / 2 - $strip[0] - $strip[2] / 2, 2), $capsule[1] - $strip[1], $strip[3]];
+};
+same([150.0, 3.0, 0.0, 2.5, 8.0], $m34Capsule(), 'loading indicator in the window: 150 wide while the load is not committed, 3 high, centred in the 8-point inset above the page');
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($m34, $m34T3, 'https://fresh.example/');
+same([300.0, 3.0, 0.0, 2.5, 8.0], $m34Capsule(), 'loading indicator: 300 wide once the document is committed');
+$m34Loading->invoke($m34, $m34T3, false, false, false);
+same([0.0, 3.0, 0.0, 2.5, 8.0], $m34Capsule(), 'loading indicator: gone when the load ends');
+$m34->tabs->update($m34T3, ['loading' => true, 'loadCommitted' => false]);
+$m34UI->frame(2);
+$m34Now += 100_000_000; $m34UI->frame(1);
+$m34Growing = $m34UI->rect($keyed($m34UI, 'page-loading-capsule'))[2];
+check($m34Growing > 0.0 && $m34Growing < 150.0, 'loading indicator: its width grows with a spring, on its way a tenth of a second in: ' . round($m34Growing, 1));
+$m34->tabs->update($m34T3, ['loading' => false]);
+$m34Capsule();
+check(!str_contains((string)file_get_contents(__DIR__ . '/../view.php'), 'loading-progress') && $keyed($m34UI, 'loading-progress-bar') === null && !property_exists($m34, 'loadingProgress'),
+    'the address field carries no progress bar');
 
 // Global ToastView renders on showToast and clears on dismissToast.
 $m34->showToast('link', 'Copied URL');

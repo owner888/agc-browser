@@ -38,7 +38,7 @@
 
 ## 四、网页体验、地址栏与工具（Web UX & Tools）
 
-- [ ] **原生加载错误页 & 进度条 & Toast**：访问不存在域名 / 断网 / 无效证书页 → 渲染原生错误页（`Try Again` + 条件 `Go Back`，无效证书严格拒绝无跳过）；加载中地址栏底部显示 2.5pt 渐变进度条；`Cmd+Shift+C` 复制 URL、归档、卸载等弹出右上角 Toast。
+- [ ] **原生加载错误页 & 加载指示 & Toast**：访问不存在域名 / 断网 / 无效证书页 → 渲染原生错误页（`Try Again` + 条件 `Go Back`，无效证书严格拒绝无跳过）；加载中页面上方留白里显示居中的小胶囊（150 → 300 → 消失），地址栏不再有进度条；`Cmd+Shift+C` 复制 URL、归档、卸载等弹出右上角 Toast。
 - [ ] **Site Settings & 按域名记忆缩放**：悬停地址栏点击 `switch.2` 打开 280pt 站点设置浮层 → 缩放 `-` / `+` / `Reset`（按 Nook 50%–200% 阶梯且按域名持久化，隐私隔离）、权限状态查看与重置、单站广告拦截开关、`Boost…`、`Inspect / DevTools`、`Clear Cookies and Site Data…`。
 - [ ] **原生 CEF DevTools**：`Cmd+Opt+I` 或网页右键 `Inspect Element` 打开 Chromium 原生 DevTools。
 - [ ] **媒体控制、静音、PiP、打印、截图与 PDF**：
