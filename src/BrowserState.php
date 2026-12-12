@@ -1364,6 +1364,7 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        $url = BrowserTabs::withoutPdfToolbarParameter($url);
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
         if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }
@@ -1385,7 +1386,7 @@ final class BrowserState
         $view = $this->views[$id] ?? null;
         if ($view === null || $view->isDestroyed()) { return; }
         $page = $view->page();
-        $this->tabs->addressChanged($id, $url);
+        $this->tabs->addressChanged($id, BrowserTabs::withoutPdfToolbarParameter($url));
         $this->syncFavicon($id);
         $this->tabs->update($id, ['back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
         $this->syncAddress($id);

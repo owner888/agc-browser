@@ -576,6 +576,7 @@ return function () {
                         Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom Out'),
                         Button(action: fn() => App::later(fn() => $this->zoom(1)), label: Label('Zoom In', systemImage: 'plus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom In'),
                         Button(action: fn() => App::later(fn() => $this->printCurrentPage()), label: Label('Print PDF', systemImage: 'printer'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Print PDF'),
+                        Button(action: fn() => App::later(fn() => $this->saveCurrentPdf()), label: Label('Save PDF', systemImage: 'arrow.down.circle'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Save PDF'),
                     )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->background(Color::secondarySystemBackground)->cornerRadius(10)
                         ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                         ->id('pdf-controls-bar'),

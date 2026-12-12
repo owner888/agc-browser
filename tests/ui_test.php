@@ -1713,6 +1713,17 @@ $m38Pdf = $m38->tabs->add('https://docs.example/manual.pdf', true, null, $m38Sp)
 $m38->tabs->titleChanged($m38Pdf, 'Manual PDF');
 $m38->selectionChanged();
 check($m38->isCurrentPagePdf(), 'isCurrentPagePdf detects .pdf URL path');
+same(['https://a.example/x.pdf', 'https://a.example/x.pdf?v=1#page=3', 'https://a.example/x.pdf#nameddest=intro', 'https://a.example/page#toolbar=1', 'https://a.example/q?a=1&toolbar=0'],
+    array_map(BrowserTabs::withoutPdfToolbarParameter(...), ['https://a.example/x.pdf#toolbar=0', 'https://a.example/x.pdf?v=1#page=3&toolbar=0', 'https://a.example/x.pdf#nameddest=intro&toolbar=0', 'https://a.example/page#toolbar=1', 'https://a.example/q?a=1&toolbar=0']),
+    'an address a page reports loses the PDF viewer\'s toolbar parameter the engine added, and nothing else');
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($m38, $m38Pdf, 'https://docs.example/manual.pdf#toolbar=0');
+same(['https://docs.example/manual.pdf', true], [$m38->tabs->items[$m38Pdf]['url'], $m38->isCurrentPagePdf()], 'a PDF\'s tab keeps the address the user asked for, not the one with the parameter');
+check(str_contains((string)file_get_contents(__DIR__ . '/../app.php'), "putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');"), 'the app asks the engine for the PDF viewer without its toolbar');
+$m38->saveCurrentPdf();
+check(!$m38->showError, 'Save PDF on a tab whose page is not loaded does nothing, and that is no error');
+check(str_contains((string)file_get_contents(__DIR__ . '/../view.php'), "\$this->saveCurrentPdf()), label: Label('Save PDF', systemImage: 'arrow.down.circle')")
+    && str_contains((string)file_get_contents(__DIR__ . '/../src/State/BrowserStateWindowing.php'), '$view->page()->downloadURL($view->page()->url());'),
+    'the PDF controls have Save PDF, which downloads the address the page shows');
 check($m38->audibleBackgroundTab()['id'] === $m38Music, 'audibleBackgroundTab returns playing background tab');
 check(!$m38->unloadTab($m38Music), 'unloadTab protects audible tab from unloading');
 $m38->touchTab($m38Music, 100.0);

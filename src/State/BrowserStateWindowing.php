@@ -239,6 +239,18 @@ trait BrowserStateWindowing
         $path = strtolower((string)parse_url($url, PHP_URL_PATH));
         return str_ends_with($path, '.pdf');
     }
+    /**
+     * PDFControlsView's Save PDF: downloads the PDF the selected tab shows, as any download goes: the save dialog
+     * asks where, and the file is listed on the Downloads page. Chromium fetches the address again, with the
+     * tab's session.
+     */
+    public function saveCurrentPdf(): void
+    {
+        $view = $this->activeView();
+        if ($view === null || $view->isDestroyed() || !$this->isCurrentPagePdf()) { return; }
+        try { $view->page()->downloadURL($view->page()->url()); }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
     // --- M3.9: Air Traffic Control, Site Search & Launcher Settings ---
     public function setAllowLauncherUrls(bool $allow): void
     {

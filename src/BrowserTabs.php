@@ -96,6 +96,18 @@ final class BrowserTabs
         }
     }
 
+    /**
+     * $url as a page reports it, less the parameter the engine adds to a PDF's address to hide the viewer's toolbar
+     * ("toolbar=0" in the fragment, MYPHP_CEF_HIDE_PDF_TOOLBAR): the address the user asked for, which is the one
+     * to show, copy, and keep in the history and the session.
+     */
+    public static function withoutPdfToolbarParameter(string $url): string
+    {
+        if (str_ends_with($url, '#toolbar=0')) { return substr($url, 0, -strlen('#toolbar=0')); }
+        if (str_ends_with($url, '&toolbar=0') && str_contains($url, '#')) { return substr($url, 0, -strlen('&toolbar=0')); }
+        return $url;
+    }
+
     /** An address notification can be a same-document history change. */
     public function addressChanged(string $id, string $url): void
     {

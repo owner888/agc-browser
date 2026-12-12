@@ -38,6 +38,8 @@ if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
 // Chromium's own parallel downloading, off by default on the desktop: a large download goes over several connections
 // when the server allows byte ranges.
 putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading');
+// The browser's own PDF controls stand in for the toolbar of Chromium's PDF viewer, as Nook's replace WebKit's.
+putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');
 $browser = new BrowserApplication($profiles, $profileFixture);
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
