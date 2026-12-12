@@ -1378,6 +1378,7 @@ final class BrowserState
             $this->find->invalidate();
             $this->updateFindMenu();
         }
+        if ($id === $this->tabs->selection && $this->isCurrentPagePdf()) { $this->revealPdfControls(); } // PageSession.pdfLoadStateChanged: a PDF loaded shows its controls
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         $this->syncAddress($id);
     }

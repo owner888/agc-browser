@@ -45,7 +45,7 @@
   - `Cmd+Shift+M` 或右键静音 / 取消静音；后台媒体标签在侧栏底部显示媒体条（静音 + `Return to Tab`）。
   - `Cmd+Shift+V` 开启 Picture-in-Picture，切换后台标签后在侧栏停靠播放，点击 `Float PiP` / `Dock to Sidebar` 互切。
   - `Cmd+P` 原生打印、`Cmd+Shift+P` 原生网页 PNG 截图保存。
-  - 打开 `.pdf` 链接显示浮动缩放 / 打印工具条。
+  - 打开 `.pdf` 链接显示浮动控制条：缩放、Open in Preview、打印、保存，页面底部居中，指针移动时出现、3 秒后淡出（AGC-91）。
 - [ ] **页内查找**：`Cmd+F` / `Cmd+G` / `Cmd+Shift+G` / `Esc` 计数与高亮 *(已知限制：Enter 自动滚动受上游 CEF M158 `#4372` 阻塞)*。
 
 ---

@@ -523,7 +523,8 @@ return function () {
                 ? ContentUnavailableView('Private Browsing', systemImage: 'eye.slash', description: 'Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.')
                 : Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF))
             : ZStack(alignment: Alignment::topTrailing)(
-                WebView($web)->cornerRadius(14)->padding($pageInset)->frame(maxWidth: INF, maxHeight: INF)->id('page'),
+                WebView($web)->cornerRadius(14)->padding($pageInset)->frame(maxWidth: INF, maxHeight: INF)
+                    ->onContinuousHover(function (\MyPHP\UI\Declarative\HoverPhase $phase): void { if ($phase->location !== null) { $this->pointerMovedOverPage(); } })->id('page'),
                 $this->find->visible ? VStack(alignment: HorizontalAlignment::trailing, spacing: 6)(
                     HStack(spacing: 8)(
                         TextField('Find in page', text: $this->find->query, prompt: 'Find in page')->labelsHidden()->frame(width: 190)
@@ -570,17 +571,7 @@ return function () {
                         ->frame(maxWidth: 460, alignment: Alignment::leading)->id('status-bubble'),
                     Spacer(),
                 ))->padding(14)->allowsHitTesting(false) : null,
-                $this->isCurrentPagePdf() ? VStack()(Spacer(), HStack(spacing: 6)(
-                    Spacer(),
-                    HStack(spacing: 4)(
-                        Button(action: fn() => App::later(fn() => $this->zoom(-1)), label: Label('Zoom Out', systemImage: 'minus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom Out'),
-                        Button(action: fn() => App::later(fn() => $this->zoom(1)), label: Label('Zoom In', systemImage: 'plus.magnifyingglass'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Zoom In'),
-                        Button(action: fn() => App::later(fn() => $this->printCurrentPage()), label: Label('Print PDF', systemImage: 'printer'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Print PDF'),
-                        Button(action: fn() => App::later(fn() => $this->saveCurrentPdf()), label: Label('Save PDF', systemImage: 'arrow.down.circle'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Save PDF'),
-                    )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 4)->background(Color::secondarySystemBackground)->cornerRadius(10)
-                        ->overlay(RoundedRectangle(cornerRadius: 10)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
-                        ->id('pdf-controls-bar'),
-                ))->padding(16) : null,
+                $this->isCurrentPagePdf() ? \AgcBrowser\BrowserPdfControls::view($this) : null,
             ))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)

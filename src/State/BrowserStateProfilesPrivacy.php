@@ -190,6 +190,7 @@ trait BrowserStateProfilesPrivacy
     private function chooseDownload(string $tab, DownloadEvent $event): void
     {
         if ($this->window === null || $this->window->isDestroyed() || !isset($this->views[$tab])) { $event->preventDefault(); return; }
+        if (($opened = $this->pdfOpenDestination($tab, $event)) !== null) { $event->path = $opened; return; } // Open in Preview: no dialog
         $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Download',
             defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $this->suggestedDownloadName($event->suggestedName, $tab)));
         if ($path === '') { $event->preventDefault(); }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Clipboard, Dialog, FileFilter, OpenDialogOptions, PathName, SaveDialogOptions, TitleEvent, WebEngine, WebView, WebViewOptions};
+use MyPHP\{App, Clipboard, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, OpenDialogOptions, PathName, SaveDialogOptions, Shell, TitleEvent, WebEngine, WebView, WebViewOptions};
 use MyPHP\Plugins\Chromium\Profile;
 use Throwable;
 use WeakReference;
@@ -239,6 +239,97 @@ trait BrowserStateWindowing
         $path = strtolower((string)parse_url($url, PHP_URL_PATH));
         return str_ends_with($path, '.pdf');
     }
+    /** PDFControlsView.autoHideDelay, and the least time between two reveals by the pointer (PageSession.pointerMovedOverPage), in seconds. */
+    public const PDF_CONTROLS_AUTO_HIDE = 3.0, PDF_CONTROLS_REVEAL_EVERY = 0.25;
+    /** PDFControlsView's isAutoHidden and isHovered. */
+    public bool $pdfControlsAutoHidden = false, $pdfControlsHovered = false;
+    /** PageSession.pdfControlsReveal, counted up whenever the controls should show, and when the pointer last did that, in seconds. */
+    public int $pdfControlsReveal = 0;
+    private float $pdfControlsRevealedAt = 0.0;
+    /** @var array<string,array{url:string,id:?int,chosen:bool}> by tab: the PDF being fetched for its default application, 'id' its download once the engine has started one, 'chosen' once that download has its path */
+    private array $pdfOpening = [];
+
+    /** PDFControlsView's isVisible: shown until they hide themselves, and while the pointer is on them. */
+    public function pdfControlsVisible(): bool { return !$this->pdfControlsAutoHidden || $this->pdfControlsHovered; }
+    /** The controls of another PDF, or of this one again: as a new PDFControlsView starts, the pointer not on them, shown. */
+    public function pdfControlsDidAppear(): void
+    {
+        $this->pdfControlsHovered = false;
+        $this->revealPdfControls();
+    }
+    /** PDFControlsView's task(id: pdfControlsReveal): the controls show, and hide themselves three seconds later unless they were asked to show again meanwhile. */
+    public function revealPdfControls(): void
+    {
+        $this->pdfControlsAutoHidden = false;
+        $reveal = ++$this->pdfControlsReveal;
+        $weak = WeakReference::create($this);
+        App::after(self::PDF_CONTROLS_AUTO_HIDE, static function () use ($weak, $reveal): void { $weak->get()?->autoHidePdfControls($reveal); });
+    }
+    /** The end of the three seconds counted from reveal number $reveal. */
+    public function autoHidePdfControls(int $reveal): void
+    {
+        if ($this->closed || $this->pdfControlsReveal !== $reveal) { return; }
+        $this->pdfControlsAutoHidden = true;
+        $this->window?->invalidate(); // a timer's change: the frame that shows it is asked for
+    }
+    /** PageSession.pointerMovedOverPage: called for every move of the pointer over the page. Nothing on an ordinary page; on a PDF it shows the controls, at most four times a second. */
+    public function pointerMovedOverPage(?float $now = null): void
+    {
+        if (!$this->isCurrentPagePdf()) { return; }
+        $now ??= hrtime(true) / 1e9;
+        if ($now - $this->pdfControlsRevealedAt < self::PDF_CONTROLS_REVEAL_EVERY) { return; }
+        $this->pdfControlsRevealedAt = $now;
+        $this->revealPdfControls();
+    }
+    /**
+     * PDFControlsView's Open in Preview (PageSession.openPDFInDefaultApp): the PDF goes to its default application
+     * as a read-only copy in a temporary folder of its own. Nook writes the bytes the page already holds; here the
+     * engine fetches the address again, with the tab's session, as a download that is not listed
+     * (pdfOpenStarted, pdfOpenDestination, pdfOpenProgressed).
+     */
+    public function openCurrentPdfInDefaultApp(): void
+    {
+        $view = $this->activeView(); $tab = $this->tabs->selection;
+        if ($view === null || $view->isDestroyed() || !$this->isCurrentPagePdf()) { return; }
+        if (($this->pdfOpening[$tab]['id'] ?? null) !== null) { return; } // this tab's PDF is on its way already
+        $url = $view->page()->url();
+        $this->pdfOpening[$tab] = ['url' => self::withoutFragment($url), 'id' => null, 'chosen' => false];
+        try { $view->page()->downloadURL($url); }
+        catch (Throwable $e) { unset($this->pdfOpening[$tab]); $this->report($e->getMessage()); }
+    }
+    /** Whether the download $e, just asked of $tab, is the one fetching the tab's PDF for its default application; it is that from then on. */
+    private function pdfOpenStarted(string $tab, DownloadProgress $e): bool
+    {
+        $asked = $this->pdfOpening[$tab] ?? null;
+        if ($asked === null || $asked['id'] !== null || $asked['url'] !== self::withoutFragment($e->url)) { return false; }
+        $this->pdfOpening[$tab]['id'] = $e->id;
+        return true;
+    }
+    /** Where the PDF fetched for its default application goes, once: a new folder under the temporary files, the file by the name the engine suggests; null for any other download. */
+    private function pdfOpenDestination(string $tab, DownloadEvent $event): ?string
+    {
+        $asked = $this->pdfOpening[$tab] ?? null;
+        if ($asked === null || $asked['id'] === null || $asked['chosen'] || $asked['url'] !== self::withoutFragment($event->url)) { return null; }
+        $this->pdfOpening[$tab]['chosen'] = true;
+        $folder = rtrim(App::path(PathName::Temp), '/') . '/AGCBrowserPDFs/' . bin2hex(random_bytes(16));
+        if (!mkdir($folder, 0700, true)) { throw new \RuntimeException('The temporary folder for the PDF could not be made'); }
+        $name = $event->suggestedName;
+        return $folder . '/' . (strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'pdf' ? $name : $name . '.pdf');
+    }
+    /** The progress of the download fetching $tab's PDF for its default application: done, the file is made read-only and opened; ended otherwise, the toast says so. */
+    private function pdfOpenProgressed(string $tab, DownloadProgress $e): void
+    {
+        if ($e->status->active()) { return; }
+        unset($this->pdfOpening[$tab]);
+        // The same condition as a listed download's Open: only a file that carries the system's quarantine mark.
+        if ($e->status !== DownloadStatus::Completed || !$e->quarantined || !is_file($e->path)) {
+            $this->showToast('exclamationmark.triangle', 'The PDF could not be opened');
+            return;
+        }
+        chmod($e->path, 0400);
+        try { Shell::openPath($e->path); } catch (Throwable $error) { $this->report($error->getMessage()); }
+    }
+    private static function withoutFragment(string $url): string { return explode('#', $url, 2)[0]; }
     /**
      * PDFControlsView's Save PDF: downloads the PDF the selected tab shows, as any download goes: the save dialog
      * asks where, and the file is listed on the Downloads page. Chromium fetches the address again, with the

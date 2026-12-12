@@ -1724,9 +1724,51 @@ same(['https://docs.example/manual.pdf', true], [$m38->tabs->items[$m38Pdf]['url
 check(str_contains((string)file_get_contents(__DIR__ . '/../app.php'), "putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');"), 'the app asks the engine for the PDF viewer without its toolbar');
 $m38->saveCurrentPdf();
 check(!$m38->showError, 'Save PDF on a tab whose page is not loaded does nothing, and that is no error');
-check(str_contains((string)file_get_contents(__DIR__ . '/../view.php'), "\$this->saveCurrentPdf()), label: Label('Save PDF', systemImage: 'arrow.down.circle')")
-    && str_contains((string)file_get_contents(__DIR__ . '/../src/State/BrowserStateWindowing.php'), '$view->page()->downloadURL($view->page()->url());'),
-    'the PDF controls have Save PDF, which downloads the address the page shows');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/State/BrowserStateWindowing.php'), '$view->page()->downloadURL($view->page()->url());'), 'Save PDF downloads the address the page shows');
+// The PDF controls (Nook's PDFControlsView): five buttons in one group, centred over the bottom of the page.
+$pdfReveals = $m38->pdfControlsReveal; $m38->pdfControlsHovered = true; // left over from a PDF whose controls went away under the pointer
+$pdfUI = new Headless(fn(\MyPHP\UI\Context $c) => Content::render(fn() => \AgcBrowser\BrowserPdfControls::view($m38), $c), 800, 600);
+$pdfUI->frame(3);
+$pdfBar = $pdfUI->rect($keyed($pdfUI, 'pdf-controls-bar'));
+same([324.0, 544.0, 152.0, 32.0], $pdfBar, 'the group: five 28-point buttons 2 apart with 2 around them, centred, 24 above the bottom');
+same([true, true, true, true, true], array_map(static fn(string $l): bool => $pdfUI->byLabel($l) !== null, ['Zoom Out', 'Zoom In', 'Open in Preview', 'Print', 'Save PDF']), 'Zoom Out, Zoom In, Open in Preview, Print, Save PDF');
+same([$pdfReveals + 1, false, 0.0], [$m38->pdfControlsReveal, $m38->pdfControlsHovered, $keyed($pdfUI, 'pdf-controls-bar')->pose->fade], 'the controls show as they appear, the pointer not on them'); // a declarative opacity is the pose's fade: 0 shown, 1 gone
+$m38->autoHidePdfControls($pdfReveals);
+check($m38->pdfControlsVisible(), 'the three seconds of an earlier reveal ending do not hide them');
+$m38->autoHidePdfControls($pdfReveals + 1); $pdfUI->frame(2);
+same([false, 1.0], [$m38->pdfControlsVisible(), $keyed($pdfUI, 'pdf-controls-bar')->pose->fade], 'three seconds after the last reveal they are gone');
+$m38->pointerMovedOverPage(100.0); $m38->pointerMovedOverPage(100.2); $m38->pointerMovedOverPage(100.3);
+same([$pdfReveals + 3, true], [$m38->pdfControlsReveal, $m38->pdfControlsVisible()], 'the pointer moving over the page shows them again, at most every quarter of a second');
+$m38->autoHidePdfControls($pdfReveals + 3); $m38->pdfControlsHovered = true;
+check($m38->pdfControlsVisible(), 'and they stay while the pointer is on them');
+$m38->pdfControlsHovered = false;
+$m38->tabs->selection = $m38Music; $m38->pointerMovedOverPage(200.0);
+same($pdfReveals + 3, $m38->pdfControlsReveal, 'on a page that is no PDF the pointer shows nothing');
+$m38->tabs->selection = $m38Pdf;
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($m38, $m38Pdf, 'https://docs.example/manual.pdf');
+same([$pdfReveals + 4, true], [$m38->pdfControlsReveal, $m38->pdfControlsVisible()], 'a PDF that loads shows its controls');
+check(str_contains((string)file_get_contents(__DIR__ . '/../view.php'), '$this->isCurrentPagePdf() ? \AgcBrowser\BrowserPdfControls::view($this) : null')
+    && str_contains((string)file_get_contents(__DIR__ . '/../view.php'), '->onContinuousHover(function (\MyPHP\UI\Declarative\HoverPhase $phase): void { if ($phase->location !== null) { $this->pointerMovedOverPage(); } })->id(\'page\')'),
+    'the window puts the controls over a page that is a PDF, and the page reports the pointer\'s moves');
+// Open in Preview: the PDF is fetched as a download that is not listed, into a folder of its own, and is not opened unless it carries the quarantine mark.
+$pdfOpening = new ReflectionProperty(BrowserState::class, 'pdfOpening');
+$pdfOpening->setValue($m38, [$m38Pdf => ['url' => 'https://docs.example/manual.pdf', 'id' => null, 'chosen' => false]]);
+$pdfDestination = new ReflectionMethod(BrowserState::class, 'pdfOpenDestination');
+$pdfAsked = new \MyPHP\DownloadEvent('https://docs.example/manual.pdf#toolbar=0', 'manual', '');
+same(null, $pdfDestination->invoke($m38, $m38Pdf, $pdfAsked), 'before the engine has started the download, no destination is given for it');
+$listed = count($m38->downloads->items);
+$m38->downloadProgressed($m38Pdf, new DownloadProgress(9101, DownloadStatus::AwaitingDestination, 'https://docs.example/manual.pdf#toolbar=0', suggestedName: 'manual'));
+same([$listed, 9101], [count($m38->downloads->items), $pdfOpening->getValue($m38)[$m38Pdf]['id']], 'the download fetching the PDF for Open in Preview is not listed');
+$pdfPath = $pdfDestination->invoke($m38, $m38Pdf, $pdfAsked);
+check(is_string($pdfPath) && preg_match('~/AGCBrowserPDFs/[0-9a-f]{32}/manual\.pdf$~', $pdfPath) === 1 && is_dir(dirname($pdfPath)), 'it goes to a new folder under the temporary files, named as the engine suggests, with .pdf');
+same(null, $pdfDestination->invoke($m38, $m38Pdf, $pdfAsked), 'and another download of the same address, a Save PDF, is asked where to go as usual');
+$m38->downloadProgressed($m38Pdf, new DownloadProgress(9102, DownloadStatus::AwaitingDestination, 'https://docs.example/manual.pdf', suggestedName: 'manual.pdf'));
+same($listed + 1, count($m38->downloads->items), 'which is listed');
+$m38->downloadProgressed($m38Pdf, new DownloadProgress(9101, DownloadStatus::Downloading, 'https://docs.example/manual.pdf', $pdfPath, received: 10, total: 20));
+same([$listed + 1, null], [count($m38->downloads->items), $m38->toast], 'its progress is not listed either');
+$m38->downloadProgressed($m38Pdf, new DownloadProgress(9101, DownloadStatus::Completed, 'https://docs.example/manual.pdf', $pdfPath, received: 20, total: 20));
+same([[], 'The PDF could not be opened'], [$pdfOpening->getValue($m38), $m38->toast['text'] ?? null], 'a fetched PDF without the system\'s quarantine mark is not opened, and the toast says so');
+rmdir(dirname($pdfPath)); unset($pdfUI);
 check($m38->audibleBackgroundTab()['id'] === $m38Music, 'audibleBackgroundTab returns playing background tab');
 check(!$m38->unloadTab($m38Music), 'unloadTab protects audible tab from unloading');
 $m38->touchTab($m38Music, 100.0);

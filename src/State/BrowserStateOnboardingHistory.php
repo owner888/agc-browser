@@ -515,6 +515,8 @@ trait BrowserStateOnboardingHistory
     }
     public function downloadProgressed(string $tab, DownloadProgress $e): void
     {
+        // The PDF fetched for Open in Preview is not a download the user asked for: not listed, not recorded.
+        if (($e->status === DownloadStatus::AwaitingDestination && $this->pdfOpenStarted($tab, $e)) || ($this->pdfOpening[$tab]['id'] ?? null) === $e->id) { $this->pdfOpenProgressed($tab, $e); return; }
         $this->downloads->update($tab, $e, (int)(microtime(true) * 1000));
         if ($this->isPrivate() || $e->status->active() || isset($this->recordedDownloads[$e->id])) { return; }
         $row = $this->downloads->items[$e->id] ?? null;
