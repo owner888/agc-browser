@@ -256,6 +256,8 @@ $store->update($source, new DownloadProgress(1, DownloadStatus::Paused, 'https:/
 same(DownloadStatus::Paused, $store->items[1]['status'], 'paused remains active');
 $downloadState->closeTab($source);
 check(isset($downloadState->tabs->items[$source]), 'active download cannot close source tab');
+same([true, 'downloads', false], [$downloadState->libraryVisible, $downloadState->libraryTab, $downloadState->downloads->visible], 'and the close held back shows what is still coming down, on the Library\'s Downloads page');
+$downloadState->closeLibrary();
 $store->update($source, new DownloadProgress(1, DownloadStatus::Completed, 'https://example.com/file', '/fixture/fixture.txt', received: 4096, total: 4096, quarantined: true));
 $store->update($source, new DownloadProgress(1, DownloadStatus::Downloading, 'https://example.com/file', received: 2048));
 same(DownloadStatus::Completed, $store->items[1]['status'], 'late progress cannot resurrect completed download');
@@ -267,7 +269,7 @@ same('Unknown', DownloadStore::bytes(-1), 'unknown total is not zero');
 $store->update($source, new DownloadProgress(2, DownloadStatus::AwaitingDestination, 'https://example.com/file', suggestedName: 'unverified.txt'));
 $store->update($source, new DownloadProgress(2, DownloadStatus::Completed, 'https://example.com/file', '/fixture/unverified.txt', received: 10));
 check(!$store->items[2]['quarantined'], 'completion without quarantine remains explicitly unverified');
-$downloadState->showDownloads();
+$downloadState->downloads->visible = true; // the downloads sheet by its own flag: nothing opens it since Downloads became the Library's page
 $downloadUI = new Headless(Content::file(__DIR__ . '/../view.php', $downloadState)->view, 1120, 760);
 $downloadUI->frame(2);
 check($downloadUI->byText('fixture.txt') !== null && $downloadUI->byText('Show in Finder') !== null, 'native downloads sheet displays completed file and reveal action');
@@ -1465,6 +1467,9 @@ check(!$lib->libraryVisible, 'and so does the way back at the foot of its tabs')
 $libClock += 900_000_000; $libUI->frame(3);
 $libUI->clickLabel('Library'); $libUI->frame(2);
 check($lib->libraryVisible && $lib->libraryTab === 'downloads', 'home again, the sidebar takes its clicks: its Library button opens the page shown last');
+$lib->closeLibrary(); $lib->selectLibraryTab('history'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
+$libUI->clickLabel('Downloads'); $libUI->frame(2);
+same([true, 'downloads', false], [$lib->libraryVisible, $lib->libraryTab, $lib->downloads->visible], 'the sidebar\'s Downloads button opens the Library on its Downloads page, as Nook\'s showDownloads()');
 $lib->closeLibrary();
 unset($libUI, $lib);
 // END of the Library's checks

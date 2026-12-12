@@ -196,7 +196,11 @@ trait BrowserStateProfilesPrivacy
         else { $event->path = $path; }
     }
 
-    public function showDownloads(): void { $this->downloads->visible = true; }
+    /**
+     * Shows the downloads: the Library on its Downloads page, as Nook's showDownloads(). Called by the sidebar's
+     * Downloads button, the Downloads menu item, and a close held back by a download that has not finished.
+     */
+    public function showDownloads(): void { $this->openLibrary('downloads'); }
 
     /** Only paths returned by the actual system picker leave the app. */
     private function fileSelectionRequested(string $id, FileSelectionRequest $request): array
