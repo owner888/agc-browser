@@ -32,7 +32,7 @@
 - [ ] **Split View 双栏分屏**：`Cmd+Shift+D` 或右键 `Open in Split View` → 双栏并排加载、拖拽中间分界线调宽（双击复原 50/50）、窗格顶部切换焦点 / 交换左右（`Swap Split Panes`）/ 关闭单侧；关闭任意分屏标签自动退出分屏。
 - [ ] **Peek 预览浮层**：触发 Peek 后居中模态浮层预览，`Esc` / 点击背景关闭，支持一键 `Expand to Tab` 或 `Open in Split`。
 - [ ] **External Mini Window**：开启 Settings > `Open external links in Mini Window` 后由外部链接呼出 680×560 独立小窗，点击顶部 `Open in Space` 一键归入目标 Space。
-- [ ] **Library 面板 & 30 天归档**：`Cmd+Shift+L` 或底部 Dock 书库图标打开左侧 104pt 导轨 Library，切换 **Archive / History / Spaces / Downloads**；关闭普通标签自动进入 Archive，支持多词搜索与一键还原到原 Space；Settings 可调 `Auto-archive tabs after`。
+- [ ] **Library & 30 天归档**：`Cmd+Shift+L`、底部 Dock 书库图标，或在第一个 Space 上继续向右滑，整个浏览器（侧栏 + 网页）向右滑开，露出下面的 Library（两段式：前半程侧栏淡出，后半程 Library 完整显现）；左侧 110pt 页签列切换 **History / Archive / Spaces / Downloads**；在 Library 上横向滑动、点右侧网页、点 Back 或按 Esc 关闭；按住页签列空白处可拖动窗口；History 可搜索并按 Today / This week / This month / All time 过滤，点击在当前标签打开；Spaces 每个 Space 一列，点击切换；Downloads 悬停出现 Open / Copy / Show in Finder / Move to Trash；关闭普通标签自动进入 Archive，支持多词搜索与一键还原到原 Space；Settings 可调 `Auto-archive tabs after`。
 
 ---
 

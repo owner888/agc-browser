@@ -37,6 +37,12 @@ final class FaviconCache
         return $entry['image'];
     }
 
+    /** Like get(), but without moving the entry to the newest position. For views that look icons up on every frame, such as the Library's rows. */
+    public function peek(?string $origin): ?Image
+    {
+        return $origin === null ? null : ($this->images[$origin]['image'] ?? null);
+    }
+
     public function matching(string $origin, string $digest): ?Image
     {
         return ($this->images[$origin]['digest'] ?? null) === $digest ? $this->get($origin) : null;

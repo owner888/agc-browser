@@ -25,13 +25,20 @@ trait BrowserStateOnboardingHistory
     {
         return $this->isPrivate() ? [] : $this->history->search($this->activeProfile(), $this->historyQuery, 100);
     }
-    public function openHistoryEntry(string $entryId): void
+    /** Opens a history entry in a new tab. With $inCurrentTab the selected tab navigates to it instead (the Library's History rows, as in Nook); a new tab is still used when no tab is selected. */
+    public function openHistoryEntry(string $entryId, bool $inCurrentTab = false): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
         $entry = $this->history->items[$entryId] ?? null;
         if ($entry === null || $entry->profileId !== $this->activeProfile()) { return; }
         $this->historyVisible = false;
-        $this->openTab($entry->url);
+        $id = $this->tabs->selection; $url = $entry->url;
+        if (!$inCurrentTab || $id === '') { $this->openTab($url); return; }
+        App::go(function () use ($id, $url): void {
+            try {
+                if ($this->navigateTab($id, $url) !== null && $this->tabs->selection === $id) { $this->syncAddress($id); }
+            } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
+        });
     }
     public function deleteHistoryEntry(string $entryId): void
     {
@@ -253,27 +260,6 @@ trait BrowserStateOnboardingHistory
         try { $this->profiles->setAutoArchiveHours($hours); }
         catch (Throwable $e) { $this->autoArchiveHours = $this->profiles->autoArchiveHours(); $this->report($e->getMessage()); }
     }
-    public function openLibrary(string $tab = 'archive'): void
-    {
-        if ($this->closed || $this->window?->isDestroyed()) { return; }
-        $this->dismissAddress();
-        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
-        $this->siteSettingsVisible = false;
-        $allowed = $this->isPrivate() ? ['history', 'downloads'] : ['history', 'archive', 'spaces', 'downloads'];
-        $this->libraryTab = in_array($tab, $allowed, true) ? $tab : $allowed[0];
-        $this->libraryQuery = '';
-        $this->libraryVisible = true;
-    }
-    public function closeLibrary(): void
-    {
-        $this->libraryVisible = false;
-        $this->libraryQuery = '';
-    }
-    public function toggleLibrary(?string $tab = null): void
-    {
-        if ($this->libraryVisible && ($tab === null || $this->libraryTab === $tab)) { $this->closeLibrary(); }
-        else { $this->openLibrary($tab ?? ($this->isPrivate() ? 'downloads' : 'archive')); }
-    }
     /** @return list<BrowserArchiveRecord> */
     public function archiveEntries(?string $query = null): array
     {
@@ -315,13 +301,17 @@ trait BrowserStateOnboardingHistory
         if ($row === null || $row->profileId !== $this->activeProfile()) { return; }
         $url = $row->url; $title = $row->title; $spaceId = $row->spaceId;
         $this->archive->remove($archiveId);
-        $this->closeLibrary();
         if ($spaceId !== null && isset($this->spaces->items[$spaceId]) && $spaceId !== $this->spaces->selection) {
             $this->switchSpace($spaceId);
         }
-        $this->openTab($url, true);
-        if (($active = $this->tabs->selection) !== '' && $title !== '') {
-            $this->tabs->titleChanged($active, $title);
+        // Open in the foreground: Nook selects a restored tab. The archived title is applied to the new tab until
+        // the page reports its own. If no tab was created the selection is unchanged and nothing is retitled;
+        // before this check the previously selected tab was given the archived title.
+        $before = $this->tabs->selection;
+        $this->openTab($url);
+        $restored = $this->tabs->selection;
+        if ($restored !== $before && $restored !== '' && $title !== '') {
+            $this->tabs->titleChanged($restored, $title);
         }
     }
     public function removeArchivedTab(string $archiveId): void
@@ -406,6 +396,71 @@ trait BrowserStateOnboardingHistory
         if ($row !== null && $row->status === 'completed' && $row->quarantined && is_file($row->path)) {
             Shell::showItemInFolder($row->path);
         }
+    }
+    /**
+     * Path of a completed download whose file still exists, or null. $id is an int for a download of this session
+     * and a string for a record of the download history. With $marked the file must also carry the system's
+     * quarantine mark, the same condition revealDownload() applies: reveal, open and copy are refused for a file
+     * macOS would not check before running it.
+     */
+    private function downloadedFile(int|string $id, bool $marked = true): ?string
+    {
+        if (is_int($id)) {
+            $row = $this->downloads->items[$id] ?? null;
+            if ($row === null || $row['status'] !== DownloadStatus::Completed || ($marked && !$row['quarantined'])) { return null; }
+            $path = $row['path'];
+        } else {
+            $row = $this->isPrivate() ? null : ($this->downloadHistory->items[$id] ?? null);
+            if ($row === null || $row->status !== 'completed' || ($marked && !$row->quarantined)) { return null; }
+            $path = $row->path;
+        }
+        return $path !== '' && is_file($path) ? $path : null;
+    }
+    /** "Show in Finder" of the Library's Downloads menu (Nook's DownloadItem), for either kind of id. */
+    public function revealDownloadedFile(int|string $id): void
+    {
+        is_int($id) ? $this->revealDownload($id) : $this->revealPastDownload($id);
+    }
+    /** "Open" of the same menu: hands the file to its default application, like a double click in the Finder. */
+    public function openDownloadedFile(int|string $id): void
+    {
+        if (($path = $this->downloadedFile($id)) === null) { return; }
+        try { Shell::openPath($path); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** "Copy" of the same menu: puts the file itself on the clipboard. */
+    public function copyDownloadedFile(int|string $id): void
+    {
+        if (($path = $this->downloadedFile($id)) === null) { return; }
+        try { Clipboard::writeFiles($path); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** "Move to Trash" of the same menu. An active download is cancelled. Otherwise the file, if it still exists, goes to the Trash and the entry is removed from the list. */
+    public function trashDownload(int|string $id): void
+    {
+        if ($this->closed) { return; }
+        try {
+            if (is_int($id) && ($this->downloads->items[$id]['status'] ?? null)?->active()) { $this->downloadControl($id, 'cancel'); return; }
+            if (($path = $this->downloadedFile($id, marked: false)) !== null) { Shell::trashItem($path); unset($this->downloadIcons[$path]); }
+            if (is_int($id)) { unset($this->downloads->items[$id]); }
+            elseif (!$this->isPrivate()) { $this->downloadHistory->remove($id); }
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /**
+     * Loads the Finder icon for the downloaded file at $path into $downloadIcons, once per path and in a fiber so
+     * that no frame waits for it. The Downloads page shows it once it is there. A missing file keeps its null entry.
+     */
+    public function loadDownloadIcon(string $path): void
+    {
+        if ($this->closed || $path === '' || array_key_exists($path, $this->downloadIcons)) { return; }
+        $this->downloadIcons[$path] = null;
+        $weak = WeakReference::create($this);
+        App::go(static function () use ($weak, $path): void {
+            try { $image = Image::fromBytes(Shell::fileIcon($path, 72), 72); }
+            catch (Throwable) { return; }
+            $state = $weak->get();
+            if ($state === null || $state->closed || !array_key_exists($path, $state->downloadIcons)) { return; }
+            $state->downloadIcons[$path] = $image;
+            $state->window?->invalidate();
+        });
     }
     public function downloadProgressed(string $tab, DownloadProgress $e): void
     {

@@ -130,6 +130,7 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - Persistent per-profile 30-day Tab Archive (`BrowserArchiveRecord`/`BrowserArchive`): automatic recording on ordinary tab close, explicit `Archive Tab`, configurable `autoArchiveHours` (`Never`/`12h`/`24h`/`3d`/`7d`/`30d` in Settings) with active-tab & download protection, multi-word search, one-click restore to original Space, profile reset clearing, private-window exclusion.
   - Unified Library panel (`#library-overlay`, `Cmd+Shift+L` & bottom-dock Library button) with 104pt left rail switching Archive, History, Spaces and Downloads, plus live accent download indicator on the bottom dock.
   - Verified: 429 headless checks (0 failed), 37 PHP files analyzed, signed `spaces` CEF two-process lifecycle 0/0 (319.4 MB). Trackpad swipe-past-first-space trigger & Tidy Downloads hover preview remain separate polish items.
+  - Library re-ported file by file from Nook v1.7.0 (`LibraryOverlay`, `LibrarySwipeDecision`, `SidebarMenu*`, `PlatformPageView` leading pull; development log AGC-77): it lies under the browser, which slides aside as a whole; a trackpad swipe past the first Space draws it out and a sideways swipe pushes it shut; its History, Archive, Spaces and Downloads pages follow Nook's layout. Headless: 710 checks (0 failed) on the Linux VM. Pending: real macOS window and trackpad check. Tidy Downloads hover preview remains a separate polish item.
 
 ### Phase B — Signature Windowing, Media & Page Tools
 

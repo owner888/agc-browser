@@ -159,6 +159,8 @@ final class BrowserApplication
             $this->lastActive = $id; $this->refreshMenus($state);
             Logger::debug('Browser window became key', 'browser');
         });
+        // Nook's LibrarySwipeSurfaceView stops tracking when its window resigns key. Without this a gesture that loses its end event would leave the Library half open until the idle timeout.
+        $window->on('blur', static function () use ($state): void { $state->interruptLibrarySwipe(); });
         $window->on('readyToShow', static function (Window $window) use ($state): void {
             Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
             if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->showProfileResetResult(); })); }

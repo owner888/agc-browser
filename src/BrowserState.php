@@ -18,6 +18,7 @@ final class BrowserState
     use BrowserStateThemeSwipe;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
+    use BrowserStateLibraryMotion;
 
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
@@ -31,7 +32,7 @@ final class BrowserState
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
-    public string $historyQuery = '', $libraryTab = 'archive', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
+    public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
     public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false, $zoomBubbleVisible = false;
     private int $quitHudGen = 0, $zoomBubbleGen = 0;
     public string $hoverStatusUrl = '';
@@ -640,11 +641,12 @@ final class BrowserState
     /**
      * Unified Nook-style ordinary section outline below "+ New Tab":
      * mixes TAB_FOLDERs (and their open nested subtrees) with loose ordinary tabs in exact shared order.
+     * $space defaults to the selected Space; the Library's Spaces page asks for each Space in turn.
      * @return list<array{key:string,type:string,depth:int,entry?:array{row:BrowserSavedRecord,depth:int,open:bool,count:int},tab?:array<string,mixed>}>
      */
-    public function ordinaryOutline(): array
+    public function ordinaryOutline(?string $space = null): array
     {
-        $space = $this->spaces->selection;
+        $space ??= $this->spaces->selection;
         $roots = [];
         if (!$this->isPrivate()) {
             foreach ($this->saved->children($space, null, [BrowserSavedItems::TAB_FOLDER]) as $f) {
@@ -652,7 +654,8 @@ final class BrowserState
             }
         }
         $seq = 0;
-        foreach ($this->visibleTabs() as $tab) {
+        foreach ($this->tabs->items as $tab) {
+            if ($tab['spaceId'] !== $space || $tab['savedId'] !== null) { continue; }
             $pos = is_int($tab['ordPos'] ?? null) ? $tab['ordPos'] : (1_000_000 + $seq);
             $roots[] = ['kind' => 'tab', 'id' => $tab['id'], 'pos' => $pos, 'tie' => sprintf('1:%06d', $seq), 'tab' => $tab];
             ++$seq;
@@ -1487,9 +1490,9 @@ final class BrowserState
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
         $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->loadingBarVisible = false; $this->loadingProgress = 0.0; ++$this->loadingBarGen; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
-        $this->favicons->clear(); $this->savedImages = [];
+        $this->favicons->clear(); $this->savedImages = []; $this->downloadIcons = [];
         $this->downloads->items = []; $this->downloads->visible = false; $this->recordedDownloads = [];
-        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryQuery = ''; $this->cancelRename(); $this->clearDragIndicators();
+        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryDrag = null; $this->libraryPageGone(); $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
         $this->find->query = ''; $this->find->visible = false;

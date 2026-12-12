@@ -949,10 +949,15 @@ check(!$sw->handleSidebarScroll(0.0, 8.0, true, false, 1, 11.00), 'new vertical 
 // Horizontal trackpad Space pager: vertical scroll ignored, 1:1 live tracking, neighbor preview, continuous dot progress, edge rubber-band, and phase-ended commit.
 check(!$m27->handleSidebarScroll(5.0, 40.0, true, false, 1, 10.0) && $m27->spaces->selection === $spA, 'vertical scroll does not switch Spaces');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.05);
-// Rubber-band past first Space (swiping right when already on first Space).
+// Past the first Space a touchpad's fingers draw the Library out and the strip holds still (Nook PlatformPageView onLeadingOverscroll): no rubber band, no wrapping.
 $m27->handleSidebarScroll(-40.0, 0.0, true, false, 1, 10.1);
-check($m27->spaceSwipeOffset > 0 && $m27->spaceSwipeOffset < 4 && $m27->spaceSwipeNeighbor === null, 'edge pull applies Arc/Nook rubber-band resistance without wrapping');
+same([0.0, null, 40.0, 'spaces'], [$m27->spaceSwipeOffset, $m27->spaceSwipeNeighbor, $m27->libraryDrag, $m27->libraryTab], 'a pull past the first Space holds the strip and draws the Library out by the fingers\' travel, on its Spaces page');
 $m27->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.12);
+same([false, null, $spA, 0.0], [$m27->libraryVisible, $m27->libraryDrag, $m27->spaces->selection, $m27->spaceSwipeOffset], 'let go 40 points out with no speed it shuts again, on the same Space');
+// A wheel without phases never draws it out: past the first Space it keeps the pager's rubber band (Nook pages by notches there).
+$m27->handleSidebarScroll(-40.0, 0.0, false, false, 0, 10.14);
+check($m27->spaceSwipeOffset > 0 && $m27->spaceSwipeOffset < 4 && $m27->spaceSwipeNeighbor === null && $m27->libraryDrag === null, 'a wheel past the first Space applies Arc/Nook rubber-band resistance without wrapping');
+$m27->finishSpaceSwipe(true);
 $m27->spaceSwipeOffset = 0.0;
 // Swipe left toward second Space ($spB) with Nook's 0.5x stride (180 delta -> -90pt offset).
 $m27->handleSidebarScroll(80.0, 1.0, true, false, 1, 10.2);
@@ -1218,20 +1223,20 @@ check(!isset($m36->tabs->items[$aT3]) && isset($m36->tabs->items[$aT2]), 'autoAr
 // Restore archived tab removes from archive and opens in space.
 $restId = $m36->archiveEntries('stale')[0]->archiveId;
 $m36->restoreArchivedTab($restId);
-same('Stale Tab', $m36->tabs->active()['title'] ?? '', 'restoreArchivedTab reopens tab with saved title');
+// No window here to open the tab in: the entry leaves the Archive, and the tab showing keeps its own title (it used to be given the restored one's).
+same('Archive Docs Two', $m36->tabs->active()['title'] ?? '', 'restoreArchivedTab leaves the tab showing as it was when the restored one cannot open');
 same(0, count($m36->archiveEntries('stale')), 'restoreArchivedTab removes restored entry from Archive');
-// Library overlay renders Archive / History / Spaces / Downloads tabs and closes cleanly.
-$m36UI = new Headless(Content::file(__DIR__ . '/../view.php', $m36)->view, 1120, 760);
+$m36->showError = false;
+// The Library under the browser shows the Archive, and a click on a row restores it and shuts the Library (Nook SidebarMenuArchiveTab).
+$m36UI = new Headless(Content::file(__DIR__ . '/../view.php', $m36)->view, 1200, 720);
 $m36UI->frame(3);
+check($m36UI->byLabel('Archive') === null, 'shut, none of the Library is built');
 $m36->openLibrary('archive');
 $m36UI->frame(3);
-check($m36->libraryVisible && $m36UI->byText('Archive Article One') !== null && $m36UI->byLabel('Close Library') !== null, 'Library Archive tab renders archived entries');
-$m36->libraryTab = 'spaces';
-$m36UI->frame(3);
-check($m36UI->byText('New Space') !== null, 'Library Spaces tab renders Spaces list');
-$m36->closeLibrary();
-$m36UI->frame(3);
-check(!$m36->libraryVisible && $m36UI->byLabel('Close Library') === null, 'closeLibrary dismisses Library overlay');
+check($m36->libraryVisible && $m36UI->byText('Archive Article One') !== null && $m36UI->byText('archive-one.example') !== null && $m36UI->byText('Search Archive') !== null, 'the Library\'s Archive page lists what was archived, a title over its host');
+$m36UI->clickText('Archive Article One'); \MyPHP\App::dispatch(); $m36UI->frame(3);
+check(!$m36->libraryVisible && $m36->archiveEntries() === [] && $m36UI->byLabel('Archive') === null, 'a click on an archived tab restores it and shuts the Library');
+$m36->showError = false;
 // Private window never writes to Archive.
 $aPriv = new BrowserState($archProfiles, $privFixture);
 $apTab = $aPriv->tabs->add('https://priv-archive.example/', true, null, $aPriv->spaces->selection);
@@ -1239,6 +1244,230 @@ $aPriv->closeTab($apTab);
 same(0, count($m36->archiveEntries('priv-archive')), 'private window closed tabs never enter persistent Archive');
 same('Library…', $appMenu->itemById('browser-library')?->label, 'Library menu item registered');
 unset($m36UI, $m36, $aPriv, $archProfiles); @unlink($archFile);
+
+// The Library, uncovered as the whole browser slides aside (Arc's, by Nook v1.7.0 d4cc502: LibraryOverlay.swift,
+// LibrarySwipeDecision.swift, SidebarMenu*.swift, and PlatformPageView+macOS.swift's pull past the first page).
+// Its rules: how wide it is, and where a swipe lets it go.
+same([840.0, 420.0, 420.0, 420.0], array_map(static fn(string $tab) => BrowserState::libraryWidth($tab, 1200.0), ['spaces', 'history', 'archive', 'downloads']), 'the Library is 840 wide for its Spaces and 420 for a list, in a window with room');
+same([744.0, 417.0, 417.0], [BrowserState::libraryWidth('spaces', 800.0), BrowserState::libraryWidth('spaces', 300.0), BrowserState::libraryWidth('history', 400.0)], 'narrower in a narrow window, 56 short of its width, and never under 417');
+same([true, false, true, false], [BrowserState::libraryOpens(10.0, 200.0, 840.0, false), BrowserState::libraryOpens(800.0, -200.0, 840.0, true), BrowserState::libraryOpens(41.0, 0.0, 840.0, false), BrowserState::libraryOpens(40.0, 100.0, 840.0, false)],
+    'a flick faster than 150 points a second decides by its direction alone; slower, a pull opens it past 40 points');
+same([true, false], [BrowserState::libraryOpens(801.0, -100.0, 840.0, true), BrowserState::libraryOpens(799.0, 0.0, 840.0, true)], 'and from open, it shuts once it is more than 40 points in');
+// Where everything stands as it comes out (LibraryPushContainer, LibraryFade, LibraryPanel, TrafficLights), beside a 260-point sidebar.
+$stand = static fn(float $width, float $shown, float $sidebar): array => array_map(static fn(float $v): float => round($v, 6), \AgcBrowser\BrowserLibraryOverlay::stand($width, $shown, $sidebar));
+same(['progress' => 0.25, 'push' => 40.0, 'sidebarOpacity' => 0.5, 'panelOffset' => -94.5, 'panelOpacity' => 0.5, 'lights' => 0.5], $stand(420.0, 105.0, 260.0),
+    'a quarter out: the browser has gone 40 points as the sidebar fades into the Library, which trails it in, half there; the window buttons are half gone');
+same(['progress' => 0.5, 'push' => 290.0, 'sidebarOpacity' => 0.0, 'panelOffset' => -126.0, 'panelOpacity' => 1.0, 'lights' => 0.0], $stand(840.0, 420.0, 260.0),
+    'half out: the sidebar is gone, the Library whole, and the window buttons between the two');
+same(['progress' => 1.0, 'push' => 160.0, 'sidebarOpacity' => 0.0, 'panelOffset' => 0.0, 'panelOpacity' => 1.0, 'lights' => 1.0], $stand(420.0, 420.0, 260.0),
+    'out: the page sits beside the Library, the browser 160 points aside, and the window buttons are the Library\'s');
+same([420.0, 0.0], [$stand(420.0, 420.0, 0.0)['push'], $stand(420.0, 0.0, 260.0)['push']], 'with no sidebar showing the browser goes the whole of the Library\'s width; shut, nowhere');
+// Its pages' own rules: where a visit is filed, the days of the Archive and of the downloads, what a file is.
+$libNoon = mktime(12, 0, 0, 6, 17, 2026); // a Wednesday
+same(['Today', 'Yesterday', 'This Week', 'Last Week', '2 weeks ago', '4 weeks ago', 'Last Month', '3 months ago', 'Last Year', '2 years ago'],
+    array_map(static fn(int $ago): string => \AgcBrowser\BrowserSidebarMenuHistoryTab::sectionTitle($libNoon - $ago, $libNoon, 1),
+        [3600, 86400, 2 * 86400, 5 * 86400, 14 * 86400, 30 * 86400, 45 * 86400, 100 * 86400, 400 * 86400, 800 * 86400]),
+    'History files a visit under today, yesterday, this week, then whole weeks, months and years gone by');
+same(['This Week', 'Last Week'], [\AgcBrowser\BrowserSidebarMenuHistoryTab::sectionTitle($libNoon - 3 * 86400, $libNoon, 0), \AgcBrowser\BrowserSidebarMenuHistoryTab::sectionTitle($libNoon - 3 * 86400, $libNoon, 1)],
+    'the week begins where the region\'s does: the Sunday before a Wednesday is this week when weeks begin on Sunday, last week when they begin on Monday');
+same([['Today', 2], ['Last Week', 1]], array_map(static fn(array $section): array => [$section['title'], count($section['entries'])],
+    \AgcBrowser\BrowserSidebarMenuHistoryTab::sections([['visited' => $libNoon - 5 * 86400], ['visited' => $libNoon - 60], ['visited' => $libNoon - 30]], $libNoon, 1)), 'its sections come newest first, their entries too');
+same(['Today', 'Yesterday', date('l, F j', $libNoon - 3 * 86400)], array_column(\AgcBrowser\BrowserSidebarMenuArchiveTab::sections([['archived' => $libNoon - 3 * 86400], ['archived' => $libNoon - 10], ['archived' => $libNoon - 86400]], $libNoon), 'title'),
+    'the Archive is by day, the newest first: today, yesterday, then the day by its name');
+same(['Today', '3 days ago', date('F j, Y', $libNoon - 9 * 86400)], array_column(\AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => $libNoon], ['started' => $libNoon - 3 * 86400], ['started' => $libNoon - 9 * 86400]], $libNoon), 'title'),
+    'downloads are by day in the order they come: days ago for a week, then the date');
+same(['Disk Image', 'PDF', 'Image', 'Archive', 'Video', 'Audio', 'Document', 'Download'], array_map(\AgcBrowser\BrowserSidebarMenuDownloadsTab::kind(...), ['a.dmg', 'B.PDF', 'c.png', 'd.tar.gz', 'e.mov', 'f.mp3', 'g.docx', 'h.bin']), 'a download is named for what its file is');
+
+// Opened and shut from a button, a menu or a key: on the page it showed last, History at first (Nook's sidebarMenuSelectedTab).
+$lib = new BrowserState(BrowserProfiles::memory());
+$libA = $lib->spaces->selection; $libB = $lib->spaces->create('Second Library Space', null);
+same(['history', false, 0.0], [$lib->libraryTab, $lib->libraryVisible, $lib->libraryShown(420.0)], 'the Library starts shut, on History');
+$lib->toggleLibrary();
+same([true, 'history', 420.0], [$lib->libraryVisible, $lib->libraryTab, $lib->libraryShown(420.0)], 'its button opens it');
+$lib->toggleLibrary('downloads');
+same([true, 'downloads'], [$lib->libraryVisible, $lib->libraryTab], 'asked for another page while it is out, it shows that page');
+$lib->toggleLibrary('downloads');
+$lib->toggleLibrary();
+same([true, 'downloads'], [$lib->libraryVisible, $lib->libraryTab], 'shut and opened again, it is on the page it showed last');
+$lib->openLibrary('nowhere');
+same('history', $lib->libraryTab, 'a page it has not is not shown');
+$lib->closeLibrary();
+$libPriv = new BrowserState(BrowserProfiles::memory(), $privFixture);
+$libPriv->openLibrary('spaces');
+same([['history', 'downloads'], 'history', true], [$libPriv->libraryTabs(), $libPriv->libraryTab, $libPriv->libraryVisible], 'a private window\'s Library has no Archive and no Spaces');
+check(!$libPriv->handleSidebarScroll(-60.0, 0.0, true, false, 1, 5.0) && $libPriv->libraryDrag === null, 'and no swipe draws it out there');
+unset($libPriv);
+// Pulled out past the first Space (SpacesSideBarView.onPageOverscrollLeading): the fingers' travel, one to one, on the Spaces page.
+$lib->libraryWindowWidth = 1200.0;
+check($lib->handleSidebarScroll(-20.0, 0.0, true, false, 1, 20.0), 'a swipe to the right on the first Space is the pager\'s');
+$lib->handleSidebarScroll(-40.0, 0.0, true, false, 4, 20.05);
+same([60.0, 60.0, 0.0, 'spaces', $libA, false], [$lib->libraryDrag, $lib->libraryShown(840.0), $lib->spaceSwipeOffset, $lib->libraryTab, $lib->spaces->selection, $lib->libraryVisible],
+    'past the first Space the Library is under the fingers, as far out as they have gone, and the strip holds still');
+$lib->handleSidebarScroll(80.0, 0.0, true, false, 4, 20.06);
+same([null, false, -10.0, $libB], [$lib->libraryDrag, $lib->libraryVisible, $lib->spaceSwipeOffset, $lib->spaceSwipeNeighbor], 'back past where it began the other way, the Library is let go and the strip follows the fingers again');
+$lib->handleSidebarScroll(0.0, 0.0, true, false, 16, 20.07);
+$lib->spaceSwipeOffset = 0.0; $lib->spaceSwipeNeighbor = null; $lib->spaceSwipeSide = 0;
+// Let go: a flick opens it whatever its distance; slowly, 40 points decide (LibrarySwipeDecision).
+$lib->handleSidebarScroll(-20.0, 0.0, true, false, 1, 21.0);
+$lib->handleSidebarScroll(-30.0, 0.0, true, false, 4, 21.02);
+check($lib->handleSidebarScroll(0.0, 0.0, true, false, 8, 21.03), 'the end of the pull is the pager\'s');
+same([true, null, 'spaces', $libA], [$lib->libraryVisible, $lib->libraryDrag, $lib->libraryTab, $lib->spaces->selection], 'a flick past the first Space opens the Library on its Spaces page');
+check($lib->handleSidebarScroll(3.0, 1.0, true, true, 0, 21.05), 'the momentum of the swipe that opened it stays the pager\'s: it scrolls nothing it uncovered');
+check(!$lib->handleSidebarScroll(-30.0, 0.0, true, false, 1, 22.0), 'while it is out a swipe is not the Space pager\'s');
+$lib->closeLibrary();
+$lib->handleSidebarScroll(-10.0, 0.0, true, false, 1, 23.0);
+$lib->handleSidebarScroll(-20.0, 0.0, true, false, 4, 23.2);
+$lib->handleSidebarScroll(0.0, 0.0, true, false, 8, 23.4);
+same([false, null], [$lib->libraryVisible, $lib->libraryDrag], 'a slow pull let go 30 points out shuts again');
+$lib->handleSidebarScroll(-10.0, 0.0, true, false, 1, 24.0);
+$lib->handleSidebarScroll(-50.0, 0.0, true, false, 4, 24.2);
+same(60.0, $lib->libraryDrag, 'a second pull');
+$lib->handleSidebarScroll(0.0, 0.0, true, false, 8, 24.4);
+same([true, null], [$lib->libraryVisible, $lib->libraryDrag], 'and one let go 60 points out opens');
+$lib->closeLibrary();
+$lib->handleSidebarScroll(-100.0, 0.0, true, false, 1, 25.0);
+$lib->handleSidebarScroll(0.0, 0.0, true, false, 16, 25.2);
+same([false, null, 0.0], [$lib->libraryVisible, $lib->libraryDrag, $lib->spaceSwipeOffset], 'a pull the system takes from the fingers shuts it, however far it was');
+// A window of one Space has a pager for this alone; its wheel, which has nothing to page, is left alone.
+$libOne = new BrowserState(BrowserProfiles::memory());
+check($libOne->handleSidebarScroll(-60.0, 0.0, true, false, 1, 30.0) && $libOne->libraryDrag === 60.0, 'with one Space the pull past it draws the Library out all the same');
+$libOne->handleSidebarScroll(0.0, 0.0, true, false, 8, 30.5);
+check($libOne->libraryVisible, 'and opens it');
+$libOne->closeLibrary();
+check(!$libOne->handleSidebarScroll(-60.0, 0.0, false, false, 0, 31.0) && $libOne->libraryDrag === null && $libOne->spaceSwipeOffset === 0.0, 'a wheel without phases does nothing in a window of one Space');
+check($libOne->handleSidebarScroll(60.0, 0.0, true, false, 1, 32.0) && $libOne->spaceSwipeOffset < 0.0, 'the other way its one page rubber-bands');
+$libOne->handleSidebarScroll(0.0, 0.0, true, false, 16, 32.1);
+unset($libOne);
+// Pushed shut by a sideways swipe anywhere over it (LibrarySwipeSurface): a touchpad's, once it shows itself sideways.
+$lib->openLibrary('spaces');
+check(!$lib->swipeLibrary(0.0, 0.0, true, false, 1, 840.0, 40.0) && !$lib->swipeLibrary(0.0, 15.0, true, false, 4, 840.0, 40.02) && !$lib->swipeLibrary(30.0, 0.0, true, false, 4, 840.0, 40.04),
+    'a swipe that shows itself vertical is left to what is beneath, whatever it does after');
+$lib->swipeLibrary(0.0, 0.0, true, false, 8, 840.0, 40.05);
+same([true, null], [$lib->libraryVisible, $lib->libraryDrag], 'and leaves the Library as it was');
+check(!$lib->swipeLibrary(30.0, 0.0, false, false, 0, 840.0, 40.5), 'a mouse wheel is never the Library\'s');
+$lib->swipeLibrary(0.0, 0.0, true, false, 1, 840.0, 41.0);
+check(!$lib->swipeLibrary(6.0, 1.0, true, false, 4, 840.0, 41.01) && $lib->libraryDrag === null, 'under 10 points sideways it is not the Library\'s yet');
+check($lib->swipeLibrary(6.0, 1.0, true, false, 4, 840.0, 41.02) && $lib->libraryDrag === 828.0, 'past 10 it is, and the Library is under the fingers from where they are, 12 points in');
+$lib->swipeLibrary(300.0, 0.0, true, false, 4, 840.0, 41.5);
+same([528.0, 528.0], [$lib->libraryDrag, $lib->libraryShown(840.0)], 'and follows them');
+check($lib->swipeLibrary(0.0, 0.0, true, false, 8, 840.0, 41.9), 'its end is the Library\'s too');
+same([false, null], [$lib->libraryVisible, $lib->libraryDrag], 'let go more than 40 points in, it shuts');
+$lib->openLibrary('spaces');
+$lib->swipeLibrary(0.0, 0.0, true, false, 1, 840.0, 42.0);
+$lib->swipeLibrary(12.0, 0.0, true, false, 4, 840.0, 42.02);
+$lib->swipeLibrary(0.0, 0.0, true, false, 8, 840.0, 42.5);
+same([true, null], [$lib->libraryVisible, $lib->libraryDrag], 'a nudge of 12 points leaves it open');
+check($lib->swipeLibrary(2.0, 0.0, true, true, 0, 840.0, 42.52), 'the momentum of a swipe it kept is its own');
+$lib->swipeLibrary(0.0, 0.0, true, false, 1, 840.0, 43.0);
+$lib->swipeLibrary(-12.0, 0.0, true, false, 4, 840.0, 43.02);
+check(abs($lib->libraryShown(840.0) - (840.0 + 12.0 * 0.55 * 840.0 / (840.0 + 0.55 * 12.0))) < 1e-9 && $lib->libraryShown(840.0) < 852.0, 'pulled past open it follows at 0.55 of the fingers at first, and less the further');
+$lib->swipeLibrary(0.0, 0.0, true, false, 16, 840.0, 43.1);
+same([true, null], [$lib->libraryVisible, $lib->libraryDrag], 'and settles open');
+$lib->swipeLibrary(0.0, 0.0, true, false, 1, 840.0, 44.0);
+$lib->swipeLibrary(100.0, 0.0, true, false, 4, 840.0, 44.02);
+$lib->interruptLibrarySwipe();
+same([false, null], [$lib->libraryVisible, $lib->libraryDrag], 'a swipe cut short by the window losing the keyboard settles where it was heading by distance alone');
+// In the window (1200 x 720, Nook's own size here): the browser, sidebar and page, slides off the Library, which lies on the window's background.
+$lib->spaceSwipeOffset = 0.0; $lib->spaceSwipeNeighbor = null; $lib->spaceSwipeSide = 0;
+$libTab = $modelTab($lib, 'https://lib-open.example/'); $lib->tabs->titleChanged($libTab, 'Library Open Tab');
+$libPinned = $lib->saved->create($libA, \AgcBrowser\BrowserSavedItems::PINNED, 'https://lib-pinned.example/', 'Library Pinned Tab');
+$libNowMs = (int)(microtime(true) * 1000);
+$lib->history->recordVisit(null, 'https://lib-today.example/page', 'Library Visit Today', $libNowMs - 60_000);
+$lib->history->recordVisit(null, 'https://lib-old.example/page', 'Library Visit Long Ago', $libNowMs - 40 * 86400_000);
+$libClock = 5_000_000_000_000;
+$libUI = new Headless(Content::file(__DIR__ . '/../view.php', $lib)->view, 1200, 720);
+$libUI->rt->clock = function () use (&$libClock): int { return $libClock; };
+$libUI->frame(3);
+/** Whether a view stands posed $x across and faded by $fade (1 is gone), as the browser, its sidebar and the Library do while it moves. */
+$libPosed = static function (float $x, float $fade) use ($libUI): bool {
+    foreach ($libUI->rt->poses as $pose) { if (abs($pose['ch'][0]->value - $x) < 0.05 && abs($pose['ch'][4]->value - $fade) < 0.005) { return true; } }
+    return false;
+};
+$libRect = static fn(string $label): ?array => ($n = $libUI->byLabel($label)) === null ? null : array_map(static fn(float $v): float => round($v, 1), $libUI->rect($n));
+check($libUI->byLabel('Archive') === null && $libUI->byText('Search history...') === null, 'shut, none of the Library is built');
+$lib->openLibrary('history'); $libUI->frame(1);
+check($libUI->byLabel('Archive') !== null && $libUI->byText('Search history...') !== null && $libUI->byText('Library Visit Today') !== null, 'opened from its button the Library is there at once, whole, under the browser');
+$libClock += 40_000_000; $libUI->frame(1);
+// The pager's spring (response 0.25, critically damped) after 40 ms: 1 - (1 + wt)e^(-wt).
+$libW = 2 * M_PI / 0.25; $libY = 1 - (1 + $libW * 0.04) * exp(-$libW * 0.04);
+check($libPosed(160.0 * $libY, 0.0), 'the browser slides aside along the pager\'s spring, ' . round(160.0 * $libY, 2) . ' of its 160 points after 40 ms');
+check($libPosed(0.0, $libY), 'and its sidebar fades away along the same spring');
+$libClock += 900_000_000; $libUI->frame(3);
+check($libPosed(160.0, 0.0) && $libPosed(0.0, 1.0), 'at rest the page sits beside the 420-point Library and the sidebar is gone');
+same([[8.0, 152.0, 94.0, 80.0], [8.0, 252.0, 94.0, 80.0], [8.0, 352.0, 94.0, 80.0], [8.0, 452.0, 94.0, 80.0], [16.0, 676.0, 28.0, 28.0]],
+    [$libRect('History'), $libRect('Archive'), $libRect('Spaces'), $libRect('Downloads'), $libRect('Back')],
+    'its tabs are Nook\'s: a 110-point column, four tabs 80 high and 20 apart in its middle, the way back at its foot');
+// The column's empty parts move the window, as the window's background under Nook's Library does; its tabs keep their presses.
+$libDrags = []; $libUI->rt->dragWindow = function (int $clicks) use (&$libDrags): void { $libDrags[] = $clicks; };
+$libUI->click(55.0, 30.0); $libUI->click(55.0, 600.0, 0, 2);
+same([1, 2], $libDrags, 'a press on an empty part of the tab column moves the window, and a double click zooms it');
+$libUI->clickLabel('History'); $libUI->click(300.0, 500.0); $libUI->frame(1);
+same([[1, 2], true, 'history'], [$libDrags, $lib->libraryVisible, $lib->libraryTab], 'a tab keeps its press, and the page beside the column is no handle');
+$libUI->rt->dragWindow = null;
+// History: the week's visits, the filters, a click opens in the tab showing and the Library stays.
+check($libUI->byText('Today') !== null && $libUI->byText('lib-today.example') !== null && $libUI->byText('Library Visit Long Ago') === null, 'History shows the last week, a title over its host, under the day');
+$libUI->clickText('Filters'); $libUI->frame(2);
+check($libUI->byText('When was the tab closed?') !== null && $lib->libraryFiltersShown, 'its filters unfold');
+$libUI->clickText('All time'); $libUI->frame(2);
+check($lib->libraryRange === 'all' && $libUI->byText('Library Visit Long Ago') !== null && $libUI->byText('Last Month') !== null, 'All time shows what is older, under how long ago it was');
+$lib->tabs->selection = '';
+$libUI->clickText('Library Visit Today'); \MyPHP\App::dispatch(); $libUI->frame(2);
+check($lib->libraryVisible, 'a click on a visit opens it and leaves the Library out');
+$lib->showError = false; $lib->tabs->selection = $libTab;
+[$libX, $libYy] = $libUI->middle($libUI->byText('lib-today.example')); $libUI->hover($libX, $libYy); $libUI->frame(2);
+check($libUI->byLabel('Remove from history') !== null && $libUI->byLabel('Open in a new tab') !== null, 'under the pointer a visit shows its two buttons');
+$libUI->clickLabel('Remove from history'); \MyPHP\App::dispatch(); $libUI->frame(2);
+check($libUI->byText('Library Visit Today') === null && count($lib->history->search(null, 'lib-today')) === 0, 'the first forgets the visit');
+$libUI->hover(1100.0, 700.0); $libUI->frame(2);
+$libUI->clickText('Search history...'); $libUI->type('long ago'); $libUI->frame(2);
+check($lib->libraryQuery === 'long ago' && $lib->libraryQueryFocused && $libUI->byText('Library Visit Long Ago') !== null, 'the search field takes the typing and searches all that is kept');
+// Spaces: every Space a column of its own sidebar's top, 300 wide; a click opens the Space.
+$libUI->clickLabel('Spaces'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
+same(['spaces', '', 'week', false], [$lib->libraryTab, $lib->libraryQuery, $lib->libraryRange, $lib->libraryFiltersShown], 'another page starts with its own search and filters as they begin');
+check($libPosed(580.0, 0.0), 'and the browser makes room for its 840 points');
+same([[122.0, 12.0, 300.0, 696.0], [434.0, 12.0, 300.0, 696.0], [746.0, 344.0, 32.0, 32.0]], [$libRect('Personal'), $libRect('Second Library Space'), $libRect('New Space')],
+    'the Spaces are Nook\'s columns, 300 wide and 12 apart down the window, with the round button after the last');
+check($libUI->byText('Library Pinned Tab') !== null && $libUI->byText('Library Open Tab') !== null && $libUI->byText('Default') !== null, 'a column shows its Space\'s pinned and open tabs, and its profile');
+$libUI->clickLabel('Second Library Space'); \MyPHP\App::dispatch(); $libUI->frame(1);
+same([$libB, false], [$lib->spaces->selection, $lib->libraryVisible], 'a click on a column opens its Space and shuts the Library');
+check($libUI->byLabel('Archive') === null, 'shut, it is gone at once, as the browser starts back');
+$libClock += 40_000_000; $libUI->frame(1);
+check($libPosed(580.0 * (1 - $libY), 0.0), 'and the browser comes back along the same spring');
+$libClock += 900_000_000; $libUI->frame(3);
+$lib->switchSpace($libA); $libUI->frame(2);
+// Downloads: what is coming down, then the history; a finished download is the history's alone.
+$lib->downloadProgressed($libTab, new DownloadProgress(31, DownloadStatus::AwaitingDestination, 'https://lib.example/big.iso', '/tmp/agc-lib/big.iso', 'big.iso', 0, 4194304));
+$lib->downloadProgressed($libTab, new DownloadProgress(31, DownloadStatus::Downloading, 'https://lib.example/big.iso', '/tmp/agc-lib/big.iso', 'big.iso', 1048576, 4194304));
+$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::AwaitingDestination, 'https://lib.example/done.dmg', '/tmp/agc-lib/done.dmg', 'done.dmg', 0, 10));
+$lib->downloadProgressed($libTab, new DownloadProgress(32, DownloadStatus::Completed, 'https://lib.example/done.dmg', '/tmp/agc-lib/done.dmg', 'done.dmg', 10, 10, 0, true));
+$lib->openLibrary('downloads'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
+same([['big.iso', 'downloading', 'Downloading · 1.0 MiB / 4.0 MiB'], ['done.dmg', 'completed', 'Disk Image']],
+    array_map(static fn(array $d): array => [$d['name'], $d['state'], $d['detail']], \AgcBrowser\BrowserSidebarMenuDownloadsTab::downloads($lib)), 'Downloads lists what is coming down, then what the history keeps, once each');
+check($libUI->byText('big.iso') !== null && $libUI->byText('Disk Image') !== null && $libUI->byText('Today') !== null, 'and shows them by day, a name over what the file is');
+$libUI->clickText('Search downloads...'); $libUI->type('DONE'); $libUI->frame(2);
+check($libUI->byText('done.dmg') !== null && $libUI->byText('big.iso') === null, 'its search is of names, whatever their case');
+$libDone = array_key_first($lib->downloadHistory->items);
+$lib->openDownloadedFile($libDone); $lib->copyDownloadedFile($libDone); $lib->revealDownloadedFile($libDone);
+check(!$lib->showError, 'a file that is gone is neither opened, copied nor shown, and that is no error');
+$lib->trashDownload($libDone);
+same([], $lib->pastDownloads(), 'Move to Trash forgets a download whose file is gone already');
+$lib->trashDownload(31);
+check(isset($lib->downloads->items[31]), 'and one still coming down is cancelled, not forgotten');
+// A click on the page beside the Library brings the page back; Escape and the way back shut it too.
+$libUI->click(1000.0, 300.0); $libUI->frame(2);
+check(!$lib->libraryVisible, 'a click on the page beside the Library shuts it');
+$lib->openLibrary(); $libUI->frame(2);
+$libUI->escape(); $libUI->frame(2);
+check(!$lib->libraryVisible, 'Escape shuts it');
+$lib->openLibrary(); $libUI->frame(2);
+$libUI->clickLabel('Back'); $libUI->frame(2);
+check(!$lib->libraryVisible, 'and so does the way back at the foot of its tabs');
+$libClock += 900_000_000; $libUI->frame(3);
+$libUI->clickLabel('Library'); $libUI->frame(2);
+check($lib->libraryVisible && $lib->libraryTab === 'downloads', 'home again, the sidebar takes its clicks: its Library button opens the page shown last');
+$lib->closeLibrary();
+unset($libUI, $lib);
+// END of the Library's checks
 
 // M3.7: Split View, Peek overlay, and External Mini Window mode.
 $m37 = new BrowserState(BrowserProfiles::memory());

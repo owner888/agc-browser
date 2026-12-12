@@ -666,26 +666,25 @@ return function () {
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
             $this->isPrivate() ? null : $newSpace(),
-        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)))
-        ->sheet(isPresented: $this->downloads->visible, content: fn() => \AgcBrowser\BrowserSheets::downloads($this))
-        ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
-        ->sheet(isPresented: $this->settingsVisible, content: fn() => \AgcBrowser\BrowserSheets::settings($this));
+        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)));
     $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);
-    // Unified window chrome across both sidebar and page gutter (like Nook/Arc):
-    // suppresses the 1pt split seam so the rounded page corner has no dark notch.
-    $defaultChrome = $dark ? [Color::rgb(0x28292c), Color::rgb(0x1f2023)] : [Color::rgb(0xeeeff2), Color::rgb(0xe5e7eb)];
+    // Unified window chrome across both sidebar and page gutter (like Nook/Arc): the split view draws none of its
+    // own, which suppresses the 1pt split seam so the rounded page corner has no dark notch.
     $shell->background(Color::clear);
-    $shell->background(ZStack()(
-        LinearGradient(
-            colors: $spaceTheme !== null ? array_map(static fn(int $rgb) => Color::rgb($rgb), $themeStops) : $defaultChrome,
-            startPoint: $spaceTheme !== null && $spaceTheme->colors > 1 ? UnitPoint::topLeading : UnitPoint::top,
-            endPoint: $spaceTheme !== null && $spaceTheme->colors > 1 ? UnitPoint::bottomTrailing : UnitPoint::bottom,
-        ),
-        $spaceTheme !== null && $spaceTheme->grain > 0.001 ? $textureView($spaceTheme->texture, 0.4 * $spaceTheme->grain)->id('chrome-grain') : null,
-    )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false));
     $themePanel = fn() => \AgcBrowser\BrowserThemeEditorView::panel($this, $dark, $textureView);
     if ($this->onboardingVisible && !$this->isPrivate()) { return \AgcBrowser\BrowserOnboardingView::render($this, $textureView); }
-    return $shell->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
+    // Layering as in Nook's WindowView. Bottom: the window background, which never moves. Middle: the push
+    // container, holding the Library and above it the browser, which shifts right to uncover it. Sheets and the
+    // overlay are attached to the outer stack, so they stay in window coordinates while the browser is shifted.
+    return ZStack(alignment: Alignment::topLeading)(
+        \AgcBrowser\BrowserSpaceChrome::background($spaceTheme, $dark, $this->window?->isFocused() ?? true)
+            ->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false),
+        \AgcBrowser\BrowserLibraryOverlay::pushContainer($this, $shell, $sidebar, $sidebarVisible ? $sidebarWidth : 0.0),
+    )
+        ->sheet(isPresented: $this->downloads->visible, content: fn() => \AgcBrowser\BrowserSheets::downloads($this))
+        ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
+        ->sheet(isPresented: $this->settingsVisible, content: fn() => \AgcBrowser\BrowserSheets::settings($this))
+        ->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
         if ($this->quitHudVisible) {
@@ -697,7 +696,6 @@ return function () {
             )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false);
         }
         if ($this->peek !== null && !$this->addressFocused) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }
-        if ($this->libraryVisible && !$this->addressFocused) { return \AgcBrowser\BrowserLibraryView::library($this, $w, $h); }
         if ($this->themeEditorVisible && !$this->addressFocused) {
             $panel = $themePanel();
             return ZStack(alignment: Alignment::topLeading)(
@@ -730,7 +728,12 @@ return function () {
             $toastView = $this->toast === null ? null : Toast($this->toast['text'], systemImage: $this->toast['icon'], subtitle: $this->toast['subtitle']);
 
             if ($this->tabSwitcher !== null) { return \AgcBrowser\BrowserLibraryView::tabSwitcher($this, $folderTint); }
-            if (!$sidebarVisible) {
+            // The items below are drawn at the browser's resting position: the hover sidebar and its trigger strip,
+            // the neighbouring Space during a swipe, the drag line and card, and the sidebar resize handle. While
+            // the Library is open or being dragged the browser is elsewhere, so they are left out; the resize handle
+            // and the trigger strip would otherwise sit on top of the Library and take its pointer events.
+            $libraryOut = $this->libraryVisible || $this->libraryDrag !== null;
+            if (!$sidebarVisible && !$libraryOut) {
                 $hoverDrawer = !$this->hoverSidebarVisible ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
                     HStack(spacing: 8)(
                         Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->lineLimit(1),
@@ -845,12 +848,12 @@ return function () {
             }
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
-                $neighborOverlay === null ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
+                $neighborOverlay === null || $libraryOut ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
                     ->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
                     ->padding(Edge::top, $neighborTop)->allowsHitTesting(false),
-                $dragDropLine,
-                $dragCard,
-                VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
+                $libraryOut ? null : $dragDropLine,
+                $libraryOut ? null : $dragCard,
+                $libraryOut ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
                     Spacer()->frame(height: 10),
                     HStack(spacing: 0)(Spacer()->frame(width: $sidebarWidth - 4),
                     Rectangle()->fill(Color::clear)->frame(width: 8, height: $h - 20)

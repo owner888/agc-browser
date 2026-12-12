@@ -5,7 +5,7 @@ namespace AgcBrowser;
 
 use MyPHP\{App, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, Window};
 use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
-use MyPHP\UI\Image;
+use MyPHP\UI\{Image, InputEvent};
 use Throwable;
 use WeakReference;
 
@@ -201,12 +201,23 @@ trait BrowserStateThemeSwipe
         return $clamped + ($raw < $clamped ? -1.0 : 1.0) * 255.0 * (1.0 - 1.0 / ($over * 0.15 / 255.0 + 1.0));
     }
 
-    /** Nook PlatformPageView+macOS.swift exact constants: 0.5x delta, 0.1s velocity window, 5pt/s fling, 0.25s critically damped spring. */
+    /**
+     * Nook PlatformPageView+macOS.swift exact constants: 0.5x delta, 0.1s velocity window, 5pt/s fling, 0.25s critically damped spring.
+     * A touchpad swipe that runs past the first Space is handed to the Library (PlatformPageView's
+     * onLeadingOverscroll, BrowserStateLibraryMotion::pullLibraryPast) and the strip stays at 0. That needs the pager
+     * even in a window with a single Space.
+     */
     public function handleSidebarScroll(float $dx, float $dy, bool $precise, bool $momentum, int $phase = 0, ?float $now = null): bool
     {
-        if ($this->isPrivate() || $this->closed || count($this->spaces->items) <= 1) { return false; }
+        if ($this->isPrivate() || $this->closed) { return false; }
         // Swallow diagonal momentum after a horizontal Space swipe ends so vertical list never nudges/bounces.
+        // This runs before the Library check on purpose: a swipe that just opened the Library still owns its
+        // momentum, which would otherwise scroll the Library's lists.
         if ($momentum) { return $this->spaceSwipeAxis === 1 || $this->spaceSwipeWasHoriz; }
+        // Nook's pageSwipeEnabled(!isSidebarMenuVisible): no Space paging while the Library is open. Its own swipe surface handles gestures then.
+        if ($this->libraryVisible) { return false; }
+        // Unphased wheel events can only page between Spaces, so a single Space ignores them as before.
+        if ($phase === 0 && count($this->spaces->items) <= 1) { return false; }
         $t = $now ?? (hrtime(true) / 1e9);
         $keys = array_keys($this->spaces->items);
         $selIdx = array_search($this->spaces->selection, $keys, true);
@@ -214,12 +225,12 @@ trait BrowserStateThemeSwipe
         $w = max(164.0, $this->sidebarWidth);
         $maxPos = (count($keys) - 1) * $w;
 
-        if ($phase === 128) { // NSEventPhaseMayBegin
+        if ($phase === InputEvent::PHASE_MAY_BEGIN) {
             $this->spaceSwipeAxis = 0; $this->spaceSwipeWasHoriz = false;
             $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
             return false;
         }
-        if ($phase === 1) { // NSEventPhaseBegan
+        if ($phase === InputEvent::PHASE_BEGAN) {
             $this->spaceSwipeAxis = 0; $this->spaceSwipeWasHoriz = false;
             $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
             $this->spaceSwipeAdopted = abs($this->spaceSwipeOffset) > 0.5;
@@ -227,12 +238,12 @@ trait BrowserStateThemeSwipe
             $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
             ++$this->spaceSwipeToken;
         }
-        if ($phase === 8 || $phase === 16) { // Ended / Cancelled
+        if ($phase === InputEvent::PHASE_ENDED || $phase === InputEvent::PHASE_CANCELLED) {
             $wasHoriz = $this->spaceSwipeAxis === 1;
             $this->spaceSwipeAxis = 0;
             $this->spaceSwipeWasHoriz = $wasHoriz;
             $this->spaceSwipeAccumX = $this->spaceSwipeAccumY = 0.0;
-            if ($wasHoriz) { $this->finishSpaceSwipe($phase === 16); return true; }
+            if ($wasHoriz) { $this->finishSpaceSwipe($phase === InputEvent::PHASE_CANCELLED); return true; }
             return false;
         }
         if ($phase === 0 && $t - $this->spaceSwipeLast > 0.25) {
@@ -268,6 +279,16 @@ trait BrowserStateThemeSwipe
         while (count($this->spaceSwipeSamples) > 1 && ($t - $this->spaceSwipeSamples[0][0]) > 0.1) {
             array_shift($this->spaceSwipeSamples);
         }
+        // PlatformPageView.drag(.changed) with a leading-overscroll listener: on the first Space a negative strip
+        // position moves the Library instead of the strip. Touchpad gestures only ($phase !== 0); Nook sends
+        // unphased wheel events to wheelPage, which never pulls.
+        if ($this->spaceSwipeRaw < 0.0 && $selIdx === 0 && $phase !== 0) {
+            $this->spaceSwipeOffset = 0.0; $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
+            $this->pullLibraryPast($this->spaceSwipeRaw);
+            return true;
+        }
+        // The same gesture has come back to a position of 0 or more: release the Library closed and page normally from here.
+        if ($this->pullsLibrary()) { $this->endLibraryPull(0.0, 0.0); }
         $shown = self::spaceRubberBand($this->spaceSwipeRaw, $maxPos);
         $this->spaceSwipeOffset = $selIdx * $w - $shown;
         if ($shown < $selIdx * $w && $selIdx > 0) {
@@ -300,10 +321,21 @@ trait BrowserStateThemeSwipe
 
     public function finishSpaceSwipe(bool $cancelled = false): void
     {
+        // PlatformPageView.drag, cases .ended with a leading pull and .cancelled. The Library is released at the
+        // finger distance and velocity, both twice the strip's because the strip moves at half speed. A cancelled
+        // gesture releases it at 0. The strip itself goes back to rest without animation.
+        if ($this->pullsLibrary()) {
+            $velocity = $cancelled ? 0.0 : $this->spaceSwipeVelocity();
+            $distance = $cancelled ? 0.0 : max(-$this->spaceSwipeRaw * 2.0, 0.0);
+            $this->spaceSwipeSamples = []; $this->spaceSwipeRaw = 0.0;
+            $this->spaceSwipeOffset = 0.0; $this->spaceSwipeNeighbor = null; $this->spaceSwipeSide = 0;
+            $this->endLibraryPull($distance, -$velocity * 2.0);
+            return;
+        }
         $keys = array_keys($this->spaces->items);
         $count = count($keys);
         $selIdx = array_search($this->spaces->selection, $keys, true);
-        if ($selIdx === false || $count <= 1) { return; }
+        if ($selIdx === false) { return; }
         $w = max(164.0, $this->sidebarWidth);
         $raw = $this->spaceSwipeRaw;
         $velocity = $cancelled ? 0.0 : $this->spaceSwipeVelocity();

@@ -67,15 +67,19 @@ final class BrowserHistory
         }
     }
 
-    /** @return list<BrowserHistoryRecord> newest-first, pushed down to SQLite via FetchDescriptor + Index. */
-    public function search(?string $profileId, string $query = '', int $limit = 50): array
+    /**
+     * @return list<BrowserHistoryRecord> newest-first, pushed down to SQLite via FetchDescriptor + Index. $sinceMs
+     * limits an empty query to visits at or after that time (the Library's Today / This week / This month filters);
+     * a query with words ignores it.
+     */
+    public function search(?string $profileId, string $query = '', int $limit = 50, int $sinceMs = 0): array
     {
         $words = array_values(array_filter(preg_split('/\s+/u', trim($query)) ?: [], static fn(string $w) => $w !== ''));
         $cap = max(1, $limit);
         if ($words === []) {
             return $this->context->fetch(new FetchDescriptor(
                 BrowserHistoryRecord::class,
-                predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId,
+                predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId && $r->lastVisited >= $sinceMs,
                 sortBy: [new SortDescriptor('lastVisited', SortOrder::reverse), new SortDescriptor('entryId')],
                 fetchLimit: $cap,
             ));
