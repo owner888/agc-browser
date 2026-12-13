@@ -2525,8 +2525,12 @@ check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'should
     check($quits === 1 && $winA->warnBeforeQuitting, 'Quit quits and keeps the warning');
     $m63App->showQuitDialog($quit, fn() => false); $m63UI->frame(3); $m63App->showQuitDialog($quit); $m63UI->frame(3);
     check($quits === 2 && !$winA->dialog->isVisible, 'Cmd+Q pressed again while the Quit dialog shows quits, as Arc');
-    $m63App->showQuitDialog($quit, fn() => true); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
+    $held = true;
+    $m63App->showQuitDialog($quit, function () use (&$held): bool { return $held; }); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
     check($quits === 3 && !$winA->dialog->isVisible, 'Cmd+Q held quits, as Arc');
+    $m63App->showQuitDialog($quit); $m63App->showQuitDialog($quit); $m63App->quitKeyLetGo(); $m63UI->frame(3);
+    check($quits === 3 && !$winA->dialog->isVisible, 'the held Cmd+Q\'s repeats while the app quits neither show the dialog again nor quit again');
+    $held = false; $m63App->quitKeyLetGo();
     $m63App->showQuitDialog($quit, fn() => false); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
     check($quits === 3 && $winA->dialog->isVisible, 'Cmd+Q let go leaves the Quit dialog up');
     $m63UI->clickText('Quit, and don’t ask again'); $m63UI->frame(3);

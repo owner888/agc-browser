@@ -371,7 +371,13 @@ final class BrowserApplication
      * at once. Every quit, this or the Dock's, still passes mayQuit(), Nook's applicationShouldTerminate. */
     public function showQuitDialog(?Closure $quit = null, ?Closure $keyHeld = null): void
     {
-        $quit ??= static fn() => App::quit();
+        $keyHeld ??= static fn(): bool => \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld();
+        // A held ⌘Q acts once: its repeats while the app quits neither show the dialog again nor quit again.
+        if ($this->quitLatch !== null) { return; }
+        $quit = function () use ($quit, $keyHeld): void {
+            if ($keyHeld()) { $this->quitLatch = $keyHeld; App::after(0.1, fn() => $this->quitKeyLetGo()); }
+            ($quit ?? static fn() => App::quit())();
+        };
         if ($this->quitDialogIn !== null && $this->quitDialogIn->dialog->isVisible) { // ⌘Q pressed again
             $this->quitDialogIn->dialog->closeDialog(); $this->quitDialogIn = null; $quit(); return;
         }
@@ -388,9 +394,19 @@ final class BrowserApplication
             onQuit: function () use ($state, $quit): void { $state->dialog->closeDialog(); $this->quitDialogIn = null; $quit(); },
         ));
         // ⌘Q held: still down after the time a key takes to repeat, it quits.
-        $keyHeld ??= static fn(): bool => \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld();
         $this->quitHold = [$state, $quit, $keyHeld];
         App::after(0.65, fn() => $this->quitIfKeyHeld());
+    }
+
+    /** Whether ⌘Q is down, while the press that quit is held: its repeats are that press. */
+    private ?Closure $quitLatch = null;
+
+    /** Every 0.1s after ⌘Q quit: once it is let go, a press is a new one (the quit may have been canceled). */
+    public function quitKeyLetGo(): void
+    {
+        if ($this->quitLatch === null) { return; }
+        if (($this->quitLatch)()) { App::after(0.1, fn() => $this->quitKeyLetGo()); return; }
+        $this->quitLatch = null;
     }
 
     /** @var array{0: BrowserState, 1: Closure, 2: Closure}|null the Quit dialog's window, how to quit, and whether ⌘Q is down */
