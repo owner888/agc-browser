@@ -58,16 +58,11 @@ App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
 App::onWindowAllClosed(static function (): void {});
 App::onActivate(static function (bool $hasVisible) use ($browser): void {
     if (!$hasVisible && $browser->windows() === []) {
+        // Nook: the Dock reopens the last window as it was, on its page; no Command Palette by itself.
         $state = $browser->openRegular();
-        if (!$state->onboardingVisible && !$state->isPrivate()) {
-            App::later(static function () use ($state): void {
-                if ($state->window === null || $state->window->isDestroyed() || $state->onboardingVisible) { return; }
-                $state->tabs->selection = '';
-                $state->selectionChanged();
-                $state->address = '';
-                $state->openTab();
-            });
-        }
+        App::later(static function () use ($state): void {
+            if ($state->window !== null && !$state->window->isDestroyed()) { $state->selectFirstIfNone(); }
+        });
     }
 });
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
@@ -84,14 +79,11 @@ App::whenReady(static function () use ($browser, $profiles): void {
             $openedExternal = true;
         }
     }
-    // Match Arc's reopen flow: keep restored tabs lazy in sidebar and present the centered Command Palette on launch.
-    if (!$openedExternal && !$state->onboardingVisible && !$state->isPrivate()) {
+    // Nook's TabsController.attach(window:): the window opens on the page it last had, else the first of the sidebar;
+    // the Command Palette never opens by itself at launch.
+    if (!$openedExternal) {
         App::later(static function () use ($state): void {
-            if ($state->window === null || $state->window->isDestroyed() || $state->onboardingVisible) { return; }
-            $state->tabs->selection = '';
-            $state->selectionChanged();
-            $state->address = '';
-            $state->openTab();
+            if ($state->window !== null && !$state->window->isDestroyed()) { $state->selectFirstIfNone(); }
         });
     }
 });

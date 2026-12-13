@@ -275,6 +275,44 @@ final class BrowserState
         }
     }
 
+    /** Nook's TabsController.displayOrder(in:): the Favorites, then the Space's pinned and regular rows, folders left out.
+     * @return list<string> keys, 'saved:<id>' for a Favorite or pinned page and 'tab:<id>' for a regular one */
+    public function displayOrder(): array
+    {
+        $out = [];
+        foreach ($this->profileFavorites() as $f) { $out[] = 'saved:' . $f->savedId; }
+        if (!$this->isPrivate()) {
+            $walk = function (?string $parent) use (&$walk, &$out): void {
+                foreach ($this->saved->children($this->spaces->selection, $parent) as $row) {
+                    BrowserSavedItems::isFolder($row->kind) ? $walk($row->savedId) : $out[] = 'saved:' . $row->savedId;
+                }
+            };
+            $walk(null); $walk = null; // it holds itself by reference
+        }
+        foreach ($this->ordinaryOutline() as $row) {
+            if ($row['type'] === 'tab') { $out[] = $row['key']; }
+            elseif (!BrowserSavedItems::isFolder($row['entry']['row']->kind)) { $out[] = $row['key']; }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /** Nook's TabsController.attach(window:): a window opens on the page it last had in its Space, else the first page
+     * of displayOrder(); it never opens the Command Palette by itself. A private window opens empty. */
+    public function selectFirstIfNone(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->tabs->selection !== '') { return; }
+        $first = $this->displayOrder()[0] ?? null;
+        if ($first === null) { return; }
+        if (str_starts_with($first, 'saved:')) {
+            $saved = substr($first, 6); $live = $this->savedTab($saved);
+            $live !== null ? $this->select($live) : $this->openSaved($saved);
+            return;
+        }
+        $this->select(substr($first, 4));
+    }
+
+    private function select(string $id): void { $this->tabs->selection = $id; $this->selectionChanged(); }
+
     public function persistSession(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }

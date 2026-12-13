@@ -435,6 +435,19 @@ same($launchCount, count($launch->tabs->items), 'Chrome Web Store loads in the s
 $launch->tabs->selection = ''; $launch->error = ''; $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
 same('Browser window is not ready.', $launch->error, 'with no page selected Chrome Web Store goes to a new page instead of doing nothing (headless has no window to open it in)');
 unset($launchUI, $launch);
+// Nook's TabsController.attach(window:): a window opens on its last page, else the first of displayOrder()
+// (Favorites, then pinned, then regular pages); the Command Palette never opens by itself at launch.
+$attach = new BrowserState(BrowserProfiles::memory());
+$attachA = $modelTab($attach, 'https://a.example/'); $attachB = $modelTab($attach, 'https://b.example/');
+$attach->tabs->selection = $attachB; $attach->selectionChanged(); $attach->selectFirstIfNone();
+same($attachB, $attach->tabs->selection, 'a window that has its last page keeps it');
+$attach->tabs->selection = ''; $attach->selectFirstIfNone(); \MyPHP\App::dispatch();
+check($attach->tabs->selection === $attachA && !$attach->commandPalette->isVisible, 'a window with no page selected opens on the first page of the sidebar, without the Command Palette');
+$attachFav = $attach->saved->create($attach->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://fav.example/', 'Fav');
+$attachPin = $attach->saved->create($attach->spaces->selection, \AgcBrowser\BrowserSavedItems::PINNED, 'https://pin.example/', 'Pin');
+same(['saved:' . $attachFav, 'saved:' . $attachPin, 'tab:' . $attachA, 'tab:' . $attachB], $attach->displayOrder(), 'displayOrder is the Favorites, then pinned, then regular pages, as Nook');
+check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), '->openTab()'), 'launch and Dock reopen never open the Command Palette (app.php has no bare openTab())');
+unset($attach);
 
 $gridState = new BrowserState(BrowserProfiles::memory());
 for ($i = 1; $i <= 5; ++$i) {
