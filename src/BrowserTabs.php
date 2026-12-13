@@ -41,29 +41,81 @@ final class BrowserTabs
     /** Seconds before an error page that already reloaded itself $count times does so again. */
     public static function autoReloadDelay(int $count): float { return self::AUTO_RELOAD_DELAYS[min($count, count(self::AUTO_RELOAD_DELAYS) - 1)]; }
 
+    /** What Chromium's error page says of a failed load it has no other words for (localized_error.cc, the default of GetErrorMapEntry). */
+    private const NET_ERROR_HEADING = 'This site can’t be reached', NET_ERROR_SUMMARY = 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.';
+    /**
+     * Chromium's words for a failed load, by its network error: the error's name, the heading and the summary of Chromium's own
+     * error page ({host} and {url} are the page's), from net_error_options of components/error_page/common/localized_error.cc and
+     * the strings of components/error_page_strings.grdp, Chromium 158. Left out: the errors of an administrator's policy, which
+     * this browser has none of; the request an extension blocked and the pinned key, whose words are elsewhere in Chromium.
+     */
+    private const NET_ERRORS = [
+        -7 => ['ERR_TIMED_OUT', 'This site can’t be reached', '{host} took too long to respond.'],
+        -118 => ['ERR_CONNECTION_TIMED_OUT', 'This site can’t be reached', '{host} took too long to respond.'],
+        -100 => ['ERR_CONNECTION_CLOSED', 'This site can’t be reached', '{host} unexpectedly closed the connection.'],
+        -101 => ['ERR_CONNECTION_RESET', 'This site can’t be reached', 'The connection was reset.'],
+        -102 => ['ERR_CONNECTION_REFUSED', 'This site can’t be reached', '{host} refused to connect.'],
+        -104 => ['ERR_CONNECTION_FAILED', 'This site can’t be reached', '{host} is currently unreachable.'],
+        -105 => ['ERR_NAME_NOT_RESOLVED', 'This site can’t be reached', '{host}’s server IP address could not be found.'],
+        -166 => ['ERR_ICANN_NAME_COLLISION', 'This site can’t be reached', 'This site on the company, organization or school intranet has the same URL as an external website. Try contacting your system administrator.'],
+        -109 => ['ERR_ADDRESS_UNREACHABLE', 'This site can’t be reached', '{url} is unreachable.'],
+        -138 => ['ERR_NETWORK_ACCESS_DENIED', 'Your Internet access is blocked', 'Firewall or antivirus software may have blocked the connection.'],
+        -130 => ['ERR_PROXY_CONNECTION_FAILED', 'No internet', 'There is something wrong with the proxy server, or the address is incorrect.'],
+        -6 => ['ERR_FILE_NOT_FOUND', 'Your file couldn’t be accessed', 'It may have been moved, edited, or deleted.'],
+        -14 => ['ERR_UPLOAD_FILE_CHANGED', 'Your file couldn’t be accessed', 'It may have been moved, edited, or deleted.'],
+        -400 => ['ERR_CACHE_MISS', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
+        -401 => ['ERR_CACHE_READ_FAILURE', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
+        -331 => ['ERR_NETWORK_IO_SUSPENDED', 'Your connection was interrupted', 'Your device went to sleep.'],
+        -310 => ['ERR_TOO_MANY_REDIRECTS', 'This page isn’t working', '{host} redirected you too many times.'],
+        -324 => ['ERR_EMPTY_RESPONSE', 'This page isn’t working', '{host} didn’t send any data.'],
+        -346 => ['ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_LENGTH', 'This page isn’t working', '{host} sent an invalid response.'],
+        -349 => ['ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_DISPOSITION', 'This page isn’t working', '{host} sent an invalid response.'],
+        -350 => ['ERR_RESPONSE_HEADERS_MULTIPLE_LOCATION', 'This page isn’t working', '{host} sent an invalid response.'],
+        -370 => ['ERR_INVALID_HTTP_RESPONSE', 'This page isn’t working', '{host} sent an invalid response.'],
+        -354 => ['ERR_CONTENT_LENGTH_MISMATCH', 'This page isn’t working', '{host} unexpectedly closed the connection.'],
+        -355 => ['ERR_INCOMPLETE_CHUNKED_ENCODING', 'This page isn’t working', '{host} unexpectedly closed the connection.'],
+        -303 => ['ERR_INVALID_REDIRECT', 'This page isn’t working', '{host} sent an invalid response.'],
+        -107 => ['ERR_SSL_PROTOCOL_ERROR', 'This site can’t provide a secure connection', '{host} sent an invalid response.'],
+        -117 => ['ERR_BAD_SSL_CLIENT_AUTH_CERT', 'Access to {host} was denied', '{host} didn’t accept your login certificate, or one may not have been provided.'],
+        -141 => ['ERR_SSL_CLIENT_AUTH_SIGNATURE_FAILED', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
+        -135 => ['ERR_SSL_CLIENT_AUTH_CERT_NO_PRIVATE_KEY', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
+        -177 => ['ERR_SSL_CLIENT_AUTH_NO_COMMON_ALGORITHMS', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
+        -164 => ['ERR_SSL_CLIENT_AUTH_CERT_BAD_FORMAT', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
+        -180 => ['ERR_TLS13_DOWNGRADE_DETECTED', 'This site can’t be reached', '{host} is currently unreachable.'],
+        -139 => ['ERR_TEMPORARILY_THROTTLED', 'This site can’t be reached', 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.'],
+        -385 => ['ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS', '{host} is blocked', 'The connection is blocked because it was initiated by a public page to connect to devices or servers on your local network.'],
+        -30 => ['ERR_BLOCKED_BY_CSP', '{host} is blocked', 'This content is blocked. Contact the site owner to fix the issue.'],
+        -21 => ['ERR_NETWORK_CHANGED', 'Your connection was interrupted', 'A network change was detected.'],
+        -113 => ['ERR_SSL_VERSION_OR_CIPHER_MISMATCH', 'This site can’t provide a secure connection', '{host} uses an unsupported protocol.'],
+        -172 => ['ERR_SSL_OBSOLETE_CIPHER', 'This site can’t provide a secure connection', '{host} uses an unsupported protocol.'],
+        -167 => ['ERR_SSL_SERVER_CERT_BAD_FORMAT', 'This site can’t provide a secure connection', '{host} doesn\'t adhere to security standards.'],
+        -27 => ['ERR_BLOCKED_BY_RESPONSE', '{host} is blocked', '{host} refused to connect.'],
+        // Chromium's page lists things to try here, in place of a summary: these are this browser's own words.
+        -106 => ['ERR_INTERNET_DISCONNECTED', 'No internet', 'Check your internet connection and try again.'],
+    ];
+
+    /**
+     * How a failed load is shown: its kind, which picks the symbol; Chromium's name for the error, its heading and its summary. A
+     * certificate error keeps this browser's own words, since Chromium shows those on another page, one with a way past it.
+     */
     public static function classifyLoadError(int $code, string $url, string $description = ''): array
     {
         $host = parse_url($url, PHP_URL_HOST);
         $hostStr = is_string($host) && $host !== '' ? $host : ($url !== '' ? $url : 'this site');
-        if ($code === -106) {
-            return ['code' => $code, 'kind' => 'offline', 'url' => $url, 'host' => $hostStr,
-                'title' => "You're offline", 'message' => 'Check your internet connection and try again.'];
-        }
-        if ($code === -105 || $code === -137) {
-            return ['code' => $code, 'kind' => 'hostNotFound', 'url' => $url, 'host' => $hostStr,
-                'title' => 'Site not found', 'message' => "AGC Browser couldn't find {$hostStr}. Check the address for typos."];
-        }
-        if (in_array($code, [-100, -101, -102, -103, -104, -109, -118, -138], true)) {
-            return ['code' => $code, 'kind' => 'noAnswer', 'url' => $url, 'host' => $hostStr,
-                'title' => "Site can't be reached", 'message' => "{$hostStr} didn't respond. The site may be temporarily down."];
-        }
-        if ($code <= -200 && $code > -220) {
-            return ['code' => $code, 'kind' => 'certificate', 'url' => $url, 'host' => $hostStr,
-                'title' => 'Connection is not private',
-                'message' => "{$hostStr}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added."];
-        }
-        $msg = trim($description) !== '' ? trim($description) : "Could not load {$hostStr} (error {$code}).";
-        return ['code' => $code, 'kind' => 'other', 'url' => $url, 'host' => $hostStr, 'title' => 'Page failed to load', 'message' => $msg];
+        $kind = match (true) {
+            $code === -106 => 'offline',
+            $code === -105 || $code === -137 => 'hostNotFound',
+            in_array($code, [-100, -101, -102, -103, -104, -109, -118, -138], true) => 'noAnswer',
+            ($code <= -200 && $code > -220) || $code === -150 => 'certificate', // net::IsCertificateError: the range, and the pinned key
+            default => 'other',
+        };
+        // The engine gives the name of an error this table does not hold.
+        $name = self::NET_ERRORS[$code][0] ?? (preg_match('/^ERR_[A-Z0-9_]+$/', trim($description)) === 1 ? trim($description) : "Error $code");
+        [, $title, $message] = $kind === 'certificate'
+            ? [null, 'Connection is not private', "{host}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added."]
+            : (self::NET_ERRORS[$code] ?? [null, self::NET_ERROR_HEADING, self::NET_ERROR_SUMMARY]);
+        $words = ['{host}' => $hostStr, '{url}' => $url !== '' ? $url : $hostStr];
+        return ['code' => $code, 'kind' => $kind, 'url' => $url, 'host' => $hostStr, 'name' => $name, 'title' => strtr($title, $words), 'message' => strtr($message, $words)];
     }
 
     public function active(): ?array { return $this->items[$this->selection] ?? null; }

@@ -1133,6 +1133,21 @@ $certErr = BrowserTabs::classifyLoadError(-202, 'https://badcert.example/');
 same('certificate', $certErr['kind'], 'CEF -200..-219 classifies as certificate error');
 check(str_contains($certErr['message'], 'No exception was added'), 'certificate error message confirms strict TLS with no bypass');
 same('other', BrowserTabs::classifyLoadError(-300, 'https://err.example/', 'Invalid URL')['kind'], 'unknown CEF error classifies as other');
+// The words are Chromium's own error page's: the error's name, its heading and the summary for that error.
+$wordsOf = fn(int $code, string $url, string $text = ''): array => array_values(array_intersect_key(BrowserTabs::classifyLoadError($code, $url, $text), ['name' => 1, 'title' => 1, 'message' => 1]));
+same([['ERR_ADDRESS_UNREACHABLE', 'This site can’t be reached', 'http://192.168.1.9/ is unreachable.'],
+        ['ERR_CONNECTION_TIMED_OUT', 'This site can’t be reached', 'slow.example took too long to respond.'],
+        ['ERR_CONNECTION_REFUSED', 'This site can’t be reached', 'localhost refused to connect.'],
+        ['ERR_NAME_NOT_RESOLVED', 'This site can’t be reached', 'missing.example’s server IP address could not be found.'],
+        ['ERR_INTERNET_DISCONNECTED', 'No internet', 'Check your internet connection and try again.'],
+        ['ERR_EMPTY_RESPONSE', 'This page isn’t working', 'mute.example didn’t send any data.'],
+        ['ERR_INVALID_URL', 'This site can’t be reached', 'The webpage at https://err.example/ might be temporarily down or it may have moved permanently to a new web address.'],
+        ['Error -999', 'This site can’t be reached', 'The webpage at https://err.example/ might be temporarily down or it may have moved permanently to a new web address.']],
+    [$wordsOf(-109, 'http://192.168.1.9/'), $wordsOf(-118, 'https://slow.example/'), $wordsOf(-102, 'http://localhost:9/'), $wordsOf(-105, 'https://missing.example/'), $wordsOf(-106, 'https://offline.example/'),
+        $wordsOf(-324, 'https://mute.example/'), $wordsOf(-300, 'https://err.example/', 'ERR_INVALID_URL'), $wordsOf(-999, 'https://err.example/', 'something else')],
+    'load error: Chromium\'s name, heading and summary for the error; its default for one it has no words for, named by the engine or by number');
+same(['certificate', 'ERR_CERT_AUTHORITY_INVALID', 'certificate'], [$certErr['kind'], BrowserTabs::classifyLoadError(-202, 'https://badcert.example/', 'ERR_CERT_AUTHORITY_INVALID')['name'], BrowserTabs::classifyLoadError(-150, 'https://pinned.example/')['kind']],
+    'load error: a certificate error keeps its kind and the browser\'s words, the engine naming it; a pinned key missing is one');
 
 $m34 = new BrowserState(BrowserProfiles::memory());
 $m34Sp = $m34->spaces->selection;
@@ -1151,11 +1166,11 @@ $m34UI->frame(3);
 // Native LoadErrorView renders on failed load and clears on leaveFailedLoad / beginNavigation.
 $m34->tabs->update($m34T3, ['loadError' => BrowserTabs::classifyLoadError(-105, 'https://missing.example/')]);
 $m34UI->frame(3);
-check($m34UI->byText('Site not found') !== null, 'active tab loadError mounts native LoadErrorView');
+check($m34UI->byText('This site can’t be reached') !== null && $m34UI->byText('ERR_NAME_NOT_RESOLVED') !== null, 'active tab loadError mounts native LoadErrorView, with the error\'s name');
 check($m34UI->byText('Try Again') !== null && $m34UI->byText('Go Back') !== null, 'LoadErrorView exposes Try Again and Go Back when a committed page exists');
 $m34->leaveFailedLoad($m34T3);
 $m34UI->frame(3);
-check($m34->tabs->items[$m34T3]['loadError'] === null && $m34UI->byText('Site not found') === null, 'leaveFailedLoad dismisses LoadErrorView');
+check($m34->tabs->items[$m34T3]['loadError'] === null && $m34UI->byText('This site can’t be reached') === null, 'leaveFailedLoad dismisses LoadErrorView');
 $m34->tabs->update($m34T3, ['loadError' => BrowserTabs::classifyLoadError(-106, 'https://offline.example/')]);
 $m34->tabs->beginNavigation($m34T3, 'https://fresh.example/');
 check($m34->tabs->items[$m34T3]['loadError'] === null, 'beginNavigation clears prior loadError');

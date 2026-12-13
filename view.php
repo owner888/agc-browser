@@ -441,7 +441,7 @@ return function () {
         VStack(spacing: 6)(
             Text(verbatim: $loadError['title'])->font(Font::title2)->bold(),
             Text(verbatim: $loadError['message'])->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
-            Text(verbatim: $loadError['host'] . ' · Error ' . $loadError['code'])->font(Font::caption)->foregroundStyle(Color::secondary->opacity(0.75)),
+            Text(verbatim: $loadError['name'])->font(Font::caption)->foregroundStyle(Color::secondary->opacity(0.75)),
         )->frame(maxWidth: 420),
         HStack(spacing: 10)(
             ($tab['url'] ?? 'about:blank') !== 'about:blank'
