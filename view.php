@@ -318,8 +318,9 @@ return function () {
         $selectedRGB = $spaceTheme === null ? 0 : \MyPHP\UI\Theme::mix($themeStops[0], 0xffffff, $dark ? 0.18 : 0.36);
         $hoverFill = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : $selectedRGB, $dark ? 0.12 : 0.5));
         $focused = $this->window?->isFocused() ?? true;
-        $selected = $spaceTheme === null ? Color::secondarySystemBackground : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
-        $edge = $spaceTheme === null ? Color::primary->opacity(0.08) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
+        // As Arc's: the selected tile is a translucent gray, ringed in a lighter gray.
+        $selected = $spaceTheme === null ? Color::white->opacity($dark ? 0.22 : 0.8) : Color::white->opacity(($dark ? 0.45 : 0.8) * ($focused ? 1 : 0.5));
+        $edge = $spaceTheme === null ? ($dark ? Color::white->opacity(0.35) : Color::black->opacity(0.12)) : Color::rgb(\MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2), $focused ? 1 : 0.2);
         $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
             Each($displayItems, id: 'id')(function (array $entry) use ($savedMenu, $rowAction, $fill, $hoverFill, $selected, $edge, $folderTint, $favSpring, $favOrderKey) {
                 if ($entry['row'] === null) {
@@ -335,7 +336,7 @@ return function () {
                 $isDragging = $this->draggingRowId === $id;
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
                     ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
-                        ->frame(width: 20, height: 20)->opacity($this->savedLoaded($id) ? 1 : 0.55))
+                        ->frame(width: 20, height: 20)) // as Arc's: a tile looks the same loaded or not
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->id('fav-tile-' . $id)->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($favSpring, value: $favOrderKey)

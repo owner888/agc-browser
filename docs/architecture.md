@@ -418,7 +418,8 @@ always has one) opens it in a new page instead of doing nothing (AGC-113).
 Launch and Dock reopen follow Arc at the developer's request (AGC-125, replacing
 AGC-115's Nook flow): `startLikeArc()` selects no page and opens the palette, whose
 open tabs, with an empty query, list the last used first (the session keeps the
-order as `BrowserSessionRecord::$recent`). A private window opens empty.
+order as `BrowserSessionRecord::$recent`), and every Space's folders, pinned and
+ordinary, start collapsed. A private window opens empty.
 
 Quit dialog (AGC-116) — Nook v1.7.0 DialogManager.swift, DialogView.swift and
 BrowserManager.showQuitDialog. The window's `DialogState` (isVisible,

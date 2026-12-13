@@ -452,9 +452,13 @@ $arcStart = new BrowserState(BrowserProfiles::memory());
 $arcA = $modelTab($arcStart, 'https://a.example/'); $arcB = $modelTab($arcStart, 'https://b.example/');
 $arcStart->tabs->selection = $arcA; $arcStart->selectionChanged(); $arcStart->tabs->selection = $arcB; $arcStart->selectionChanged();
 $arcStart->tabs->selection = $arcA; $arcStart->selectionChanged(); // used last: A
+$arcFolder = $arcStart->saved->createFolder($arcStart->spaces->selection, 'Folder');
+$arcStart->saved->toggleFolder($arcFolder, true);
 $arcStart->startLikeArc(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch(); // next turn opens it, the turn after shows it
 check($arcStart->tabs->selection === '' && $arcStart->commandPalette->isVisible, 'Arc\'s launch selects no page and opens the Command Palette');
 same([$arcA, $arcB], array_values(array_intersect(array_column($arcStart->addressSuggestions(), 'id'), [$arcA, $arcB])), 'the palette lists the open tabs, the last used first');
+same(false, $arcStart->saved->items[$arcFolder]->open, 'Arc\'s launch collapses the folders');
+check(!str_contains((string) file_get_contents(__DIR__ . '/../view.php'), 'height: 20)->opacity($this->savedLoaded'), 'a Favorite tile looks the same loaded or not, as Arc\'s');
 unset($attach);
 
 $gridState = new BrowserState(BrowserProfiles::memory());

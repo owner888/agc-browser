@@ -446,6 +446,9 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed || $this->onboardingVisible) { return; }
         if ($this->tabs->selection !== '') { $this->tabs->selection = ''; $this->selectionChanged(); }
         $this->address = '';
+        // As Arc's: every Space's folders start collapsed.
+        try { foreach (array_keys($this->spaces->items) as $space) { $this->saved->setAllFoldersOpen((string) $space, false); } }
+        catch (Throwable $e) { $this->report($e->getMessage()); }
         App::later(function (): void {
             if (!$this->closed && !($this->window?->isDestroyed() ?? false) && !$this->onboardingVisible) { $this->openTab(); }
         });
