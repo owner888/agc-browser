@@ -2505,7 +2505,7 @@ $qWins->setValue($m63App, [1 => $winA]);
 $winA->settingsVisible = false; $winA->setWarnBeforeQuitting(true);
 $quits = 0; $quit = function () use (&$quits): void { ++$quits; };
 $qItem = $m63App->menu()->itemById('browser-quit');
-check(PHP_OS_FAMILY !== 'Darwin' || ($qItem !== null && $qItem->accelerator === 'CmdOrCtrl+Q' && $qItem->role === ''), 'Cmd+Q is an item of its own, routed to the Quit dialog, not AppKit\'s terminate: (Nook replaces .appTermination)');
+check(PHP_OS_FAMILY !== 'Darwin' || ($qItem !== null && $qItem->accelerator === 'CmdOrCtrl+Q' && $qItem->role === '' && !$qItem->repeats), 'Cmd+Q is an item of its own, routed to the Quit dialog, not AppKit\'s terminate: (Nook replaces .appTermination); held, it does not repeat, as Chrome\'s');
 check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'shouldConfirmQuit'), 'a quit from the Dock passes only the downloads check, as Nook\'s applicationShouldTerminate');
 {
     $m63App->showQuitDialog($quit); $m63UI->frame(3);
@@ -2527,10 +2527,11 @@ check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'should
     check($quits === 2 && !$winA->dialog->isVisible, 'Cmd+Q pressed again while the Quit dialog shows quits, as Arc');
     $held = true;
     $m63App->showQuitDialog($quit, function () use (&$held): bool { return $held; }); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
-    check($quits === 3 && !$winA->dialog->isVisible, 'Cmd+Q held quits, as Arc');
+    check($quits === 2 && !$winA->dialog->isVisible, 'Cmd+Q held: the app waits for the key to be let go before it quits, as Chrome');
     $m63App->showQuitDialog($quit); $m63App->showQuitDialog($quit); $m63App->quitKeyLetGo(); $m63UI->frame(3);
-    check($quits === 3 && !$winA->dialog->isVisible, 'the held Cmd+Q\'s repeats while the app quits neither show the dialog again nor quit again');
+    check($quits === 2 && !$winA->dialog->isVisible, 'the held Cmd+Q\'s repeats neither show the dialog again nor quit');
     $held = false; $m63App->quitKeyLetGo();
+    check($quits === 3, 'Cmd+Q let go: the app quits');
     $m63App->showQuitDialog($quit, fn() => false); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
     check($quits === 3 && $winA->dialog->isVisible, 'Cmd+Q let go leaves the Quit dialog up');
     $m63UI->clickText('Quit, and don’t ask again'); $m63UI->frame(3);

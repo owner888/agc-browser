@@ -237,7 +237,7 @@ final class BrowserApplication
                 new MenuItem(role: 'hide'), new MenuItem(role: 'hideOthers'), new MenuItem(role: 'unhide'), MenuItem::separator(),
                 // Nook replaces the app's Quit (CommandGroup(replacing: .appTermination)) to route ⌘Q through the Quit
                 // dialog: an item of its own, the role's words; AppKit's terminate: would skip it. The Dock's Quit does not come here.
-                new MenuItem(\MyPHP\L10n::in(App::locale())->get('menuQuitApp', ['app' => App::name()]), fn() => App::later(fn() => $this->showQuitDialog()), 'CmdOrCtrl+Q', id: 'browser-quit'),
+                new MenuItem(\MyPHP\L10n::in(App::locale())->get('menuQuitApp', ['app' => App::name()]), fn() => App::later(fn() => $this->showQuitDialog()), 'CmdOrCtrl+Q', id: 'browser-quit', repeats: false), // held, it chooses once: the menu bar does not flash, as Chrome's
             ] : []),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem(String(localized: 'New Tab'), function (): void {
@@ -372,11 +372,17 @@ final class BrowserApplication
     public function showQuitDialog(?Closure $quit = null, ?Closure $keyHeld = null): void
     {
         $keyHeld ??= static fn(): bool => \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld();
-        // A held ⌘Q acts once: its repeats while the app quits neither show the dialog again nor quit again.
+        // A held ⌘Q acts once: its repeats until it is let go do nothing.
         if ($this->quitLatch !== null) { return; }
         $quit = function () use ($quit, $keyHeld): void {
-            if ($keyHeld()) { $this->quitLatch = $keyHeld; App::after(0.1, fn() => $this->quitKeyLetGo()); }
-            ($quit ?? static fn() => App::quit())();
+            $now = $quit ?? static fn() => App::quit();
+            $downloading = array_any($this->windows, static fn(BrowserState $s): bool => $s->downloads->active() > 0);
+            if (!$keyHeld() || $downloading) { $now(); return; } // downloads: mayQuit() shows them in their window
+            // As Chrome's: ⌘Q held, the windows go at once and the app quits when the key is let go, so the key's
+            // repeats do not reach an app going away (they beeped, in Arc too).
+            $this->quitLatch = [$keyHeld, $now];
+            foreach ($this->windows as $s) { if ($s->window !== null && !$s->window->isDestroyed()) { $s->window->hide(); } }
+            App::after(0.1, fn() => $this->quitKeyLetGo());
         };
         if ($this->quitDialogIn !== null && $this->quitDialogIn->dialog->isVisible) { // ⌘Q pressed again
             $this->quitDialogIn->dialog->closeDialog(); $this->quitDialogIn = null; $quit(); return;
@@ -398,15 +404,17 @@ final class BrowserApplication
         App::after(0.65, fn() => $this->quitIfKeyHeld());
     }
 
-    /** Whether ⌘Q is down, while the press that quit is held: its repeats are that press. */
-    private ?Closure $quitLatch = null;
+    /** @var array{0: Closure, 1: Closure}|null while the ⌘Q that quit is held: whether it is down, and how to quit */
+    private ?array $quitLatch = null;
 
-    /** Every 0.1s after ⌘Q quit: once it is let go, a press is a new one (the quit may have been canceled). */
+    /** Every 0.1s after a held ⌘Q quit, its windows gone: once it is let go, the app quits. */
     public function quitKeyLetGo(): void
     {
         if ($this->quitLatch === null) { return; }
-        if (($this->quitLatch)()) { App::after(0.1, fn() => $this->quitKeyLetGo()); return; }
+        [$held, $quit] = $this->quitLatch;
+        if ($held()) { App::after(0.1, fn() => $this->quitKeyLetGo()); return; }
         $this->quitLatch = null;
+        $quit();
     }
 
     /** @var array{0: BrowserState, 1: Closure, 2: Closure}|null the Quit dialog's window, how to quit, and whether ⌘Q is down */

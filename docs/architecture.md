@@ -442,9 +442,12 @@ Space's accent; the app's icon and "Quit AGC Browser?"; "Quit, and don’t ask
 again" on the left, "Cancel" with an ESC keycap and "Quit" with a Return keycap
 on the right, 36pt high, the accent filling Quit. As in Arc, a second ⌘Q while
 the dialog shows quits, and so does ⌘Q held 0.65s (`quitIfKeyHeld`, MyPHP's
-`Runtime::isQuitKeyHeld`). A held ⌘Q acts once (AGC-118): after it quits, its
-repeats, which macOS sends to the menu while the pages close, do nothing until it
-is let go, as Chrome's hold-to-quit swallows them.
+`Runtime::isQuitKeyHeld`). A held ⌘Q acts once (AGC-118) and, as
+Chrome's, closes the windows at once but quits only when it is let go (AGC-119):
+an app quitting while the key repeats beeped, Arc too. With downloads running it
+quits at once, so that mayQuit() shows them. The Quit item does not repeat
+(MyPHP's `MenuItem` `repeats: false`, AGC-120): held, the key's repeats are taken
+before the menu bar, which no longer flashes, as Chrome's.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
