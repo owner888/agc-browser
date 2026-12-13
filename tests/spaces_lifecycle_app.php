@@ -63,7 +63,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $workResearch = $state->spaces->create('Work Research', $work); $state->switchSpace($workResearch);
             $visit($state, 'site-check', 'Site 001000');
             $newTab = App::menu()->itemById('browser-new-tab'); Menu::clicked($newTab->uid, $state->window);
-            $wait(fn() => $state->draftNewTab, 'New Tab did not start address draft');
+            $wait(fn() => $state->draftNewTab && $state->commandPalette->isVisible, 'New Tab did not start address draft');
             if (count($state->visibleTabs()) !== 1) { throw new RuntimeException('Unsubmitted draft created a tab'); }
             $visit($state, 'site-check', 'Site 001000');
             if (count($state->visibleTabs()) !== 2) { throw new RuntimeException('New URL did not create tab in active space'); }

@@ -22,7 +22,7 @@ final class BrowserOverlays
 {
     public static function modalOverlay(BrowserState $s, float $w, float $h, mixed $folderTint, bool $sidebarVisible, float $sidebarWidth): ?View
     {
-        if ($s->addressFocused) { return null; }
+        if ($s->addressPanelVisible()) { return null; }
         if ($s->activeExtensionPopup !== null) { return self::extensionPopup($s, $folderTint); }
         if ($s->lookupResult !== null) { return self::lookupPanel($s, $w, $folderTint); }
         if ($s->organizePreview !== null) { return self::organizePreview($s, $folderTint); }

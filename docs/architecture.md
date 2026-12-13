@@ -399,5 +399,21 @@ accessible by exact link, not public list/groups; private admin detail remains.
 406/105 checks, server 4/52/signature pass; real HTTPS/dialog pending.
 Update both repos, not the old released SDK.
 
+Command Palette state (AGC-112) — re-read Nook v1.7.0 `d4cc502`
+CommandPalette.swift, CommandPaletteView.swift, URLBarView.swift and
+NookCommands.swift. The palette is its own per-window state,
+`CommandPaletteState` (isVisible, prefilledText, shouldNavigateCurrentTab;
+open/openWithCurrentURL/close/toggle, open setting isVisible on the next turn
+of the loop as Nook does). Its field takes the focus when it shows and losing
+the focus does not close it; Escape, the dismiss layer, a chosen row and picking
+a page close it. The sidebar's address editor keeps `addressFocused`: it is
+cancelled on focus loss, a Space change and when the palette opens, as Nook's
+URLBarView. Earlier both shared `addressFocused` plus an `addressPalette` flag,
+so the palette showed whenever that field took the focus and stayed up while a
+menu command left the focus where it was. One difference from Nook stays on
+purpose: the sidebar is outside the dismiss layer so its rows take the click
+(AGC-76), and picking a page closes the palette. Extensions > Chrome Web Store
+loads in the selected page, not a new tab.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

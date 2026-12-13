@@ -410,7 +410,7 @@ trait BrowserStateThemeSwipe
             return;
         }
         $targetFolder = !$background ? ($folderId ?? $this->draftFolderId) : $folderId;
-        if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null; }
+        if (!$background) { $this->draftNewTab = false; $this->addressFocused = false; $this->draftFolderId = null; $this->commandPalette->close(); $this->paletteSearchFocused = false; }
         if ($targetFolder !== null && !$this->isPrivate()) {
             try {
                 $url = NavigationInput::url($url);

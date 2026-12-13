@@ -318,7 +318,7 @@ final class BrowserApplication
                 new MenuItem(String(localized: 'Install Unpacked Extension…'), $this->action(fn(BrowserState $s) => $s->pickUnpackedExtension(), true), id: 'browser-ext-install'),
                 new MenuItem(String(localized: 'Manage Extensions…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
                 MenuItem::separator(),
-                new MenuItem(String(localized: 'Chrome Web Store'), $this->action(fn(BrowserState $s) => $s->openTab('https://chromewebstore.google.com', true)), id: 'browser-ext-store'),
+                new MenuItem(String(localized: 'Chrome Web Store'), $this->action(fn(BrowserState $s) => $s->loadInSelectedTab('https://chromewebstore.google.com')), id: 'browser-ext-store'),
             ], id: 'browser-extensions'),
             new MenuItem(String(localized: 'Appearance'), submenu: [
                 new MenuItem(String(localized: 'Edit Space Theme…'), $this->action(fn(BrowserState $s) => $s->openThemeEditor()), id: 'browser-appearance-theme'),

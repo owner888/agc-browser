@@ -328,30 +328,35 @@ same($pixelIcon, $icons->get('https://fixture-' . (FaviconCache::LIMIT - 1) . '.
 $blank = new BrowserState(BrowserProfiles::memory());
 check($blank->tabs->items === [] && !$blank->addressFocused && $blank->activeView() === null, 'startup empty space has no logical placeholder');
 $blank->openTab(); $firstDraft = $blank->addressFieldId();
-check($blank->draftNewTab && $blank->addressFocused && $blank->tabs->items === [], 'New Tab starts native address focus only');
+check($blank->draftNewTab && !$blank->commandPalette->isVisible && $blank->tabs->items === [], 'New Tab opens the Command Palette on the next turn, as Nook defers isVisible');
+\MyPHP\App::dispatch();
+check($blank->draftNewTab && $blank->commandPalette->isVisible && !$blank->addressFocused && $blank->tabs->items === [], 'New Tab opens the Command Palette only, not the sidebar editor');
 $blank->navigate(); same([], $blank->tabs->items, 'empty submit creates no tab');
-$blank->openTab(); check($blank->addressFieldId() !== $firstDraft && $blank->tabs->items === [], 'repeated New Tab creates a fresh focus identity, not tabs');
+$blank->openTab(); \MyPHP\App::dispatch(); check($blank->addressFieldId() !== $firstDraft && $blank->tabs->items === [], 'repeated New Tab creates a fresh focus identity, not tabs');
 $blank->address = 'unsent draft'; $blank->openTab(background: true);
 same(['', 'unsent draft'], [$blank->tabs->selection, $blank->address], 'background empty action preserves draft');
-$blank->addressFocused = false; $blank->addressFocusChanged();
-check(!$blank->draftNewTab && $blank->address === '' && $blank->tabs->items === [], 'blur cancels unused draft');
+$blank->paletteSearchFocused = false; $blank->addressFocusChanged();
+check($blank->commandPalette->isVisible && $blank->draftNewTab, 'the palette field losing the focus does not close the palette (Nook)');
+$blank->dismissAddress();
+check(!$blank->commandPalette->isVisible && !$blank->draftNewTab && $blank->address === '' && $blank->tabs->items === [], 'dismissing cancels the unused draft');
 
 // New Tab is an explicit address focus action, even if the previous
 // binding was already true and the native request consumed by AppKit.
-$keyboard = new BrowserState(BrowserProfiles::memory()); $keyboard->openTab();
+$keyboard = new BrowserState(BrowserProfiles::memory());
 $keys = new Headless(Content::file(__DIR__ . '/../view.php', $keyboard)->view, 1120, 760);
-$keys->frame(3);
+$keys->frame(); $keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
+check($keyboard->paletteSearchFocused && $keys->rt->focus !== null, 'the palette field takes the focus when the palette shows (Nook isSearchFocused)');
 $previousFocus = $keys->rt->focus;
 $keys->rt->nativeFocusRequest = null; // native window consumed last request
-$keyboard->openTab(); $keys->frame(2);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(2);
 check($keys->rt->focus !== null && $keys->rt->focus !== $previousFocus && $keys->rt->nativeFocusRequest === $keys->rt->focus, 'new tab requests a fresh native address focus even if binding was already true');
 ($keys->rt->writeClipboard)('https://example.com/');
 $keys->input->push(['edit', 'paste']); $keys->frame();
 same('https://example.com/', $keyboard->address, 'new tab accepts Paste without clicking the address field');
 // A new address draft over an already selected page still reclaims focus.
 $keyboardTab = $modelTab($keyboard); $keyboard->tabs->titleChanged($keyboardTab, str_repeat('Long webpage title ', 8));
-$keyboard->addressFocused = false; $keys->frame(3);
-$keyboard->openTab(); $keys->frame(3);
+$keyboard->dismissAddress(); $keys->frame(3);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 check($keys->rt->focus !== null && $keys->rt->nativeFocusRequest === $keys->rt->focus, 'new blank tab reclaims focus after toolbar width changes');
 ($keys->rt->writeClipboard)('https://example.org/'); $keys->input->push(['edit', 'paste']); $keys->frame();
 same('https://example.org/', $keyboard->address, 'new tab paste over existing page');
@@ -360,7 +365,7 @@ $keyboard->dismissAddress(); $keys->frame(3);
 $secondTab = $modelTab($keyboard, 'https://second.example/');
 $keyboard->tabs->titleChanged($secondTab, 'Second Tab');
 $keys->frame(3);
-$keyboard->openTab(); $keys->frame(3);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 $panel = $keys->byLabel('Address Search Panel');
 check($panel !== null, 'New Tab opens an address search overlay');
 if ($panel !== null) {
@@ -379,39 +384,57 @@ $keyboard->moveAddressSuggestion(-1); $keys->frame(2);
 same($keyboardTab, $keyboard->selectedAddressSuggestion($matches), 'up selects the existing tab');
 $keyboard->chooseAddressSuggestion(); $keys->frame(3);
 same($keyboardTab, $keyboard->tabs->selection, 'accepting a tab switches without creating a renderer');
-check(!$keyboard->addressFocused && count($keyboard->tabs->items) === 2, 'selection closes the overlay without duplicate tabs');
-$keyboard->openTab(); $keys->frame(3);
+check(!$keyboard->commandPalette->isVisible && count($keyboard->tabs->items) === 2, 'selection closes the overlay without duplicate tabs');
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 $keys->clickLabel('Second Tab — Switch to Tab'); $keys->frame(3);
 same($secondTab, $keyboard->tabs->selection, 'clicking a result row switches tab');
-$keyboard->openTab(); $keys->frame(3);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 $keys->click(650, 400); $keys->frame(3);
-check(!$keyboard->addressFocused && !$keyboard->draftNewTab, 'outside click dismisses the overlay');
+check(!$keyboard->commandPalette->isVisible && !$keyboard->draftNewTab, 'outside click dismisses the overlay');
 $otherSpace = $keyboard->spaces->create('Shared Space', null);
 $otherTab = $keyboard->tabs->add('https://shared.example/', false, null, $otherSpace);
 $keyboard->tabs->titleChanged($otherTab, 'Shared website');
 $privateProfile = $keyboard->profiles->create('Separate Profile');
 $privateSpace = $keyboard->spaces->create('Separated Space', $privateProfile);
 $privateTab = $keyboard->tabs->add('https://separate.example/', false, $privateProfile, $privateSpace);
-$keyboard->openTab(); $keys->frame(3);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 $rows = array_column($keyboard->addressSuggestions(), 'detail', 'id');
 same('Shared Space', $rows[$otherTab] ?? null, 'same-profile other Space tab is labeled with its Space name');
 check(!isset($rows[$privateTab]), 'palette does not expose other profiles');
 $keyboard->chooseAddressSuggestion($privateTab);
-check($keyboard->addressFocused && $keyboard->spaces->selection !== $privateSpace, 'stale foreign profile result is refused');
+check($keyboard->commandPalette->isVisible && $keyboard->spaces->selection !== $privateSpace, 'stale foreign profile result is refused');
 $keyboard->chooseAddressSuggestion($otherTab); $keys->frame(3);
 same([$otherSpace, $otherTab], [$keyboard->spaces->selection, $keyboard->tabs->selection], 'Space result selects its owner and live tab');
-$keyboard->openTab(); $keys->frame(3);
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
 $keys->input->textKey(\MyPHP\UI\Key::ESCAPE, '', 0); $keys->frame(3);
-check(!$keyboard->addressFocused, 'Escape dismisses the address panel');
+check(!$keyboard->commandPalette->isVisible, 'Escape dismisses the address panel');
 // A real click on a Favorite tile while the Command Palette is open (Cmd+T)
 // reaches the tile, selects its live tab and dismisses the palette.
 $clickedFavorite = $keyboard->saved->create($keyboard->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://favorite.example/', 'Clicked Favorite');
 $clickedFavoriteTab = $keyboard->tabs->add('https://favorite.example/', false, $keyboard->activeProfile(), $keyboard->spaces->selection, $clickedFavorite);
 $keys->frame(3);
-$keyboard->openTab(); $keys->frame(3);
-check($keyboard->addressPalette && $keyboard->addressFocused, 'Cmd+T opens the Command Palette before clicking a Favorite tile');
+$keyboard->openTab(); \MyPHP\App::dispatch(); $keys->frame(3);
+check($keyboard->commandPalette->isVisible, 'Cmd+T opens the Command Palette before clicking a Favorite tile');
 $keys->clickLabel($keyboard->savedDisplayTitle($clickedFavorite)); \MyPHP\App::dispatch(); $keys->frame(3);
-check(!$keyboard->addressPalette && !$keyboard->addressFocused && $keyboard->tabs->selection === $clickedFavoriteTab, 'clicking a Favorite tile under the Command Palette opens it and dismisses the palette');
+check(!$keyboard->commandPalette->isVisible && !$keyboard->addressFocused && $keyboard->tabs->selection === $clickedFavoriteTab, 'clicking a Favorite tile under the Command Palette opens it and dismisses the palette');
+// The palette is Nook's CommandPalette: it shows only when opened, never because a field took the focus
+// (as the sidebar's at launch), and only Escape, a click outside, a choice or picking a page closes it.
+$launch = new BrowserState(BrowserProfiles::memory()); $modelTab($launch);
+$launchUI = new Headless(Content::file(__DIR__ . '/../view.php', $launch)->view, 1120, 760);
+$launchUI->frame(3); $launch->addressFocused = true; \MyPHP\App::dispatch(); $launchUI->frame(3);
+check(!$launch->commandPalette->isVisible && $launchUI->byLabel('Address Search Panel') !== null, 'a focused address field at launch is the sidebar editor, never the Command Palette');
+$launch->dismissAddress(); $launchUI->frame(3);
+$launch->openCommandBar(); \MyPHP\App::dispatch(); $launchUI->frame(3);
+$launch->paletteSearchFocused = false; $launchUI->frame(3);
+check($launch->commandPalette->isVisible, 'the Command Palette stays open when its field loses the focus, as a menu command leaves it');
+$launchOther = $modelTab($launch, 'https://other.example/');
+check(!$launch->commandPalette->isVisible, 'picking another page closes the Command Palette');
+$launchCount = count($launch->tabs->items);
+$launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
+same($launchCount, count($launch->tabs->items), 'Chrome Web Store loads in the selected page, as Nook, not in a new tab');
+$launch->tabs->selection = ''; $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
+same($launchCount, count($launch->tabs->items), 'with no page selected Chrome Web Store opens nothing, as Nook');
+unset($launchUI, $launch);
 
 $gridState = new BrowserState(BrowserProfiles::memory());
 for ($i = 1; $i <= 5; ++$i) {
@@ -440,15 +463,15 @@ same($left, $state->tabs->selection, 'sidebar selects correct tab');
 same('https://example.com/', $state->address, 'address follows selection');
 check($h->byText('example.com') !== null && $h->byText('https://example.com/') === null, 'collapsed address shows host, not full scheme/path');
 $h->clickLabel('Address'); $h->frame(2);
-check($state->addressFocused && !$state->addressPalette && $h->rt->focus !== null, 'clicking compact address opens anchored full URL field');
+check($state->addressFocused && !$state->commandPalette->isVisible && $h->rt->focus !== null, 'clicking compact address opens anchored full URL field');
 $anchored = $h->byLabel('Address Search Panel');
 [$ax, $ay, $aw] = $h->rect($anchored);
 check(abs($aw - 440) < 1 && $ax < 20 && $ay < 80, 'clicked URL bar uses Nook anchored 440pt geometry');
 $inlineField = $h->byLabel('Search or Enter URL');
 check($inlineField->fontSize === 12.0 && \MyPHP\UI\Font::weight($inlineField->edit->style) === 500, 'clicked address uses 12pt medium secondary font');
 check($inlineField->edit->anchor !== $inlineField->edit->cursor, 'prefilled URL is selected on opening');
-$state->openCommandBar(); $h->frame(3);
-check($state->addressPalette && !$state->draftNewTab && $state->address === 'https://example.com/', 'Cmd+L opens global panel prefilled with current URL');
+$state->openCommandBar(); \MyPHP\App::dispatch(); $h->frame(3);
+check($state->commandPalette->isVisible && $state->commandPalette->shouldNavigateCurrentTab && !$state->addressFocused && !$state->draftNewTab && $state->address === 'https://example.com/', 'Cmd+L opens global panel prefilled with current URL');
 $globalField = $h->byLabel('Search or Enter URL');
 check($globalField->fontSize === 17.0 && $globalField->edit->anchor !== $globalField->edit->cursor, 'global current URL is selected all');
 $h->w = 640; $h->frame(3);
@@ -742,7 +765,7 @@ $hState->history->recordVisit(null, 'https://docs.myphp.ai/guide', 'MyPHP Guide'
 $hState->history->recordVisit(null, 'https://example.org/notes', 'Notes Reference');
 $hState->history->recordVisit($hWork, 'https://work.internal/board', 'Work Sprint Board');
 // Palette matches only active profile's history and prioritizes visit count / title match.
-$hState->openTab(); $hState->address = 'MyPHP';
+$hState->openTab(); \MyPHP\App::dispatch(); $hState->address = 'MyPHP';
 $hSugs = $hState->addressSuggestions();
 same(['typed', 'history:' . $hState->history->search(null, 'MyPHP', 1)[0]->entryId], array_column($hSugs, 'id'), 'command palette suggests matching local history entry');
 $hState->address = 'Sprint';
@@ -2470,10 +2493,10 @@ check(!$m63App->shouldConfirmQuit(200.0), 'disabling Warn before quitting allows
 // Cross-Space Favorite click dismisses Command Palette and stays visible via tabVisibleInSpace.
 $spOther = $winA->spaces->create('Other Space', null);
 $favOther = $winA->saved->create($spOther, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://www.baidu.com/', 'Baidu Fav');
-$winA->openTab();
-check($winA->addressPalette && $winA->addressFocused, 'Command Palette opens before clicking cross-Space Favorite');
+$winA->openTab(); \MyPHP\App::dispatch();
+check($winA->commandPalette->isVisible, 'Command Palette opens before clicking cross-Space Favorite');
 $winA->openSaved($favOther);
-check(!$winA->addressPalette && !$winA->addressFocused, 'clicking cross-Space Favorite dismisses Command Palette');
+check(!$winA->commandPalette->isVisible && !$winA->addressFocused, 'clicking cross-Space Favorite dismisses Command Palette');
 unset($m63UI, $winA, $winB, $m63App, $m63Profiles); @unlink($m63File);
 $m314->openBoostEditor();
 check($m314->addBoostZap('.promo-banner') && in_array('.promo-banner', $m314->boostDraftZaps, true), 'addBoostZap appends safe CSS selector');

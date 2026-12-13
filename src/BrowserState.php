@@ -22,6 +22,8 @@ final class BrowserState
 
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
+    /** Nook's per-window CommandPalette; the sidebar's address editor is separate, `addressFocused`. */
+    public readonly CommandPaletteState $commandPalette;
     public readonly DownloadStore $downloads;
     public readonly BrowserProfiles $profiles;
     public readonly BrowserSpaces $spaces;
@@ -155,7 +157,7 @@ final class BrowserState
     public array $selectedTabIds = [];
     /** @var array<string,bool> per-Space collapsed state for the pinned section */
     public array $collapsedPinnedBySpace = [];
-    public bool $draftNewTab = false, $addressPalette = false;
+    public bool $draftNewTab = false, $paletteSearchFocused = false;
     private int $draftGeneration = 0;
     private string $addressPrefill = '';
     public ?string $addressChoice = null, $addressHoverChoice = null;
@@ -220,7 +222,7 @@ final class BrowserState
 
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
-        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
+        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
         $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
@@ -1001,6 +1003,8 @@ final class BrowserState
     /** Native Profiles menu: selection never changes an existing tab's context. */
     public function selectionChanged(): void
     {
+        // The sidebar is left out of the palette's dismiss layer so its rows take the click (AGC-76): picking a page there is a click outside the palette.
+        if ($this->commandPalette->isVisible) { $this->dismissAddress(); }
         if (str_starts_with($this->tabs->selection, 'folder:')) {
             $id = substr($this->tabs->selection, 7);
             $this->tabs->selection = $this->selectedBySpace[$this->spaces->selection] ?? '';
@@ -1141,40 +1145,63 @@ final class BrowserState
 
     public function focusAddress(): void
     {
-        if (!$this->addressFocused || $this->addressPalette) { $this->beginAddress(false, false); }
+        if (!$this->addressFocused) { $this->beginAddress(false, false); }
     }
 
-    /** Nook's Open Command Bar (Cmd+L), separate from the clicked URL bar. */
+    /** Nook's Open Command Bar (Cmd+L): the palette with the current page's URL, separate from the clicked URL bar. */
     public function openCommandBar(): void { $this->beginAddress($this->tabs->selection === '', true); }
+
+    /** The sidebar's address editor or the command palette is up: the overlays under them stay away. */
+    public function addressPanelVisible(): bool { return $this->addressFocused || $this->commandPalette->isVisible; }
 
     private function beginAddress(bool $new, bool $palette, ?string $folderId = null): void
     {
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
-        $this->draftNewTab = $new; $this->addressPalette = $palette; $this->draftFolderId = $new ? $folderId : null;
+        $this->draftNewTab = $new; $this->draftFolderId = $new ? $folderId : null;
         ++$this->draftGeneration;
-        $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
         $this->addressChoice = $this->addressHoverChoice = null;
-        $this->find->focused = false; $this->addressFocused = true;
+        $this->find->focused = false;
+        if ($palette) {
+            // Nook's URLBarView cancels its editing when the palette opens; the palette shows on the next turn.
+            $this->addressFocused = false;
+            $new ? $this->commandPalette->open() : $this->commandPalette->openWithCurrentURL($this->tabs->displayAddress());
+            return;
+        }
+        $this->commandPalette->close(); $this->commandPaletteVisibilityChanged();
+        $this->address = $this->addressPrefill = $new ? '' : $this->tabs->displayAddress();
+        $this->addressFocused = true;
+    }
+
+    /** Nook's onChange(of: commandPalette.isVisible): shown, the field takes the prefill and the focus; hidden, the draft goes. */
+    public function commandPaletteVisibilityChanged(): void
+    {
+        if ($this->commandPalette->isVisible) {
+            $this->address = $this->addressPrefill = $this->commandPalette->prefilledText;
+            $this->addressChoice = $this->addressHoverChoice = null;
+            $this->paletteSearchFocused = true;
+            return;
+        }
+        $this->paletteSearchFocused = false;
+        if ($this->addressFocused) { return; }
+        $this->draftNewTab = false; $this->draftFolderId = null;
+        $this->addressChoice = $this->addressHoverChoice = null; $this->address = $this->tabs->displayAddress();
     }
 
     public function addressFieldId(): string { return 'address-' . $this->draftGeneration; }
     public function addressFocusChanged(): void
     {
         if (!$this->addressFocused) {
-            // Keep the Command Palette open while dragging the top macOS window titlebar (y <= 38pt).
-            $rt = $this->window?->runtime;
-            if ($this->addressPalette && $rt !== null && $rt->input->mouseY <= 38.0) {
-                $this->addressFocused = true;
-                return;
-            }
+            // Nook's URLBarView cancels its editing when the field loses the focus; the palette is not closed by it.
+            if ($this->commandPalette->isVisible) { return; }
             $this->dismissAddress();
         }
     }
 
+    /** Ends the sidebar's address editing and closes the command palette: Escape, a click outside, or a choice. */
     public function dismissAddress(): void
     {
-        $this->addressFocused = false; $this->draftNewTab = false; $this->addressPalette = false; $this->draftFolderId = null;
-        $this->addressChoice = $this->addressHoverChoice = null; $this->address = $this->tabs->displayAddress();
+        $this->addressFocused = false;
+        $this->commandPalette->close(); $this->commandPaletteVisibilityChanged();
     }
 
     /** Local suggestions only: this window's live tabs in the active Profile.
@@ -1182,7 +1209,8 @@ final class BrowserState
     public function addressSuggestions(): array
     {
         $typed = trim($this->address);
-        $initial = $typed === '' || (!$this->addressPalette && $this->address === $this->addressPrefill);
+        $palette = $this->commandPalette->isVisible;
+        $initial = $typed === '' || (!$palette && $this->address === $this->addressPrefill);
         $rows = []; $lead = null;
         if (!$initial) {
             $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => String(localized: 'Open or Search'), 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
@@ -1190,7 +1218,7 @@ final class BrowserState
         $seenUrls = [];
         foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
             if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)
-                || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { continue; }
+                || (!$palette && $tab['spaceId'] !== $this->spaces->selection)) { continue; }
             $url = $tab['pendingUrl'] ?? $tab['url'];
             if ($url === 'about:blank' || (!$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false)) { continue; }
             $host = parse_url($url, PHP_URL_HOST) ?: '';
@@ -1199,11 +1227,11 @@ final class BrowserState
                 'host' => $host, 'symbol' => 'globe', 'favicon' => $tab['favicon']];
             // For a new tab the command bar prioritizes an existing prefix
             // match. Editing an existing URL must instead prioritize typed input.
-            if ($lead === null && $this->addressPalette && $this->draftNewTab && !$initial
+            if ($lead === null && $palette && $this->draftNewTab && !$initial
                 && (mb_stripos($tab['title'], $typed) === 0 || mb_stripos($host, $typed) === 0)) { $lead = $row; }
-            elseif (count($rows) < ($this->addressPalette ? 5 : 6)) { $rows[] = $row; }
+            elseif (count($rows) < ($palette ? 5 : 6)) { $rows[] = $row; }
         }
-        $limit = $this->addressPalette ? 5 : 6;
+        $limit = $palette ? 5 : 6;
         if (!$initial && !$this->isPrivate() && count($rows) < $limit) {
             foreach ($this->history->search($this->activeProfile(), $typed, $limit) as $entry) {
                 if (isset($seenUrls[$entry->url])) { continue; }
@@ -1221,7 +1249,7 @@ final class BrowserState
     {
         $ids = array_column($rows, 'id');
         if (in_array($this->addressChoice, $ids, true)) { return $this->addressChoice; }
-        return $this->addressPalette || ($this->address !== $this->addressPrefill && trim($this->address) !== '') ? ($ids[0] ?? null) : null;
+        return $this->commandPalette->isVisible || ($this->address !== $this->addressPrefill && trim($this->address) !== '') ? ($ids[0] ?? null) : null;
     }
 
     public function moveAddressSuggestion(int $direction): void
@@ -1234,7 +1262,7 @@ final class BrowserState
 
     public function chooseAddressSuggestion(?string $id = null): void
     {
-        if (!$this->addressFocused) { return; }
+        if (!$this->addressPanelVisible()) { return; }
         $id ??= $this->selectedAddressSuggestion($this->addressSuggestions());
         if ($id === null || $id === 'typed') { $this->navigate(); return; }
         if (str_starts_with($id, 'history:')) {
@@ -1245,7 +1273,7 @@ final class BrowserState
             return;
         }
         $tab = $this->tabs->items[$id] ?? null;
-        if ($tab === null || $tab['profileId'] !== $this->activeProfile() || (!$this->addressPalette && $tab['spaceId'] !== $this->spaces->selection)) { return; }
+        if ($tab === null || $tab['profileId'] !== $this->activeProfile() || (!$this->commandPalette->isVisible && $tab['spaceId'] !== $this->spaces->selection)) { return; }
         $this->dismissAddress();
         if ($tab['spaceId'] !== $this->spaces->selection) { $this->switchSpace($tab['spaceId']); }
         if ($tab['spaceId'] !== $this->spaces->selection) { return; }
@@ -1264,8 +1292,20 @@ final class BrowserState
                 }
                 $view = $this->navigateTab($id, $url);
                 if ($view !== null && $this->tabs->selection === $id) {
-                    $this->addressFocused = false; $this->syncAddress($id); $view->focus();
+                    $this->addressFocused = false; $this->commandPalette->close(); $this->commandPaletteVisibilityChanged(); $this->syncAddress($id); $view->focus();
                 }
+            } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
+        });
+    }
+
+    /** Nook's Extensions > Chrome Web Store: loads $url in the window's selected page; with none selected, nothing happens. */
+    public function loadInSelectedTab(string $url): void
+    {
+        $id = $this->tabs->selection;
+        if ($id === '' || !isset($this->tabs->items[$id])) { return; }
+        App::go(function () use ($id, $url): void {
+            try {
+                if ($this->navigateTab($id, $url) !== null && $this->tabs->selection === $id && !$this->addressFocused) { $this->syncAddress($id); }
             } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
         });
     }
@@ -1517,7 +1557,7 @@ final class BrowserState
         $this->downloads->items = []; $this->recordedDownloads = [];
         $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryDrag = null; $this->libraryPageGone(); $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
-        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->addressPalette = false;
+        $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->commandPalette->close(); $this->paletteSearchFocused = false;
         $this->find->query = ''; $this->find->visible = false;
         $this->private?->close();
     }

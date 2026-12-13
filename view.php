@@ -39,16 +39,20 @@ return function () {
     ];
     // Nook v1.7 has two distinct editors: heading font in its global
     // command bar, secondary font in the clicked sidebar address panel.
-    $palette = $this->addressPalette;
-    $address = fn() => TextField('Search or Enter URL', text: $this->address, prompt: $palette ? 'Search or enter URL...' : 'Search or Enter URL...')
+    $palette = $this->commandPalette->isVisible;
+    $address = function () use ($palette) {
+        $field = TextField('Search or Enter URL', text: $this->address, prompt: $palette ? 'Search or enter URL...' : 'Search or Enter URL...')
         ->labelsHidden()->textFieldStyle(TextFieldStyle::plain)->font($palette ? Font::system(17, Weight::semibold) : Font::system(12, Weight::medium))->selectAllOnAppear()
-        ->focused($this->addressFocused)->id($this->addressFieldId())
+        ->id($this->addressFieldId())
         ->onChange(of: $this->address, action: fn() => $this->addressChoice = null)
         ->onSubmit(fn() => App::later(fn() => $this->chooseAddressSuggestion()))
         ->onKeyPress(KeyEquivalent::upArrow, function () { $this->moveAddressSuggestion(-1); return KeyPressResult::handled; })
         ->onKeyPress(KeyEquivalent::downArrow, function () { $this->moveAddressSuggestion(1); return KeyPressResult::handled; })
         ->onKeyPress(KeyEquivalent::escape, function () { $this->dismissAddress(); return KeyPressResult::handled; });
-    $suggestions = $this->addressFocused ? $this->addressSuggestions() : [];
+        // Nook's palette field has its own focus (isSearchFocused), given when the palette shows; the sidebar editor's is addressFocused.
+        return $palette ? $field->focused($this->paletteSearchFocused) : $field->focused($this->addressFocused);
+    };
+    $suggestions = $this->addressPanelVisible() ? $this->addressSuggestions() : [];
     $chosen = $this->selectedAddressSuggestion($suggestions);
     $newSpace = fn() => Menu('New Space', systemImage: 'plus')(
         Button('Use Default Profile', action: fn() => App::later(fn() => App::go(fn() => $this->createSpace(null)))),
@@ -375,13 +379,13 @@ return function () {
                             ),
                         Spacer(),
                     ))->font(Font::system(12, Weight::medium))->buttonStyle(ButtonStyle::plain)->pointerStyle(\MyPHP\UI\Cursor::Text)->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)->accessibilityLabel('Address')->help('Search or enter address'),
-                !$this->addressFocused && ($this->addressHovered || $this->siteSettingsVisible) && $this->currentHost() !== '' ? Button(action: fn() => App::later(fn() => $this->toggleSiteSettings()),
+                !$this->addressPanelVisible() && ($this->addressHovered || $this->siteSettingsVisible) && $this->currentHost() !== '' ? Button(action: fn() => App::later(fn() => $this->toggleSiteSettings()),
                     label: Label('Site Settings', systemImage: 'switch.2'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Settings') : null,
                 Each(array_slice(array_values(array_filter($this->extensionsForCurrentProfile(), static fn(array $e) => $e['enabled'])), 0, 4), id: 'id')(fn(array $ext) => Button(
                     action: fn() => App::later(fn() => $this->openExtensionPopup($ext['id'])),
                     label: Label(Text(verbatim: $ext['name']), systemImage: 'puzzlepiece.extension'),
                 )->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help(Text(verbatim: $ext['name']))),
-                !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
+                !$this->addressPanelVisible() && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
                 $trackPin('address-bar', 36.0),
             )->padding(Edge::horizontal, 10)->frame(height: 36)->background($addrFill)->cornerRadius(12)
@@ -584,6 +588,7 @@ return function () {
     $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
+        ->onChange(of: $this->commandPalette->isVisible, action: fn() => $this->commandPaletteVisibilityChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
             ($pipTab = $this->activePiPTab()) !== null && $this->pipMode === 'docked'
                 ? VStack(spacing: 4)(
@@ -679,8 +684,8 @@ return function () {
         }
         // A download opened in place, over all else in the window.
         if ($this->previewingDownload !== null && ($preview = \AgcBrowser\BrowserDownloadPreviewOverlay::view($this, $w, $h)) !== null) { return $preview; }
-        if ($this->peek !== null && !$this->addressFocused) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }
-        if ($this->themeEditorVisible && !$this->addressFocused) {
+        if ($this->peek !== null && !$this->addressPanelVisible()) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }
+        if ($this->themeEditorVisible && !$this->addressPanelVisible()) {
             $panel = $themePanel();
             return ZStack(alignment: Alignment::topLeading)(
                 Rectangle()->fill(Color::clear)->frame(maxWidth: INF, maxHeight: INF)->onTapGesture(fn() => $this->closeThemeEditor())->id('theme-dismiss'),
@@ -707,8 +712,8 @@ return function () {
                 ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
                 ->shadow(Color::black->opacity(0.35), radius: 18, y: 8)->id('floating-pip-panel')
             : null;
-        if ($this->siteSettingsVisible && !$this->addressFocused && $this->currentHost() !== '') { return \AgcBrowser\BrowserLibraryView::siteSettings($this); }
-        if (!$this->addressFocused) {
+        if ($this->siteSettingsVisible && !$this->addressPanelVisible() && $this->currentHost() !== '') { return \AgcBrowser\BrowserLibraryView::siteSettings($this); }
+        if (!$this->addressPanelVisible()) {
             $toastView = $this->toast === null ? null : Toast($this->toast['text'], systemImage: $this->toast['icon'], subtitle: $this->toast['subtitle']);
 
             if ($this->tabSwitcher !== null) { return \AgcBrowser\BrowserLibraryView::tabSwitcher($this, $folderTint); }
@@ -745,7 +750,7 @@ return function () {
                     ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.12), 1)->allowsHitTesting(false))
                     ->shadow(Color::black->opacity(0.28), radius: 16, x: 4, y: 4)
                     ->padding(Edge::leading, 8)->padding(Edge::vertical, 8)
-                    ->onHover(function (bool $inside): void { if (!$inside && !$this->addressFocused) { $this->setHoverSidebarVisible(false); } })
+                    ->onHover(function (bool $inside): void { if (!$inside && !$this->addressPanelVisible()) { $this->setHoverSidebarVisible(false); } })
                     ->id('hover-sidebar-overlay');
                 return ZStack(alignment: Alignment::topLeading)(
                     Rectangle()->fill(Color::clear)->frame(width: 10, height: max(20, $h))

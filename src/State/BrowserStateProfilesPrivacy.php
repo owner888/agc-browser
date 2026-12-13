@@ -88,8 +88,9 @@ trait BrowserStateProfilesPrivacy
                 $next = (array_last($live))['id'] ?? '';
             }
             $this->tabs->selection = $next;
+            // Nook's URLBarView cancels its editing on a Space change; the command palette stays and searches the new Space.
             $this->addressFocused = false;
-            $this->draftNewTab = false;
+            if (!$this->commandPalette->isVisible) { $this->draftNewTab = false; }
             $this->selectedTabIds = [];
             $this->tabSwitcher = null;
             $this->siteSettingsVisible = false;

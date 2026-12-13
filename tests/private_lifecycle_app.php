@@ -73,13 +73,13 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $b = $newPrivate($a); $visit($b, 'site-check', 'Site 000000'); $visit($b, 'local-seed', 'Site 001000');
             $countNormal = count($normal->tabs->items); $countB = count($b->tabs->items);
             $click('browser-new-tab', $a);
-            $wait(fn() => $a->draftNewTab, 'Private New Tab command routed to wrong window');
+            $wait(fn() => $a->draftNewTab && $a->commandPalette->isVisible, 'Private New Tab command routed to wrong window');
             if (count($normal->tabs->items) !== $countNormal || count($b->tabs->items) !== $countB || count($a->tabs->items) !== 1) { throw new RuntimeException('Private draft changed tab rows'); }
             $visit($a, 'site-check', 'Site 111111');
             if (count($a->tabs->items) !== 2) { throw new RuntimeException('Submitted private URL did not create its own tab'); }
-            $a->addressFocused = $b->addressFocused = false; $click('browser-address', $a);
-            $wait(fn() => $a->addressFocused, 'Address command did not reach private owner');
-            if ($b->addressFocused) { throw new RuntimeException('Address command leaked into other private window'); }
+            $a->dismissAddress(); $b->dismissAddress(); $click('browser-address', $a);
+            $wait(fn() => $a->commandPalette->isVisible, 'Address command did not reach private owner');
+            if ($b->commandPalette->isVisible) { throw new RuntimeException('Address command leaked into other private window'); }
             $click('browser-close-tab', $a); $wait(fn() => count($a->tabs->items) === 1, 'Close Tab routed incorrectly');
             $a->window->close();
             $wait(fn() => $a->window === null && $runtime->privateProfileCount() === 1, 'Private window A did not acknowledge close');

@@ -47,7 +47,7 @@ App::whenReady(function () use ($browser, $profiles, $root, $url): void {
         $visit($normal, 'blank', 'Auth fixture blank');
         $hidden = $normal->activeView(); $hiddenId = $normal->tabs->selection;
         $item = App::menu()->itemById('browser-new-tab'); Menu::clicked($item->uid, $normal->window);
-        $wait(fn() => $normal->draftNewTab, 'Cannot start another tab draft');
+        $wait(fn() => $normal->draftNewTab && $normal->commandPalette->isVisible, 'Cannot start another tab draft');
         $visit($normal, 'blank', 'Auth fixture blank');
         $wait(fn() => $normal->tabs->selection !== $hiddenId, 'Cannot select another tab');
         // Actual unmodified product handler on the background tab: cancel.
@@ -56,7 +56,7 @@ App::whenReady(function () use ($browser, $profiles, $root, $url): void {
         Logger::info('AGC hidden tab HTTP authentication canceled without prompt', 'browser');
         $visit($normal, 'blank', 'Auth fixture blank'); $answer($normal, true); $visit($normal, 'basic', 'Auth granted');
         $oldTab = $normal->tabs->selection; Menu::clicked($item->uid, $normal->window);
-        $wait(fn() => $normal->draftNewTab, 'Cannot begin same-context tab');
+        $wait(fn() => $normal->draftNewTab && $normal->commandPalette->isVisible, 'Cannot begin same-context tab');
         $visit($normal, 'basic', 'Auth granted');
         if ($normal->tabs->selection === $oldTab) { throw new RuntimeException('Submitted URL did not create a new tab'); } // native session cache, no app credentials
         $normal->switchProfile($work); $visit($normal, 'blank', 'Auth fixture blank'); $answer($normal, false); $visit($normal, 'basic', 'Auth required');

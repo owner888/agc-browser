@@ -52,16 +52,16 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $wait(fn() => ($png = $state->tabs->items[$second]['faviconPng'] ?? null) !== null && $png !== $icon1, 'Second distinct icon not delivered');
             $command = App::menu()->itemById('browser-address') ?? throw new RuntimeException('Missing Open Command Bar menu');
             Menu::clicked($command->uid, $state->window);
-            $wait(fn() => $state->addressFocused && $state->addressPalette && !$state->draftNewTab && $state->address === $url . 'favicon-second', 'Cmd+L did not open prefilled global command bar');
+            $wait(fn() => $state->commandPalette->isVisible && $state->commandPalette->shouldNavigateCurrentTab && !$state->draftNewTab && $state->address === $url . 'favicon-second', 'Cmd+L did not open prefilled global command bar');
             $state->dismissAddress();
             $newTab = App::menu()->itemById('browser-new-tab') ?? throw new RuntimeException('Missing New Tab menu');
             Menu::clicked($newTab->uid, $state->window);
-            $wait(fn() => $state->addressFocused && $state->draftNewTab, 'New Tab menu did not open the address panel');
+            $wait(fn() => $state->commandPalette->isVisible && $state->draftNewTab, 'New Tab menu did not open the address panel');
             App::sleep(0.15);
             if (!in_array($first, array_column($state->addressSuggestions(), 'id'), true)) { throw new RuntimeException('Live page not suggested'); }
             $state->chooseAddressSuggestion($first); $awaitPage($state, $url);
-            if ($state->addressFocused || count($state->tabs->items) !== 2) { throw new RuntimeException('Choosing palette result did not reuse live page'); }
-            $state->openTab(); $state->chooseAddressSuggestion($second); $awaitPage($state, $url . 'favicon-second');
+            if ($state->commandPalette->isVisible || count($state->tabs->items) !== 2) { throw new RuntimeException('Choosing palette result did not reuse live page'); }
+            $state->openTab(); $wait(fn() => $state->commandPalette->isVisible, 'New Tab did not open the Command Palette'); $state->chooseAddressSuggestion($second); $awaitPage($state, $url . 'favicon-second');
             $pin = App::menu()->itemById('browser-pin-tab') ?? throw new RuntimeException('Missing Pin Tab menu');
             Menu::clicked($pin->uid, $state->window);
             $wait(fn() => ($state->tabs->items[$second]['savedId'] ?? null) !== null, 'Cmd+D pin did not reach selected tab');
