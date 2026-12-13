@@ -4,7 +4,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use Alignment;
-use ButtonStyle;
 use Closure;
 use Color;
 use Edge;
@@ -80,7 +79,9 @@ final class BrowserDialogView
         )->padding(Edge::horizontal, 12)->frame(height: 36)
             ->background($primary ? $accent : $accent->opacity(0.3))->foregroundStyle(Color::white)->cornerRadius(self::BUTTON_RADIUS)
             ->overlay(RoundedRectangle(cornerRadius: self::BUTTON_RADIUS)->stroke($primary ? Color::white->opacity(0.15) : $accent->opacity(0.65), lineWidth: 1)->allowsHitTesting(false)))
-            ->buttonStyle(ButtonStyle::plain);
+            // Nook's DialogButtonStyle: pressed, 0.95 of its size and 0.8 opaque, NookDesign.Motion.quick.
+            ->buttonStyle(static fn(\ButtonStyleConfiguration $c): View => $c->label->scaleEffect($c->isPressed ? 0.95 : 1.0)->opacity($c->isPressed ? 0.8 : 1.0)
+                ->animation(Animation::easeOut(0.12), value: $c->isPressed));
     }
 
     /** Arc's keycap in a button: ESC on a light fill; Return's arrow in an outline. */

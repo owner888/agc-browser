@@ -447,7 +447,11 @@ Chrome's, closes the windows at once but quits only when it is let go (AGC-119):
 an app quitting while the key repeats beeped, Arc too. With downloads running it
 quits at once, so that mayQuit() shows them. The Quit item does not repeat
 (MyPHP's `MenuItem` `repeats: false`, AGC-120): held, the key's repeats are taken
-before the menu bar, which no longer flashes, as Chrome's.
+before the menu bar, which no longer flashes, as Chrome's. Its buttons press as
+Nook's DialogButtonStyle (0.95 scale, 0.8 opacity, NookDesign.Motion.quick) with
+MyPHP's `buttonStyle(Closure)` (AGC-121); Return reaches the dialog's shortcut
+though the card has the focus (MyPHP leaves Enter at a view focused() gave the
+focus to, nothing to press, to the window's shortcuts).
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -2519,7 +2519,7 @@ check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'should
     check(!$winA->dialog->isVisible && $quits === 0, 'Cancel closes the Quit dialog without quitting');
     $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->input->push(['key', '', \MyPHP\UI\Key::ESCAPE, 0]); $m63UI->frame(3);
     check(!$winA->dialog->isVisible && $quits === 0, 'Escape is Cancel\'s shortcut');
-    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->input->push(['key', '', \MyPHP\UI\Key::RETURN, 0]); $m63UI->frame(3);
+    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->enter(); $m63UI->frame(3); // as macOS gives it: the key, then insertNewline:
     check($quits === 1, 'Return is Quit\'s shortcut'); $quits = 0;
     $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->clickText('Quit'); $m63UI->frame(3);
     check($quits === 1 && $winA->warnBeforeQuitting, 'Quit quits and keeps the warning');
