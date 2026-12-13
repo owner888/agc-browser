@@ -906,6 +906,12 @@ $tableWords = [$tabsClass->getConstant('NET_ERROR_HEADING'), $tabsClass->getCons
     ...array_values((new ReflectionClass(\AgcBrowser\BrowserExtensions::class))->getConstant('PERMISSION_LABELS'))];
 same([], array_values(array_diff(array_unique($tableWords), $catalogKeys('en'))), 'languages: every word of a table said through String(localized:) is a message of locales/en.json');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
+$settingsHome = array_values(array_filter($appMenu->items, static fn(\MyPHP\MenuItem $top): bool => array_filter($top->submenu, static fn(\MyPHP\MenuItem $i): bool => $i->id === 'browser-settings') !== []));
+same(PHP_OS_FAMILY === 'Darwin' ? 'appMenu' : 'viewMenu', count($settingsHome) === 1 ? $settingsHome[0]->role : null, 'Settings… is in the app menu on macOS (Apple HIG, a SwiftUI Settings scene), and in View elsewhere, once');
+if (PHP_OS_FAMILY === 'Darwin') {
+    same(['about', '', 'browser-settings', '', 'services', '', 'hide', 'hideOthers', 'unhide', '', 'quit'], array_map(static fn(\MyPHP\MenuItem $i): string => $i->role !== '' && $i->role !== 'separator' ? $i->role : ($i->id === 'browser-settings' ? $i->id : ''), $settingsHome[0]->submenu),
+        'the macOS app menu keeps the standard items around Settings…');
+}
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
 check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');
 $pState->settingsVisible = false; $pState->updateVersion = '0.2.0'; $pUI->frame(3);

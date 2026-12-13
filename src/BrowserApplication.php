@@ -228,8 +228,16 @@ final class BrowserApplication
     public function menu(): Menu
     {
         $k = fn(string $id): string => $this->profiles->shortcutFor($id);
+        $settings = new MenuItem(String(localized: 'Settings…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings');
+        // Apple HIG: Settings… sits in the app menu under About, as a SwiftUI Settings scene puts it; the app menu is macOS's alone, so elsewhere it stays in View.
+        $mac = PHP_OS_FAMILY === 'Darwin';
         return new Menu([
-            new MenuItem(role: 'appMenu'),
+            new MenuItem(role: 'appMenu', submenu: $mac ? [
+                new MenuItem(role: 'about'), MenuItem::separator(), $settings, MenuItem::separator(),
+                new MenuItem(role: 'services'), MenuItem::separator(),
+                new MenuItem(role: 'hide'), new MenuItem(role: 'hideOthers'), new MenuItem(role: 'unhide'), MenuItem::separator(),
+                new MenuItem(role: 'quit'),
+            ] : []),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem(String(localized: 'New Tab'), function (): void {
                     App::later(function (): void {
@@ -280,7 +288,7 @@ final class BrowserApplication
                 new MenuItem(String(localized: 'History…'), $this->action(fn(BrowserState $s) => $s->showHistory()), $k('history'), id: 'browser-history'),
                 new MenuItem(String(localized: 'Library…'), $this->action(fn(BrowserState $s) => $s->toggleLibrary()), $k('library'), id: 'browser-library'),
                 new MenuItem(String(localized: 'Downloads'), $this->action(fn(BrowserState $s) => $s->showDownloads()), $k('downloads')),
-                new MenuItem(String(localized: 'Settings…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
+                ...($mac ? [] : [$settings]),
                 MenuItem::separator(),
                 new MenuItem(String(localized: 'Find in Page…'), $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
                 new MenuItem(String(localized: 'Find Next'), $this->action(fn(BrowserState $s) => $s->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
