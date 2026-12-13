@@ -1,0 +1,23 @@
+{
+    "@@locale": "zh-Hans",
+    "Settings": "设置",
+    "General": "通用",
+    "Language": "语言",
+    "System Default": "跟随系统",
+    "Search Engine": "搜索引擎",
+    "Restore tabs on startup": "启动时恢复标签页",
+    "Warn before quitting (Hold ⌘Q)": "退出前提醒（按住 ⌘Q）",
+    "Unload inactive tabs after": "闲置标签页卸载时间",
+    "Auto-archive tabs after": "自动归档标签页时间",
+    "Sidebar Width": "侧边栏宽度",
+    "Never": "永不",
+    "15 minutes": "15 分钟",
+    "30 minutes": "30 分钟",
+    "1 hour": "1 小时",
+    "2 hours": "2 小时",
+    "12 hours": "12 小时",
+    "24 hours": "24 小时",
+    "3 days": "3 天",
+    "7 days": "7 天",
+    "30 days": "30 天"
+}

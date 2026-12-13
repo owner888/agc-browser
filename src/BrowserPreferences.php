@@ -52,4 +52,8 @@ final class BrowserPreferences
     public string $liveGithubRepo = '';
     public string $appIcon = 'classic';
     public bool $warnBeforeQuitting = true;
+    /** The languages the browser is written in, each by the name it calls itself: the catalogs of locales/. */
+    public const LANGUAGES = ['en' => 'English', 'zh-Hans' => '简体中文'];
+    /** The language the browser shows, a key of LANGUAGES; '' follows the system's. */
+    public string $language = '';
 }

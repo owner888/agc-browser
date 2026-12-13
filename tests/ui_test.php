@@ -4,6 +4,7 @@ ini_set('memory_limit', '256M');
 
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test')) . '/tests/Headless.php';
 require __DIR__ . '/../src/bootstrap.php';
+\MyPHP\App::setLocale('en'); // the checks read the browser's English, whatever language the machine speaks
 
 use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState, BrowserTabs, DownloadStore, FaviconCache, FindState, NavigationInput};
 use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
@@ -788,6 +789,22 @@ $pState->showSettings();
 $pUI = new Headless(function (\MyPHP\UI\Context $c) use ($pState): void { $c->disableAnimations(); (Content::file(__DIR__ . '/../view.php', $pState)->view)($c); }, 1120, 760);
 $pUI->frame(3);
 check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== null && $pUI->byText('Restore tabs on startup') !== null, 'Settings sheet renders General form controls');
+// The language of Settings: the browser's catalogs (locales/), the system's language unless one is chosen, and the choice kept.
+$catalogKeys = fn(string $tag): array => array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . "/../locales/$tag.json"), true)), fn(string $k) => $k[0] !== '@'));
+same([['en', 'zh-Hans'], array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), []], [\MyPHP\App::languages(), \MyPHP\App::languages(), array_values(array_diff($catalogKeys('en'), $catalogKeys('zh-Hans')))],
+    'languages: the browser is written in English and Chinese, the ones Settings lists, and every English message has its Chinese');
+same('', $pState->language, 'language: the system\'s until one is chosen');
+check($pUI->byText('Language') !== null, 'language: Settings has the choice');
+$pState->setLanguage('zh-Hans');
+$pUI->frame(3);
+same(['zh-Hans', 'zh-Hans', true, true], [\MyPHP\App::locale(), (new ReflectionProperty(BrowserState::class, 'profiles'))->getValue($pState)->language(), $pUI->byText('设置') !== null && $pUI->byText('搜索引擎') !== null && $pUI->byText('语言') !== null, $pUI->byText('Settings') === null],
+    'language: Chinese chosen, the open sheet says its words in Chinese at once and the choice is kept');
+$pState->setLanguage('en');
+$pUI->frame(3);
+check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');
+$refused = null;
+try { $pState->setLanguage('xx'); } catch (\InvalidArgumentException $e) { $refused = $e->getMessage(); }
+same(['The browser is not written in xx.', 'en'], [$refused, $pState->language], 'language: one the browser is not written in is refused');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
 check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');

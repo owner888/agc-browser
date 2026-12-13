@@ -1,0 +1,23 @@
+{
+    "@@locale": "en",
+    "Settings": "Settings",
+    "General": "General",
+    "Language": "Language",
+    "System Default": "System Default",
+    "Search Engine": "Search Engine",
+    "Restore tabs on startup": "Restore tabs on startup",
+    "Warn before quitting (Hold ⌘Q)": "Warn before quitting (Hold ⌘Q)",
+    "Unload inactive tabs after": "Unload inactive tabs after",
+    "Auto-archive tabs after": "Auto-archive tabs after",
+    "Sidebar Width": "Sidebar Width",
+    "Never": "Never",
+    "15 minutes": "15 minutes",
+    "30 minutes": "30 minutes",
+    "1 hour": "1 hour",
+    "2 hours": "2 hours",
+    "12 hours": "12 hours",
+    "24 hours": "24 hours",
+    "3 days": "3 days",
+    "7 days": "7 days",
+    "30 days": "30 days"
+}

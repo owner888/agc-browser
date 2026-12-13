@@ -55,6 +55,7 @@ final class BrowserSheets
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->restoreSession, fn(bool $v) => $s->setRestoreSession($v));
             $warnQuitBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
+            $languageBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->language, fn(string $v) => $s->setLanguage($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
             $archiveBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
             $launcherBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->allowLauncherUrls, fn(bool $v) => $s->setAllowLauncherUrls($v));
@@ -74,6 +75,11 @@ final class BrowserSheets
                 Text('Settings')->font(Font::title2)->bold(),
                 Form()(
                     Section('General')(
+                        // A language is listed by the name it calls itself, whatever language the browser shows.
+                        Picker('Language', selection: $languageBinding)(
+                            Text('System Default')->tag(''),
+                            ...array_map(static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag), array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), \AgcBrowser\BrowserPreferences::LANGUAGES),
+                        ),
                         Picker('Search Engine', selection: $engineBinding)(
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),
                         ),

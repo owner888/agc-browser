@@ -12,6 +12,10 @@
         "zh_CN",
         "zh_TW"
     ],
+    "i18n": {
+        "dir": "locales",
+        "source": "en"
+    },
     "macos": {
         "infoPlist": {
             "NSCameraUsageDescription": "Allow a website you approve to use the camera.",

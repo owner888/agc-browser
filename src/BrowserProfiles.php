@@ -496,6 +496,12 @@ final class BrowserProfiles
         $this->preferences()->appIcon = $id;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function language(): string { return $this->preferences()->language; }
+    public function setLanguage(string $tag): void
+    {
+        $this->preferences()->language = $tag;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
     public function warnBeforeQuitting(): bool { return $this->preferences()->warnBeforeQuitting; }
     public function setWarnBeforeQuitting(bool $on): void
     {

@@ -32,6 +32,7 @@ foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
     Logger::info('Browser isolated profile fixture active', 'browser');
 }
 $profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
+App::setLocale($profiles->language()); // the language chosen in Settings; '' follows the system's
 if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
     putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
 }
