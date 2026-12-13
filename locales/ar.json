@@ -695,5 +695,12 @@
     "Unmute": "إلغاء الكتم",
     "Mute": "كتم الصوت",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "تخزين المواقع مؤقت ومنفصل عن النوافذ العادية. قد تبقى التنزيلات المحفوظة والسجلات الخارجية.",
-    "[Private] {title}": "[خاص] {title}"
+    "[Private] {title}": "[خاص] {title}",
+    "On Startup": "عند بدء التشغيل",
+    "Last Tab Only": "آخر علامة تبويب فقط",
+    "Last Tab & Favorites": "آخر علامة تبويب والمفضلة",
+    "Last Tab, Favorites & Space": "آخر علامة تبويب والمفضلة والمساحة",
+    "Only your last open tab is loaded. Other tabs load when selected.": "يتم تحميل آخر علامة تبويب مفتوحة فقط. يتم تحميل علامات التبويب الأخرى عند تحديدها.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة عند بدء التشغيل. يتم تحميل علامات تبويب المساحة عند تحديدها.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة وعلامات تبويب المساحة الحالية عند بدء التشغيل."
 }

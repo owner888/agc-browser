@@ -695,5 +695,12 @@
     "Unmute": "Zrušit ztlumení",
     "Mute": "Ztlumit",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Úložiště webů je dočasné a oddělené od běžných oken. Uložené stažené soubory a externí záznamy mohou zůstat.",
-    "[Private] {title}": "[Anonymní] {title}"
+    "[Private] {title}": "[Anonymní] {title}",
+    "On Startup": "Při spuštění",
+    "Last Tab Only": "Jen poslední panel",
+    "Last Tab & Favorites": "Poslední panel a oblíbené",
+    "Last Tab, Favorites & Space": "Poslední panel, oblíbené a prostor",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Načte se jen poslední otevřený panel. Ostatní panely se načtou, když je vyberete.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Při spuštění se načte poslední otevřený panel a oblíbené. Panely prostoru se načtou, když je vyberete.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Při spuštění se načte poslední otevřený panel, oblíbené a panely aktuálního prostoru."
 }

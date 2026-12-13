@@ -695,5 +695,12 @@
     "Unmute": "Geluid aan",
     "Mute": "Geluid uit",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Websiteopslag is tijdelijk en gescheiden van gewone vensters. Bewaarde downloads en externe gegevens kunnen behouden blijven.",
-    "[Private] {title}": "[Privé] {title}"
+    "[Private] {title}": "[Privé] {title}",
+    "On Startup": "Bij opstarten",
+    "Last Tab Only": "Alleen laatste tabblad",
+    "Last Tab & Favorites": "Laatste tabblad en favorieten",
+    "Last Tab, Favorites & Space": "Laatste tabblad, favorieten en ruimte",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Alleen je laatst geopende tabblad wordt geladen. Andere tabbladen worden geladen als je ze selecteert.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Je laatst geopende tabblad en favorieten worden bij het opstarten geladen. Tabbladen van de ruimte worden geladen als je ze selecteert.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Je laatst geopende tabblad, favorieten en de tabbladen van de huidige ruimte worden bij het opstarten geladen."
 }

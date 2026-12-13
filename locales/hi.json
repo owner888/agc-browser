@@ -695,5 +695,12 @@
     "Unmute": "अनम्यूट करें",
     "Mute": "म्यूट करें",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "साइट स्टोरेज अस्थायी है और सामान्य विंडो से अलग है। सहेजे गए डाउनलोड और बाहरी रिकॉर्ड बने रह सकते हैं।",
-    "[Private] {title}": "[निजी] {title}"
+    "[Private] {title}": "[निजी] {title}",
+    "On Startup": "लॉन्च पर",
+    "Last Tab Only": "सिर्फ़ आख़िरी टैब",
+    "Last Tab & Favorites": "आख़िरी टैब और पसंदीदा",
+    "Last Tab, Favorites & Space": "आख़िरी टैब, पसंदीदा और स्पेस",
+    "Only your last open tab is loaded. Other tabs load when selected.": "सिर्फ़ आपका आख़िरी खुला टैब लोड होता है। बाकी टैब चुनने पर लोड होते हैं।",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "लॉन्च पर आपका आख़िरी खुला टैब और पसंदीदा लोड होते हैं। स्पेस के टैब चुनने पर लोड होते हैं।",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "लॉन्च पर आपका आख़िरी खुला टैब, पसंदीदा और मौजूदा स्पेस के टैब लोड होते हैं।"
 }

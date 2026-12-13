@@ -162,7 +162,7 @@ final class BrowserApplication
         $window->on('blur', static function () use ($state): void { $state->interruptLibrarySwipe(); });
         $window->on('readyToShow', static function (Window $window) use ($state): void {
             Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
-            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->showProfileResetResult(); })); }
+            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->startBackgroundLoads(); $state->showProfileResetResult(); })); }
         });
         $window->on('closed', function () use ($id, $state): void {
             unset($this->windows[$id]);

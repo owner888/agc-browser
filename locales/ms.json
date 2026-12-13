@@ -695,5 +695,12 @@
     "Unmute": "Nyahsenyap",
     "Mute": "Senyap",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Storan tapak adalah sementara dan berasingan daripada tetingkap biasa. Muat turun yang disimpan dan rekod luaran mungkin kekal.",
-    "[Private] {title}": "[Peribadi] {title}"
+    "[Private] {title}": "[Peribadi] {title}",
+    "On Startup": "Semasa dibuka",
+    "Last Tab Only": "Tab terakhir sahaja",
+    "Last Tab & Favorites": "Tab terakhir & kegemaran",
+    "Last Tab, Favorites & Space": "Tab terakhir, kegemaran & ruang",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Hanya tab terakhir yang dibuka dimuatkan. Tab lain dimuatkan apabila dipilih.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Tab terakhir yang dibuka dan kegemaran dimuatkan semasa dibuka. Tab ruang dimuatkan apabila dipilih.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab terakhir yang dibuka, kegemaran dan tab ruang semasa dimuatkan semasa dibuka."
 }

@@ -446,7 +446,15 @@ check($attach->tabs->selection === $attachA && !$attach->commandPalette->isVisib
 $attachFav = $attach->saved->create($attach->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://fav.example/', 'Fav');
 $attachPin = $attach->saved->create($attach->spaces->selection, \AgcBrowser\BrowserSavedItems::PINNED, 'https://pin.example/', 'Pin');
 same(['saved:' . $attachFav, 'saved:' . $attachPin, 'tab:' . $attachA, 'tab:' . $attachB], $attach->displayOrder(), 'displayOrder is the Favorites, then pinned, then regular pages, as Nook');
-check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), '->openTab()'), 'launch and Dock reopen never open the Command Palette (app.php has no bare openTab())');
+check(substr_count((string) file_get_contents(__DIR__ . '/../app.php'), 'startLikeArc()') === 2, 'launch and Dock reopen start as Arc\'s');
+// Arc's launch: no page selected, the Command Palette on the open tabs, the last used first.
+$arcStart = new BrowserState(BrowserProfiles::memory());
+$arcA = $modelTab($arcStart, 'https://a.example/'); $arcB = $modelTab($arcStart, 'https://b.example/');
+$arcStart->tabs->selection = $arcA; $arcStart->selectionChanged(); $arcStart->tabs->selection = $arcB; $arcStart->selectionChanged();
+$arcStart->tabs->selection = $arcA; $arcStart->selectionChanged(); // used last: A
+$arcStart->startLikeArc(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch(); // next turn opens it, the turn after shows it
+check($arcStart->tabs->selection === '' && $arcStart->commandPalette->isVisible, 'Arc\'s launch selects no page and opens the Command Palette');
+same([$arcA, $arcB], array_values(array_intersect(array_column($arcStart->addressSuggestions(), 'id'), [$arcA, $arcB])), 'the palette lists the open tabs, the last used first');
 unset($attach);
 
 $gridState = new BrowserState(BrowserProfiles::memory());
@@ -754,6 +762,22 @@ $sNavigated = new \ReflectionMethod(BrowserState::class, 'navigated');
 (new \ReflectionProperty(BrowserState::class, 'views'))->setValue($restored, []); // no page: the back list is the one Chromium gave before
 $sNavigated->invoke($restored, $sFavTab, 'https://home.example/page');
 same($sFavHist, BrowserProfiles::open($sessionFile)->savedItems()->items[$sFav]->history ?? null, 'a Favorite keeps the page it showed and its back list across a restart');
+// Open at quit, it is open again; at startup the last tab, the Favorites and the Space's tabs warm, as Nook's On Startup asks.
+$sAgain = new BrowserState(BrowserProfiles::open($sessionFile));
+$sAgainFav = array_key_first(array_filter($sAgain->tabs->items, static fn(array $t) => $t['savedId'] === $sFav));
+check($sAgainFav !== null && !$sAgain->tabs->items[$sAgainFav]['showWeb'], 'a Favorite open at quit is open again after a restart, unloaded');
+same('https://home.example/page', (new \ReflectionProperty(BrowserState::class, 'pendingHistory'))->getValue($sAgain)[$sAgainFav]['entries'][1]['url'] ?? null, 'its back list waits to be put back as it loads');
+$sLoads = new \ReflectionProperty(BrowserState::class, 'backgroundLoads');
+$sRecent = (new \ReflectionProperty(BrowserState::class, 'recentTabIds'))->getValue($sAgain);
+same('favoritesAndSpace', $sAgain->startupLoadMode, 'On Startup is Last Tab, Favorites & Space unless set, as Nook');
+$sAgain->tabs->selection = ''; $sAgain->startBackgroundLoads(); // headless: the queue made, the first waits its 0.35 s
+$sQueue = $sLoads->getValue($sAgain);
+same([$sRecent[0] ?? null, $sAgainFav], array_slice($sQueue, 0, 2), 'the last tab warms first, then the Favorites');
+same(array_values(array_diff(array_column($sAgain->visibleTabs(), 'id'), [$sRecent[0] ?? '', $sAgainFav])), array_values(array_diff($sQueue, [$sRecent[0] ?? '', $sAgainFav])), 'then the current Space\'s tabs');
+$sNothing = new BrowserState(BrowserProfiles::open($sessionFile)); $sNothing->setStartupLoadMode('nothing'); $sNothing->tabs->selection = ''; $sNothing->startBackgroundLoads();
+same('nothing', BrowserProfiles::open($sessionFile)->startupLoadMode(), 'On Startup persists');
+same(array_slice($sRecent, 0, 1), $sLoads->getValue($sNothing), 'Last Tab Only warms the last tab alone');
+$sNothing->setStartupLoadMode('favoritesAndSpace');
 same([null, null, null], [BrowserState::sessionHistory(''), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/"}],"index":0}'), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/","title":""}],"index":3}')], 'a back list not of its shape is none');
 $restored->switchAdjacentSpace(1);
 same($sp1, $restored->spaces->selection, 'Next Space wraps to first Space');

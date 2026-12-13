@@ -58,11 +58,8 @@ App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
 App::onWindowAllClosed(static function (): void {});
 App::onActivate(static function (bool $hasVisible) use ($browser): void {
     if (!$hasVisible && $browser->windows() === []) {
-        // Nook: the Dock reopens the last window as it was, on its page; no Command Palette by itself.
-        $state = $browser->openRegular();
-        App::later(static function () use ($state): void {
-            if ($state->window !== null && !$state->window->isDestroyed()) { $state->selectFirstIfNone(); }
-        });
+        // As Arc's: the Dock reopens the window on no page, the Command Palette open on the open tabs.
+        $browser->openRegular()->startLikeArc();
     }
 });
 App::onDidBecomeActive(static fn() => Logger::debug('Browser application became active', 'browser'));
@@ -79,12 +76,7 @@ App::whenReady(static function () use ($browser, $profiles): void {
             $openedExternal = true;
         }
     }
-    // Nook's TabsController.attach(window:): the window opens on the page it last had, else the first of the sidebar;
-    // the Command Palette never opens by itself at launch.
-    if (!$openedExternal) {
-        App::later(static function () use ($state): void {
-            if ($state->window !== null && !$state->window->isDestroyed()) { $state->selectFirstIfNone(); }
-        });
-    }
+    // Arc's launch: no page selected, the sidebar on New Tab, the Command Palette open on the open tabs, the last used first.
+    if (!$openedExternal) { $state->startLikeArc(); }
 });
 App::run();

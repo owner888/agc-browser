@@ -78,6 +78,13 @@ final class BrowserProfiles
         $this->preferences()->restoreSession = $on;
         try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
     }
+    public function startupLoadMode(): string { return $this->preferences()->startupLoadMode; }
+    public function setStartupLoadMode(string $mode): void
+    {
+        if (!isset(BrowserState::STARTUP_LOAD_MODES[$mode])) { throw new \InvalidArgumentException('Unknown startup load mode'); }
+        $this->preferences()->startupLoadMode = $mode;
+        try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; }
+    }
     public function idleUnloadMinutes(): int { return $this->preferences()->idleUnloadMinutes; }
     public function setIdleUnloadMinutes(int $minutes): void
     {

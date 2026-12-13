@@ -695,5 +695,12 @@
     "Unmute": "Slå på lyd",
     "Mute": "Slå av lyd",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Nettstedslagring er midlertidig og atskilt fra vanlige vinduer. Lagrede nedlastinger og eksterne registreringer kan bli værende.",
-    "[Private] {title}": "[Privat] {title}"
+    "[Private] {title}": "[Privat] {title}",
+    "On Startup": "Ved oppstart",
+    "Last Tab Only": "Bare siste fane",
+    "Last Tab & Favorites": "Siste fane og favoritter",
+    "Last Tab, Favorites & Space": "Siste fane, favoritter og område",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Bare den sist åpne fanen lastes inn. Andre faner lastes inn når du velger dem.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Den sist åpne fanen og favorittene lastes inn ved oppstart. Fanene i området lastes inn når du velger dem.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den sist åpne fanen, favorittene og fanene i det gjeldende området lastes inn ved oppstart."
 }

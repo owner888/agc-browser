@@ -695,5 +695,12 @@
     "Unmute": "Reativar som",
     "Mute": "Silenciar",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "O armazenamento dos sites é temporário e separado das janelas normais. Os downloads salvos e os registros externos podem permanecer.",
-    "[Private] {title}": "[Privada] {title}"
+    "[Private] {title}": "[Privada] {title}",
+    "On Startup": "Ao iniciar",
+    "Last Tab Only": "Somente a última aba",
+    "Last Tab & Favorites": "Última aba e favoritos",
+    "Last Tab, Favorites & Space": "Última aba, favoritos e espaço",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Somente a última aba aberta é carregada. As outras abas carregam quando selecionadas.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "A última aba aberta e os favoritos são carregados ao iniciar. As abas do espaço carregam quando selecionadas.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "A última aba aberta, os favoritos e as abas do espaço atual são carregados ao iniciar."
 }

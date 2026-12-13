@@ -695,5 +695,12 @@
     "Unmute": "Activar el so",
     "Mute": "Silenciar",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "L’emmagatzematge dels llocs és temporal i està separat de les finestres normals. Les baixades desades i els registres externs poden quedar-se.",
-    "[Private] {title}": "[Privat] {title}"
+    "[Private] {title}": "[Privat] {title}",
+    "On Startup": "En obrir",
+    "Last Tab Only": "Només la darrera pestanya",
+    "Last Tab & Favorites": "Darrera pestanya i preferits",
+    "Last Tab, Favorites & Space": "Darrera pestanya, preferits i espai",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Només es carrega la darrera pestanya oberta. Les altres pestanyes es carreguen quan les seleccioneu.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "La darrera pestanya oberta i els preferits es carreguen en obrir. Les pestanyes de l’espai es carreguen quan les seleccioneu.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "La darrera pestanya oberta, els preferits i les pestanyes de l’espai actual es carreguen en obrir."
 }

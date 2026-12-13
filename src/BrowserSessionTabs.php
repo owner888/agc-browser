@@ -37,15 +37,17 @@ final class BrowserSessionTabs
         return $rows;
     }
 
-    /** Replace persisted ordinary tabs with the current regular window's ordinary tabs; $history by tab id, a tab
+    /** Replace persisted tabs with the current regular window's open ones, ordinary and Favorite or pinned; $history by tab id, a tab
      * without one keeping what it had (restored, not loaded since). @param array<string, string> $history */
-    public function sync(array $tabs, array $selectedBySpace, string $activeSpace, string $activeTab, array $history = []): void
+    public function sync(array $tabs, array $selectedBySpace, string $activeSpace, string $activeTab, array $history = [], array $recent = []): void
     {
+        $rank = array_flip(array_values($recent));
         $existing = $this->items;
         $bySpacePos = [];
         $next = [];
         foreach ($tabs as $tab) {
-            if ($tab['savedId'] !== null || $tab['spaceId'] === null) { continue; }
+            if ($tab['spaceId'] === null) { continue; }
+            $saved = $tab['savedId'] ?? '';
             $url = $tab['pendingUrl'] ?? $tab['url'];
             try { $url = NavigationInput::url($url); } catch (\Throwable) { continue; }
             if ($url === 'about:blank') { continue; }
@@ -57,11 +59,11 @@ final class BrowserSessionTabs
             $key = $tab['sessionKey'] ?? Profile::newId();
             if (isset($existing[$key])) {
                 $row = $existing[$key];
-                $row->spaceId = $spaceId; $row->url = $url; $row->title = $title; $row->position = $pos; $row->selected = $selected;
-                if (isset($history[$tab['id']])) { $row->history = $history[$tab['id']]; }
+                $row->spaceId = $spaceId; $row->url = $url; $row->title = $title; $row->position = $pos; $row->selected = $selected; $row->savedId = $saved; $row->recent = $rank[$tab['id']] ?? -1;
+                if ($saved === '' && isset($history[$tab['id']])) { $row->history = $history[$tab['id']]; }
                 unset($existing[$key]);
             } else {
-                $row = new BrowserSessionRecord($key, $spaceId, $url, $title, $pos, $selected, $history[$tab['id']] ?? '');
+                $row = new BrowserSessionRecord($key, $spaceId, $url, $title, $pos, $selected, $saved === '' ? ($history[$tab['id']] ?? '') : '', $saved, $rank[$tab['id']] ?? -1);
                 $this->context->insert($row);
             }
             $next[$key] = $row;

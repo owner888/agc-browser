@@ -695,5 +695,12 @@
     "Unmute": "เปิดเสียง",
     "Mute": "ปิดเสียง",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "พื้นที่จัดเก็บเว็บไซต์เป็นแบบชั่วคราวและแยกจากหน้าต่างปกติ การดาวน์โหลดที่บันทึกไว้และบันทึกภายนอกอาจยังคงอยู่",
-    "[Private] {title}": "[ส่วนตัว] {title}"
+    "[Private] {title}": "[ส่วนตัว] {title}",
+    "On Startup": "เมื่อเปิดแอป",
+    "Last Tab Only": "เฉพาะแถบล่าสุด",
+    "Last Tab & Favorites": "แถบล่าสุดและรายการโปรด",
+    "Last Tab, Favorites & Space": "แถบล่าสุด รายการโปรด และพื้นที่",
+    "Only your last open tab is loaded. Other tabs load when selected.": "โหลดเฉพาะแถบที่เปิดล่าสุด แถบอื่นจะโหลดเมื่อเลือก",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "โหลดแถบที่เปิดล่าสุดและรายการโปรดเมื่อเปิดแอป แถบของพื้นที่จะโหลดเมื่อเลือก",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "โหลดแถบที่เปิดล่าสุด รายการโปรด และแถบของพื้นที่ปัจจุบันเมื่อเปิดแอป"
 }

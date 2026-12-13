@@ -415,11 +415,10 @@ purpose: the sidebar is outside the dismiss layer so its rows take the click
 (AGC-76), and picking a page closes the palette. Extensions > Chrome Web Store
 loads in the selected page, not a new tab; a window with no page selected (Nook
 always has one) opens it in a new page instead of doing nothing (AGC-113).
-At launch and on a Dock reopen the palette does not open by itself (AGC-115):
-as Nook's TabsController.attach(window:), the window opens on the page it last had
-in its Space, else the first of `displayOrder()` (the Favorites, then pinned,
-then regular pages, folders left out); a private window opens empty. The
-earlier launch flow, taken from Arc, deselected the page and opened the palette.
+Launch and Dock reopen follow Arc at the developer's request (AGC-125, replacing
+AGC-115's Nook flow): `startLikeArc()` selects no page and opens the palette, whose
+open tabs, with an empty query, list the last used first (the session keeps the
+order as `BrowserSessionRecord::$recent`). A private window opens empty.
 
 Quit dialog (AGC-116) — Nook v1.7.0 DialogManager.swift, DialogView.swift and
 BrowserManager.showQuitDialog. The window's `DialogState` (isVisible,
@@ -464,6 +463,23 @@ Forward entries are not kept: Chromium goes forward only to pages it showed.
 A Favorite or pinned page keeps the page it last showed and its back list the
 same way (`BrowserSavedRecord::$history`, Nook's DeviceState.openPages) and
 reopens there.
+
+Background tab loading (AGC-124), Chrome's TabLoader: the session keeps the
+Favorite and pinned pages open at quit (`BrowserSessionRecord::$savedId`) as well
+as the ordinary tabs. Once the window shows its page, `startBackgroundLoads()`
+loads the other restored tabs one after another, Favorite and pinned pages first;
+each starts when the one before finished, failed or took 10 seconds. Memory
+pressure (MyPHP's `App::onMemoryPressure`) stops it; the tabs left load as chosen.
+
+Startup warming (AGC-125) replaces that order with Nook's StartupLoadMode
+(BrowserManager.applyStartupLoadMode): Settings › On Startup picks Last Tab Only,
+Last Tab & Favorites, or Last Tab, Favorites & Space (default). The last used tab
+warms first, then the open Favorite and pinned pages, then the current Space's
+tabs; each waits for the one before to finish, 0.35 s apart, and a page taking
+over 10 s stops the warming, as Nook's values. Memory pressure in the last 60 s
+stops it too. Two differences from Nook: Favorites are warmed as Nook's setting
+descriptions say, though its code warms only the Space's tabs; and Low Power
+Mode is not checked, since MyPHP has no API for it.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

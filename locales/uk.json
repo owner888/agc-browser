@@ -695,5 +695,12 @@
     "Unmute": "Увімкнути звук",
     "Mute": "Вимкнути звук",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Сховище сайтів тимчасове й відокремлене від звичайних вікон. Збережені завантаження й зовнішні записи можуть залишитися.",
-    "[Private] {title}": "[Приватне] {title}"
+    "[Private] {title}": "[Приватне] {title}",
+    "On Startup": "Під час запуску",
+    "Last Tab Only": "Лише остання вкладка",
+    "Last Tab & Favorites": "Остання вкладка й вибране",
+    "Last Tab, Favorites & Space": "Остання вкладка, вибране й простір",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Завантажується лише остання відкрита вкладка. Інші вкладки завантажуються, коли ви їх вибираєте.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Під час запуску завантажуються остання відкрита вкладка й вибране. Вкладки простору завантажуються, коли ви їх вибираєте.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Під час запуску завантажуються остання відкрита вкладка, вибране й вкладки поточного простору."
 }

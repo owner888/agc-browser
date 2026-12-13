@@ -695,5 +695,12 @@
     "Unmute": "Activează sunetul",
     "Mute": "Dezactivează sunetul",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Stocarea site-urilor este temporară și separată de ferestrele obișnuite. Descărcările salvate și înregistrările externe pot rămâne.",
-    "[Private] {title}": "[Privat] {title}"
+    "[Private] {title}": "[Privat] {title}",
+    "On Startup": "La pornire",
+    "Last Tab Only": "Doar ultima filă",
+    "Last Tab & Favorites": "Ultima filă și favoritele",
+    "Last Tab, Favorites & Space": "Ultima filă, favoritele și spațiul",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Se încarcă doar ultima filă deschisă. Celelalte file se încarcă atunci când le selectați.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "La pornire se încarcă ultima filă deschisă și favoritele. Filele spațiului se încarcă atunci când le selectați.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "La pornire se încarcă ultima filă deschisă, favoritele și filele spațiului curent."
 }

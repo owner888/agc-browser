@@ -54,6 +54,7 @@ final class BrowserSheets
     {
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->restoreSession, fn(bool $v) => $s->setRestoreSession($v));
+            $startupBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
             $warnQuitBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
             $languageBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->language, fn(string $v) => $s->setLanguage($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
@@ -84,6 +85,11 @@ final class BrowserSheets
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),
                         ),
                         Toggle('Restore tabs on startup', isOn: $restoreBinding),
+                        // Nook's Settings › General › On Startup, its description under it.
+                        Picker('On Startup', selection: $startupBinding)(
+                            ...array_map(static fn(string $id, array $mode) => Text($mode[0])->tag($id), array_keys(\AgcBrowser\BrowserState::STARTUP_LOAD_MODES), \AgcBrowser\BrowserState::STARTUP_LOAD_MODES),
+                        ),
+                        Text(\AgcBrowser\BrowserState::STARTUP_LOAD_MODES[$s->startupLoadMode][1])->font(Font::caption)->foregroundStyle(Color::secondary),
                         Toggle('Warn before quitting AGC Browser', isOn: $warnQuitBinding),
                         Picker('Unload inactive tabs after', selection: $idleBinding)(
                             ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), \AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS),

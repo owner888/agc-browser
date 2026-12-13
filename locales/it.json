@@ -695,5 +695,12 @@
     "Unmute": "Riattiva audio",
     "Mute": "Disattiva audio",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Lo spazio di archiviazione dei siti web è temporaneo e separato dalle finestre normali. I download salvati e le tracce esterne potrebbero rimanere.",
-    "[Private] {title}": "[Privata] {title}"
+    "[Private] {title}": "[Privata] {title}",
+    "On Startup": "All’avvio",
+    "Last Tab Only": "Solo l’ultimo pannello",
+    "Last Tab & Favorites": "Ultimo pannello e preferiti",
+    "Last Tab, Favorites & Space": "Ultimo pannello, preferiti e spazio",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Viene caricato solo l’ultimo pannello aperto. Gli altri pannelli vengono caricati quando li selezioni.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "All’avvio vengono caricati l’ultimo pannello aperto e i preferiti. I pannelli dello spazio vengono caricati quando li selezioni.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "All’avvio vengono caricati l’ultimo pannello aperto, i preferiti e i pannelli dello spazio attuale."
 }

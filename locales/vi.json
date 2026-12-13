@@ -695,5 +695,12 @@
     "Unmute": "Bật tiếng",
     "Mute": "Tắt tiếng",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Bộ nhớ trang web là tạm thời và tách biệt với cửa sổ thường. Tệp tải về đã lưu và bản ghi bên ngoài có thể vẫn còn.",
-    "[Private] {title}": "[Riêng tư] {title}"
+    "[Private] {title}": "[Riêng tư] {title}",
+    "On Startup": "Khi khởi động",
+    "Last Tab Only": "Chỉ tab cuối cùng",
+    "Last Tab & Favorites": "Tab cuối cùng và mục ưa thích",
+    "Last Tab, Favorites & Space": "Tab cuối cùng, mục ưa thích và không gian",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Chỉ tab mở cuối cùng được tải. Các tab khác được tải khi bạn chọn.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Tab mở cuối cùng và mục ưa thích được tải khi khởi động. Các tab của không gian được tải khi bạn chọn.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab mở cuối cùng, mục ưa thích và các tab của không gian hiện tại được tải khi khởi động."
 }

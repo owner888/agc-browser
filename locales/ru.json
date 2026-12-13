@@ -695,5 +695,12 @@
     "Unmute": "Включить звук",
     "Mute": "Выключить звук",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Хранилище сайтов временное и отделено от обычных окон. Сохраненные загрузки и внешние записи могут остаться.",
-    "[Private] {title}": "[Частное] {title}"
+    "[Private] {title}": "[Частное] {title}",
+    "On Startup": "При запуске",
+    "Last Tab Only": "Только последняя вкладка",
+    "Last Tab & Favorites": "Последняя вкладка и избранное",
+    "Last Tab, Favorites & Space": "Последняя вкладка, избранное и пространство",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Загружается только последняя открытая вкладка. Остальные вкладки загружаются, когда вы их выбираете.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "При запуске загружаются последняя открытая вкладка и избранное. Вкладки пространства загружаются, когда вы их выбираете.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "При запуске загружаются последняя открытая вкладка, избранное и вкладки текущего пространства."
 }

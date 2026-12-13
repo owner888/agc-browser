@@ -695,5 +695,12 @@
     "Unmute": "Némítás feloldása",
     "Mute": "Némítás",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "A webhelytárhely ideiglenes, és el van különítve a normál ablakoktól. A mentett letöltések és a külső rekordok megmaradhatnak.",
-    "[Private] {title}": "[Privát] {title}"
+    "[Private] {title}": "[Privát] {title}",
+    "On Startup": "Indításkor",
+    "Last Tab Only": "Csak az utolsó lap",
+    "Last Tab & Favorites": "Utolsó lap és kedvencek",
+    "Last Tab, Favorites & Space": "Utolsó lap, kedvencek és tér",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Csak a legutóbb megnyitott lap töltődik be. A többi lap akkor töltődik be, amikor kiválasztja.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Indításkor betöltődik a legutóbb megnyitott lap és a kedvencek. A tér lapjai akkor töltődnek be, amikor kiválasztja őket.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Indításkor betöltődik a legutóbb megnyitott lap, a kedvencek és az aktuális tér lapjai."
 }

@@ -245,6 +245,14 @@ trait BrowserStateOnboardingHistory
         try { $this->profiles->setRestoreSession($on); }
         catch (Throwable $e) { $this->restoreSession = $this->profiles->restoreSession(); $this->report($e->getMessage()); }
     }
+    public function setStartupLoadMode(string $mode): void
+    {
+        if (!isset(self::STARTUP_LOAD_MODES[$mode])) { return; }
+        $this->startupLoadMode = $mode;
+        if ($this->isPrivate() || $this->closed) { return; }
+        try { $this->profiles->setStartupLoadMode($mode); }
+        catch (Throwable $e) { $this->startupLoadMode = $this->profiles->startupLoadMode(); $this->report($e->getMessage()); }
+    }
     public function setIdleUnloadMinutes(int $minutes): void
     {
         if (!isset(BrowserPreferences::IDLE_UNLOAD_OPTIONS[$minutes])) { return; }

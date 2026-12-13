@@ -695,5 +695,12 @@
     "Unmute": "음소거 해제",
     "Mute": "음소거",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "웹 사이트 저장 공간은 임시이며 일반 윈도우와 분리되어 있습니다. 저장된 다운로드 항목과 외부 기록은 남아 있을 수 있습니다.",
-    "[Private] {title}": "[개인정보 보호] {title}"
+    "[Private] {title}": "[개인정보 보호] {title}",
+    "On Startup": "시작할 때",
+    "Last Tab Only": "마지막 탭만",
+    "Last Tab & Favorites": "마지막 탭 및 즐겨찾기",
+    "Last Tab, Favorites & Space": "마지막 탭, 즐겨찾기 및 스페이스",
+    "Only your last open tab is loaded. Other tabs load when selected.": "마지막으로 열려 있던 탭만 로드됩니다. 다른 탭은 선택할 때 로드됩니다.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "시작할 때 마지막으로 열려 있던 탭과 즐겨찾기가 로드됩니다. 스페이스의 탭은 선택할 때 로드됩니다.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "시작할 때 마지막으로 열려 있던 탭, 즐겨찾기 및 현재 스페이스의 탭이 로드됩니다."
 }

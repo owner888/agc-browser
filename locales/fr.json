@@ -695,5 +695,12 @@
     "Unmute": "Rétablir le son",
     "Mute": "Couper le son",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Le stockage des sites est temporaire et séparé des fenêtres normales. Les téléchargements enregistrés et les traces externes peuvent subsister.",
-    "[Private] {title}": "[Privé] {title}"
+    "[Private] {title}": "[Privé] {title}",
+    "On Startup": "Au démarrage",
+    "Last Tab Only": "Dernier onglet uniquement",
+    "Last Tab & Favorites": "Dernier onglet et favoris",
+    "Last Tab, Favorites & Space": "Dernier onglet, favoris et espace",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Seul votre dernier onglet ouvert est chargé. Les autres onglets se chargent lorsque vous les sélectionnez.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Votre dernier onglet ouvert et vos favoris sont chargés au démarrage. Les onglets de l’espace se chargent lorsque vous les sélectionnez.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Votre dernier onglet ouvert, vos favoris et les onglets de l’espace actuel sont chargés au démarrage."
 }

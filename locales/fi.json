@@ -695,5 +695,12 @@
     "Unmute": "Poista mykistys",
     "Mute": "Mykistä",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Sivustojen tallennustila on väliaikainen ja erillään tavallisista ikkunoista. Tallennetut lataukset ja ulkoiset tallenteet voivat säilyä.",
-    "[Private] {title}": "[Yksityinen] {title}"
+    "[Private] {title}": "[Yksityinen] {title}",
+    "On Startup": "Käynnistettäessä",
+    "Last Tab Only": "Vain viimeinen välilehti",
+    "Last Tab & Favorites": "Viimeinen välilehti ja suosikit",
+    "Last Tab, Favorites & Space": "Viimeinen välilehti, suosikit ja tila",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Vain viimeksi avoinna ollut välilehti ladataan. Muut välilehdet ladataan, kun valitset ne.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Viimeksi avoinna ollut välilehti ja suosikit ladataan käynnistettäessä. Tilan välilehdet ladataan, kun valitset ne.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Viimeksi avoinna ollut välilehti, suosikit ja nykyisen tilan välilehdet ladataan käynnistettäessä."
 }

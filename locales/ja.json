@@ -695,5 +695,12 @@
     "Unmute": "消音を解除",
     "Mute": "消音",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Webサイトのストレージは一時的なもので、通常のウインドウとは別です。保存したダウンロードや外部の記録は残ることがあります。",
-    "[Private] {title}": "[プライベート] {title}"
+    "[Private] {title}": "[プライベート] {title}",
+    "On Startup": "起動時",
+    "Last Tab Only": "最後のタブのみ",
+    "Last Tab & Favorites": "最後のタブとお気に入り",
+    "Last Tab, Favorites & Space": "最後のタブ、お気に入り、スペース",
+    "Only your last open tab is loaded. Other tabs load when selected.": "最後に開いていたタブだけを読み込みます。ほかのタブは選択したときに読み込みます。",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "起動時に最後に開いていたタブとお気に入りを読み込みます。スペースのタブは選択したときに読み込みます。",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "起動時に最後に開いていたタブ、お気に入り、現在のスペースのタブを読み込みます。"
 }

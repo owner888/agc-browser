@@ -695,5 +695,12 @@
     "Unmute": "取消静音",
     "Mute": "静音",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "网站存储是临时的，并与普通窗口分开。已保存的下载和外部记录可能会保留。",
-    "[Private] {title}": "[无痕] {title}"
+    "[Private] {title}": "[无痕] {title}",
+    "On Startup": "启动时",
+    "Last Tab Only": "仅上次的标签页",
+    "Last Tab & Favorites": "上次的标签页和收藏",
+    "Last Tab, Favorites & Space": "上次的标签页、收藏和空间",
+    "Only your last open tab is loaded. Other tabs load when selected.": "只加载你上次打开的标签页。其他标签页在选中时加载。",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "启动时加载你上次打开的标签页和收藏。空间中的标签页在选中时加载。",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "启动时加载你上次打开的标签页、收藏和当前空间的标签页。"
 }

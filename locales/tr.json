@@ -695,5 +695,12 @@
     "Unmute": "Sesi aç",
     "Mute": "Sesi kapat",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Site depolaması geçicidir ve normal pencerelerden ayrıdır. Kaydedilen indirmeler ve harici kayıtlar kalabilir.",
-    "[Private] {title}": "[Özel] {title}"
+    "[Private] {title}": "[Özel] {title}",
+    "On Startup": "Başlangıçta",
+    "Last Tab Only": "Yalnızca son sekme",
+    "Last Tab & Favorites": "Son sekme ve favoriler",
+    "Last Tab, Favorites & Space": "Son sekme, favoriler ve alan",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Yalnızca son açık sekmeniz yüklenir. Diğer sekmeler seçildiğinde yüklenir.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Son açık sekmeniz ve favorileriniz başlangıçta yüklenir. Alanın sekmeleri seçildiğinde yüklenir.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Son açık sekmeniz, favorileriniz ve geçerli alanın sekmeleri başlangıçta yüklenir."
 }

@@ -695,5 +695,12 @@
     "Unmute": "ביטול השתקה",
     "Mute": "השתקה",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "אחסון האתרים זמני ונפרד מחלונות רגילים. הורדות שנשמרו ורשומות חיצוניות עשויות להישאר.",
-    "[Private] {title}": "[פרטי] {title}"
+    "[Private] {title}": "[פרטי] {title}",
+    "On Startup": "בהפעלה",
+    "Last Tab Only": "הכרטיסייה האחרונה בלבד",
+    "Last Tab & Favorites": "הכרטיסייה האחרונה ומועדפים",
+    "Last Tab, Favorites & Space": "הכרטיסייה האחרונה, מועדפים ומרחב",
+    "Only your last open tab is loaded. Other tabs load when selected.": "רק הכרטיסייה האחרונה שהייתה פתוחה נטענת. כרטיסיות אחרות נטענות כשבוחרים בהן.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "הכרטיסייה האחרונה שהייתה פתוחה והמועדפים נטענים בהפעלה. כרטיסיות המרחב נטענות כשבוחרים בהן.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "הכרטיסייה האחרונה שהייתה פתוחה, המועדפים וכרטיסיות המרחב הנוכחי נטענים בהפעלה."
 }

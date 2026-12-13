@@ -23,6 +23,8 @@ final class BrowserPreferences
     public const AUTO_ARCHIVE_OPTIONS = [0 => 'Never', 12 => '12 hours', 24 => '24 hours', 72 => '3 days', 168 => '7 days', 720 => '30 days'];
     public string $searchEngine = 'google';
     public bool $restoreSession = true;
+    /** Nook's StartupLoadMode (BrowserState::STARTUP_LOAD_MODES): what loads at startup besides the last tab. */
+    public string $startupLoadMode = 'favoritesAndSpace';
     public int $idleUnloadMinutes = 30;
     public int $autoArchiveHours = 12;
     public bool $onboardingCompleted = false;

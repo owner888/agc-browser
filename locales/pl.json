@@ -695,5 +695,12 @@
     "Unmute": "Wyłącz wyciszenie",
     "Mute": "Wycisz",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Pamięć witryn jest tymczasowa i oddzielona od zwykłych okien. Zachowane pobrane pliki i zewnętrzne zapisy mogą pozostać.",
-    "[Private] {title}": "[Prywatne] {title}"
+    "[Private] {title}": "[Prywatne] {title}",
+    "On Startup": "Przy uruchamianiu",
+    "Last Tab Only": "Tylko ostatnia karta",
+    "Last Tab & Favorites": "Ostatnia karta i ulubione",
+    "Last Tab, Favorites & Space": "Ostatnia karta, ulubione i przestrzeń",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Wczytywana jest tylko ostatnio otwarta karta. Pozostałe karty wczytują się po ich wybraniu.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Przy uruchamianiu wczytywane są ostatnio otwarta karta i ulubione. Karty przestrzeni wczytują się po ich wybraniu.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Przy uruchamianiu wczytywane są ostatnio otwarta karta, ulubione i karty bieżącej przestrzeni."
 }

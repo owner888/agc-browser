@@ -695,5 +695,12 @@
     "Unmute": "Κατάργηση σίγασης",
     "Mute": "Σίγαση",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Ο χώρος αποθήκευσης ιστοτόπων είναι προσωρινός και ξεχωριστός από τα κανονικά παράθυρα. Οι αποθηκευμένες λήψεις και οι εξωτερικές εγγραφές μπορεί να παραμείνουν.",
-    "[Private] {title}": "[Ιδιωτικό] {title}"
+    "[Private] {title}": "[Ιδιωτικό] {title}",
+    "On Startup": "Κατά την εκκίνηση",
+    "Last Tab Only": "Μόνο η τελευταία καρτέλα",
+    "Last Tab & Favorites": "Τελευταία καρτέλα και αγαπημένα",
+    "Last Tab, Favorites & Space": "Τελευταία καρτέλα, αγαπημένα και χώρος",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Φορτώνεται μόνο η τελευταία ανοιχτή καρτέλα σας. Οι άλλες καρτέλες φορτώνονται όταν τις επιλέξετε.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Η τελευταία ανοιχτή καρτέλα σας και τα αγαπημένα φορτώνονται κατά την εκκίνηση. Οι καρτέλες του χώρου φορτώνονται όταν τις επιλέξετε.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Η τελευταία ανοιχτή καρτέλα σας, τα αγαπημένα και οι καρτέλες του τρέχοντος χώρου φορτώνονται κατά την εκκίνηση."
 }

@@ -38,6 +38,8 @@ final class BrowserState
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
     public bool $restoreSession = true, $warnBeforeQuitting = true, $zoomBubbleVisible = false;
+    /** Settings › On Startup, Nook's StartupLoadMode (STARTUP_LOAD_MODES). */
+    public string $startupLoadMode = 'favoritesAndSpace';
     /** The language chosen in Settings, a key of BrowserPreferences::languages(); '' follows the system's. */
     public string $language = '';
     private int $zoomBubbleGen = 0;
@@ -61,6 +63,25 @@ final class BrowserState
     private array $tabHistory = [];
     /** @var array<string, array{entries: list<array{url: string, title: string}>, index: int}> restored tabs' back lists, put back as they first load */
     private array $pendingHistory = [];
+    /** @var list<string> the tabs left to warm at startup, one after another (Nook's BrowserManager.applyStartupLoadMode) */
+    private array $backgroundLoads = [];
+    /** @var list<string> the Favorite and pinned pages open at quit, open again */
+    private array $restoredFavorites = [];
+    /** The tab warming now, and the warming's generation (its timeout's). */
+    private ?string $backgroundLoading = null;
+    private int $backgroundGeneration = 0;
+    private bool $backgroundStarted = false;
+    private ?\Closure $stopMemoryWatch = null;
+    /** When the system last told of memory pressure (Nook's TabCompositorView.lastMemoryPressureTime), seconds. */
+    private ?float $lastMemoryPressure = null;
+    /** Nook's warming: 0.35 s between tabs; a page that takes 10 s stops it; none within 60 s of memory pressure. */
+    private const WARM_GAP = 0.35, WARM_TIMEOUT = 10.0, WARM_PRESSURE_COOLDOWN = 60.0;
+    /** Nook's StartupLoadMode: what loads at startup besides the last tab, its label and its words in Settings. */
+    public const STARTUP_LOAD_MODES = [
+        'nothing' => ['Last Tab Only', 'Only your last open tab is loaded. Other tabs load when selected.'],
+        'favorites' => ['Last Tab & Favorites', 'Your last open tab and favorites are loaded on start. Space tabs load when selected.'],
+        'favoritesAndSpace' => ['Last Tab, Favorites & Space', 'Your last open tab, favorites, and current space tabs are loaded on start.'],
+    ];
     /** The back entries a tab keeps across a restart, the oldest let go first. */
     private const HISTORY_KEPT = 30;
     public ?Window $window = null;
@@ -235,6 +256,7 @@ final class BrowserState
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
+        $this->startupLoadMode = isset(self::STARTUP_LOAD_MODES[$m = $profiles->startupLoadMode()]) ? $m : 'favoritesAndSpace';
         $this->idleUnloadMinutes = $profiles->idleUnloadMinutes();
         $this->autoArchiveHours = $profiles->autoArchiveHours();
         $this->allowLauncherUrls = $profiles->allowLauncherUrls();
@@ -269,13 +291,22 @@ final class BrowserState
             });
         }
         if (!$this->isPrivate() && $this->restoreSession) {
+            $savedFirst = $ordinary = $recent = [];
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
+                $saved = $row->savedId === '' ? null : ($this->saved->items[$row->savedId] ?? null);
+                if ($row->savedId !== '' && ($saved === null || BrowserSavedItems::isFolder($saved->kind))) { continue; } // a Favorite since removed
                 $profileId = $this->spaces->items[$row->spaceId]->profileId;
-                $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, null, $row->tabKey, true, $row->title, $row->position);
+                $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, $saved?->savedId, $row->tabKey, true, $row->title, $saved === null ? $row->position : null);
+                if ($saved !== null && ($seed = $this->savedIcon($saved->savedId)) !== null) { $this->tabs->update($id, ['favicon' => $seed, 'faviconPng' => $saved->favicon?->bytes]); }
                 if ($row->selected) { $this->selectedBySpace[$row->spaceId] = $id; }
-                if (($h = self::sessionHistory($row->history)) !== null) { $this->pendingHistory[$id] = $h; $this->tabHistory[$id] = $row->history; }
+                $history = $saved?->history ?? $row->history;
+                if (($h = self::sessionHistory($history)) !== null) { $this->pendingHistory[$id] = $h; $this->tabHistory[$id] = $history; }
+                if ($saved !== null) { $savedFirst[] = $id; } else { $ordinary[] = $id; }
+                if ($row->recent >= 0) { $recent[$row->recent] = $id; }
             }
+            ksort($recent); $this->recentTabIds = array_values($recent);
+            $this->restoredFavorites = $savedFirst;
             $active = $this->selectedBySpace[$this->spaces->selection] ?? '';
             if (($this->tabs->items[$active]['spaceId'] ?? null) === $this->spaces->selection) {
                 $this->tabs->selection = $active;
@@ -325,8 +356,99 @@ final class BrowserState
     public function persistSession(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection, $this->tabHistory); }
+        try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection, $this->tabHistory, $this->recentTabIds); }
         catch (Throwable) { Logger::warn('Browser could not persist session tabs', 'browser'); }
+    }
+
+    /**
+     * Nook's BrowserManager.applyStartupLoadMode, as the setting On Startup asks: the last tab, then the Favorite and
+     * pinned pages open at quit, then the current Space's tabs, warmed one after another in the background, 0.35 s
+     * apart, each once the one before loaded; a page that takes 10 s stops it, and so does memory pressure in the last
+     * minute: the tabs left load as they are chosen. Arc's launch selects no page, so the last tab warms first.
+     */
+    public function startBackgroundLoads(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->backgroundStarted) { return; }
+        $this->backgroundStarted = true;
+        $queue = [];
+        if (($last = $this->recentTabIds[0] ?? null) !== null) { $queue[] = $last; }
+        if ($this->startupLoadMode !== 'nothing') { array_push($queue, ...$this->restoredFavorites); }
+        if ($this->startupLoadMode === 'favoritesAndSpace') { array_push($queue, ...array_column($this->visibleTabs(), 'id')); }
+        $this->backgroundLoads = array_values(array_unique($queue));
+        if ($this->backgroundLoads === []) { return; }
+        $this->stopMemoryWatch = App::onMemoryPressure(function (\MyPHP\MemoryPressure $level): void {
+            if ($level !== \MyPHP\MemoryPressure::Normal) { $this->lastMemoryPressure = hrtime(true) / 1e9; }
+        });
+        // Nook waits for the page the window shows before competing with it for the network.
+        $shown = $this->tabs->selection;
+        if ($shown !== '' && ($this->tabs->items[$shown]['loading'] ?? false)) { $this->warm($shown, false); return; }
+        $this->scheduleNextWarm();
+    }
+
+    private function scheduleNextWarm(): void
+    {
+        $generation = ++$this->backgroundGeneration;
+        App::after(self::WARM_GAP, function () use ($generation): void { if ($this->backgroundGeneration === $generation) { $this->loadNextInBackground(); } });
+    }
+
+    /** The next tab to warm, none once they all are, the window closed or the system short of memory. */
+    public function loadNextInBackground(): void
+    {
+        $this->backgroundLoading = null;
+        if ($this->closed || $this->window === null || $this->window->isDestroyed()) { $this->stopBackgroundLoads('the window closed'); return; }
+        $now = hrtime(true) / 1e9;
+        if ($this->lastMemoryPressure !== null && $now - $this->lastMemoryPressure < self::WARM_PRESSURE_COOLDOWN) { $this->stopBackgroundLoads('memory pressure'); return; }
+        while (($id = array_shift($this->backgroundLoads)) !== null) {
+            $tab = $this->tabs->items[$id] ?? null;
+            if ($tab === null || isset($this->views[$id]) || $tab['loading'] || $tab['url'] === 'about:blank' || $id === $this->tabs->selection) { continue; } // gone, or loaded as it was chosen
+            $this->warm($id, true);
+            return;
+        }
+        $this->stopBackgroundLoads(null);
+    }
+
+    /** Waits for $id to load, loading it first when $load: the next warms once it did, and a page that takes too long stops the warming. */
+    private function warm(string $id, bool $load): void
+    {
+        $this->backgroundLoading = $id;
+        $generation = ++$this->backgroundGeneration;
+        if ($load) {
+            $url = $this->tabs->items[$id]['url'];
+            Logger::debug("Browser $id loads in the background", 'browser');
+            App::go(function () use ($id, $url): void {
+                try { $this->navigateTab($id, $url); }
+                catch (Throwable $e) { Logger::warn("Browser $id could not load in the background", 'browser'); App::later(fn() => $this->backgroundLoadEnded($id)); }
+            });
+        }
+        App::after(self::WARM_TIMEOUT, function () use ($id, $generation): void {
+            if ($this->backgroundGeneration === $generation && $this->backgroundLoading === $id) { $this->stopBackgroundLoads("$id took too long"); }
+        });
+    }
+
+    /** $id finished or failed loading: the next warms after the gap. */
+    private function backgroundLoadEnded(string $id): void
+    {
+        if ($this->backgroundLoading !== $id) { return; }
+        $this->backgroundLoading = null;
+        $this->scheduleNextWarm();
+    }
+
+    private function stopBackgroundLoads(?string $why): void
+    {
+        if ($why !== null && $this->backgroundLoads !== []) { Logger::debug('Browser background loading stopped: ' . $why . ', ' . count($this->backgroundLoads) . ' tabs left to load as chosen', 'browser'); }
+        $this->backgroundLoads = []; $this->backgroundLoading = null; ++$this->backgroundGeneration;
+        if ($this->stopMemoryWatch !== null) { ($this->stopMemoryWatch)(); $this->stopMemoryWatch = null; }
+    }
+
+    /** Arc's launch: no page selected, the sidebar on New Tab, and the Command Palette open on the open tabs, the last used first. */
+    public function startLikeArc(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->onboardingVisible) { return; }
+        if ($this->tabs->selection !== '') { $this->tabs->selection = ''; $this->selectionChanged(); }
+        $this->address = '';
+        App::later(function (): void {
+            if (!$this->closed && !($this->window?->isDestroyed() ?? false) && !$this->onboardingVisible) { $this->openTab(); }
+        });
     }
 
     /** Lazily loads the currently selected restored ordinary tab once the window is ready. */
@@ -882,7 +1004,8 @@ final class BrowserState
             }
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
             if ($url === 'about:blank') { return; }
-            if ($savedId === null) { $this->tabs->update($id, ['pendingUrl' => $url]); $this->persistSession(); }
+            if ($savedId === null) { $this->tabs->update($id, ['pendingUrl' => $url]); }
+            $this->persistSession();
             App::go(function () use ($id, $url): void {
                 try {
                     $view = $this->navigateTab($id, $url);
@@ -1268,7 +1391,10 @@ final class BrowserState
             $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => String(localized: 'Open or Search'), 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
         }
         $seenUrls = [];
-        foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
+        $order = array_reverse(array_keys($this->tabs->items));
+        if ($initial) { $order = array_values(array_unique([...array_filter($this->recentTabIds, fn(string $x) => isset($this->tabs->items[$x])), ...$order])); } // as Arc's: the last used first
+        foreach ($order as $id) {
+            $tab = $this->tabs->items[$id];
             if ($tab['profileId'] !== $this->activeProfile() || (!$this->draftNewTab && $id === $this->tabs->selection)
                 || (!$palette && $tab['spaceId'] !== $this->spaces->selection)) { continue; }
             $url = $tab['pendingUrl'] ?? $tab['url'];
@@ -1476,7 +1602,7 @@ final class BrowserState
         if ($tab !== null && !$this->isPrivate() && $tab['url'] !== 'about:blank') {
             $this->history->updateTitle($tab['profileId'], $tab['url'], $title);
         }
-        if (($tab['savedId'] ?? null) === null) { $this->persistSession(); }
+        $this->persistSession(); // a Favorite or pinned page's tab too: open at quit, it is open again
     }
 
     private function navigated(string $id, string $url): void
@@ -1495,7 +1621,7 @@ final class BrowserState
         if ($tab !== null && !$this->isPrivate() && $url !== 'about:blank') {
             $this->history->recordVisit($tab['profileId'], $url, $tab['titleIsFallback'] ? '' : $tab['title']);
         }
-        if (($tab['savedId'] ?? null) === null) { $this->persistSession(); }
+        $this->persistSession(); // a Favorite or pinned page's tab too: open at quit, it is open again
         if ($this->find->visible && $this->find->tab === $id) {
             $this->find->invalidate();
             $this->updateFindMenu();
@@ -1557,6 +1683,7 @@ final class BrowserState
         // a canceled load may still deliver a finish callback.
         $this->tabs->update($id, ['loading' => $page->isLoading(), 'back' => $page->canGoBack(), 'forward' => $page->canGoForward(), 'zoom' => $page->zoomFactor()]);
         Logger::debug("Browser $id main frame finished", 'browser');
+        if ($this->backgroundLoading === $id && !$page->isLoading()) { App::later(fn() => $this->backgroundLoadEnded($id)); }
         $this->syncAddress($id);
         $this->applyBoostsToTab($id);
         $this->applyCosmeticBlockerToTab($id);
@@ -1567,6 +1694,7 @@ final class BrowserState
 
     private function failed(string $id, LoadError $e): void
     {
+        if ($this->backgroundLoading === $id) { App::later(fn() => $this->backgroundLoadEnded($id)); }
         $page = ($this->views[$id] ?? null)?->page();
         $loading = $page?->isLoading() ?? false;
         // An older aborted request can arrive while its replacement is loading.
@@ -1629,6 +1757,7 @@ final class BrowserState
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
         $this->finishSidebarResize();
         $this->persistSession();
+        $this->stopBackgroundLoads(null);
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];

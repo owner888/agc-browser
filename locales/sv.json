@@ -695,5 +695,12 @@
     "Unmute": "Sätt på ljud",
     "Mute": "Stäng av ljud",
     "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Webbplatslagring är tillfällig och skild från vanliga fönster. Sparade hämtningar och externa poster kan finnas kvar.",
-    "[Private] {title}": "[Privat] {title}"
+    "[Private] {title}": "[Privat] {title}",
+    "On Startup": "Vid start",
+    "Last Tab Only": "Endast sista fliken",
+    "Last Tab & Favorites": "Sista fliken och favoriter",
+    "Last Tab, Favorites & Space": "Sista fliken, favoriter och utrymme",
+    "Only your last open tab is loaded. Other tabs load when selected.": "Bara den senast öppna fliken läses in. Andra flikar läses in när du väljer dem.",
+    "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Den senast öppna fliken och favoriterna läses in vid start. Utrymmets flikar läses in när du väljer dem.",
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den senast öppna fliken, favoriterna och flikarna i det aktuella utrymmet läses in vid start."
 }
