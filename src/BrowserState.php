@@ -161,6 +161,9 @@ final class BrowserState
     /** @var array<string,int> a tab's site permission request waiting to be asked: the tab loading another document, or asking again, ends it */
     private array $permissionWaits = [];
     private int $permissionWaitCount = 0;
+    /** @var array<string, array{url:string,code:int,count:int,token:int,reloading:bool}> a tab's error page that will load itself again, as Chrome's does */
+    private array $autoReloads = [];
+    private int $autoReloadToken = 0;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
     /** @var array<string,int> navigation generation while a named context initializes */
@@ -881,6 +884,7 @@ final class BrowserState
     private function navigateTab(string $id, string $url): ?WebView
     {
         if (!isset($this->tabs->items[$id])) { return null; }
+        unset($this->autoReloads[$id]);
         if ($url !== 'about:blank') {
             $url = BrowserContentBlocker::sanitizeUrl($url, $this->stripTrackingParams);
             if (BrowserContentBlocker::shouldBlockNavigation($url, $this->adBlockerEnabled, $this->adBlockerAllowlist(), array_keys($this->sessionBlockedBypass))) {
@@ -1267,6 +1271,7 @@ final class BrowserState
     public function stop(?string $id = null): void
     {
         $id ??= $this->tabs->selection;
+        unset($this->autoReloads[$id]);
         $view = $this->views[$id] ?? null;
         if ($view === null) {
             if ($this->tabs->items[$id]['loading'] ?? false) {
@@ -1330,7 +1335,7 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id]);
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id]);
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             if ($this->splitLeftId === $id || $this->splitRightId === $id) {
                 $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
@@ -1369,7 +1374,7 @@ final class BrowserState
     private function navigated(string $id, string $url): void
     {
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
-        unset($this->permissionWaits[$id]); // the engine withdrew what the old document asked
+        unset($this->permissionWaits[$id], $this->autoReloads[$id]); // the engine withdrew what the old document asked; a page that loaded is no error page
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
         if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }
@@ -1440,6 +1445,45 @@ final class BrowserState
         $classified = BrowserTabs::classifyLoadError($e->getCode(), $failedUrl, $e->description);
         $this->tabs->update($id, ['loadError' => $classified]);
         Logger::warn('Browser page load failed', 'browser');
+        $this->scheduleAutoReload($id, $e->getCode(), $failedUrl);
+    }
+
+    /**
+     * An error page loads itself again, as Chrome's does (NetErrorAutoReloader): after AUTO_RELOAD_DELAYS, the count kept while its
+     * reloads end in the same error, and begun again for any other. A load, a stop or a closed tab ends it.
+     */
+    private function scheduleAutoReload(string $id, int $code, string $url): void
+    {
+        $was = $this->autoReloads[$id] ?? null;
+        unset($this->autoReloads[$id]);
+        if (!BrowserTabs::autoReloads($code, $url)) { return; }
+        $count = $was !== null && $was['reloading'] && $was['url'] === $url && $was['code'] === $code ? $was['count'] : 0;
+        $this->armAutoReload($id, ['url' => $url, 'code' => $code, 'count' => $count, 'token' => ++$this->autoReloadToken, 'reloading' => false]);
+    }
+
+    /** @param array{url:string,code:int,count:int,token:int,reloading:bool} $entry */
+    private function armAutoReload(string $id, array $entry): void
+    {
+        $this->autoReloads[$id] = $entry;
+        $weak = WeakReference::create($this);
+        $token = $entry['token'];
+        App::after(BrowserTabs::autoReloadDelay($entry['count']), static function () use ($weak, $id, $token): void { $weak->get()?->autoReload($id, $token); });
+    }
+
+    private function autoReload(string $id, int $token): void
+    {
+        $entry = $this->autoReloads[$id] ?? null;
+        if ($this->closed || $entry === null || $entry['token'] !== $token) { return; }
+        $error = $this->tabs->items[$id]['loadError'] ?? null;
+        if ($error === null) { unset($this->autoReloads[$id]); return; }
+        // Chrome's timer waits while the page is hidden: this one looks again after the same delay.
+        if ($this->tabs->selection !== $id || $this->window === null || !$this->window->isVisible()) { $this->armAutoReload($id, $entry); return; }
+        try {
+            $this->navigateTab($id, $entry['url']);
+        } catch (Throwable $e) { $this->report($e->getMessage()); return; }
+        // The error stays on screen until the reload commits a page, as Chrome keeps its error page.
+        $this->tabs->update($id, ['loadError' => $error]);
+        $this->autoReloads[$id] = ['count' => $entry['count'] + 1, 'reloading' => true] + $entry;
     }
 
     /** Native Window::closed follows CEF page acknowledgements. Discard

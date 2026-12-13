@@ -22,6 +22,25 @@ final class BrowserTabs
 
     /** Classify CEF/Chromium net error codes into user-facing native error page states (ref: Nook LoadErrorView).
      * @return array{code:int,kind:string,url:string,host:string,title:string,message:string} */
+    /** Seconds before an error page loads itself again, as Chrome's does: the first reload, the second, and so on, the last for every one after (NetErrorAutoReloader, kDelays). */
+    public const AUTO_RELOAD_DELAYS = [1.0, 5.0, 30.0, 60.0, 300.0, 600.0, 1800.0];
+    /**
+     * Errors Chrome's error pages do not reload for, which a reload does not mend (NetErrorAutoReloader, ShouldAutoReload): an unknown scheme,
+     * a TLS protocol failure, client-certificate failures, a pinned key missing, requests the browser or its administrator blocked, an
+     * authentication prompt, an HTTP error status, a refused or revoked network access, an unsafe redirect. Certificate errors besides.
+     */
+    private const AUTO_RELOAD_NEVER = [-302, -107, -117, -134, -135, -141, -177, -150, -20, -22, -30, -35, -338, -379, -385, -33, -311];
+
+    /** Whether the error page of a load that failed with $code loads itself again. */
+    public static function autoReloads(int $code, string $url): bool
+    {
+        $certificate = $code <= -200 && $code > -220;
+        return in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) && !$certificate && !in_array($code, self::AUTO_RELOAD_NEVER, true);
+    }
+
+    /** Seconds before an error page that already reloaded itself $count times does so again. */
+    public static function autoReloadDelay(int $count): float { return self::AUTO_RELOAD_DELAYS[min($count, count(self::AUTO_RELOAD_DELAYS) - 1)]; }
+
     public static function classifyLoadError(int $code, string $url, string $description = ''): array
     {
         $host = parse_url($url, PHP_URL_HOST);

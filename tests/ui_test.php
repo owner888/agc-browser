@@ -1306,6 +1306,31 @@ $waits->setValue($waitState, [$waitTab => 1]);
 $waitBefore = [$waitEnded->invoke($waitState, $waitTab, 1), $waitEnded->invoke($waitState, $waitTab, 2), $waitEnded->invoke($waitState, 'another-tab', 1)];
 (new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($waitState, $waitTab, 'https://example.com/next');
 same([[false, true, true], true], [$waitBefore, $waitEnded->invoke($waitState, $waitTab, 1)], 'permission wait: only the tab\'s latest request waits, and a new document ends it');
+// An error page loads itself again, as Chrome's does: after 1 s, then 5 s, 30 s and longer while its reloads end in the same error.
+same([[1.0, 5.0, 30.0, 60.0, 300.0, 600.0, 1800.0, 1800.0], [true, true, true, false, false, false, false, false, false]],
+    [array_map(BrowserTabs::autoReloadDelay(...), [0, 1, 2, 3, 4, 5, 6, 40]),
+        [BrowserTabs::autoReloads(-109, 'http://192.168.1.1/'), BrowserTabs::autoReloads(-106, 'https://example.com/'), BrowserTabs::autoReloads(-105, 'HTTPS://example.com/'),
+            BrowserTabs::autoReloads(-109, 'ftp://example.com/'), BrowserTabs::autoReloads(-202, 'https://example.com/'), BrowserTabs::autoReloads(-150, 'https://example.com/'),
+            BrowserTabs::autoReloads(-20, 'https://example.com/'), BrowserTabs::autoReloads(-379, 'https://example.com/'), BrowserTabs::autoReloads(-385, 'https://example.com/')]],
+    'error page reload: Chrome\'s delays, and not for another scheme, a certificate error, a blocked request, an HTTP status or a refused local network access');
+$reloadState = new BrowserState(BrowserProfiles::memory());
+$reloadTab = $reloadState->tabs->selection;
+$reloads = new ReflectionProperty(BrowserState::class, 'autoReloads');
+$failLoad = new ReflectionMethod(BrowserState::class, 'failed');
+$failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('http://192.168.1.1/', -109, 'unreachable'));
+$first = $reloads->getValue($reloadState)[$reloadTab] ?? null;
+$reloads->setValue($reloadState, [$reloadTab => ['count' => 2, 'reloading' => true] + $first]);
+$failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('http://192.168.1.1/', -109, 'unreachable'));
+$again = $reloads->getValue($reloadState)[$reloadTab] ?? null;
+$failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('http://192.168.1.1/', -105, 'no such host'));
+$other = $reloads->getValue($reloadState)[$reloadTab] ?? null;
+$failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('https://192.168.1.1/', -202, 'certificate'));
+$never = $reloads->getValue($reloadState)[$reloadTab] ?? null;
+$failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('http://192.168.1.1/', -109, 'unreachable'));
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($reloadState, $reloadTab, 'http://192.168.1.1/');
+same([[0, false, 'http://192.168.1.1/'], [2, false], [0, -105], null, null],
+    [[$first['count'], $first['reloading'], $first['url']], [$again['count'], $again['reloading']], [$other['count'], $other['code']], $never, $reloads->getValue($reloadState)[$reloadTab] ?? null],
+    'error page reload: armed by a failed load, its count kept when a reload fails the same way and begun again for another error, none for a certificate error, ended by a page that loads');
 $privacySource = file_get_contents(__DIR__ . '/../src/State/BrowserStateProfilesPrivacy.php');
 check(substr_count($privacySource, 'return PermissionDecision::Dismiss;') === 2 && str_contains($privacySource, "waits to be asked: \$busy") && !str_contains($privacySource, 'will be shared with'),
     'permission prompt: a hidden or unfocused tab\'s request waits instead of being dismissed, and the file panel names no site');
