@@ -1,0 +1,5 @@
+/* What macOS says in Croatian when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Dopušta stranici koju odobrite upotrebu kamere.";
+"NSMicrophoneUsageDescription" = "Dopušta stranici koju odobrite upotrebu mikrofona.";
+"NSLocationUsageDescription" = "Dopušta stranici koju odobrite traženje vaše lokacije.";
+"NSLocalNetworkUsageDescription" = "Otvara stranice u vašoj lokalnoj mreži i dopušta stranici koju odobrite povezivanje s uređajima u njoj.";

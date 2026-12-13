@@ -1,0 +1,5 @@
+/* What macOS says in Greek when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Επιτρέπει σε έναν ιστότοπο που εγκρίνετε να χρησιμοποιεί την κάμερα.";
+"NSMicrophoneUsageDescription" = "Επιτρέπει σε έναν ιστότοπο που εγκρίνετε να χρησιμοποιεί το μικρόφωνο.";
+"NSLocationUsageDescription" = "Επιτρέπει σε έναν ιστότοπο που εγκρίνετε να ζητά την τοποθεσία σας.";
+"NSLocalNetworkUsageDescription" = "Ανοίγει ιστότοπους στο τοπικό σας δίκτυο και επιτρέπει σε έναν ιστότοπο που εγκρίνετε να συνδέεται με συσκευές σε αυτό.";

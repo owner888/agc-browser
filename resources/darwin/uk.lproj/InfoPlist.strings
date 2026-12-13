@@ -1,0 +1,5 @@
+/* What macOS says in Ukrainian when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Дозволяє схваленому вами сайту використовувати камеру.";
+"NSMicrophoneUsageDescription" = "Дозволяє схваленому вами сайту використовувати мікрофон.";
+"NSLocationUsageDescription" = "Дозволяє схваленому вами сайту запитувати вашу геопозицію.";
+"NSLocalNetworkUsageDescription" = "Відкриває сайти у вашій локальній мережі та дозволяє схваленому вами сайту підключатися до пристроїв у ній.";

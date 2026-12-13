@@ -1,0 +1,5 @@
+/* What macOS says in Indonesian when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Mengizinkan situs yang Anda setujui menggunakan kamera.";
+"NSMicrophoneUsageDescription" = "Mengizinkan situs yang Anda setujui menggunakan mikrofon.";
+"NSLocationUsageDescription" = "Mengizinkan situs yang Anda setujui meminta lokasi Anda.";
+"NSLocalNetworkUsageDescription" = "Membuka situs di jaringan lokal Anda dan mengizinkan situs yang Anda setujui terhubung ke perangkat di jaringan tersebut.";

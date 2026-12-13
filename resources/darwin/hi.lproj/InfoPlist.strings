@@ -1,0 +1,5 @@
+/* What macOS says in Hindi when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "आपकी स्वीकृत वेबसाइट को कैमरा उपयोग करने देता है।";
+"NSMicrophoneUsageDescription" = "आपकी स्वीकृत वेबसाइट को माइक्रोफ़ोन उपयोग करने देता है।";
+"NSLocationUsageDescription" = "आपकी स्वीकृत वेबसाइट को आपका स्थान माँगने देता है।";
+"NSLocalNetworkUsageDescription" = "आपके लोकल नेटवर्क की वेबसाइटें खोलता है और आपकी स्वीकृत वेबसाइट को उसके डिवाइस से कनेक्ट करने देता है।";

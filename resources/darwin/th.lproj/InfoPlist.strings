@@ -1,0 +1,5 @@
+/* What macOS says in Thai when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "อนุญาตให้เว็บไซต์ที่คุณอนุมัติใช้กล้อง";
+"NSMicrophoneUsageDescription" = "อนุญาตให้เว็บไซต์ที่คุณอนุมัติใช้ไมโครโฟน";
+"NSLocationUsageDescription" = "อนุญาตให้เว็บไซต์ที่คุณอนุมัติขอตำแหน่งที่ตั้งของคุณ";
+"NSLocalNetworkUsageDescription" = "เปิดเว็บไซต์บนเครือข่ายเฉพาะที่ของคุณ และอนุญาตให้เว็บไซต์ที่คุณอนุมัติเชื่อมต่อกับอุปกรณ์บนเครือข่ายนั้น";

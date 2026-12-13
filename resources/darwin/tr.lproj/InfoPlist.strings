@@ -1,0 +1,5 @@
+/* What macOS says in Turkish when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Onayladığınız bir sitenin kamerayı kullanmasına izin verir.";
+"NSMicrophoneUsageDescription" = "Onayladığınız bir sitenin mikrofonu kullanmasına izin verir.";
+"NSLocationUsageDescription" = "Onayladığınız bir sitenin konumunuzu istemesine izin verir.";
+"NSLocalNetworkUsageDescription" = "Yerel ağınızdaki siteleri açar ve onayladığınız bir sitenin bu ağdaki aygıtlara bağlanmasına izin verir.";

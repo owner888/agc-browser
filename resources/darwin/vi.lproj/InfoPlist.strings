@@ -1,0 +1,5 @@
+/* What macOS says in Vietnamese when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Cho phép trang web bạn chấp thuận sử dụng camera.";
+"NSMicrophoneUsageDescription" = "Cho phép trang web bạn chấp thuận sử dụng micrô.";
+"NSLocationUsageDescription" = "Cho phép trang web bạn chấp thuận yêu cầu vị trí của bạn.";
+"NSLocalNetworkUsageDescription" = "Mở các trang web trên mạng cục bộ của bạn và cho phép trang web bạn chấp thuận kết nối với các thiết bị trên mạng đó.";

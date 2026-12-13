@@ -1,0 +1,5 @@
+/* What macOS says in Arabic when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "يسمح لموقع توافق عليه باستخدام الكاميرا.";
+"NSMicrophoneUsageDescription" = "يسمح لموقع توافق عليه باستخدام الميكروفون.";
+"NSLocationUsageDescription" = "يسمح لموقع توافق عليه بطلب موقعك الجغرافي.";
+"NSLocalNetworkUsageDescription" = "يفتح المواقع على شبكتك المحلية ويسمح لموقع توافق عليه بالاتصال بالأجهزة الموجودة عليها.";

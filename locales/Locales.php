@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /**
- * The messages of the app in en, the source language, and cs, da, de, es,
- * fi, fr, hu, it, ja, ko, nb, nl, pl, pt-BR, pt-PT, ro, sk, sv, zh-Hans and
- * zh-Hant; registered as this file is required, which makes their languages
- * the app's.
+ * The messages of the app in en, the source language, and ar, ca, cs, da,
+ * de, el, es, fi, fr, he, hi, hr, hu, id, it, ja, ko, ms, nb, nl, pl,
+ * pt-BR, pt-PT, ro, ru, sk, sv, th, tr, uk, vi, zh-Hans and zh-Hant;
+ * registered as this file is required, which makes their languages the
+ * app's.
  */
 final class Locales
 {
