@@ -732,6 +732,8 @@ $st2 = $modelTab($sState, 'https://two.example/'); $sState->tabs->titleChanged($
 $sState->tabs->selection = $st1; $sState->selectionChanged();
 $sState->switchSpace($sp2);
 $st3 = $modelTab($sState, 'https://three.example/'); $sState->tabs->titleChanged($st3, 'Tab Three');
+$sHist = json_encode(['entries' => [['url' => 'https://three.example/start', 'title' => 'Start'], ['url' => 'https://three.example/', 'title' => 'Tab Three']], 'index' => 1]);
+(new \ReflectionProperty(BrowserState::class, 'tabHistory'))->setValue($sState, [$st3 => $sHist]); // as Chromium's back list reads once the page commits
 $sState->persistSession();
 // Reopen from disk: ordinary tabs restore lazily (showWeb=false, loading=false, no views).
 $restored = new BrowserState(BrowserProfiles::open($sessionFile));
@@ -739,6 +741,11 @@ same($sp2, $restored->spaces->selection, 'active Space restored');
 same(3, count($restored->tabs->items), 'ordinary tabs across both Spaces restored');
 check($restored->activeView() === null && !($restored->tabs->active()['showWeb'] ?? true) && !($restored->tabs->active()['loading'] ?? true), 'restored tabs start unloaded without spawning renderers');
 same('https://three.example/', $restored->tabs->displayAddress(), 'restored active tab URL populates address bar');
+$sPending = (new \ReflectionProperty(BrowserState::class, 'pendingHistory'))->getValue($restored);
+same([['https://three.example/start', 'https://three.example/'], 1], [array_column(array_values($sPending)[0]['entries'] ?? [], 'url'), array_values($sPending)[0]['index'] ?? null], 'a restored tab keeps its back list, put back as it first loads');
+$restored->persistSession();
+same($sHist, array_values(array_filter(array_map(static fn($r) => $r->history, BrowserProfiles::open($sessionFile)->sessionTabs()->ordered()), static fn(string $h) => $h !== ''))[0] ?? null, 'a tab restored and not loaded since keeps its back list across another restart');
+same([null, null, null], [BrowserState::sessionHistory(''), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/"}],"index":0}'), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/","title":""}],"index":3}')], 'a back list not of its shape is none');
 $restored->switchAdjacentSpace(1);
 same($sp1, $restored->spaces->selection, 'Next Space wraps to first Space');
 same(['Tab One', 'Tab Two'], array_column($restored->visibleTabs(), 'title'), 'Space ordinary tab order and titles preserved');

@@ -37,8 +37,9 @@ final class BrowserSessionTabs
         return $rows;
     }
 
-    /** Replace persisted ordinary tabs with the current regular window's ordinary tabs. */
-    public function sync(array $tabs, array $selectedBySpace, string $activeSpace, string $activeTab): void
+    /** Replace persisted ordinary tabs with the current regular window's ordinary tabs; $history by tab id, a tab
+     * without one keeping what it had (restored, not loaded since). @param array<string, string> $history */
+    public function sync(array $tabs, array $selectedBySpace, string $activeSpace, string $activeTab, array $history = []): void
     {
         $existing = $this->items;
         $bySpacePos = [];
@@ -57,9 +58,10 @@ final class BrowserSessionTabs
             if (isset($existing[$key])) {
                 $row = $existing[$key];
                 $row->spaceId = $spaceId; $row->url = $url; $row->title = $title; $row->position = $pos; $row->selected = $selected;
+                if (isset($history[$tab['id']])) { $row->history = $history[$tab['id']]; }
                 unset($existing[$key]);
             } else {
-                $row = new BrowserSessionRecord($key, $spaceId, $url, $title, $pos, $selected);
+                $row = new BrowserSessionRecord($key, $spaceId, $url, $title, $pos, $selected, $history[$tab['id']] ?? '');
                 $this->context->insert($row);
             }
             $next[$key] = $row;

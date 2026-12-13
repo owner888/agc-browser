@@ -453,5 +453,14 @@ MyPHP's `buttonStyle(Closure)` (AGC-121); Return reaches the dialog's shortcut
 though the card has the focus (MyPHP leaves Enter at a view focused() gave the
 focus to, nothing to press, to the window's shortcuts).
 
+Session history (AGC-123): each ordinary tab keeps its back list across a
+restart. As a page commits, MyPHP's `Page::navigationHistory()` reads Chromium's
+list; the session record keeps the page and up to 30 entries before it
+(`BrowserSessionRecord::$history`). Restored, the tab's first load goes through
+`Page::restoreNavigationHistory()`, which puts the entries back as small data:
+documents standing for them and then loads the page, so Back, Forward and the
+swipe are Chromium's own; a document reached by Back loads its page in its place.
+Forward entries are not kept: Chromium goes forward only to pages it showed.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

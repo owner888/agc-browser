@@ -18,5 +18,7 @@ final class BrowserSessionRecord
         public string $title,
         public int $position,
         public bool $selected = false,
+        /** The tab's back list and page, JSON of Page::navigationHistory()'s shape cut after the page shown, '' for none. */
+        public string $history = '',
     ) {}
 }

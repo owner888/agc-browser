@@ -57,6 +57,12 @@ final class BrowserState
     private array $iconRequests = [];
     /** @var array<string, WebView> */
     private array $views = [];
+    /** @var array<string, string> by tab id, its back list and page as the session keeps it (BrowserSessionRecord::$history) */
+    private array $tabHistory = [];
+    /** @var array<string, array{entries: list<array{url: string, title: string}>, index: int}> restored tabs' back lists, put back as they first load */
+    private array $pendingHistory = [];
+    /** The back entries a tab keeps across a restart, the oldest let go first. */
+    private const HISTORY_KEPT = 30;
     public ?Window $window = null;
     public string $address = '', $error = '';
     public bool $showError = false, $addressFocused = false, $spaceHeaderHovered = false, $addressHovered = false, $newTabHovered = false, $copiedLinkBadge = false;
@@ -268,6 +274,7 @@ final class BrowserState
                 $profileId = $this->spaces->items[$row->spaceId]->profileId;
                 $id = $this->tabs->add($row->url, false, $profileId, $row->spaceId, null, $row->tabKey, true, $row->title, $row->position);
                 if ($row->selected) { $this->selectedBySpace[$row->spaceId] = $id; }
+                if (($h = self::sessionHistory($row->history)) !== null) { $this->pendingHistory[$id] = $h; $this->tabHistory[$id] = $row->history; }
             }
             $active = $this->selectedBySpace[$this->spaces->selection] ?? '';
             if (($this->tabs->items[$active]['spaceId'] ?? null) === $this->spaces->selection) {
@@ -318,7 +325,7 @@ final class BrowserState
     public function persistSession(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection); }
+        try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection, $this->tabHistory); }
         catch (Throwable) { Logger::warn('Browser could not persist session tabs', 'browser'); }
     }
 
@@ -947,7 +954,14 @@ final class BrowserState
             if ($view === null && $before['profileId'] !== null) { Profile::prepare($before['profileId']); }
             if ($this->closed || $this->window === null || $this->window->isDestroyed() || !isset($this->tabs->items[$id]) || ($this->navigationRequests[$id] ?? null) !== $token) { return null; }
             $view ??= $this->createView($id);
-            $view->page()->loadURL($url);
+            $restore = $this->pendingHistory[$id] ?? null; unset($this->pendingHistory[$id]);
+            // A restored tab's back list goes back into Chromium's history before its page loads (Page::restoreNavigationHistory).
+            if ($restore !== null && $restore['index'] > 0 && $view->engine() === \MyPHP\WebEngine::Chromium && $url === BrowserContentBlocker::sanitizeUrl($restore['entries'][$restore['index']]['url'], $this->stripTrackingParams)) {
+                $restore['entries'][$restore['index']]['url'] = $url;
+                $view->page()->restoreNavigationHistory($restore['entries'], $restore['index']);
+            } else {
+                $view->page()->loadURL($url);
+            }
         } catch (Throwable $e) {
             if (($this->navigationRequests[$id] ?? null) !== $token || !isset($this->tabs->items[$id])) { return null; }
             $this->tabs->update($id, $before);
@@ -1425,7 +1439,7 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id]);
+            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id], $this->tabHistory[$id], $this->pendingHistory[$id]);
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             if ($this->splitLeftId === $id || $this->splitRightId === $id) {
                 $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
@@ -1466,6 +1480,7 @@ final class BrowserState
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
         unset($this->permissionWaits[$id], $this->autoReloads[$id]); // the engine withdrew what the old document asked; a page that loaded is no error page
         $this->tabs->commit($id, $url);
+        $this->recordTabHistory($id);
         $this->syncFavicon($id);
         if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }
         $tab = $this->tabs->items[$id] ?? null;
@@ -1480,6 +1495,28 @@ final class BrowserState
         if ($id === $this->tabs->selection && $this->isCurrentPagePdf()) { $this->revealPdfControls(); } // PageSession.pdfLoadStateChanged: a PDF loaded shows its controls
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         $this->syncAddress($id);
+    }
+
+    /** The tab's back list and page as the session keeps them, read from Chromium as a page commits. */
+    private function recordTabHistory(string $id): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->isPrivate() || $view === null || $view->isDestroyed() || $view->engine() !== \MyPHP\WebEngine::Chromium) { return; } // only Chromium tells its history
+        $h = $view->page()->navigationHistory();
+        if ($h['index'] < 0) { return; }
+        $from = max(0, $h['index'] - self::HISTORY_KEPT);
+        $entries = array_map(static fn(array $e): array => ['url' => $e['url'], 'title' => mb_substr($e['title'], 0, 512)], array_slice($h['entries'], $from, $h['index'] - $from + 1));
+        $this->tabHistory[$id] = json_encode(['entries' => $entries, 'index' => count($entries) - 1], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /** A session record's back list and page, null for none or one not of that shape. @return ?array{entries: list<array{url: string, title: string}>, index: int} */
+    public static function sessionHistory(string $json): ?array
+    {
+        if ($json === '') { return null; }
+        $h = json_decode($json, true);
+        if (!is_array($h) || !is_int($h['index'] ?? null) || !is_array($h['entries'] ?? null) || !array_is_list($h['entries'])) { return null; }
+        foreach ($h['entries'] as $e) { if (!is_string($e['url'] ?? null) || !is_string($e['title'] ?? null)) { return null; } }
+        return $h['index'] >= 0 && $h['index'] < count($h['entries']) ? ['entries' => $h['entries'], 'index' => $h['index']] : null;
     }
 
     private function addressChanged(string $id, string $url): void
