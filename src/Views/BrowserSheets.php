@@ -78,7 +78,7 @@ final class BrowserSheets
                         // A language is listed by the name it calls itself, whatever language the browser shows.
                         Picker('Language', selection: $languageBinding)(
                             Text('System Default')->tag(''),
-                            ...array_map(static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag), array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), \AgcBrowser\BrowserPreferences::LANGUAGES),
+                            ...array_map(static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag), array_keys(\AgcBrowser\BrowserPreferences::languages()), \AgcBrowser\BrowserPreferences::languages()),
                         ),
                         Picker('Search Engine', selection: $engineBinding)(
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),

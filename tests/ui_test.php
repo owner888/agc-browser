@@ -791,12 +791,14 @@ $pUI->frame(3);
 check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== null && $pUI->byText('Restore tabs on startup') !== null, 'Settings sheet renders General form controls');
 // The language of Settings: the browser's catalogs (locales/), the system's language unless one is chosen, and the choice kept.
 $catalogKeys = fn(string $tag): array => array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . "/../locales/$tag.json"), true)), fn(string $k) => $k[0] !== '@'));
-same([['en', 'zh-Hans'], array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), []], [\MyPHP\App::languages(), \MyPHP\App::languages(), array_values(array_diff($catalogKeys('en'), $catalogKeys('zh-Hans')))],
-    'languages: the browser is written in English and Chinese, the ones Settings lists, and every English message has its Chinese');
+$untranslatedKeys = [];
+foreach (array_diff(\MyPHP\App::languages(), ['en']) as $tag) { foreach (array_diff($catalogKeys('en'), $catalogKeys($tag)) as $key) { $untranslatedKeys[] = "$tag: $key"; } }
+same([['en', 'ja', 'ko', 'zh-Hans', 'zh-Hant'], ['English', '日本語', '한국어', '简体中文', '繁體中文'], []], [\MyPHP\App::languages(), array_values(\AgcBrowser\BrowserPreferences::languages()), $untranslatedKeys],
+    'languages: the catalogs of locales/, which Settings lists each by the name it calls itself, and every English message is in each');
 // What macOS says as it asks for a permission is translated by an InfoPlist.strings of each language among the resources, which the build keeps.
 $usageKeys = array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['macos']['infoPlist']), fn(string $key) => str_ends_with($key, 'UsageDescription')));
 $untranslated = [];
-foreach (array_diff(array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), ['en']) as $tag) {
+foreach (array_diff(array_keys(\AgcBrowser\BrowserPreferences::languages()), ['en']) as $tag) {
     $strings = \MyPHP\Native\Build\Strings::parse((string)file_get_contents(__DIR__ . "/../resources/darwin/$tag.lproj/InfoPlist.strings"));
     foreach ($usageKeys as $key) { if (trim($strings[$key] ?? '') === '') { $untranslated[] = "$tag: $key"; } }
 }

@@ -34,7 +34,7 @@ final class BrowserState
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
     public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false, $zoomBubbleVisible = false;
-    /** The language chosen in Settings, a key of BrowserPreferences::LANGUAGES; '' follows the system's. */
+    /** The language chosen in Settings, a key of BrowserPreferences::languages(); '' follows the system's. */
     public string $language = '';
     private int $quitHudGen = 0, $zoomBubbleGen = 0;
     public string $hoverStatusUrl = '';
@@ -337,10 +337,10 @@ final class BrowserState
         if ($this->window !== null) { BrowserAppIcons::apply($id); }
         $this->showToast('app.badge', String(localized: 'App icon changed to {name}', name: BrowserAppIcons::CATALOG[$id]));
     }
-    /** Shows the browser in the language of $tag, a key of BrowserPreferences::LANGUAGES, or in the system's for '': every window and the menu bar at once, and at the next start. */
+    /** Shows the browser in the language of $tag, a key of BrowserPreferences::languages(), or in the system's for '': every window and the menu bar at once, and at the next start. */
     public function setLanguage(string $tag): void
     {
-        if ($tag !== '' && !isset(BrowserPreferences::LANGUAGES[$tag])) { throw new \InvalidArgumentException("The browser is not written in $tag."); }
+        if ($tag !== '' && !isset(BrowserPreferences::languages()[$tag])) { throw new \InvalidArgumentException("The browser is not written in $tag."); }
         $this->language = $tag;
         App::setLocale($tag); // the application builds its menu bar again (App::onLocaleChanged)
         $this->downloadOpenTitles = []; // "Open in Preview" was said in the language before

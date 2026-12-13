@@ -52,8 +52,14 @@ final class BrowserPreferences
     public string $liveGithubRepo = '';
     public string $appIcon = 'classic';
     public bool $warnBeforeQuitting = true;
-    /** The languages the browser is written in, each by the name it calls itself: the catalogs of locales/. */
-    public const LANGUAGES = ['en' => 'English', 'zh-Hans' => '简体中文'];
-    /** The language the browser shows, a key of LANGUAGES; '' follows the system's. */
+    /** The language the browser shows, a key of languages(); '' follows the system's. */
     public string $language = '';
+
+    /** The languages the browser is written in, the catalogs of locales/, each by the name it calls itself ("日本語"). @return array<string, string> */
+    public static function languages(): array
+    {
+        $out = [];
+        foreach (\MyPHP\App::languages() as $tag) { $out[$tag] = \MyPHP\I18n::autonym($tag); }
+        return $out;
+    }
 }

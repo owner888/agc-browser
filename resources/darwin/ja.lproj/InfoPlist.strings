@@ -1,0 +1,5 @@
+/* What macOS says in Japanese when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "許可したWebサイトがカメラを使用できるようにします。";
+"NSMicrophoneUsageDescription" = "許可したWebサイトがマイクを使用できるようにします。";
+"NSLocationUsageDescription" = "許可したWebサイトが位置情報を要求できるようにします。";
+"NSLocalNetworkUsageDescription" = "ローカルネットワーク上のWebサイトを開き、許可したWebサイトがネットワーク上のデバイスに接続できるようにします。";
