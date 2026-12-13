@@ -432,8 +432,8 @@ check(!$launch->commandPalette->isVisible, 'picking another page closes the Comm
 $launchCount = count($launch->tabs->items);
 $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
 same($launchCount, count($launch->tabs->items), 'Chrome Web Store loads in the selected page, as Nook, not in a new tab');
-$launch->tabs->selection = ''; $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
-same($launchCount, count($launch->tabs->items), 'with no page selected Chrome Web Store opens nothing, as Nook');
+$launch->tabs->selection = ''; $launch->error = ''; $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
+same('Browser window is not ready.', $launch->error, 'with no page selected Chrome Web Store goes to a new page instead of doing nothing (headless has no window to open it in)');
 unset($launchUI, $launch);
 
 $gridState = new BrowserState(BrowserProfiles::memory());

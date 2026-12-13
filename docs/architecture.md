@@ -413,7 +413,8 @@ so the palette showed whenever that field took the focus and stayed up while a
 menu command left the focus where it was. One difference from Nook stays on
 purpose: the sidebar is outside the dismiss layer so its rows take the click
 (AGC-76), and picking a page closes the palette. Extensions > Chrome Web Store
-loads in the selected page, not a new tab.
+loads in the selected page, not a new tab; a window with no page selected (Nook
+always has one) opens it in a new page instead of doing nothing (AGC-113).
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -1298,11 +1298,12 @@ final class BrowserState
         });
     }
 
-    /** Nook's Extensions > Chrome Web Store: loads $url in the window's selected page; with none selected, nothing happens. */
+    /** Nook's Extensions > Chrome Web Store: loads $url in the window's selected page. Nook always has one; a window
+     * here can have none (a launch with no page selected), and then $url opens in a new page instead of nothing happening. */
     public function loadInSelectedTab(string $url): void
     {
         $id = $this->tabs->selection;
-        if ($id === '' || !isset($this->tabs->items[$id])) { return; }
+        if ($id === '' || !isset($this->tabs->items[$id])) { $this->openTab($url); return; }
         App::go(function () use ($id, $url): void {
             try {
                 if ($this->navigateTab($id, $url) !== null && $this->tabs->selection === $id && !$this->addressFocused) { $this->syncAddress($id); }
