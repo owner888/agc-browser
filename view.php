@@ -164,8 +164,8 @@ return function () {
                     return null;
                 }
                 return HStack(spacing: 0)(
-                    $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
-                    $rowAction('close-' . $id, ($loaded ? 'Unload: ' : 'Close: ') . $title, $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
+                    $this->savedHasLeftHome($id) ? $rowAction('reset-' . $id, String(localized: 'Reset to Pinned URL: {title}', title: $title), 'arrow.uturn.backward', fn() => $this->resetSavedHome($id)) : null,
+                    $rowAction('close-' . $id, $loaded ? String(localized: 'Unload: {title}', title: $title) : String(localized: 'Close: {title}', title: $title), $loaded ? 'minus' : 'xmark', fn() => $this->closeSavedRow($id)),
                 );
             })
             ->gesture(DragGesture(minimumDistance: 4)
@@ -249,7 +249,7 @@ return function () {
                 ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
                     $key = 'close-' . $row['id'];
                     if (!$hovered) { if ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } return null; }
-                    return $rowAction($key, 'Close: ' . $row['title'], 'xmark', fn() => $this->closeTab($row['id']));
+                    return $rowAction($key, String(localized: 'Close: {title}', title: $row['title']), 'xmark', fn() => $this->closeTab($row['id']));
                 })
                 ->gesture(DragGesture(minimumDistance: 4)
                     ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
@@ -344,7 +344,7 @@ return function () {
                         elseif ($this->hoveredFavorite === $id) { $this->hoveredFavorite = null; if ($this->hoveredTabAction === 'tile-reset-' . $id) { $this->hoveredTabAction = null; } }
                     });
                 if ($hover && $this->savedHasLeftHome($id)) {
-                    $tile->overlay($rowAction('tile-reset-' . $id, 'Reset to Pinned URL: ' . $title, 'arrow.uturn.backward', fn() => $this->resetSavedHome($id), 14)->padding(2), Alignment::topTrailing);
+                    $tile->overlay($rowAction('tile-reset-' . $id, String(localized: 'Reset to Pinned URL: {title}', title: $title), 'arrow.uturn.backward', fn() => $this->resetSavedHome($id), 14)->padding(2), Alignment::topTrailing);
                 }
                 return $tile;
             }),
@@ -395,7 +395,7 @@ return function () {
                     Text(verbatim: $this->spaceName())->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::primary)->lineLimit(1),
                     Spacer(),
                 )->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)->onTapGesture(fn() => $this->togglePinnedCollapsed())
-                    ->help($this->isPrivate() ? 'Private Browsing' : ($hasPinned ? 'Click to fold pinned tabs · Profile: ' . $this->profiles->name($this->activeProfile()) : 'Profile: ' . $this->profiles->name($this->activeProfile()))),
+                    ->help($this->isPrivate() ? 'Private Browsing' : ($hasPinned ? String(localized: 'Click to fold pinned tabs · Profile: {name}', name: $this->profiles->name($this->activeProfile())) : String(localized: 'Profile: {name}', name: $this->profiles->name($this->activeProfile())))),
                 $this->isPrivate() || !$this->spaceHeaderHovered ? null : Menu('Space Actions', systemImage: 'ellipsis')(
                     Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
@@ -874,7 +874,7 @@ return function () {
                     $icon->frame(width: 14, height: 14)->frame(width: 24, height: 24)->background($typed ? Color::clear : ($selected ? Color::white->opacity(0.18) : Color::primary->opacity(0.045)))->cornerRadius(6),
                     Text(verbatim: $row['title'])->font(Font::system(13, Weight::semibold))->foregroundStyle($fg)->lineLimit(1)->layoutPriority(1), Spacer(),
                     $typed ? null : ($isHist ? Text(verbatim: $row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle($subFg)->lineLimit(1) : HStack(spacing: 10)(
-                        Text($row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle($subFg)->lineLimit(1),
+                        Text(verbatim: $row['detail'])->font(Font::system(12, Weight::medium))->foregroundStyle($subFg)->lineLimit(1),
                         Image(systemName: 'arrow.right')->font(Font::system(13, Weight::semibold))->foregroundStyle($selected ? $folderTint : Color::secondary)->frame(width: 16, height: 16)
                             ->frame(width: 24, height: 24)->background($selected ? Color::white : Color::primary->opacity(0.045))->cornerRadius(6),
                     )),

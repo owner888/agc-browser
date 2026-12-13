@@ -343,6 +343,7 @@ final class BrowserState
         if ($tag !== '' && !isset(BrowserPreferences::LANGUAGES[$tag])) { throw new \InvalidArgumentException("The browser is not written in $tag."); }
         $this->language = $tag;
         App::setLocale($tag); // the application builds its menu bar again (App::onLocaleChanged)
+        $this->downloadOpenTitles = []; // "Open in Preview" was said in the language before
         if (!$this->isPrivate() && !$this->closed) {
             try { $this->profiles->setLanguage($tag); } catch (Throwable $e) { $this->report($e->getMessage()); }
         }
@@ -1184,7 +1185,7 @@ final class BrowserState
         $initial = $typed === '' || (!$this->addressPalette && $this->address === $this->addressPrefill);
         $rows = []; $lead = null;
         if (!$initial) {
-            $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => 'Open or Search', 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
+            $rows[] = ['id' => 'typed', 'title' => $typed, 'detail' => String(localized: 'Open or Search'), 'host' => '', 'symbol' => NavigationInput::isAddress($typed) ? 'link' : 'magnifyingglass', 'favicon' => null];
         }
         $seenUrls = [];
         foreach (array_reverse($this->tabs->items, true) as $id => $tab) {
@@ -1194,7 +1195,7 @@ final class BrowserState
             if ($url === 'about:blank' || (!$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false)) { continue; }
             $host = parse_url($url, PHP_URL_HOST) ?: '';
             $seenUrls[$url] = true;
-            $row = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? 'Switch to Tab' : $this->spaces->get($tab['spaceId'])->name,
+            $row = ['id' => $id, 'title' => $tab['title'], 'detail' => $tab['spaceId'] === $this->spaces->selection ? String(localized: 'Switch to Tab') : $this->spaces->get($tab['spaceId'])->name,
                 'host' => $host, 'symbol' => 'globe', 'favicon' => $tab['favicon']];
             // For a new tab the command bar prioritizes an existing prefix
             // match. Editing an existing URL must instead prioritize typed input.

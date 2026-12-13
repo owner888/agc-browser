@@ -416,12 +416,12 @@ final class BrowserProfiles
     }
     public function setShortcut(string $actionId, string $accel): ?string
     {
-        if (!isset(BrowserShortcuts::ACTIONS[$actionId])) { return 'Unknown shortcut action.'; }
+        if (!isset(BrowserShortcuts::ACTIONS[$actionId])) { return String(localized: 'Unknown shortcut action.'); }
         $norm = BrowserShortcuts::normalize($accel);
-        if ($norm === null) { return 'Enter a modifier + key (e.g. CmdOrCtrl+Shift+K).'; }
+        if ($norm === null) { return String(localized: 'Enter a modifier + key (e.g. CmdOrCtrl+Shift+K).'); }
         $map = $this->shortcuts();
         if (($conflict = BrowserShortcuts::conflict($actionId, $norm, $map)) !== null) {
-            return 'Conflicts with "' . BrowserShortcuts::ACTIONS[$conflict]['label'] . '".';
+            return String(localized: 'Conflicts with "{action}".', action: String(localized: BrowserShortcuts::ACTIONS[$conflict]['label']));
         }
         if ($norm === BrowserShortcuts::ACTIONS[$actionId]['default']) { unset($map[$actionId]); }
         else { $map[$actionId] = $norm; }

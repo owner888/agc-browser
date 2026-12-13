@@ -147,7 +147,7 @@ final class BrowserApplication
     {
         // Empty spaces are idle chrome; a URL submission makes the first tab.
         $state->selectionChanged();
-        $title = $state->miniMode ? 'AGC Browser — Mini' : ($state->isPrivate() ? 'AGC Browser — Private' : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
+        $title = $state->miniMode ? String(localized: 'AGC Browser — Mini') : ($state->isPrivate() ? String(localized: 'AGC Browser — Private') : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
         $state->onShortcutsChanged = fn() => App::setMenu($this->menu());
         $state->onWorkspaceMutated = fn(BrowserState $src) => $this->broadcastWorkspaceChange($src);
         $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,

@@ -648,6 +648,310 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Interrupted();
     }
+
+    /**
+     * Says "Classic" in the language the app shows.
+     */
+    public static function Classic(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Classic();
+    }
+
+    /**
+     * Says "Midnight" in the language the app shows.
+     */
+    public static function Midnight(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Midnight();
+    }
+
+    /**
+     * Says "Emerald" in the language the app shows.
+     */
+    public static function Emerald(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Emerald();
+    }
+
+    /**
+     * Says "Sunset" in the language the app shows.
+     */
+    public static function Sunset(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Sunset();
+    }
+
+    /**
+     * Says "Hologram" in the language the app shows.
+     */
+    public static function Hologram(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Hologram();
+    }
+
+    /**
+     * Says "Blueprint" in the language the app shows.
+     */
+    public static function Blueprint(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Blueprint();
+    }
+
+    /**
+     * Says "Serif" in the language the app shows.
+     */
+    public static function Serif(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Serif();
+    }
+
+    /**
+     * Says "Monospace" in the language the app shows.
+     */
+    public static function Monospace(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Monospace();
+    }
+
+    /**
+     * Says "Ads" in the language the app shows.
+     */
+    public static function Ads(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Ads();
+    }
+
+    /**
+     * Says "Annoyances" in the language the app shows.
+     */
+    public static function Annoyances(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Annoyances();
+    }
+
+    /**
+     * Says "Regional" in the language the app shows.
+     */
+    public static function Regional(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Regional();
+    }
+
+    /**
+     * Says "You" in the language the app shows.
+     */
+    public static function You(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->You();
+    }
+
+    /**
+     * Says "Assistant" in the language the app shows.
+     */
+    public static function Assistant(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Assistant();
+    }
+
+    /**
+     * Says "Dot" in the language the app shows.
+     */
+    public static function Dot(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Dot();
+    }
+
+    /**
+     * Says "Home" in the language the app shows.
+     */
+    public static function Home(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Home();
+    }
+
+    /**
+     * Says "Work" in the language the app shows.
+     */
+    public static function Work(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Work();
+    }
+
+    /**
+     * Says "Tools" in the language the app shows.
+     */
+    public static function Tools(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Tools();
+    }
+
+    /**
+     * Says "Reading" in the language the app shows.
+     */
+    public static function Reading(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Reading();
+    }
+
+    /**
+     * Says "Star" in the language the app shows.
+     */
+    public static function Star(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Star();
+    }
+
+    /**
+     * Says "Folder" in the language the app shows.
+     */
+    public static function Folder(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Folder();
+    }
+
+    /**
+     * Says "Computer" in the language the app shows.
+     */
+    public static function Computer(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Computer();
+    }
+
+    /**
+     * Says "System" in the language the app shows.
+     */
+    public static function System(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->System();
+    }
+
+    /**
+     * Says "Light" in the language the app shows.
+     */
+    public static function Light(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Light();
+    }
+
+    /**
+     * Says "Dark" in the language the app shows.
+     */
+    public static function Dark(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Dark();
+    }
+
+    /**
+     * Says "Username" in the language the app shows.
+     */
+    public static function Username(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Username();
+    }
+
+    /**
+     * Says "Password" in the language the app shows.
+     */
+    public static function Password(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Password();
+    }
+
+    /**
+     * Says "Profile" in the language the app shows.
+     */
+    public static function Profile(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Profile();
+    }
+
+    /**
+     * Says "Thin" in the language the app shows.
+     */
+    public static function Thin(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Thin();
+    }
+
+    /**
+     * Says "Med" in the language the app shows.
+     */
+    public static function Med(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Med();
+    }
+
+    /**
+     * Says "Mark" in the language the app shows.
+     */
+    public static function Mark(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Mark();
+    }
+
+    /**
+     * Says "Arrow" in the language the app shows.
+     */
+    public static function Arrow(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Arrow();
+    }
+
+    /**
+     * Says "Continue" in the language the app shows.
+     */
+    public static function Continue(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Continue();
+    }
+
+    /**
+     * Says "Skip" in the language the app shows.
+     */
+    public static function Skip(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Skip();
+    }
+
+    /**
+     * Says "Print" in the language the app shows.
+     */
+    public static function Print(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Print();
+    }
+
+    /**
+     * Says "Off" in the language the app shows.
+     */
+    public static function Off(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Off();
+    }
+
+    /**
+     * Says "Intensity" in the language the app shows.
+     */
+    public static function Intensity(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Intensity();
+    }
+
+    /**
+     * Says "Unmute" in the language the app shows.
+     */
+    public static function Unmute(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Unmute();
+    }
+
+    /**
+     * Says "Mute" in the language the app shows.
+     */
+    public static function Mute(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Mute();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -1285,6 +1589,310 @@ final class LocalesMessages
     public function Interrupted(): string
     {
         return Locales::$catalog->format($this->locale, 'Interrupted', []);
+    }
+
+    /**
+     * Says "Classic" in the language of these messages.
+     */
+    public function Classic(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Classic', []);
+    }
+
+    /**
+     * Says "Midnight" in the language of these messages.
+     */
+    public function Midnight(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Midnight', []);
+    }
+
+    /**
+     * Says "Emerald" in the language of these messages.
+     */
+    public function Emerald(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Emerald', []);
+    }
+
+    /**
+     * Says "Sunset" in the language of these messages.
+     */
+    public function Sunset(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Sunset', []);
+    }
+
+    /**
+     * Says "Hologram" in the language of these messages.
+     */
+    public function Hologram(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Hologram', []);
+    }
+
+    /**
+     * Says "Blueprint" in the language of these messages.
+     */
+    public function Blueprint(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Blueprint', []);
+    }
+
+    /**
+     * Says "Serif" in the language of these messages.
+     */
+    public function Serif(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Serif', []);
+    }
+
+    /**
+     * Says "Monospace" in the language of these messages.
+     */
+    public function Monospace(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Monospace', []);
+    }
+
+    /**
+     * Says "Ads" in the language of these messages.
+     */
+    public function Ads(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Ads', []);
+    }
+
+    /**
+     * Says "Annoyances" in the language of these messages.
+     */
+    public function Annoyances(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Annoyances', []);
+    }
+
+    /**
+     * Says "Regional" in the language of these messages.
+     */
+    public function Regional(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Regional', []);
+    }
+
+    /**
+     * Says "You" in the language of these messages.
+     */
+    public function You(): string
+    {
+        return Locales::$catalog->format($this->locale, 'You', []);
+    }
+
+    /**
+     * Says "Assistant" in the language of these messages.
+     */
+    public function Assistant(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Assistant', []);
+    }
+
+    /**
+     * Says "Dot" in the language of these messages.
+     */
+    public function Dot(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Dot', []);
+    }
+
+    /**
+     * Says "Home" in the language of these messages.
+     */
+    public function Home(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Home', []);
+    }
+
+    /**
+     * Says "Work" in the language of these messages.
+     */
+    public function Work(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Work', []);
+    }
+
+    /**
+     * Says "Tools" in the language of these messages.
+     */
+    public function Tools(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Tools', []);
+    }
+
+    /**
+     * Says "Reading" in the language of these messages.
+     */
+    public function Reading(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Reading', []);
+    }
+
+    /**
+     * Says "Star" in the language of these messages.
+     */
+    public function Star(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Star', []);
+    }
+
+    /**
+     * Says "Folder" in the language of these messages.
+     */
+    public function Folder(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Folder', []);
+    }
+
+    /**
+     * Says "Computer" in the language of these messages.
+     */
+    public function Computer(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Computer', []);
+    }
+
+    /**
+     * Says "System" in the language of these messages.
+     */
+    public function System(): string
+    {
+        return Locales::$catalog->format($this->locale, 'System', []);
+    }
+
+    /**
+     * Says "Light" in the language of these messages.
+     */
+    public function Light(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Light', []);
+    }
+
+    /**
+     * Says "Dark" in the language of these messages.
+     */
+    public function Dark(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Dark', []);
+    }
+
+    /**
+     * Says "Username" in the language of these messages.
+     */
+    public function Username(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Username', []);
+    }
+
+    /**
+     * Says "Password" in the language of these messages.
+     */
+    public function Password(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Password', []);
+    }
+
+    /**
+     * Says "Profile" in the language of these messages.
+     */
+    public function Profile(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Profile', []);
+    }
+
+    /**
+     * Says "Thin" in the language of these messages.
+     */
+    public function Thin(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Thin', []);
+    }
+
+    /**
+     * Says "Med" in the language of these messages.
+     */
+    public function Med(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Med', []);
+    }
+
+    /**
+     * Says "Mark" in the language of these messages.
+     */
+    public function Mark(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Mark', []);
+    }
+
+    /**
+     * Says "Arrow" in the language of these messages.
+     */
+    public function Arrow(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Arrow', []);
+    }
+
+    /**
+     * Says "Continue" in the language of these messages.
+     */
+    public function Continue(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Continue', []);
+    }
+
+    /**
+     * Says "Skip" in the language of these messages.
+     */
+    public function Skip(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Skip', []);
+    }
+
+    /**
+     * Says "Print" in the language of these messages.
+     */
+    public function Print(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Print', []);
+    }
+
+    /**
+     * Says "Off" in the language of these messages.
+     */
+    public function Off(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Off', []);
+    }
+
+    /**
+     * Says "Intensity" in the language of these messages.
+     */
+    public function Intensity(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Intensity', []);
+    }
+
+    /**
+     * Says "Unmute" in the language of these messages.
+     */
+    public function Unmute(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Unmute', []);
+    }
+
+    /**
+     * Says "Mute" in the language of these messages.
+     */
+    public function Mute(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Mute', []);
     }
 }
 

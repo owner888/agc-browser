@@ -169,13 +169,13 @@ final class BrowserExtensions
         $lines = [];
         foreach ($hostPermissions as $hp) {
             if ($hp === '<all_urls>' || $hp === '*://*/*' || $hp === 'http://*/*' || $hp === 'https://*/*') {
-                $lines[] = 'Read and change all your data on all websites';
+                $lines[] = String(localized: 'Read and change all your data on all websites');
             } else {
-                $lines[] = 'Read and change your data on ' . $hp;
+                $lines[] = String(localized: 'Read and change your data on {site}', site: $hp);
             }
         }
         foreach ($permissions as $p) {
-            $lines[] = self::PERMISSION_LABELS[$p] ?? ('Use browser permission: ' . $p);
+            $lines[] = isset(self::PERMISSION_LABELS[$p]) ? String(localized: self::PERMISSION_LABELS[$p]) : String(localized: 'Use browser permission: {permission}', permission: $p);
         }
         return array_values(array_unique($lines));
     }

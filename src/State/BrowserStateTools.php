@@ -68,7 +68,7 @@ trait BrowserStateTools
             $this->linkPreview = ['url' => $url, 'host' => $host, 'title' => $title ?? $host, 'summary' => $summary ?? '', 'loading' => false];
             return;
         }
-        $this->linkPreview = ['url' => $url, 'host' => $host, 'title' => $host, 'summary' => 'Loading preview…', 'loading' => true];
+        $this->linkPreview = ['url' => $url, 'host' => $host, 'title' => $host, 'summary' => String(localized: 'Loading preview…'), 'loading' => true];
         $weak = WeakReference::create($this);
         App::go(static function () use ($weak, $url): void {
             $meta = BrowserLinkPreview::fetch($url);
@@ -102,7 +102,7 @@ trait BrowserStateTools
         if ($path === null) {
             $name = 'AGC-Capture-' . date('Ymd-His') . '.png';
             $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: String(localized: 'Save Page Screenshot'), defaultName: $name,
-                filters: [new FileFilter('PNG Image', ['png'])]));
+                filters: [new FileFilter(String(localized: 'PNG Image'), ['png'])]));
             if ($path === null || $path === '') { return null; }
         }
         try {

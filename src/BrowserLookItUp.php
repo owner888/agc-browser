@@ -40,7 +40,7 @@ final class BrowserLookItUp
         if ($aiSummary !== null && trim($aiSummary) !== '') {
             $summary = trim($aiSummary);
         } elseif ($sources === []) {
-            $summary = 'No web sources were found for "' . $query . '".';
+            $summary = String(localized: 'No web sources were found for "{query}".', query: $query);
         } else {
             $lines = [];
             foreach ($sources as $idx => $s) {

@@ -102,7 +102,7 @@ trait BrowserStateEcosystem
     {
         if ($this->isPrivate() || $this->closed) { return; }
         $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose Extension Folder, .zip or .crx'), canChooseFiles: true, canChooseDirectories: true,
-            filters: [new FileFilter('Browser Extension', ['zip', 'crx'])]));
+            filters: [new FileFilter(String(localized: 'Browser Extension'), ['zip', 'crx'])]));
         if ($paths !== null && isset($paths[0])) { $this->beginInstallExtension($paths[0]); }
     }
     public function beginInstallExtension(string $dir): bool
@@ -250,7 +250,7 @@ trait BrowserStateEcosystem
             return;
         }
         $this->lookupLoading = true;
-        $this->lookupResult = ['query' => $q, 'summary' => 'Searching web sources…', 'sources' => []];
+        $this->lookupResult = ['query' => $q, 'summary' => String(localized: 'Searching web sources…'), 'sources' => []];
         App::go(function () use ($q): void {
             try {
                 $sources = BrowserLookItUp::fetchSources($q, 4);
@@ -376,18 +376,18 @@ trait BrowserStateEcosystem
     {
         return ($this->activeNoteId !== null && !$this->isPrivate()) ? $this->notes->get($this->activeNoteId) : null;
     }
-    public function createNote(string $title = 'Untitled Note'): ?string
+    public function createNote(?string $title = null): ?string
     {
         if ($this->isPrivate() || $this->closed) { return null; }
-        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::NOTE, $title);
+        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::NOTE, $title ?? String(localized: 'Untitled Note'));
         $this->openNote($row->noteId);
         $this->notifyWorkspaceMutated();
         return $row->noteId;
     }
-    public function createEasel(string $title = 'Untitled Easel'): ?string
+    public function createEasel(?string $title = null): ?string
     {
         if ($this->isPrivate() || $this->closed) { return null; }
-        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::EASEL, $title);
+        $row = $this->notes->create($this->spaces->selection, BrowserNoteRecord::EASEL, $title ?? String(localized: 'Untitled Easel'));
         $this->openNote($row->noteId);
         $this->notifyWorkspaceMutated();
         return $row->noteId;

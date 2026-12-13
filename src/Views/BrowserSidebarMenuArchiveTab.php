@@ -102,6 +102,6 @@ final class BrowserSidebarMenuArchiveTab
     {
         if ($day === date('Y-m-d', $now)) { return String(localized: 'Today'); }
         if ($day === date('Y-m-d', strtotime('-1 day', $now))) { return String(localized: 'Yesterday'); }
-        return date('l, F j', strtotime($day));
+        return \MyPHP\I18n::formatDate(App::locale(), new \DateTimeImmutable($day), new \MyPHP\DateOptions(skeleton: 'MMMMEEEEd')); // Friday, December 4; 12月4日星期五
     }
 }

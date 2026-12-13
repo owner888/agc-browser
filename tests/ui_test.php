@@ -810,6 +810,11 @@ same(['已关闭 3 个标签页', 'https://cam.example 想使用摄像头和麦�
         String($zhOffline['title'], ...$zhOffline['words']), String($zhOffline['message'], ...$zhOffline['words']), \AgcBrowser\BrowserSidebarMenuDownloadsTab::subtitle('a.pdf', 'https://example.com/a.pdf'),
         \AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => (time() - 3 * 86400) * 1000]], time())[0]['title']],
     'language: toasts, the permission question, the error page and the Library\'s headings are said in Chinese');
+same(['12月4日星期五', '2026年12月4日', '与“关闭标签页”冲突。', '已导入 1 个空间、12 个标签页。'],
+    [\AgcBrowser\BrowserSidebarMenuArchiveTab::title('2026-12-04', strtotime('2026-12-24 12:00')), \AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => strtotime('2026-12-04 12:00') * 1000]], strtotime('2026-12-24 12:00'))[0]['title'],
+        BrowserProfiles::memory()->setShortcut('new_tab', 'CmdOrCtrl+W'),
+        String(localized: 'Imported {items}.', items: implode(String(localized: ', '), [String(localized: '{n, plural, one {# space} other {# spaces}}', n: 1), String(localized: '{n, plural, one {# tab} other {# tabs}}', n: 12)]))],
+    'language: the Library\'s dates, a table\'s word inside a sentence and a joined list are said in Chinese');
 $pState->setLanguage('en');
 $pUI->frame(3);
 check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');
@@ -839,14 +844,26 @@ $notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={
 check(count(array_unique($viewTexts)) > 300, 'languages: the literal texts of the views and of String(localized:) are found (' . count(array_unique($viewTexts)) . ')');
 same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords)), 'languages: every literal text of a view is a message of locales/en.json');
 same([], array_values(array_filter(array_unique($viewTexts), fn(string $text) => preg_match('/^[A-Z][a-z]+( [a-z]+)* $|: $/', $text) === 1)), 'languages: no text is the start of one put together in code; that is a message with a placeholder');
+// A view that says one of two texts names both in its call: Text($searching ? 'No downloads found' : 'No downloads yet').
+$eitherTexts = [];
+foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php'] as $file) {
+    preg_match_all("~(?:\\b(?:Text|Button|Label|Toggle)\\(|->help\\()\\(?[^,'\"()]*(?:\\([^()]*\\))?[^,'\"()]*\\?\\s*'((?:[^'\\\\]|\\\\.)*)'\\s*:\\s*'((?:[^'\\\\]|\\\\.)*)'~", (string)file_get_contents($file), $found, PREG_SET_ORDER);
+    foreach ($found as $m) { $eitherTexts[] = $m[1]; $eitherTexts[] = $m[2]; }
+}
+check(count($eitherTexts) >= 16, 'languages: the views that say one of two texts are found (' . count($eitherTexts) . ')');
+same([], array_values(array_diff(array_unique($eitherTexts), $catalogKeys('en'))), 'languages: both texts of a view that says one of two are messages of locales/en.json');
 // A word said through a variable is no literal the search above finds: the tables' words are messages too.
 $tabsClass = new ReflectionClass(BrowserTabs::class);
 $stateClass = new ReflectionClass(BrowserState::class);
 $certificateWords = BrowserTabs::classifyLoadError(-202, 'https://badcert.example/');
 $tableWords = [$tabsClass->getConstant('NET_ERROR_HEADING'), $tabsClass->getConstant('NET_ERROR_SUMMARY'), ...array_merge(...array_map(fn(array $row) => [$row[1], $row[2]], array_values($tabsClass->getConstant('NET_ERRORS')))),
-    $certificateWords['title'], $certificateWords['message'], ...array_values(BrowserState::PERMISSION_LABELS), ...array_values($stateClass->getConstant('PERMISSION_NETWORK_TARGETS')), '{first} and {second}', '{first} and to {second}',
+    $certificateWords['title'], $certificateWords['message'], ...array_values(BrowserState::PERMISSION_LABELS), ...array_values($stateClass->getConstant('PERMISSION_NETWORK_TARGETS')), ' and ', ' and to ',
     ...array_map(fn(\MyPHP\SitePermissionState $state) => ucfirst($state->value), \MyPHP\SitePermissionState::cases()),
-    ...array_map(\AgcBrowser\BrowserSidebarMenuDownloadsTab::kind(...), ['a.dmg', 'b.pdf', 'c.png', 'd.zip', 'e.mov', 'f.mp3', 'g.txt', 'h']), 'Downloading', 'Paused', 'Canceled', 'Interrupted'];
+    ...array_map(\AgcBrowser\BrowserSidebarMenuDownloadsTab::kind(...), ['a.dmg', 'b.pdf', 'c.png', 'd.zip', 'e.mov', 'f.mp3', 'g.txt', 'h']), 'Downloading', 'Paused', 'Canceled', 'Interrupted',
+    ...array_values(\AgcBrowser\BrowserSpaces::ICONS), ...array_column(\AgcBrowser\BrowserShortcuts::ACTIONS, 'label'), ...array_column(\AgcBrowser\BrowserFilterLists::CATALOG, 'category'), ...array_values(\AgcBrowser\BrowserAppIcons::CATALOG),
+    ...array_values(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), ...array_values(\AgcBrowser\BrowserPreferences::AUTO_ARCHIVE_OPTIONS), ...array_values(BrowserState::CLEANUP_RANGES),
+    ...array_values(\AgcBrowser\BrowserBoosts::FONT_FAMILIES), ...array_values(\AgcBrowser\BrowserBoosts::SITE_TWEAKS), ...array_values(\AgcBrowser\BrowserTheme::APPEARANCES), ...array_values(\AgcBrowser\BrowserEaselView::WIDTHS),
+    ...array_values((new ReflectionClass(\AgcBrowser\BrowserExtensions::class))->getConstant('PERMISSION_LABELS'))];
 same([], array_values(array_diff(array_unique($tableWords), $catalogKeys('en'))), 'languages: every word of a table said through String(localized:) is a message of locales/en.json');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');

@@ -174,10 +174,10 @@ final class BrowserSidebarMenu
             ->opacity($isSelected ? 1.0 : 0.0)->animation(Animation::spring(duration: 0.22), value: $isSelected);
     }
 
-    /** Short time of day in the region's 12- or 24-hour format, for example 3:45 PM or 15:45. */
+    /** Short time of day in the region's 12- or 24-hour format and the language's way of writing it, for example 3:45 PM, 15:45 or 下午3:45. */
     public static function time(int $at): string
     {
-        return date(App::region()->hourCycle === 24 ? 'H:i' : 'g:i A', $at);
+        return \MyPHP\I18n::formatDate(App::locale(), (new \DateTimeImmutable())->setTimestamp($at), new \MyPHP\DateOptions(skeleton: 'jmm', hourCycle: App::region()->hourCycle === 24 ? 24 : 12));
     }
 
     /** Returns an onHover() callback that records $id in $s->libraryHover on entry and clears it on exit, unless another element has taken over meanwhile. */

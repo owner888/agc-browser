@@ -107,17 +107,18 @@ trait BrowserStateOnboardingHistory
         try {
             $counts = match ($this->importSource) {
                 'arc' => $this->importFromArc(is_file(BrowserImporter::defaultArcDirectory() . '/StorableSidebar.json')
-                    ? BrowserImporter::defaultArcDirectory() : $this->pickImportPath('Select Arc Data Folder', true)),
+                    ? BrowserImporter::defaultArcDirectory() : $this->pickImportPath(String(localized: 'Select Arc Data Folder'), true)),
                 'dia' => $this->importFromDia(is_file(BrowserImporter::defaultDiaFile())
-                    ? BrowserImporter::defaultDiaFile() : $this->pickImportPath('Select Dia StorableProfileContainers.json', false)),
-                'safari' => $this->importFromSafari($this->pickImportPath('Select Safari Export Folder or Bookmarks.html', false, true)),
+                    ? BrowserImporter::defaultDiaFile() : $this->pickImportPath(String(localized: 'Select Dia StorableProfileContainers.json'), false)),
+                'safari' => $this->importFromSafari($this->pickImportPath(String(localized: 'Select Safari Export Folder or Bookmarks.html'), false, true)),
                 default => ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0],
             };
             $parts = [];
-            foreach (['spaces' => 'spaces', 'favorites' => 'favorites', 'folders' => 'folders', 'pinned' => 'pinned tabs', 'tabs' => 'tabs', 'history' => 'history entries'] as $k => $label) {
-                if (($counts[$k] ?? 0) > 0) { $parts[] = $counts[$k] . ' ' . $label; }
+            foreach (['spaces' => '{n, plural, one {# space} other {# spaces}}', 'favorites' => '{n, plural, one {# favorite} other {# favorites}}', 'folders' => '{n, plural, one {# folder} other {# folders}}',
+                'pinned' => '{n, plural, one {# pinned tab} other {# pinned tabs}}', 'tabs' => '{n, plural, one {# tab} other {# tabs}}', 'history' => '{n, plural, one {# history entry} other {# history entries}}'] as $k => $counted) {
+                if (($counts[$k] ?? 0) > 0) { $parts[] = String(localized: $counted, n: $counts[$k]); }
             }
-            $this->importSummary = $parts === [] ? 'No browser data found to import.' : 'Imported ' . implode(', ', $parts) . '.';
+            $this->importSummary = $parts === [] ? String(localized: 'No browser data found to import.') : String(localized: 'Imported {items}.', items: implode(String(localized: ', '), $parts));
             $this->onboardingStage = 2;
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -519,12 +520,12 @@ trait BrowserStateOnboardingHistory
      */
     private function downloadOpener(string $path): array
     {
-        if (!App::isMacOS()) { return ['Open', null]; } // the applications are asked of AppKit
+        if (!App::isMacOS()) { return [String(localized: 'Open'), null]; } // the applications are asked of AppKit
         if (self::opensInPreview($path)) {
-            return ['Open in Preview', new \MyPHP\InstalledApp('Preview', 'com.apple.Preview', self::PREVIEW_APP)];
+            return [String(localized: 'Open in Preview'), new \MyPHP\InstalledApp('Preview', 'com.apple.Preview', self::PREVIEW_APP)];
         }
         $app = Shell::defaultApp($path);
-        return [$app === null ? 'Open' : 'Open in ' . $app->name, null];
+        return [$app === null ? String(localized: 'Open') : String(localized: 'Open in {app}', app: $app->name), null];
     }
     private const PREVIEW_APP = '/System/Applications/Preview.app';
     /** DownloadPreviewOverlay.opensInPreview: a PDF or a picture, by the file's extension. */

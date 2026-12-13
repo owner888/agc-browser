@@ -121,7 +121,7 @@ trait BrowserStateProfilesPrivacy
         $items[] = new MenuItem(String(localized: 'Rename Current Space…'), $this->profileAction($this->renameCurrentSpace(...)));
         $icons = []; $selected = $this->spaces->selection;
         foreach (BrowserSpaces::ICONS as $symbol => $name) {
-            $icons[] = new MenuItem($name, $this->profileAction(fn() => $this->setSpaceIcon($selected, $symbol)), type: MenuItem::RADIO, checked: $this->spaceIcon() === $symbol);
+            $icons[] = new MenuItem(String(localized: $name), $this->profileAction(fn() => $this->setSpaceIcon($selected, $symbol)), type: MenuItem::RADIO, checked: $this->spaceIcon() === $symbol);
         }
         $items[] = new MenuItem(String(localized: 'Space Icon'), submenu: $icons);
         $items[] = new MenuItem(String(localized: 'Delete Current Space…'), $this->profileAction($this->deleteCurrentSpace(...)), disabled: count($this->spaces->items) <= 1);
@@ -131,7 +131,7 @@ trait BrowserStateProfilesPrivacy
     public function createSpace(?string $profileId): void
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
-        $name = Dialog::prompt($this->window, 'New Space', '', 'Website sign-ins are shared with profile ' . $this->profiles->name($profileId) . '.');
+        $name = Dialog::prompt($this->window, String(localized: 'New Space'), '', String(localized: 'Website sign-ins are shared with profile {name}.', name: $this->profiles->name($profileId)));
         if ($name === null || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
         try { $this->switchSpace($this->spaces->create($name, $profileId)); }
         catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -140,7 +140,7 @@ trait BrowserStateProfilesPrivacy
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
         $id = $this->spaces->selection;
-        $name = Dialog::prompt($this->window, 'Rename Space', $this->spaceName());
+        $name = Dialog::prompt($this->window, String(localized: 'Rename Space'), $this->spaceName());
         if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
         try { $this->spaces->rename($id, $name); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -171,7 +171,7 @@ trait BrowserStateProfilesPrivacy
     public function createProfile(): void
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
-        $name = Dialog::prompt($this->window, 'New Profile', '', 'Give this independent website login context a name.');
+        $name = Dialog::prompt($this->window, String(localized: 'New Profile'), '', String(localized: 'Give this independent website login context a name.'));
         if ($name === null || $this->window->isDestroyed()) { return; }
         try { $this->switchProfile($this->profiles->create($name)); }
         catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -181,7 +181,7 @@ trait BrowserStateProfilesPrivacy
     {
         $id = $this->activeProfile();
         if ($this->isPrivate() || $id === null || $this->window === null || $this->window->isDestroyed()) { return; }
-        $name = Dialog::prompt($this->window, 'Rename Profile', $this->profiles->name($id));
+        $name = Dialog::prompt($this->window, String(localized: 'Rename Profile'), $this->profiles->name($id));
         if ($name === null || $this->window->isDestroyed()) { return; }
         try { $this->profiles->rename($id, $name); }
         catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -213,7 +213,7 @@ trait BrowserStateProfilesPrivacy
             || $origin === null || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
         $this->filePrompt = true;
         try {
-            $filters = $request->extensions === [] ? [] : [new FileFilter('Website file types', $request->extensions)];
+            $filters = $request->extensions === [] ? [] : [new FileFilter(String(localized: 'Website file types'), $request->extensions)];
             // The panel names no site: a frame of the page may be the one asking, and the engine tells only the page's origin.
             $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose File'), buttonLabel: String(localized: 'Choose'),
                 filters: $filters, multiple: $request->multiple, createDirectories: false));
@@ -231,10 +231,10 @@ trait BrowserStateProfilesPrivacy
             || $this->tabs->selection !== $id || $view === null || $view->isDestroyed()) { return new AuthResponse(); }
         $this->authPrompt = true;
         try {
-            $detail = 'Sign in to ' . $request->origin . ' (' . ucfirst($request->scheme) . ').';
-            if ($request->realm !== '') { $detail .= "\nServer realm: " . $request->realm; }
-            $detail .= "\nOnly enter credentials for the site you expect. AGC Browser does not save them.";
-            $answer = Dialog::login($this->window, 'Website Sign In', $detail, 'Username', 'Password');
+            $detail = String(localized: 'Sign in to {origin} ({scheme}).', origin: $request->origin, scheme: ucfirst($request->scheme));
+            if ($request->realm !== '') { $detail .= "\n" . String(localized: 'Server realm: {realm}', realm: $request->realm); }
+            $detail .= "\n" . String(localized: 'Only enter credentials for the site you expect. AGC Browser does not save them.');
+            $answer = Dialog::login($this->window, String(localized: 'Website Sign In'), $detail, String(localized: 'Username'), String(localized: 'Password'));
             if ($answer === null || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id
                 || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return new AuthResponse(); }
             return new AuthResponse($answer[0], $answer[1]);
@@ -259,12 +259,12 @@ trait BrowserStateProfilesPrivacy
         }
         // The site is named as an address shows it: the scheme's own port is not written.
         $site = preg_replace('~^(https://.+):443$|^(http://.+):80$~', '$1$2', $origin);
-        // A list is said two at a time, with the language's own word between: $pair is that message.
-        $listed = static fn(array $words, string $pair): string => array_reduce(array_slice($words, 1), static fn(string $said, string $word): string => String(localized: $pair, first: $said, second: $word), $words[0]);
+        // A list is joined by the language's own word, a message of its own.
+        $used = implode(String(localized: ' and '), $uses); $reached = implode(String(localized: ' and to '), $targets);
         return match (true) {
-            $uses !== [] && $targets !== [] => String(localized: '{site} wants to use {uses} and to connect to {targets}.', site: $site, uses: $listed($uses, '{first} and {second}'), targets: $listed($targets, '{first} and to {second}')),
-            $uses !== [] => String(localized: '{site} wants to use {uses}.', site: $site, uses: $listed($uses, '{first} and {second}')),
-            $targets !== [] => String(localized: '{site} wants to connect to {targets}.', site: $site, targets: $listed($targets, '{first} and to {second}')),
+            $uses !== [] && $targets !== [] => String(localized: '{site} wants to use {uses} and to connect to {targets}.', site: $site, uses: $used, targets: $reached),
+            $uses !== [] => String(localized: '{site} wants to use {uses}.', site: $site, uses: $used),
+            $targets !== [] => String(localized: '{site} wants to connect to {targets}.', site: $site, targets: $reached),
             default => null,
         };
     }
@@ -338,7 +338,7 @@ trait BrowserStateProfilesPrivacy
         if ($origin === null || $view->page()->isLoading()) { $this->report(String(localized: 'Open a loaded website to inspect its permissions.')); return; }
         try {
             $lines = [];
-            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = String(localized: '{permission}: {state}', permission: String(localized: self::PERMISSION_LABELS[$kind]), state: String(localized: ucfirst($state->value))); }
+            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = String(localized: self::PERMISSION_LABELS[$kind]) . ': ' . String(localized: ucfirst($state->value)); }
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'info', title: String(localized: 'Site Permissions'), message: $origin,
                 detail: implode("\n", $lines) . "\n\n" . String(localized: 'These are Chromium site settings; macOS and embedding rules may still deny access. Reset removes remembered choices, not active captures. Close related tabs to stop existing access.'),
                 buttons: [String(localized: 'Reset Permissions'), String(localized: 'Done')], defaultButton: 1, cancelButton: 1));
@@ -469,21 +469,21 @@ trait BrowserStateProfilesPrivacy
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) { return; }
         try {
             $named = Profile::namedResetResult();
-            $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? 'Profile');
+            $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? String(localized: 'Profile'));
             $named = $this->consumeNamedProfileResetResult();
             $result = Profile::takeResetResult();
         } catch (Throwable $e) { $this->report(String(localized: 'Could not apply the previous profile reset result; reopen to retry.')); return; }
         if ($named !== null) {
             Dialog::message(new MessageOptions(parent: $this->window, type: $named->completed ? 'info' : 'warning',
-                title: $named->completed ? ($named->deleteIdentity ? 'Profile Deleted' : 'Profile Data Reset') : 'Profile Cleanup Incomplete',
-                message: $named->completed ? ($name . ($named->deleteIdentity ? ' was deleted.' : ' has fresh website storage.')) : 'Cleanup for ' . $name . ' was not completed; the profile name was kept.',
-                detail: $named->completed ? 'Other profiles and application settings were kept.' : 'Close other running copies and retry this profile’s reset or deletion.'));
+                title: $named->completed ? ($named->deleteIdentity ? String(localized: 'Profile Deleted') : String(localized: 'Profile Data Reset')) : String(localized: 'Profile Cleanup Incomplete'),
+                message: $named->completed ? ($named->deleteIdentity ? String(localized: '{name} was deleted.', name: $name) : String(localized: '{name} has fresh website storage.', name: $name)) : String(localized: 'Cleanup for {name} was not completed; the profile name was kept.', name: $name),
+                detail: $named->completed ? String(localized: 'Other profiles and application settings were kept.') : String(localized: 'Close other running copies and retry this profile’s reset or deletion.')));
         }
         if ($result === null || $this->window === null || $this->window->isDestroyed()) { return; }
         Dialog::message(new MessageOptions(parent: $this->window, type: $result ? 'info' : 'warning',
-            title: $result ? 'Browser Profiles Reset' : 'Browser Profile Reset Incomplete',
-            message: $result ? 'The previous Chromium profile data was removed. This launch uses fresh profile storage.' : 'The previous profile reset was not completed; old data may remain.',
-            detail: $result ? 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.' : 'Close any other running copies, then try Reset All Browser Profiles and Quit again.'));
+            title: $result ? String(localized: 'Browser Profiles Reset') : String(localized: 'Browser Profile Reset Incomplete'),
+            message: $result ? String(localized: 'The previous Chromium profile data was removed. This launch uses fresh profile storage.') : String(localized: 'The previous profile reset was not completed; old data may remain.'),
+            detail: $result ? String(localized: 'Browser settings, downloaded files, crash reports and the system Safe Storage key outside the profile were kept.') : String(localized: 'Close any other running copies, then try Reset All Browser Profiles and Quit again.')));
     }
 
     public function shareCrashReport(): void

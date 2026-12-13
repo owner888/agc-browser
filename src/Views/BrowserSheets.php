@@ -160,7 +160,7 @@ final class BrowserSheets
                                 fn() => in_array($id, $s->enabledFilterLists(), true),
                                 fn(bool $v) => $s->toggleFilterList($id, $v),
                             );
-                            return Toggle($meta['name'] . ' (' . $meta['category'] . ')', isOn: $b);
+                            return Toggle($meta['name'] . ' (' . String(localized: $meta['category']) . ')', isOn: $b);
                         }),
                         Each($s->adBlockerAllowlist())(fn(string $dom) => HStack(spacing: 8)(
                             Text(verbatim: $dom)->font(Font::system(12, Weight::medium)),

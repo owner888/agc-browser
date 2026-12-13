@@ -26,7 +26,7 @@ final class BrowserLinkPreview
             'url' => $url,
             'host' => $host,
             'title' => $title !== '' ? mb_substr($title, 0, 140) : $host,
-            'summary' => $summary !== '' ? mb_substr($summary, 0, 260) : 'Preview ready — open in Peek or a full tab.',
+            'summary' => $summary !== '' ? mb_substr($summary, 0, 260) : String(localized: 'Preview ready — open in Peek or a full tab.'),
         ];
     }
 
@@ -45,7 +45,7 @@ final class BrowserLinkPreview
         ]]);
         $raw = @file_get_contents($url, false, $ctx, 0, self::MAX_BYTES);
         if (!is_string($raw) || $raw === '') {
-            return ['url' => $url, 'host' => $host, 'title' => $host, 'summary' => 'Could not load preview metadata.'];
+            return ['url' => $url, 'host' => $host, 'title' => $host, 'summary' => String(localized: 'Could not load preview metadata.')];
         }
         return self::parseHtml($url, $raw);
     }

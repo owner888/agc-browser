@@ -179,7 +179,7 @@ final class BrowserSidebarMenuDownloadsTab
                 $ago === 0 => String(localized: 'Today'),
                 $ago === 1 => String(localized: 'Yesterday'),
                 $ago >= 2 && $ago < 7 => String(localized: '{n, plural, one {# day ago} other {# days ago}}', n: $ago),
-                default => date('F j, Y', strtotime($day)),
+                default => \MyPHP\I18n::formatDate(App::locale(), new \DateTimeImmutable($day), new \MyPHP\DateOptions(date: \MyPHP\Style::Long)), // December 4, 2026; 2026年12月4日
             }, 'downloads' => $list];
         }
         return $days;
