@@ -805,6 +805,28 @@ check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI
 $refused = null;
 try { $pState->setLanguage('xx'); } catch (\InvalidArgumentException $e) { $refused = $e->getMessage(); }
 same(['The browser is not written in xx.', 'en'], [$refused, $pState->language], 'language: one the browser is not written in is refused');
+// Every literal text a view shows is a message of the catalogs: one written into a view and not into locales/en.json fails here.
+$viewTexts = [];
+$quoted = "'((?:[^'\\\\]|\\\\.)*)'|\"((?:[^\"\\\\$]|\\\\.)*)\"";
+$textPatterns = [
+    "~\\b(?:Text|Button|Label|Toggle|Section|Picker|LabeledContent|TextField|SecureField|TextEditor|Link|Menu|DisclosureGroup|GroupBox|Tab|NavigationLink|ProgressView|Stepper|Slider|ContentUnavailableView|DatePicker|ColorPicker|ShareLink|Gauge)\\(\\s*(?:$quoted)~",
+    "~->(?:help|navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|badge|searchable|tabItem)\\(\\s*(?:[a-zA-Z]+:\\s*)?(?:$quoted)~",
+    "~\\b(?:prompt|placeholder)\\s*:\\s*(?:$quoted)~",
+];
+foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php'] as $file) {
+    foreach ($textPatterns as $pattern) {
+        preg_match_all($pattern, (string)file_get_contents($file), $found, PREG_SET_ORDER);
+        foreach ($found as $m) {
+            $text = ($m[2] ?? '') !== '' ? stripcslashes($m[2]) : str_replace(["\\'", '\\\\'], ["'", '\\'], $m[1]);
+            if (trim($text) !== '') { $viewTexts[] = $text; }
+        }
+    }
+}
+// Not words: symbols and examples of what to type. Put together: the starts of texts built in code, not messages yet.
+$notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={q}', 'CmdOrCtrl+Shift+K', 'http://127.0.0.1:47823/mcp', '⌘T', '→ '];
+$putTogether = ['Import from ', 'Delete history: ', 'App Icon: ', 'Use ', 'Continue to ', 'Theme preset ', 'Color '];
+check(count(array_unique($viewTexts)) > 200, 'languages: the views\' literal texts are found (' . count(array_unique($viewTexts)) . ')');
+same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords, $putTogether)), 'languages: every literal text of a view is a message of locales/en.json');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
 check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');

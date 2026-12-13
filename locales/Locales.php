@@ -18,6 +18,174 @@ final class Locales
     }
 
     /**
+     * Says "Sources" in the language the app shows.
+     */
+    public static function Sources(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Sources();
+    }
+
+    /**
+     * Says "Peek" in the language the app shows.
+     */
+    public static function Peek(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Peek();
+    }
+
+    /**
+     * Says "Open" in the language the app shows.
+     */
+    public static function Open(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Open();
+    }
+
+    /**
+     * Says "Cancel" in the language the app shows.
+     */
+    public static function Cancel(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Cancel();
+    }
+
+    /**
+     * Says "Delete" in the language the app shows.
+     */
+    public static function Delete(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Delete();
+    }
+
+    /**
+     * Says "Refresh" in the language the app shows.
+     */
+    public static function Refresh(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Refresh();
+    }
+
+    /**
+     * Says "Done" in the language the app shows.
+     */
+    public static function Done(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Done();
+    }
+
+    /**
+     * Says "Clear" in the language the app shows.
+     */
+    public static function Clear(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Clear();
+    }
+
+    /**
+     * Says "Send" in the language the app shows.
+     */
+    public static function Send(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Send();
+    }
+
+    /**
+     * Says "On" in the language the app shows.
+     */
+    public static function On(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->On();
+    }
+
+    /**
+     * Says "Font" in the language the app shows.
+     */
+    public static function Font(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Font();
+    }
+
+    /**
+     * Says "Size" in the language the app shows.
+     */
+    public static function Size(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Size();
+    }
+
+    /**
+     * Says "Add" in the language the app shows.
+     */
+    public static function Add(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Add();
+    }
+
+    /**
+     * Says "More" in the language the app shows.
+     */
+    public static function More(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->More();
+    }
+
+    /**
+     * Says "Copy" in the language the app shows.
+     */
+    public static function Copy(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Copy();
+    }
+
+    /**
+     * Says "Close" in the language the app shows.
+     */
+    public static function Close(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Close();
+    }
+
+    /**
+     * Says "Save" in the language the app shows.
+     */
+    public static function Save(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Save();
+    }
+
+    /**
+     * Says "Zoom" in the language the app shows.
+     */
+    public static function Zoom(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Zoom();
+    }
+
+    /**
+     * Says "Reset" in the language the app shows.
+     */
+    public static function Reset(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Reset();
+    }
+
+    /**
+     * Says "Permissions" in the language the app shows.
+     */
+    public static function Permissions(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Permissions();
+    }
+
+    /**
+     * Says "History" in the language the app shows.
+     */
+    public static function History(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->History();
+    }
+
+    /**
      * Says "Settings" in the language the app shows.
      */
     public static function Settings(): string
@@ -42,6 +210,230 @@ final class Locales
     }
 
     /**
+     * Says "Space" in the language the app shows.
+     */
+    public static function Space(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Space();
+    }
+
+    /**
+     * Says "Key" in the language the app shows.
+     */
+    public static function Key(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Key();
+    }
+
+    /**
+     * Says "Name" in the language the app shows.
+     */
+    public static function Name(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Name();
+    }
+
+    /**
+     * Says "Remove" in the language the app shows.
+     */
+    public static function Remove(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Remove();
+    }
+
+    /**
+     * Says "Extensions" in the language the app shows.
+     */
+    public static function Extensions(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Extensions();
+    }
+
+    /**
+     * Says "Enabled" in the language the app shows.
+     */
+    public static function Enabled(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Enabled();
+    }
+
+    /**
+     * Says "Edit" in the language the app shows.
+     */
+    public static function Edit(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Edit();
+    }
+
+    /**
+     * Says "Model" in the language the app shows.
+     */
+    public static function Model(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Model();
+    }
+
+    /**
+     * Says "Data" in the language the app shows.
+     */
+    public static function Data(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Data();
+    }
+
+    /**
+     * Says "Restore" in the language the app shows.
+     */
+    public static function Restore(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Restore();
+    }
+
+    /**
+     * Says "Filter" in the language the app shows.
+     */
+    public static function Filter(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Filter();
+    }
+
+    /**
+     * Says "Show" in the language the app shows.
+     */
+    public static function Show(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Show();
+    }
+
+    /**
+     * Says "Pause" in the language the app shows.
+     */
+    public static function Pause(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Pause();
+    }
+
+    /**
+     * Says "Resume" in the language the app shows.
+     */
+    public static function Resume(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Resume();
+    }
+
+    /**
+     * Says "Filters" in the language the app shows.
+     */
+    public static function Filters(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Filters();
+    }
+
+    /**
+     * Says "Appearance" in the language the app shows.
+     */
+    public static function Appearance(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Appearance();
+    }
+
+    /**
+     * Says "Back" in the language the app shows.
+     */
+    public static function Back(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Back();
+    }
+
+    /**
+     * Says "Forward" in the language the app shows.
+     */
+    public static function Forward(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Forward();
+    }
+
+    /**
+     * Says "Stop" in the language the app shows.
+     */
+    public static function Stop(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Stop();
+    }
+
+    /**
+     * Says "Reload" in the language the app shows.
+     */
+    public static function Reload(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Reload();
+    }
+
+    /**
+     * Says "Rename" in the language the app shows.
+     */
+    public static function Rename(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Rename();
+    }
+
+    /**
+     * Says "Unload" in the language the app shows.
+     */
+    public static function Unload(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Unload();
+    }
+
+    /**
+     * Says "Address" in the language the app shows.
+     */
+    public static function Address(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Address();
+    }
+
+    /**
+     * Says "Library" in the language the app shows.
+     */
+    public static function Library(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Library();
+    }
+
+    /**
+     * Says "Downloads" in the language the app shows.
+     */
+    public static function Downloads(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Downloads();
+    }
+
+    /**
+     * Says "Private" in the language the app shows.
+     */
+    public static function Private(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Private();
+    }
+
+    /**
+     * Says "Previous" in the language the app shows.
+     */
+    public static function Previous(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Previous();
+    }
+
+    /**
+     * Says "Next" in the language the app shows.
+     */
+    public static function Next(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Next();
+    }
+
+    /**
      * Says "Never" in the language the app shows.
      */
     public static function Never(): string
@@ -54,6 +446,174 @@ final class Locales
 final class LocalesMessages
 {
     public function __construct(private readonly string $locale) {}
+
+    /**
+     * Says "Sources" in the language of these messages.
+     */
+    public function Sources(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Sources', []);
+    }
+
+    /**
+     * Says "Peek" in the language of these messages.
+     */
+    public function Peek(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Peek', []);
+    }
+
+    /**
+     * Says "Open" in the language of these messages.
+     */
+    public function Open(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Open', []);
+    }
+
+    /**
+     * Says "Cancel" in the language of these messages.
+     */
+    public function Cancel(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Cancel', []);
+    }
+
+    /**
+     * Says "Delete" in the language of these messages.
+     */
+    public function Delete(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Delete', []);
+    }
+
+    /**
+     * Says "Refresh" in the language of these messages.
+     */
+    public function Refresh(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Refresh', []);
+    }
+
+    /**
+     * Says "Done" in the language of these messages.
+     */
+    public function Done(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Done', []);
+    }
+
+    /**
+     * Says "Clear" in the language of these messages.
+     */
+    public function Clear(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Clear', []);
+    }
+
+    /**
+     * Says "Send" in the language of these messages.
+     */
+    public function Send(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Send', []);
+    }
+
+    /**
+     * Says "On" in the language of these messages.
+     */
+    public function On(): string
+    {
+        return Locales::$catalog->format($this->locale, 'On', []);
+    }
+
+    /**
+     * Says "Font" in the language of these messages.
+     */
+    public function Font(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Font', []);
+    }
+
+    /**
+     * Says "Size" in the language of these messages.
+     */
+    public function Size(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Size', []);
+    }
+
+    /**
+     * Says "Add" in the language of these messages.
+     */
+    public function Add(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Add', []);
+    }
+
+    /**
+     * Says "More" in the language of these messages.
+     */
+    public function More(): string
+    {
+        return Locales::$catalog->format($this->locale, 'More', []);
+    }
+
+    /**
+     * Says "Copy" in the language of these messages.
+     */
+    public function Copy(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Copy', []);
+    }
+
+    /**
+     * Says "Close" in the language of these messages.
+     */
+    public function Close(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Close', []);
+    }
+
+    /**
+     * Says "Save" in the language of these messages.
+     */
+    public function Save(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Save', []);
+    }
+
+    /**
+     * Says "Zoom" in the language of these messages.
+     */
+    public function Zoom(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Zoom', []);
+    }
+
+    /**
+     * Says "Reset" in the language of these messages.
+     */
+    public function Reset(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Reset', []);
+    }
+
+    /**
+     * Says "Permissions" in the language of these messages.
+     */
+    public function Permissions(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Permissions', []);
+    }
+
+    /**
+     * Says "History" in the language of these messages.
+     */
+    public function History(): string
+    {
+        return Locales::$catalog->format($this->locale, 'History', []);
+    }
 
     /**
      * Says "Settings" in the language of these messages.
@@ -77,6 +637,230 @@ final class LocalesMessages
     public function Language(): string
     {
         return Locales::$catalog->format($this->locale, 'Language', []);
+    }
+
+    /**
+     * Says "Space" in the language of these messages.
+     */
+    public function Space(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Space', []);
+    }
+
+    /**
+     * Says "Key" in the language of these messages.
+     */
+    public function Key(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Key', []);
+    }
+
+    /**
+     * Says "Name" in the language of these messages.
+     */
+    public function Name(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Name', []);
+    }
+
+    /**
+     * Says "Remove" in the language of these messages.
+     */
+    public function Remove(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Remove', []);
+    }
+
+    /**
+     * Says "Extensions" in the language of these messages.
+     */
+    public function Extensions(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Extensions', []);
+    }
+
+    /**
+     * Says "Enabled" in the language of these messages.
+     */
+    public function Enabled(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Enabled', []);
+    }
+
+    /**
+     * Says "Edit" in the language of these messages.
+     */
+    public function Edit(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Edit', []);
+    }
+
+    /**
+     * Says "Model" in the language of these messages.
+     */
+    public function Model(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Model', []);
+    }
+
+    /**
+     * Says "Data" in the language of these messages.
+     */
+    public function Data(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Data', []);
+    }
+
+    /**
+     * Says "Restore" in the language of these messages.
+     */
+    public function Restore(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Restore', []);
+    }
+
+    /**
+     * Says "Filter" in the language of these messages.
+     */
+    public function Filter(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Filter', []);
+    }
+
+    /**
+     * Says "Show" in the language of these messages.
+     */
+    public function Show(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Show', []);
+    }
+
+    /**
+     * Says "Pause" in the language of these messages.
+     */
+    public function Pause(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Pause', []);
+    }
+
+    /**
+     * Says "Resume" in the language of these messages.
+     */
+    public function Resume(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Resume', []);
+    }
+
+    /**
+     * Says "Filters" in the language of these messages.
+     */
+    public function Filters(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Filters', []);
+    }
+
+    /**
+     * Says "Appearance" in the language of these messages.
+     */
+    public function Appearance(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Appearance', []);
+    }
+
+    /**
+     * Says "Back" in the language of these messages.
+     */
+    public function Back(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Back', []);
+    }
+
+    /**
+     * Says "Forward" in the language of these messages.
+     */
+    public function Forward(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Forward', []);
+    }
+
+    /**
+     * Says "Stop" in the language of these messages.
+     */
+    public function Stop(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Stop', []);
+    }
+
+    /**
+     * Says "Reload" in the language of these messages.
+     */
+    public function Reload(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Reload', []);
+    }
+
+    /**
+     * Says "Rename" in the language of these messages.
+     */
+    public function Rename(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Rename', []);
+    }
+
+    /**
+     * Says "Unload" in the language of these messages.
+     */
+    public function Unload(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Unload', []);
+    }
+
+    /**
+     * Says "Address" in the language of these messages.
+     */
+    public function Address(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Address', []);
+    }
+
+    /**
+     * Says "Library" in the language of these messages.
+     */
+    public function Library(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Library', []);
+    }
+
+    /**
+     * Says "Downloads" in the language of these messages.
+     */
+    public function Downloads(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Downloads', []);
+    }
+
+    /**
+     * Says "Private" in the language of these messages.
+     */
+    public function Private(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Private', []);
+    }
+
+    /**
+     * Says "Previous" in the language of these messages.
+     */
+    public function Previous(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Previous', []);
+    }
+
+    /**
+     * Says "Next" in the language of these messages.
+     */
+    public function Next(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Next', []);
     }
 
     /**
