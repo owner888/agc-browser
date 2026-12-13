@@ -1,0 +1,5 @@
+/* What macOS says in Simplified Chinese when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "允许你批准的网站使用摄像头。";
+"NSMicrophoneUsageDescription" = "允许你批准的网站使用麦克风。";
+"NSLocationUsageDescription" = "允许你批准的网站请求你的位置。";
+"NSLocalNetworkUsageDescription" = "打开你本地网络上的网站，并让你批准的网站连接到网络中的设备。";

@@ -793,6 +793,14 @@ check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== nul
 $catalogKeys = fn(string $tag): array => array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . "/../locales/$tag.json"), true)), fn(string $k) => $k[0] !== '@'));
 same([['en', 'zh-Hans'], array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), []], [\MyPHP\App::languages(), \MyPHP\App::languages(), array_values(array_diff($catalogKeys('en'), $catalogKeys('zh-Hans')))],
     'languages: the browser is written in English and Chinese, the ones Settings lists, and every English message has its Chinese');
+// What macOS says as it asks for a permission is translated by an InfoPlist.strings of each language among the resources, which the build keeps.
+$usageKeys = array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['macos']['infoPlist']), fn(string $key) => str_ends_with($key, 'UsageDescription')));
+$untranslated = [];
+foreach (array_diff(array_keys(\AgcBrowser\BrowserPreferences::LANGUAGES), ['en']) as $tag) {
+    $strings = \MyPHP\Native\Build\Strings::parse((string)file_get_contents(__DIR__ . "/../resources/darwin/$tag.lproj/InfoPlist.strings"));
+    foreach ($usageKeys as $key) { if (trim($strings[$key] ?? '') === '') { $untranslated[] = "$tag: $key"; } }
+}
+same([4, []], [count($usageKeys), $untranslated], 'language: every usage description of Info.plist is translated for each language the browser is written in');
 same('', $pState->language, 'language: the system\'s until one is chosen');
 check($pUI->byText('Language') !== null, 'language: Settings has the choice');
 $pState->setLanguage('zh-Hans');
