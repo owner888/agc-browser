@@ -1,0 +1,5 @@
+/* What macOS says in Spanish when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Permitir que un sitio web que apruebes use la cámara.";
+"NSMicrophoneUsageDescription" = "Permitir que un sitio web que apruebes use el micrófono.";
+"NSLocationUsageDescription" = "Permitir que un sitio web que apruebes solicite tu ubicación.";
+"NSLocalNetworkUsageDescription" = "Abrir sitios web de tu red local y dejar que un sitio web que apruebes se conecte a los dispositivos de esa red.";

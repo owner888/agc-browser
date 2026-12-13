@@ -1,0 +1,5 @@
+/* What macOS says in Danish when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Lader et websted, du godkender, bruge kameraet.";
+"NSMicrophoneUsageDescription" = "Lader et websted, du godkender, bruge mikrofonen.";
+"NSLocationUsageDescription" = "Lader et websted, du godkender, bede om din lokalitet.";
+"NSLocalNetworkUsageDescription" = "Åbner websteder på dit lokale netværk og lader et websted, du godkender, oprette forbindelse til enheder på det.";

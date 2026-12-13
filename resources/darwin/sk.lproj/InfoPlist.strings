@@ -1,0 +1,5 @@
+/* What macOS says in Slovak when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Umožní webu, ktorý schválite, používať kameru.";
+"NSMicrophoneUsageDescription" = "Umožní webu, ktorý schválite, používať mikrofón.";
+"NSLocationUsageDescription" = "Umožní webu, ktorý schválite, žiadať o vašu polohu.";
+"NSLocalNetworkUsageDescription" = "Otvára weby vo vašej lokálnej sieti a umožní webu, ktorý schválite, pripojiť sa k zariadeniam v nej.";

@@ -1,0 +1,5 @@
+/* What macOS says in Dutch when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Laat een website die je toestaat de camera gebruiken.";
+"NSMicrophoneUsageDescription" = "Laat een website die je toestaat de microfoon gebruiken.";
+"NSLocationUsageDescription" = "Laat een website die je toestaat naar je locatie vragen.";
+"NSLocalNetworkUsageDescription" = "Open websites op je lokale netwerk en laat een website die je toestaat verbinding maken met apparaten daarop.";

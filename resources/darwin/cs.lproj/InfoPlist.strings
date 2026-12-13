@@ -1,0 +1,5 @@
+/* What macOS says in Czech when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Umožní webu, který schválíte, používat kameru.";
+"NSMicrophoneUsageDescription" = "Umožní webu, který schválíte, používat mikrofon.";
+"NSLocationUsageDescription" = "Umožní webu, který schválíte, žádat o vaši polohu.";
+"NSLocalNetworkUsageDescription" = "Otevírá weby ve vaší místní síti a umožní webu, který schválíte, připojit se k zařízením v ní.";

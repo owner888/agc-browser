@@ -1,0 +1,5 @@
+/* What macOS says in Finnish when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Salli hyväksymäsi verkkosivuston käyttää kameraa.";
+"NSMicrophoneUsageDescription" = "Salli hyväksymäsi verkkosivuston käyttää mikrofonia.";
+"NSLocationUsageDescription" = "Salli hyväksymäsi verkkosivuston pyytää sijaintiasi.";
+"NSLocalNetworkUsageDescription" = "Avaa verkkosivustoja lähiverkossasi ja anna hyväksymäsi verkkosivuston muodostaa yhteys sen laitteisiin.";

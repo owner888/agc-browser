@@ -1,0 +1,5 @@
+/* What macOS says in Hungarian when it asks for a permission: the usage descriptions of macos.infoPlist in myphp.json, by their keys. */
+"NSCameraUsageDescription" = "Lehetővé teszi, hogy egy Ön által jóváhagyott webhely használja a kamerát.";
+"NSMicrophoneUsageDescription" = "Lehetővé teszi, hogy egy Ön által jóváhagyott webhely használja a mikrofont.";
+"NSLocationUsageDescription" = "Lehetővé teszi, hogy egy Ön által jóváhagyott webhely lekérje a helyzetét.";
+"NSLocalNetworkUsageDescription" = "Megnyitja a helyi hálózatán lévő webhelyeket, és lehetővé teszi, hogy egy Ön által jóváhagyott webhely csatlakozzon a hálózat eszközeihez.";
