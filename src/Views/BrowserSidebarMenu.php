@@ -118,10 +118,9 @@ final class BrowserSidebarMenu
     public static function iconButton(BrowserState $s, string $id, string $title, string $systemImage, Closure $action, float $size = 28.0, float $radius = 8.0, ?View $symbol = null): View
     {
         $hovered = $s->libraryHover === $id;
-        $pressed = $hovered && ($s->window?->runtime?->input->mouseDown ?? false);
-        return Button(action: $action, label: ($symbol ?? Image(systemName: $systemImage)->foregroundStyle(Color::primary))->frame(width: $size, height: $size)
-            ->background(self::hoverFill($hovered, $radius, $pressed ? 0.08 : 0.045)))
-            ->buttonStyle(ButtonStyle::plain)->scaleEffect($pressed ? 0.95 : 1.0)->animation(Animation::easeOut(0.12), value: $pressed)
+        return Button(action: $action, label: ($symbol ?? Image(systemName: $systemImage)->foregroundStyle(Color::primary))->frame(width: $size, height: $size))
+            ->buttonStyle(static fn(\ButtonStyleConfiguration $c): View => $c->label->background(self::hoverFill($hovered, $radius, $c->isPressed ? 0.08 : 0.045))
+                ->scaleEffect($c->isPressed ? 0.95 : 1.0)->animation(Animation::easeOut(0.12), value: $c->isPressed))
             ->onHover(self::hovers($s, $id))->help($title)->accessibilityLabel($title)->id($id);
     }
 

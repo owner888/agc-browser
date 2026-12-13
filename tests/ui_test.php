@@ -2507,6 +2507,7 @@ $quits = 0; $quit = function () use (&$quits): void { ++$quits; };
 $qItem = $m63App->menu()->itemById('browser-quit');
 check(PHP_OS_FAMILY !== 'Darwin' || ($qItem !== null && $qItem->accelerator === 'CmdOrCtrl+Q' && $qItem->role === '' && !$qItem->repeats), 'Cmd+Q is an item of its own, routed to the Quit dialog, not AppKit\'s terminate: (Nook replaces .appTermination); held, it does not repeat, as Chrome\'s');
 check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'shouldConfirmQuit'), 'a quit from the Dock passes only the downloads check, as Nook\'s applicationShouldTerminate');
+same([], array_values(array_filter(glob(__DIR__ . '/../src/Views/*.php') ?: [], static fn(string $f): bool => str_contains((string) file_get_contents($f), 'input->mouseDown'))), 'buttons show their press through buttonStyle(Closure)\'s isPressed, as Nook\'s button styles, not by reading MyPHP\'s pointer state');
 {
     $m63App->showQuitDialog($quit); $m63UI->frame(3);
     check($winA->dialog->isVisible && $quits === 0, 'with Warn before quitting on, Cmd+Q shows the Quit dialog');

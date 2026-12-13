@@ -5,7 +5,6 @@ namespace AgcBrowser;
 
 use Alignment;
 use Axis;
-use ButtonStyle;
 use Closure;
 use Color;
 use ColorScheme;
@@ -32,14 +31,13 @@ final class BrowserSidebarMenuSpacesTab
     /** A horizontal scroller of 300-point columns, each as tall as the page, 12 points apart, followed by a 32-point round button that creates a Space. */
     public static function body(BrowserState $s, Closure $onOpenSpace, Closure $onNewSpace): View
     {
-        $addPressed = $s->libraryHover === 'library-new-space' && ($s->window?->runtime?->input->mouseDown ?? false);
         return ScrollView(Axis::horizontal)(
             HStack(alignment: VerticalAlignment::center, spacing: 12)(
                 Each(self::spaces($s), id: 'id')(fn(array $space) => self::column($s, $space, fn() => App::later(fn() => $onOpenSpace($space['id'])))
                     ->frame(width: self::COLUMN_WIDTH)->frame(maxHeight: INF)),
                 Button(action: fn() => App::later($onNewSpace), label: Image(systemName: 'plus')->font(Font::system(14, Weight::semibold))->foregroundStyle(Color::white)
                     ->frame(width: self::ADD_SIZE, height: self::ADD_SIZE)->background(Color::black)->clipShape(Circle()))
-                    ->buttonStyle(ButtonStyle::plain)->scaleEffect($addPressed ? 0.96 : 1.0)->animation(Animation::easeOut(0.12), value: $addPressed)
+                    ->buttonStyle(static fn(\ButtonStyleConfiguration $c): View => $c->label->scaleEffect($c->isPressed ? 0.96 : 1.0)->animation(Animation::easeOut(0.12), value: $c->isPressed))
                     ->onHover(BrowserSidebarMenu::hovers($s, 'library-new-space'))->help('New Space')->accessibilityLabel('New Space')->id('library-new-space'),
             )->padding(12),
         )->scrollIndicators(ScrollIndicatorVisibility::hidden, Axis::horizontal);
