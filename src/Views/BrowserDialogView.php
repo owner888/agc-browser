@@ -53,7 +53,7 @@ final class BrowserDialogView
                     ($logo !== null ? Image($logo)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(40)))
                         ->frame(width: 50, height: 50),
                     Text('Quit AGC Browser?')->font(Font::system(18, Weight::semibold))->foregroundStyle(Color::white),
-                )->padding(Edge::horizontal, 16)->padding(Edge::top, 16),
+                ),
                 HStack(spacing: 8)(
                     self::button('Quit, and don’t ask again', null, false, $accent, $onAlwaysQuit),
                     Spacer(minLength: 16),
