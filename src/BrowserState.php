@@ -1012,7 +1012,7 @@ final class BrowserState
             App::go(function () use ($id, $url): void {
                 try {
                     $view = $this->navigateTab($id, $url);
-                    if ($view !== null && $this->tabs->selection === $id) { $this->addressFocused = false; $this->selectionChanged(); }
+                    if ($view !== null && $this->tabs->selection === $id && !$this->commandPalette->isVisible) { $this->addressFocused = false; $this->selectionChanged(); }
                 } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
             });
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -1291,10 +1291,11 @@ final class BrowserState
         }
     }
 
-    /** Native events must not replace text the user is editing. */
+    /** Native events must not replace text the user is editing, in the sidebar or in the Command Palette
+     * (a page finishing its load after ⌘T opened the palette again closed it). */
     private function syncAddress(string $id): void
     {
-        if ($this->tabs->selection === $id && !$this->addressFocused) { $this->selectionChanged(); }
+        if ($this->tabs->selection === $id && !$this->addressFocused && !$this->commandPalette->isVisible) { $this->selectionChanged(); }
     }
 
     /** Compact browser chrome shows the authority and path separately;

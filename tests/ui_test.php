@@ -459,6 +459,12 @@ check($arcStart->tabs->selection === '' && $arcStart->commandPalette->isVisible,
 same([$arcA, $arcB], array_values(array_intersect(array_column($arcStart->addressSuggestions(), 'id'), [$arcA, $arcB])), 'the palette lists the open tabs, the last used first');
 same(false, $arcStart->saved->items[$arcFolder]->open, 'Arc\'s launch collapses the folders');
 check(!str_contains((string) file_get_contents(__DIR__ . '/../view.php'), 'height: 20)->opacity($this->savedLoaded'), 'a Favorite tile looks the same loaded or not, as Arc\'s');
+// ⌘T, then ⌘T again while the page loads: the page finishing its load leaves the palette open.
+$arcStart->tabs->selection = $arcB; $arcStart->selectionChanged(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch();
+$arcStart->openTab(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch();
+check($arcStart->commandPalette->isVisible, 'the palette is open over a loading page');
+(new \ReflectionMethod(BrowserState::class, 'syncAddress'))->invoke($arcStart, $arcB);
+check($arcStart->commandPalette->isVisible && $arcStart->tabs->selection === $arcB, 'the page finishing its load leaves the palette open');
 unset($attach);
 
 $gridState = new BrowserState(BrowserProfiles::memory());
