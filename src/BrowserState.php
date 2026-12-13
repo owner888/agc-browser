@@ -158,6 +158,9 @@ final class BrowserState
     private string $addressPrefill = '';
     public ?string $addressChoice = null, $addressHoverChoice = null;
     private bool $clearingSiteData = false, $closed = false, $permissionPrompt = false, $authPrompt = false, $filePrompt = false;
+    /** @var array<string,int> a tab's site permission request waiting to be asked: the tab loading another document, or asking again, ends it */
+    private array $permissionWaits = [];
+    private int $permissionWaitCount = 0;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
     /** @var array<string,int> navigation generation while a named context initializes */
@@ -1366,6 +1369,7 @@ final class BrowserState
     private function navigated(string $id, string $url): void
     {
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
+        unset($this->permissionWaits[$id]); // the engine withdrew what the old document asked
         $this->tabs->commit($id, $url);
         $this->syncFavicon($id);
         if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }

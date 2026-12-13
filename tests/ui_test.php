@@ -1297,6 +1297,18 @@ same(['https://cam.example wants to use Camera and Microphone.', 'https://home.e
 same(['https://secure.example wants to use Camera.', 'http://plain.example wants to use Camera.', 'http://localhost:8080 wants to use Camera.', 'https://odd.example:8443 wants to use Camera.'],
     array_map(fn(string $origin) => BrowserState::permissionQuestion($origin, [\MyPHP\PermissionRequest::CAMERA]), ['https://secure.example:443', 'http://plain.example:80', 'http://localhost:8080', 'https://odd.example:8443']),
     'permission prompt: the site is named without its scheme\'s own port, and with any other');
+// A request that cannot be asked yet waits; it ends when its tab asks again or loads another document, which is when the engine withdraws it.
+$waitState = new BrowserState(BrowserProfiles::memory());
+$waitTab = $waitState->tabs->selection;
+$waits = new ReflectionProperty(BrowserState::class, 'permissionWaits');
+$waitEnded = new ReflectionMethod(BrowserState::class, 'permissionWaitEnded');
+$waits->setValue($waitState, [$waitTab => 1]);
+$waitBefore = [$waitEnded->invoke($waitState, $waitTab, 1), $waitEnded->invoke($waitState, $waitTab, 2), $waitEnded->invoke($waitState, 'another-tab', 1)];
+(new ReflectionMethod(BrowserState::class, 'navigated'))->invoke($waitState, $waitTab, 'https://example.com/next');
+same([[false, true, true], true], [$waitBefore, $waitEnded->invoke($waitState, $waitTab, 1)], 'permission wait: only the tab\'s latest request waits, and a new document ends it');
+$privacySource = file_get_contents(__DIR__ . '/../src/State/BrowserStateProfilesPrivacy.php');
+check(substr_count($privacySource, 'return PermissionDecision::Dismiss;') === 2 && str_contains($privacySource, "waits to be asked: \$busy") && !str_contains($privacySource, 'will be shared with'),
+    'permission prompt: a hidden or unfocused tab\'s request waits instead of being dismissed, and the file panel names no site');
 same('Open websites on your local network, and let a website you approve connect to devices on it.',
     json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['macos']['infoPlist']['NSLocalNetworkUsageDescription'] ?? null, 'the bundle tells macOS why the browser reaches the local network');
 $m35->zoom(0);

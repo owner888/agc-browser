@@ -214,8 +214,9 @@ trait BrowserStateProfilesPrivacy
         $this->filePrompt = true;
         try {
             $filters = $request->extensions === [] ? [] : [new FileFilter('Website file types', $request->extensions)];
-            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Files to Upload', buttonLabel: 'Choose',
-                message: 'Files you select will be shared with ' . $origin . '.', filters: $filters, multiple: $request->multiple, createDirectories: false));
+            // The panel names no site: a frame of the page may be the one asking, and the engine tells only the page's origin.
+            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose File', buttonLabel: 'Choose',
+                filters: $filters, multiple: $request->multiple, createDirectories: false));
             if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view
                 || $view->isDestroyed() || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
             return $paths;
@@ -245,6 +246,8 @@ trait BrowserStateProfilesPrivacy
         PermissionRequest::LOCAL_NETWORK => 'Local Network', PermissionRequest::LOOPBACK_NETWORK => 'Apps on This Mac'];
     /** What a site asks to connect to with Chromium's Local Network Access permissions, as the prompt words it. */
     private const PERMISSION_NETWORK_TARGETS = [PermissionRequest::LOCAL_NETWORK => 'devices on your local network', PermissionRequest::LOOPBACK_NETWORK => 'apps and services on this Mac'];
+    /** Seconds between looks at whether a waiting site permission request can be asked. */
+    private const PERMISSION_WAIT_LOOK = 0.25;
 
     /** The prompt's sentence for the permissions a site asks for together, null when one of them is not known. @param list<string> $kinds */
     public static function permissionQuestion(string $origin, array $kinds): ?string
@@ -260,24 +263,46 @@ trait BrowserStateProfilesPrivacy
         return $wants === [] ? null : $site . ' wants to ' . implode(' and to ', $wants) . '.';
     }
 
+    /** Whether the waiting request $wait of a tab is no longer the one the engine holds. */
+    private function permissionWaitEnded(string $id, int $wait): bool { return ($this->permissionWaits[$id] ?? null) !== $wait; }
+
     private function permissionRequested(string $id, PermissionRequest $request): PermissionDecision
     {
-        $view = $this->views[$id] ?? null;
         $origin = FaviconCache::origin($request->origin);
-        // Hidden and stale sites never prompt. The log says which it was: the site is told nothing, and its request just fails.
-        $why = match (true) {
-            $this->permissionPrompt || $this->filePrompt || $this->authPrompt => 'another prompt is open',
-            $this->window === null || $this->window->isDestroyed() || !$this->window->isVisible() => 'the window is not shown',
-            !$this->window->isFocused() => 'the window does not have the focus',
-            $this->tabs->selection !== $id => 'its tab is not the selected one',
-            $view === null || $view->isDestroyed() => 'its page is gone',
-            $origin === null || FaviconCache::origin($view->page()->url()) !== $origin => 'it is not from the page\'s own origin',
-            default => null,
-        };
-        if ($why !== null) {
-            Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ") dismissed without asking: $why", 'browser');
-            return PermissionDecision::Dismiss;
+        $wait = $this->permissionWaits[$id] = ++$this->permissionWaitCount;
+        $said = false;
+        // A request that cannot be shown yet waits for its tab to be the one in front, as Chromium's own does for a hidden
+        // tab: Chromium counts a dismissal as the user closing the prompt, and after three stops asking for the site for a
+        // week. Only a request whose page is gone ends unasked; the log says which, since the site is told nothing.
+        while (true) {
+            $view = $this->views[$id] ?? null;
+            $gone = match (true) {
+                $this->closed || $this->window === null || $this->window->isDestroyed() => 'the window is closed',
+                $this->permissionWaitEnded($id, $wait) => 'its page loaded another document, or asked again',
+                $view === null || $view->isDestroyed() => 'its page is gone',
+                $origin === null || FaviconCache::origin($view->page()->url()) !== $origin => 'it is not from the page\'s own origin',
+                default => null,
+            };
+            if ($gone !== null) {
+                if (!$this->permissionWaitEnded($id, $wait)) { unset($this->permissionWaits[$id]); }
+                Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ") dismissed without asking: $gone", 'browser');
+                return PermissionDecision::Dismiss;
+            }
+            $busy = match (true) {
+                $this->permissionPrompt || $this->filePrompt || $this->authPrompt => 'another prompt is open',
+                !$this->window->isVisible() => 'the window is not shown',
+                !$this->window->isFocused() => 'the window does not have the focus',
+                $this->tabs->selection !== $id => 'its tab is not the selected one',
+                default => null,
+            };
+            if ($busy === null) { break; }
+            if (!$said) {
+                Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ") waits to be asked: $busy", 'browser');
+                $said = true;
+            }
+            App::sleep(self::PERMISSION_WAIT_LOOK);
         }
+        unset($this->permissionWaits[$id]);
         $question = self::permissionQuestion($origin, $request->permissions);
         if ($question === null) {
             Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ') denied without asking: a kind the browser has no words for', 'browser');
