@@ -6,7 +6,7 @@ use MyPHP\{App, CrashReporter, CrashReporterOptions, Logger, Page, PathName, Qui
 use MyPHP\Plugins\Chromium\{PrivateProfile, Profile};
 
 require __DIR__ . '/boot.php';
-if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !method_exists(Page::class, 'sitePermissions') || !method_exists(Page::class, 'setFileSelectionHandler') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !method_exists(Profile::class, 'deleteNamedOnQuit') || !class_exists(PrivateProfile::class) || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true)) {
+if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !method_exists(Page::class, 'sitePermissions') || !method_exists(Page::class, 'setFileSelectionHandler') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !method_exists(Profile::class, 'deleteNamedOnQuit') || !class_exists(PrivateProfile::class) || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true) || !function_exists('String')) {
     throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.');
 }
 require __DIR__ . '/src/bootstrap.php';
@@ -49,6 +49,7 @@ if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true,
 App::use(\MyPHP\Plugins\Updater\Native\Native::plugin());
 // Native menu accelerators also work when the Chromium page has focus.
 App::setMenu($browser->menu());
+App::onLocaleChanged(static function () use ($browser): void { $browser->rebuildMenu(); }); // a menu item's label is said as the menu is built
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
     if (!$browser->mayQuit() || $browser->shouldConfirmQuit()) { $event->cancel(); }
 });

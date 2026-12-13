@@ -14,9 +14,9 @@ trait BrowserStateProfilesPrivacy
 {
     public function profileMenu(): array
     {
-        if ($this->isPrivate()) { return [new MenuItem('Private window — no persistent profiles', disabled: true)]; }
+        if ($this->isPrivate()) { return [new MenuItem(String(localized: 'Private window — no persistent profiles'), disabled: true)]; }
         $reset = $delete = [];
-        $entries = [new MenuItem('Default', $this->profileAction(fn() => $this->switchProfile(null)),
+        $entries = [new MenuItem(String(localized: 'Default'), $this->profileAction(fn() => $this->switchProfile(null)),
             type: MenuItem::RADIO, checked: $this->activeProfile() === null)];
         foreach ($this->profiles->items as $id => $row) {
             $entries[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchProfile($id)),
@@ -25,11 +25,11 @@ trait BrowserStateProfilesPrivacy
             $delete[] = new MenuItem($row->name, $this->profileAction(fn() => $this->confirmNamedProfileAction($id, true)));
         }
         $entries[] = MenuItem::separator();
-        $entries[] = new MenuItem('New Profile…', $this->profileAction($this->createProfile(...)));
-        $entries[] = new MenuItem('Rename Current Profile…', $this->profileAction($this->renameCurrentProfile(...)), disabled: $this->activeProfile() === null);
+        $entries[] = new MenuItem(String(localized: 'New Profile…'), $this->profileAction($this->createProfile(...)));
+        $entries[] = new MenuItem(String(localized: 'Rename Current Profile…'), $this->profileAction($this->renameCurrentProfile(...)), disabled: $this->activeProfile() === null);
         $entries[] = MenuItem::separator();
-        $entries[] = new MenuItem('Reset Profile Data…', submenu: $reset, disabled: $reset === []);
-        $entries[] = new MenuItem('Delete Profile…', submenu: $delete, disabled: $delete === []);
+        $entries[] = new MenuItem(String(localized: 'Reset Profile Data…'), submenu: $reset, disabled: $reset === []);
+        $entries[] = new MenuItem(String(localized: 'Delete Profile…'), submenu: $delete, disabled: $delete === []);
         return $entries;
     }
 
@@ -102,10 +102,10 @@ trait BrowserStateProfilesPrivacy
     /** Native menu complements the Arc-style sidebar space switcher. */
     public function spaceMenu(): array
     {
-        if ($this->isPrivate()) { return [new MenuItem('Private window — temporary space', disabled: true)]; }
+        if ($this->isPrivate()) { return [new MenuItem(String(localized: 'Private window — temporary space'), disabled: true)]; }
         $items = [
-            new MenuItem('Next Space', $this->profileAction(fn() => $this->switchAdjacentSpace(1)), 'CmdOrCtrl+Alt+Right', disabled: count($this->spaces->items) <= 1),
-            new MenuItem('Previous Space', $this->profileAction(fn() => $this->switchAdjacentSpace(-1)), 'CmdOrCtrl+Alt+Left', disabled: count($this->spaces->items) <= 1),
+            new MenuItem(String(localized: 'Next Space'), $this->profileAction(fn() => $this->switchAdjacentSpace(1)), 'CmdOrCtrl+Alt+Right', disabled: count($this->spaces->items) <= 1),
+            new MenuItem(String(localized: 'Previous Space'), $this->profileAction(fn() => $this->switchAdjacentSpace(-1)), 'CmdOrCtrl+Alt+Left', disabled: count($this->spaces->items) <= 1),
             MenuItem::separator(),
         ];
         $idx = 0;
@@ -114,17 +114,17 @@ trait BrowserStateProfilesPrivacy
             $items[] = new MenuItem($row->name, $this->profileAction(fn() => $this->switchSpace($id)),
                 $idx <= 9 ? 'Ctrl+' . $idx : null, type: MenuItem::RADIO, checked: $this->spaces->selection === $id);
         }
-        $new = [new MenuItem('Use Default Profile', $this->profileAction(fn() => $this->createSpace(null)))];
-        foreach ($this->profiles->items as $id => $row) { $new[] = new MenuItem('Use ' . $row->name, $this->profileAction(fn() => $this->createSpace($id))); }
+        $new = [new MenuItem(String(localized: 'Use Default Profile'), $this->profileAction(fn() => $this->createSpace(null)))];
+        foreach ($this->profiles->items as $id => $row) { $new[] = new MenuItem(String(localized: 'Use {name}', name: $row->name), $this->profileAction(fn() => $this->createSpace($id))); }
         $items[] = MenuItem::separator();
-        $items[] = new MenuItem('New Space…', submenu: $new);
-        $items[] = new MenuItem('Rename Current Space…', $this->profileAction($this->renameCurrentSpace(...)));
+        $items[] = new MenuItem(String(localized: 'New Space…'), submenu: $new);
+        $items[] = new MenuItem(String(localized: 'Rename Current Space…'), $this->profileAction($this->renameCurrentSpace(...)));
         $icons = []; $selected = $this->spaces->selection;
         foreach (BrowserSpaces::ICONS as $symbol => $name) {
             $icons[] = new MenuItem($name, $this->profileAction(fn() => $this->setSpaceIcon($selected, $symbol)), type: MenuItem::RADIO, checked: $this->spaceIcon() === $symbol);
         }
-        $items[] = new MenuItem('Space Icon', submenu: $icons);
-        $items[] = new MenuItem('Delete Current Space…', $this->profileAction($this->deleteCurrentSpace(...)), disabled: count($this->spaces->items) <= 1);
+        $items[] = new MenuItem(String(localized: 'Space Icon'), submenu: $icons);
+        $items[] = new MenuItem(String(localized: 'Delete Current Space…'), $this->profileAction($this->deleteCurrentSpace(...)), disabled: count($this->spaces->items) <= 1);
         return $items;
     }
 

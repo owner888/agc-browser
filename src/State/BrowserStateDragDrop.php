@@ -108,7 +108,7 @@ trait BrowserStateDragDrop
         if (!$force && $this->window !== null && Window::focused() !== $this->window) { return; }
         $row = $this->tabs->active(); $item = App::menu()?->itemById('browser-pin-tab');
         if ($item === null) { return; }
-        $label = ($row['savedId'] ?? null) !== null ? 'Unpin Tab' : 'Pin Tab';
+        $label = ($row['savedId'] ?? null) !== null ? String(localized: 'Unpin Tab') : String(localized: 'Pin Tab');
         $enabled = !$this->isPrivate() && $row !== null && $row['url'] !== 'about:blank';
         if ($item->label !== $label) { $item->setLabel($label); }
         if ($item->isEnabled() !== $enabled) { $item->setEnabled($enabled); }

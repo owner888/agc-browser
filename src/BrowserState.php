@@ -342,8 +342,7 @@ final class BrowserState
     {
         if ($tag !== '' && !isset(BrowserPreferences::LANGUAGES[$tag])) { throw new \InvalidArgumentException("The browser is not written in $tag."); }
         $this->language = $tag;
-        App::setLocale($tag);
-        App::relabelMenus();
+        App::setLocale($tag); // the application builds its menu bar again (App::onLocaleChanged)
         if (!$this->isPrivate() && !$this->closed) {
             try { $this->profiles->setLanguage($tag); } catch (Throwable $e) { $this->report($e->getMessage()); }
         }

@@ -217,6 +217,13 @@ final class BrowserApplication
         };
     }
 
+    /** Builds the menu bar again: its labels are said once, as it is built, so another language builds it anew. */
+    public function rebuildMenu(): void
+    {
+        App::setMenu($this->menu());
+        $this->refreshMenus($this->active());
+    }
+
     /** The actual product menu, also exercised by the isolated lifecycle test. */
     public function menu(): Menu
     {
@@ -224,106 +231,106 @@ final class BrowserApplication
         return new Menu([
             new MenuItem(role: 'appMenu'),
             new MenuItem(role: 'fileMenu', submenu: [
-                new MenuItem('New Tab', function (): void {
+                new MenuItem(String(localized: 'New Tab'), function (): void {
                     App::later(function (): void {
                         if ($this->windows === []) { $this->openRegular()->openTab(); return; }
                         $this->active()?->openTab();
                     });
                 }, $k('new_tab'), id: 'browser-new-tab'),
-                new MenuItem('New Note', $this->action(fn(BrowserState $s) => $s->createNote()), 'CmdOrCtrl+Alt+N', id: 'browser-new-note'),
-                new MenuItem('New Easel', $this->action(fn(BrowserState $s) => $s->createEasel()), id: 'browser-new-easel'),
-                new MenuItem('Reopen Closed Tab', $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
-                new MenuItem('Pin Tab', $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
-                new MenuItem('Copy Current URL', $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),
-                new MenuItem('New Window', fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
-                new MenuItem('New Private Window', fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
+                new MenuItem(String(localized: 'New Note'), $this->action(fn(BrowserState $s) => $s->createNote()), 'CmdOrCtrl+Alt+N', id: 'browser-new-note'),
+                new MenuItem(String(localized: 'New Easel'), $this->action(fn(BrowserState $s) => $s->createEasel()), id: 'browser-new-easel'),
+                new MenuItem(String(localized: 'Reopen Closed Tab'), $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
+                new MenuItem(String(localized: 'Pin Tab'), $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
+                new MenuItem(String(localized: 'Copy Current URL'), $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),
+                new MenuItem(String(localized: 'New Window'), fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
+                new MenuItem(String(localized: 'New Private Window'), fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),
-                new MenuItem('Import Browser Data…', $this->action(fn(BrowserState $s) => $s->openOnboarding(1)), id: 'browser-import-data'),
+                new MenuItem(String(localized: 'Import Browser Data…'), $this->action(fn(BrowserState $s) => $s->openOnboarding(1)), id: 'browser-import-data'),
                 MenuItem::separator(),
-                new MenuItem('Print…', $this->action(fn(BrowserState $s) => $s->printCurrentPage()), $k('print'), id: 'browser-print'),
-                new MenuItem('Capture Page Screenshot…', $this->action(fn(BrowserState $s) => $s->captureCurrentPage(), true), $k('capture_page'), id: 'browser-capture-page'),
+                new MenuItem(String(localized: 'Print…'), $this->action(fn(BrowserState $s) => $s->printCurrentPage()), $k('print'), id: 'browser-print'),
+                new MenuItem(String(localized: 'Capture Page Screenshot…'), $this->action(fn(BrowserState $s) => $s->captureCurrentPage(), true), $k('capture_page'), id: 'browser-capture-page'),
                 MenuItem::separator(),
-                new MenuItem('Close Tab', $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), $k('close_tab'), id: 'browser-close-tab'),
+                new MenuItem(String(localized: 'Close Tab'), $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)), $k('close_tab'), id: 'browser-close-tab'),
                 new MenuItem(role: 'close', accelerator: 'CmdOrCtrl+Shift+W'),
             ]),
             new MenuItem(role: 'editMenu'),
             new MenuItem(role: 'viewMenu', submenu: [
-                new MenuItem('Toggle Sidebar', $this->action(fn(BrowserState $s) => $s->toggleSidebar()), $k('toggle_sidebar'), id: 'browser-toggle-sidebar'),
-                new MenuItem('Collapse All Folders', $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(false)), id: 'browser-collapse-folders'),
-                new MenuItem('Expand All Folders', $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(true)), id: 'browser-expand-folders'),
-                new MenuItem('Organize Tabs…', $this->action(fn(BrowserState $s) => $s->previewOrganizeTabs()), 'CmdOrCtrl+Shift+Alt+O', id: 'browser-organize-tabs'),
-                new MenuItem('Undo Last Organize', $this->action(fn(BrowserState $s) => $s->undoLastOrganize()), id: 'browser-undo-organize'),
+                new MenuItem(String(localized: 'Toggle Sidebar'), $this->action(fn(BrowserState $s) => $s->toggleSidebar()), $k('toggle_sidebar'), id: 'browser-toggle-sidebar'),
+                new MenuItem(String(localized: 'Collapse All Folders'), $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(false)), id: 'browser-collapse-folders'),
+                new MenuItem(String(localized: 'Expand All Folders'), $this->action(fn(BrowserState $s) => $s->setAllFoldersOpen(true)), id: 'browser-expand-folders'),
+                new MenuItem(String(localized: 'Organize Tabs…'), $this->action(fn(BrowserState $s) => $s->previewOrganizeTabs()), 'CmdOrCtrl+Shift+Alt+O', id: 'browser-organize-tabs'),
+                new MenuItem(String(localized: 'Undo Last Organize'), $this->action(fn(BrowserState $s) => $s->undoLastOrganize()), id: 'browser-undo-organize'),
                 MenuItem::separator(),
-                new MenuItem('Add Split View', $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), $k('split_add'), id: 'browser-split-add'),
-                new MenuItem('Swap Split Panes', $this->action(fn(BrowserState $s) => $s->swapSplitPanes()), id: 'browser-split-swap'),
-                new MenuItem('Exit Split View', $this->action(fn(BrowserState $s) => $s->exitSplit()), id: 'browser-split-exit'),
-                new MenuItem('Open Command Bar', $this->action(fn(BrowserState $s) => $s->openCommandBar()), $k('command_bar'), id: 'browser-address'),
-                new MenuItem('Back', $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
-                new MenuItem('Forward', $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),
-                new MenuItem('Reload', $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
-                new MenuItem('Reload Ignoring Cache', $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
-                new MenuItem('Reload Without Ad Blocker', $this->action(fn(BrowserState $s) => $s->reloadWithoutAdBlocker()), id: 'browser-reload-no-blocker'),
-                new MenuItem('Translate Page / Show Original', $this->action(fn(BrowserState $s) => $s->toggleTranslatePage()), id: 'browser-translate-page'),
-                new MenuItem('Stop Loading', $this->action(fn(BrowserState $s) => $s->stop()), 'CmdOrCtrl+.'),
-                new MenuItem('Mute / Unmute Tab', $this->action(fn(BrowserState $s) => $s->toggleTabMute()), $k('mute_tab'), id: 'browser-mute-tab'),
-                new MenuItem('Picture-in-Picture', $this->action(fn(BrowserState $s) => $s->togglePiP()), $k('toggle_pip'), id: 'browser-pip'),
-                new MenuItem('Next Recent Tab', $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(1)), 'Ctrl+Tab', id: 'browser-next-recent-tab'),
-                new MenuItem('Previous Recent Tab', $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(-1)), 'Ctrl+Shift+Tab', id: 'browser-prev-recent-tab'),
-                new MenuItem('Unload Inactive Tabs', $this->action(fn(BrowserState $s) => $s->unloadInactiveTabs()), id: 'browser-unload-inactive'),
-                new MenuItem('History…', $this->action(fn(BrowserState $s) => $s->showHistory()), $k('history'), id: 'browser-history'),
-                new MenuItem('Library…', $this->action(fn(BrowserState $s) => $s->toggleLibrary()), $k('library'), id: 'browser-library'),
-                new MenuItem('Downloads', $this->action(fn(BrowserState $s) => $s->showDownloads()), $k('downloads')),
-                new MenuItem('Settings…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
+                new MenuItem(String(localized: 'Add Split View'), $this->action(fn(BrowserState $s) => $s->openNewTabInSplit()), $k('split_add'), id: 'browser-split-add'),
+                new MenuItem(String(localized: 'Swap Split Panes'), $this->action(fn(BrowserState $s) => $s->swapSplitPanes()), id: 'browser-split-swap'),
+                new MenuItem(String(localized: 'Exit Split View'), $this->action(fn(BrowserState $s) => $s->exitSplit()), id: 'browser-split-exit'),
+                new MenuItem(String(localized: 'Open Command Bar'), $this->action(fn(BrowserState $s) => $s->openCommandBar()), $k('command_bar'), id: 'browser-address'),
+                new MenuItem(String(localized: 'Back'), $this->action(fn(BrowserState $s) => $s->back()), 'CmdOrCtrl+['),
+                new MenuItem(String(localized: 'Forward'), $this->action(fn(BrowserState $s) => $s->forward()), 'CmdOrCtrl+]'),
+                new MenuItem(String(localized: 'Reload'), $this->action(fn(BrowserState $s) => $s->reload()), 'CmdOrCtrl+R'),
+                new MenuItem(String(localized: 'Reload Ignoring Cache'), $this->action(fn(BrowserState $s) => $s->reloadIgnoringCache()), 'CmdOrCtrl+Shift+R'),
+                new MenuItem(String(localized: 'Reload Without Ad Blocker'), $this->action(fn(BrowserState $s) => $s->reloadWithoutAdBlocker()), id: 'browser-reload-no-blocker'),
+                new MenuItem(String(localized: 'Translate Page / Show Original'), $this->action(fn(BrowserState $s) => $s->toggleTranslatePage()), id: 'browser-translate-page'),
+                new MenuItem(String(localized: 'Stop Loading'), $this->action(fn(BrowserState $s) => $s->stop()), 'CmdOrCtrl+.'),
+                new MenuItem(String(localized: 'Mute / Unmute Tab'), $this->action(fn(BrowserState $s) => $s->toggleTabMute()), $k('mute_tab'), id: 'browser-mute-tab'),
+                new MenuItem(String(localized: 'Picture-in-Picture'), $this->action(fn(BrowserState $s) => $s->togglePiP()), $k('toggle_pip'), id: 'browser-pip'),
+                new MenuItem(String(localized: 'Next Recent Tab'), $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(1)), 'Ctrl+Tab', id: 'browser-next-recent-tab'),
+                new MenuItem(String(localized: 'Previous Recent Tab'), $this->action(fn(BrowserState $s) => $s->stepTabSwitcher(-1)), 'Ctrl+Shift+Tab', id: 'browser-prev-recent-tab'),
+                new MenuItem(String(localized: 'Unload Inactive Tabs'), $this->action(fn(BrowserState $s) => $s->unloadInactiveTabs()), id: 'browser-unload-inactive'),
+                new MenuItem(String(localized: 'History…'), $this->action(fn(BrowserState $s) => $s->showHistory()), $k('history'), id: 'browser-history'),
+                new MenuItem(String(localized: 'Library…'), $this->action(fn(BrowserState $s) => $s->toggleLibrary()), $k('library'), id: 'browser-library'),
+                new MenuItem(String(localized: 'Downloads'), $this->action(fn(BrowserState $s) => $s->showDownloads()), $k('downloads')),
+                new MenuItem(String(localized: 'Settings…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings'),
                 MenuItem::separator(),
-                new MenuItem('Find in Page…', $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
-                new MenuItem('Find Next', $this->action(fn(BrowserState $s) => $s->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
-                new MenuItem('Find Previous', $this->action(fn(BrowserState $s) => $s->searchFind(true, true)), 'CmdOrCtrl+Shift+G', disabled: true, id: 'find-previous'),
-                new MenuItem('Close Find Bar', $this->action(fn(BrowserState $s) => $s->closeFind()), 'Escape', disabled: true, id: 'find-close'),
+                new MenuItem(String(localized: 'Find in Page…'), $this->action(fn(BrowserState $s) => $s->showFind()), 'CmdOrCtrl+F', disabled: true, id: 'find-open'),
+                new MenuItem(String(localized: 'Find Next'), $this->action(fn(BrowserState $s) => $s->searchFind(true)), 'CmdOrCtrl+G', disabled: true, id: 'find-next'),
+                new MenuItem(String(localized: 'Find Previous'), $this->action(fn(BrowserState $s) => $s->searchFind(true, true)), 'CmdOrCtrl+Shift+G', disabled: true, id: 'find-previous'),
+                new MenuItem(String(localized: 'Close Find Bar'), $this->action(fn(BrowserState $s) => $s->closeFind()), 'Escape', disabled: true, id: 'find-close'),
                 MenuItem::separator(),
                 new MenuItem(role: 'resetZoom', click: $this->action(fn(BrowserState $s) => $s->zoom(0))),
                 new MenuItem(role: 'zoomIn', click: $this->action(fn(BrowserState $s) => $s->zoom(1))),
                 new MenuItem(role: 'zoomOut', click: $this->action(fn(BrowserState $s) => $s->zoom(-1))),
                 MenuItem::separator(),
-                new MenuItem('Toggle Developer Tools', $this->action(fn(BrowserState $s) => $s->toggleDevTools()), $k('devtools'), id: 'browser-devtools'),
-                new MenuItem('Toggle AI Assistant', $this->action(fn(BrowserState $s) => $s->toggleAiSidebar()), $k('ai_assistant'), id: 'browser-ai-toggle'),
+                new MenuItem(String(localized: 'Toggle Developer Tools'), $this->action(fn(BrowserState $s) => $s->toggleDevTools()), $k('devtools'), id: 'browser-devtools'),
+                new MenuItem(String(localized: 'Toggle AI Assistant'), $this->action(fn(BrowserState $s) => $s->toggleAiSidebar()), $k('ai_assistant'), id: 'browser-ai-toggle'),
                 MenuItem::separator(), new MenuItem(role: 'togglefullscreen'),
             ]),
-            new MenuItem('Spaces', submenu: $this->spaceMenu(), id: 'browser-spaces', onOpen: fn(MenuItem $item) => $item->setSubmenu($this->spaceMenu())),
-            new MenuItem('Profiles', submenu: $this->profileMenu(), onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu())),
-            new MenuItem('Privacy', submenu: [
-                new MenuItem('Site Permissions…', $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
-                new MenuItem('Clear Cookies', submenu: [
-                    new MenuItem('Clear Cookies for Current Site', $this->action(fn(BrowserState $s) => $s->clearCookies(true)), id: 'clear-site-cookies'),
-                    new MenuItem('Clear All Cookies in Profile', $this->action(fn(BrowserState $s) => $s->clearCookies(false)), id: 'clear-all-cookies'),
+            new MenuItem(String(localized: 'Spaces'), submenu: $this->spaceMenu(), id: 'browser-spaces', onOpen: fn(MenuItem $item) => $item->setSubmenu($this->spaceMenu())),
+            new MenuItem(String(localized: 'Profiles'), submenu: $this->profileMenu(), onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu())),
+            new MenuItem(String(localized: 'Privacy'), submenu: [
+                new MenuItem(String(localized: 'Site Permissions…'), $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true), disabled: true, id: 'site-permissions'),
+                new MenuItem(String(localized: 'Clear Cookies'), submenu: [
+                    new MenuItem(String(localized: 'Clear Cookies for Current Site'), $this->action(fn(BrowserState $s) => $s->clearCookies(true)), id: 'clear-site-cookies'),
+                    new MenuItem(String(localized: 'Clear All Cookies in Profile'), $this->action(fn(BrowserState $s) => $s->clearCookies(false)), id: 'clear-all-cookies'),
                 ], id: 'clear-cookies-menu'),
-                new MenuItem('Clear Current Site Data…', $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
-                new MenuItem('Clear Browsing History…', $this->action(fn(BrowserState $s) => $s->confirmClearHistory(), true), disabled: true, id: 'clear-browsing-history'),
-                new MenuItem('Clear Tab Archive', $this->action(fn(BrowserState $s) => $s->clearArchive()), id: 'clear-tab-archive'),
-                new MenuItem('Clear Download History', $this->action(fn(BrowserState $s) => $s->clearDownloadHistory()), id: 'clear-download-history'),
-                new MenuItem('Clear Favicon Cache', $this->action(fn(BrowserState $s) => $s->clearFaviconCache()), id: 'clear-favicon-cache'),
+                new MenuItem(String(localized: 'Clear Current Site Data…'), $this->action(fn(BrowserState $s) => $s->clearCurrentSiteData(), true), disabled: true, id: 'clear-site-data'),
+                new MenuItem(String(localized: 'Clear Browsing History…'), $this->action(fn(BrowserState $s) => $s->confirmClearHistory(), true), disabled: true, id: 'clear-browsing-history'),
+                new MenuItem(String(localized: 'Clear Tab Archive'), $this->action(fn(BrowserState $s) => $s->clearArchive()), id: 'clear-tab-archive'),
+                new MenuItem(String(localized: 'Clear Download History'), $this->action(fn(BrowserState $s) => $s->clearDownloadHistory()), id: 'clear-download-history'),
+                new MenuItem(String(localized: 'Clear Favicon Cache'), $this->action(fn(BrowserState $s) => $s->clearFaviconCache()), id: 'clear-favicon-cache'),
                 MenuItem::separator(),
-                new MenuItem('Privacy Cleanup…', $this->action(fn(BrowserState $s) => $s->openPrivacyCleanup()), id: 'privacy-cleanup'),
+                new MenuItem(String(localized: 'Privacy Cleanup…'), $this->action(fn(BrowserState $s) => $s->openPrivacyCleanup()), id: 'privacy-cleanup'),
                 MenuItem::separator(),
-                new MenuItem('Reset All Browser Profiles and Quit…', $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),
-                new MenuItem('Cancel Pending Profile Reset', $this->action(fn(BrowserState $s) => $s->cancelProfileReset()), disabled: true, id: 'profile-reset-cancel'),
+                new MenuItem(String(localized: 'Reset All Browser Profiles and Quit…'), $this->action(fn(BrowserState $s) => $s->resetProfileAndQuit(), true), disabled: true, id: 'profile-reset-all'),
+                new MenuItem(String(localized: 'Cancel Pending Profile Reset'), $this->action(fn(BrowserState $s) => $s->cancelProfileReset()), disabled: true, id: 'profile-reset-cancel'),
             ]),
-            new MenuItem('Extensions', submenu: [
-                new MenuItem('Install Unpacked Extension…', $this->action(fn(BrowserState $s) => $s->pickUnpackedExtension(), true), id: 'browser-ext-install'),
-                new MenuItem('Manage Extensions…', $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
+            new MenuItem(String(localized: 'Extensions'), submenu: [
+                new MenuItem(String(localized: 'Install Unpacked Extension…'), $this->action(fn(BrowserState $s) => $s->pickUnpackedExtension(), true), id: 'browser-ext-install'),
+                new MenuItem(String(localized: 'Manage Extensions…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
                 MenuItem::separator(),
-                new MenuItem('Chrome Web Store', $this->action(fn(BrowserState $s) => $s->openTab('https://chromewebstore.google.com', true)), id: 'browser-ext-store'),
+                new MenuItem(String(localized: 'Chrome Web Store'), $this->action(fn(BrowserState $s) => $s->openTab('https://chromewebstore.google.com', true)), id: 'browser-ext-store'),
             ], id: 'browser-extensions'),
-            new MenuItem('Appearance', submenu: [
-                new MenuItem('Edit Space Theme…', $this->action(fn(BrowserState $s) => $s->openThemeEditor()), id: 'browser-appearance-theme'),
-                new MenuItem('Boost This Site…', $this->action(fn(BrowserState $s) => $s->openBoostEditor()), id: 'browser-appearance-boost'),
+            new MenuItem(String(localized: 'Appearance'), submenu: [
+                new MenuItem(String(localized: 'Edit Space Theme…'), $this->action(fn(BrowserState $s) => $s->openThemeEditor()), id: 'browser-appearance-theme'),
+                new MenuItem(String(localized: 'Boost This Site…'), $this->action(fn(BrowserState $s) => $s->openBoostEditor()), id: 'browser-appearance-boost'),
             ], id: 'browser-appearance'),
             new MenuItem(role: 'windowMenu'),
             new MenuItem(role: 'helpMenu', submenu: [
-                new MenuItem('Welcome to AGC Browser…', $this->action(fn(BrowserState $s) => $s->openOnboarding(0)), id: 'browser-welcome'),
-                new MenuItem('Make AGC Browser Default Browser', $this->action(fn(BrowserState $s) => $s->makeDefaultBrowser()), id: 'browser-default-browser'),
-                new MenuItem('Check for Updates…', $this->action(fn(BrowserState $s) => $s->checkForUpdates()), id: 'browser-check-updates'),
+                new MenuItem(String(localized: 'Welcome to AGC Browser…'), $this->action(fn(BrowserState $s) => $s->openOnboarding(0)), id: 'browser-welcome'),
+                new MenuItem(String(localized: 'Make AGC Browser Default Browser'), $this->action(fn(BrowserState $s) => $s->makeDefaultBrowser()), id: 'browser-default-browser'),
+                new MenuItem(String(localized: 'Check for Updates…'), $this->action(fn(BrowserState $s) => $s->checkForUpdates()), id: 'browser-check-updates'),
                 MenuItem::separator(),
-                new MenuItem('Share Crash Report…', $this->action(fn(BrowserState $s) => $s->shareCrashReport(), true)),
+                new MenuItem(String(localized: 'Share Crash Report…'), $this->action(fn(BrowserState $s) => $s->shareCrashReport(), true)),
             ]),
         ]);
     }
@@ -331,11 +338,11 @@ final class BrowserApplication
     /** @return list<BrowserState> live windows, not persisted. */
     public function windows(): array { return array_values($this->windows); }
 
-    public function spaceMenu(): array { return $this->active()?->spaceMenu() ?? [new MenuItem('No browser window', disabled: true)]; }
+    public function spaceMenu(): array { return $this->active()?->spaceMenu() ?? [new MenuItem(String(localized: 'No browser window'), disabled: true)]; }
 
     public function profileMenu(): array
     {
-        return $this->active()?->profileMenu() ?? [new MenuItem('No browser window', disabled: true)];
+        return $this->active()?->profileMenu() ?? [new MenuItem(String(localized: 'No browser window'), disabled: true)];
     }
 
     public function mayQuit(): bool

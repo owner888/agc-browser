@@ -440,6 +440,38 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Never();
     }
+
+    /**
+     * Says "Spaces" in the language the app shows.
+     */
+    public static function Spaces(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Spaces();
+    }
+
+    /**
+     * Says "Profiles" in the language the app shows.
+     */
+    public static function Profiles(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Profiles();
+    }
+
+    /**
+     * Says "Privacy" in the language the app shows.
+     */
+    public static function Privacy(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Privacy();
+    }
+
+    /**
+     * Says "Default" in the language the app shows.
+     */
+    public static function Default(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Default();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -869,6 +901,38 @@ final class LocalesMessages
     public function Never(): string
     {
         return Locales::$catalog->format($this->locale, 'Never', []);
+    }
+
+    /**
+     * Says "Spaces" in the language of these messages.
+     */
+    public function Spaces(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Spaces', []);
+    }
+
+    /**
+     * Says "Profiles" in the language of these messages.
+     */
+    public function Profiles(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Profiles', []);
+    }
+
+    /**
+     * Says "Privacy" in the language of these messages.
+     */
+    public function Privacy(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Privacy', []);
+    }
+
+    /**
+     * Says "Default" in the language of these messages.
+     */
+    public function Default(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Default', []);
     }
 }
 

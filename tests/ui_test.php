@@ -799,6 +799,9 @@ $pState->setLanguage('zh-Hans');
 $pUI->frame(3);
 same(['zh-Hans', 'zh-Hans', true, true], [\MyPHP\App::locale(), (new ReflectionProperty(BrowserState::class, 'profiles'))->getValue($pState)->language(), $pUI->byText('设置') !== null && $pUI->byText('搜索引擎') !== null && $pUI->byText('语言') !== null, $pUI->byText('Settings') === null],
     'language: Chinese chosen, the open sheet says its words in Chinese at once and the choice is kept');
+$zhMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
+same(['新建笔记', '设置…', '清除浏览历史…'], [$zhMenu->itemById('browser-new-note')?->label, $zhMenu->itemById('browser-settings')?->label, $zhMenu->itemById('clear-browsing-history')?->label],
+    'language: the menu bar built in Chinese says its items in Chinese');
 $pState->setLanguage('en');
 $pUI->frame(3);
 check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');
@@ -812,6 +815,7 @@ $textPatterns = [
     "~\\b(?:Text|Button|Label|Toggle|Section|Picker|LabeledContent|TextField|SecureField|TextEditor|Link|Menu|DisclosureGroup|GroupBox|Tab|NavigationLink|ProgressView|Stepper|Slider|ContentUnavailableView|DatePicker|ColorPicker|ShareLink|Gauge)\\(\\s*(?:$quoted)~",
     "~->(?:help|navigationTitle|accessibilityLabel|accessibilityHint|accessibilityValue|alert|confirmationDialog|badge|searchable|tabItem)\\(\\s*(?:[a-zA-Z]+:\\s*)?(?:$quoted)~",
     "~\\b(?:prompt|placeholder)\\s*:\\s*(?:$quoted)~",
+    "~\\bString\\(localized:\\s*(?:$quoted)~", // a text that is no view's: a menu item's label, a dialog's message
 ];
 foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php'] as $file) {
     foreach ($textPatterns as $pattern) {
@@ -825,7 +829,7 @@ foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php
 // Not words: symbols and examples of what to type. Put together: the starts of texts built in code, not messages yet.
 $notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={q}', 'CmdOrCtrl+Shift+K', 'http://127.0.0.1:47823/mcp', '⌘T', '→ '];
 $putTogether = ['Import from ', 'Delete history: ', 'App Icon: ', 'Use ', 'Continue to ', 'Theme preset ', 'Color '];
-check(count(array_unique($viewTexts)) > 200, 'languages: the views\' literal texts are found (' . count(array_unique($viewTexts)) . ')');
+check(count(array_unique($viewTexts)) > 300, 'languages: the literal texts of the views and of String(localized:) are found (' . count(array_unique($viewTexts)) . ')');
 same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords, $putTogether)), 'languages: every literal text of a view is a message of locales/en.json');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
