@@ -692,5 +692,6 @@
     "Mute Media": "Mute Media",
     "Unmute": "Unmute",
     "Mute": "Mute",
-    "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain."
+    "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.",
+    "[Private] {title}": "[Private] {title}"
 }

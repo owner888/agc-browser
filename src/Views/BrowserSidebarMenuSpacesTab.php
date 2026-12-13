@@ -111,7 +111,7 @@ final class BrowserSidebarMenuSpacesTab
             ->preferredColorScheme($space['scheme'])
             ->scaleEffect($isHovering ? 1.005 : 1.0)->animation($isHovering ? null : Animation::easeOut(0.12), value: $isHovering)
             ->onTapGesture($onOpen)->onHover(BrowserSidebarMenu::hovers($s, $id))
-            ->accessibilityLabel($space['name'])->id($id);
+            ->accessibilityLabel(Text(verbatim: $space['name']))->id($id);
     }
 
     /**

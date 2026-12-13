@@ -130,8 +130,9 @@ trait BrowserStateThemeSwipe
     }
     public function tabLabel(array $row): string
     {
-        $title = $row['customTitle'] ?? $row['title'];
-        return $this->isPrivate() ? '[Private] ' . $title : $title;
+        // A tab that has no page's title yet is called by the browser's own words, said in the language; a page's title is shown as it is.
+        $title = $row['customTitle'] ?? (($row['titleIsFallback'] ?? false) && $row['title'] === BrowserTabs::NEW_TAB_TITLE ? String(localized: 'New Tab') : $row['title']);
+        return $this->isPrivate() ? String(localized: '[Private] {title}', title: $title) : $title;
     }
 
     public function startRename(string $id, string $current): void

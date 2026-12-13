@@ -815,6 +815,13 @@ same(['12月4日星期五', '2026年12月4日', '与“关闭标签页”冲突�
         BrowserProfiles::memory()->setShortcut('new_tab', 'CmdOrCtrl+W'),
         String(localized: 'Imported {items}.', items: implode(String(localized: ', '), [String(localized: '{n, plural, one {# space} other {# spaces}}', n: 1), String(localized: '{n, plural, one {# tab} other {# tabs}}', n: 12)]))],
     'language: the Library\'s dates, a table\'s word inside a sentence and a joined list are said in Chinese');
+// What the user's pages and spaces are called is no word of the browser's: a tab titled "Use Git" keeps its title, though the catalog has "Use {name}".
+$pTitleWas = $pState->tabs->items[$pTab]['title'];
+$pState->settingsVisible = false; $pState->tabs->titleChanged($pTab, 'Use Git'); $pUI->frame(3);
+same(['使用“Git”', true, false, 'Use Git', '新标签页', '[无痕] Use Git'], [String(localized: 'Use Git'), in_array('Use Git', $pUI->texts(), true), in_array('使用“Git”', $pUI->texts(), true),
+    $pState->tabLabel($pState->tabs->items[$pTab]), $pState->tabLabel(['title' => BrowserTabs::NEW_TAB_TITLE, 'titleIsFallback' => true]), String(localized: '[Private] {title}', title: 'Use Git')],
+    'language: a page\'s title is shown as it is, a tab with no title yet is called New Tab in the language, and a private window\'s mark is the browser\'s word');
+$pState->tabs->titleChanged($pTab, $pTitleWas); $pState->showSettings(); $pUI->frame(3);
 $pState->setLanguage('en');
 $pUI->frame(3);
 check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');

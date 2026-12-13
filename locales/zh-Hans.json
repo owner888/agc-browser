@@ -692,5 +692,6 @@
     "Mute Media": "媒体静音",
     "Unmute": "取消静音",
     "Mute": "静音",
-    "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "网站存储是临时的，并与普通窗口分开。已保存的下载和外部记录可能会保留。"
+    "Website storage is temporary and separate from regular windows. Saved downloads and external records may remain.": "网站存储是临时的，并与普通窗口分开。已保存的下载和外部记录可能会保留。",
+    "[Private] {title}": "[无痕] {title}"
 }

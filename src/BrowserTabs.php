@@ -24,6 +24,8 @@ final class BrowserTabs
      * @return array{code:int,kind:string,url:string,host:string,title:string,message:string} */
     /** Seconds before an error page loads itself again, as Chrome's does: the first reload, the second, and so on, the last for every one after (NetErrorAutoReloader, kDelays). */
     public const AUTO_RELOAD_DELAYS = [1.0, 5.0, 30.0, 60.0, 300.0, 600.0, 1800.0];
+    /** The title a tab is kept under until a page gives it one: a key of the catalogs, said where it is shown (BrowserState::tabLabel). */
+    public const NEW_TAB_TITLE = 'New Tab';
     /**
      * Errors Chrome's error pages do not reload for, which a reload does not mend (NetErrorAutoReloader, ShouldAutoReload): an unknown scheme,
      * a TLS protocol failure, client-certificate failures, a pinned key missing, requests the browser or its administrator blocked, an
@@ -130,7 +132,7 @@ final class BrowserTabs
 
     private static function fallbackTitle(string $url): string
     {
-        return $url === '' || $url === 'about:blank' ? 'New Tab' : $url;
+        return $url === '' || $url === 'about:blank' ? self::NEW_TAB_TITLE : $url;
     }
 
     /** Mount the browser and label an unloaded tab before starting navigation. */
@@ -164,7 +166,7 @@ final class BrowserTabs
             $this->update($id, ['loadError' => null]);
         }
         if ($url === 'about:blank' && ($this->items[$id]['pendingUrl'] ?? null) === null) {
-            $this->update($id, ['title' => 'New Tab', 'titleIsFallback' => true]);
+            $this->update($id, ['title' => self::NEW_TAB_TITLE, 'titleIsFallback' => true]);
         }
     }
 

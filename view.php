@@ -93,7 +93,7 @@ return function () {
         Image(systemName: $symbol)->font(Font::system($size === 14.0 ? 11 : 12, Weight::medium))->foregroundStyle(Color::primary)->frame(width: $size, height: $size))
         ->buttonStyle(ButtonStyle::plain)->background($this->hoveredTabAction === $key ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(6)
         ->onHover(function (bool $inside) use ($key) { if ($inside) { $this->hoveredTabAction = $key; } elseif ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } })
-        ->accessibilityLabel($label)->help($label)->id($key);
+        ->accessibilityLabel(Text(verbatim: $label))->help(Text(verbatim: $label))->id($key); // $label is said already, and holds a title
     // Nook v1.7 SidebarWidth.standard: four 55pt tiles, 8pt gaps/insets.
     // Browser-specific width; framework default HIG sidebar is unchanged.
     $sidebarWidth = $this->sidebarWidth;
@@ -155,7 +155,7 @@ return function () {
         $loaded = $this->savedLoaded($id);
         $title = $this->savedDisplayTitle($id); $icon = $this->savedDisplayIcon($id);
         if ($this->renamingId === $id) { return $inlineRename($id, 'globe', Color::secondary, $indent); }
-        return Label($title, systemImage: $icon === null ? 'globe' : null, image: $icon)
+        return Label(Text(verbatim: $title), systemImage: $icon === null ? 'globe' : null, image: $icon)
             ->id('saved-row-' . $id)->tag($this->savedTag($id))->font(Font::system(13, Weight::medium))->tint(Color::secondary)
             ->frame(height: 36)->cornerRadius(12)->padding(Edge::leading, $indent)->opacity($isDragging ? 0.3 : ($loaded ? 1 : 0.55))
             ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
@@ -243,7 +243,7 @@ return function () {
             $selCount = $ordSelCount;
             $batchActive = $multiSelected && $selCount > 1;
             $aboveCount = $ordAboveMap[$id] ?? 0;
-            $rowView = Label($this->tabLabel($row), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
+            $rowView = Label(Text(verbatim: $this->tabLabel($row)), systemImage: $row['favicon'] === null ? 'globe' : null, image: $row['favicon'])
                 ->id('ord-row-' . $id)->tag($id)->font(Font::system(13, Weight::medium))->tint(Color::secondary)->frame(height: 36)->cornerRadius(12)
                 ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
                 ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
@@ -335,7 +335,7 @@ return function () {
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->id('fav-tile-' . $id)->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($favSpring, value: $favOrderKey)
-                    ->accessibilityLabel($title)->help($title)->contextMenu(...$savedMenu($row))
+                    ->accessibilityLabel(Text(verbatim: $title))->help(Text(verbatim: $title))->contextMenu(...$savedMenu($row))
                     ->gesture(DragGesture(minimumDistance: 4)
                         ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite($id, $v->translation->width, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                         ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite($id, $v->translation->width, $v->translation->height)))
@@ -379,8 +379,8 @@ return function () {
                     label: Label('Site Settings', systemImage: 'switch.2'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Site Settings') : null,
                 Each(array_slice(array_values(array_filter($this->extensionsForCurrentProfile(), static fn(array $e) => $e['enabled'])), 0, 4), id: 'id')(fn(array $ext) => Button(
                     action: fn() => App::later(fn() => $this->openExtensionPopup($ext['id'])),
-                    label: Label($ext['name'], systemImage: 'puzzlepiece.extension'),
-                )->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help($ext['name'])),
+                    label: Label(Text(verbatim: $ext['name']), systemImage: 'puzzlepiece.extension'),
+                )->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help(Text(verbatim: $ext['name']))),
                 !$this->addressFocused && $this->addressHovered && $displayAddress['host'] !== '' ? Button(action: fn() => App::later(fn() => $this->copyCurrentURL()),
                     label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Copy Link') : null,
                 $trackPin('address-bar', 36.0),
@@ -578,7 +578,7 @@ return function () {
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
         $miniAdopt = $this->miniMode ? [Button('Open in Space', systemImage: 'arrow.up.forward.square', action: fn() => App::later(fn() => $this->adoptMiniIntoSpace()))->help('Open in Space')] : [];
-        $detail->navigationTitle($tab['title'] ?? 'AGC Browser')->toolbar(...[...$navigation(), ...$miniAdopt, Button(action: fn() => $this->openCommandBar(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),
+        $detail->navigationTitle(Text(verbatim: $tab['title'] ?? 'AGC Browser'))->toolbar(...[...$navigation(), ...$miniAdopt, Button(action: fn() => $this->openCommandBar(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),
             Button(action: fn() => $tab !== null ? App::later(fn() => $this->closeTab($tab['id'])) : null, label: Label('Close Tab', systemImage: 'xmark'))->disabled($tab === null)->help('Close Tab')]);
     }
     $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
@@ -645,7 +645,7 @@ return function () {
                                 ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
                                 : Image(systemName: $space->icon)->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))->frame(width: 13.0 + 2.0 * $p, height: 13.0 + 2.0 * $p))
                             ->frame(width: $size, height: 28)->background(Color::clear)
-                            ->accessibilityLabel($space->name)->help($space->name);
+                            ->accessibilityLabel(Text(verbatim: $space->name))->help(Text(verbatim: $space->name));
                     }))->buttonStyle(ButtonStyle::borderless);
                     return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
                 })->frame(height: 28)->frame(maxWidth: INF),
@@ -888,7 +888,7 @@ return function () {
                     ->cornerRadius($palette ? 8 : 7)->onHover(function (bool $inside) use ($row) {
                         if ($inside) { $this->addressHoverChoice = $row['id']; }
                         elseif ($this->addressHoverChoice === $row['id']) { $this->addressHoverChoice = null; }
-                    })->accessibilityLabel($row['title'] . ' — ' . $row['detail']);
+                    })->accessibilityLabel(Text(verbatim: $row['title'] . ' — ' . $row['detail']));
             }))->padding($palette ? 0 : 6),
         )->padding($palette ? 10 : 0)->frame(width: $width)->background($palette ? Color::secondarySystemBackground : Color::background)->cornerRadius($radius)
             ->overlay(RoundedRectangle(cornerRadius: $radius)->stroke(Color::primary->opacity($palette ? 0.08 : 0.2), lineWidth: $palette ? 1 : 0.5)->allowsHitTesting(false))
