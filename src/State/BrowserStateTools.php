@@ -27,7 +27,7 @@ trait BrowserStateTools
         if ($err !== null) { $this->shortcutError = $err; return false; }
         $this->shortcutEditId = ''; $this->shortcutDraft = ''; $this->shortcutError = '';
         if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
-        $this->showToast('keyboard', 'Shortcut updated');
+        $this->showToast('keyboard', String(localized: 'Shortcut updated'));
         return true;
     }
     public function resetAllShortcuts(): void
@@ -36,7 +36,7 @@ trait BrowserStateTools
         $this->profiles->resetShortcuts();
         $this->shortcutEditId = ''; $this->shortcutDraft = ''; $this->shortcutError = '';
         if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
-        $this->showToast('keyboard', 'Shortcuts reset to defaults');
+        $this->showToast('keyboard', String(localized: 'Shortcuts reset to defaults'));
     }
     public function togglePiP(?string $tabId = null): void
     {
@@ -44,7 +44,7 @@ trait BrowserStateTools
         if ($id === '' || !isset($this->tabs->items[$id])) { return; }
         if ($this->pipTabId === $id) { $this->closePiP(); return; }
         $this->pipTabId = $id;
-        $this->showToast('pip.enter', 'Picture-in-Picture active');
+        $this->showToast('pip.enter', String(localized: 'Picture-in-Picture active'));
     }
     public function setPiPMode(string $mode): void
     {
@@ -101,17 +101,17 @@ trait BrowserStateTools
         $path = $destPath;
         if ($path === null) {
             $name = 'AGC-Capture-' . date('Ymd-His') . '.png';
-            $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Page Screenshot', defaultName: $name,
+            $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: String(localized: 'Save Page Screenshot'), defaultName: $name,
                 filters: [new FileFilter('PNG Image', ['png'])]));
             if ($path === null || $path === '') { return null; }
         }
         try {
             $ok = method_exists($view->page(), 'captureToFile') && $view->page()->captureToFile($path);
             if ($ok) {
-                $this->showToast('camera.viewfinder', 'Screenshot saved');
+                $this->showToast('camera.viewfinder', String(localized: 'Screenshot saved'));
                 return $path;
             }
-            $this->report('Could not capture page screenshot.');
+            $this->report(String(localized: 'Could not capture page screenshot.'));
         } catch (Throwable $e) { $this->report($e->getMessage()); }
         return null;
     }
@@ -153,7 +153,7 @@ trait BrowserStateTools
         }
         if ($dups === [] && $groups === []) {
             $this->organizePreview = null;
-            $this->showToast('sparkles', 'Tabs are already tidy');
+            $this->showToast('sparkles', String(localized: 'Tabs are already tidy'));
             return null;
         }
         return $this->organizePreview = ['duplicates' => $dups, 'groups' => $groups];
@@ -174,7 +174,7 @@ trait BrowserStateTools
         $spaceId = $this->spaces->selection;
         $ordinary = array_values(array_filter($this->tabs->items, static fn(array $r) => $r['spaceId'] === $spaceId && $r['savedId'] === null));
         if (count($ordinary) < 2) {
-            $this->showToast('sparkles', 'Tabs are already tidy');
+            $this->showToast('sparkles', String(localized: 'Tabs are already tidy'));
             return $res;
         }
         $undo = ['spaceId' => $spaceId, 'closedUrls' => [], 'createdFolders' => [], 'pinnedSavedIds' => []];
@@ -248,7 +248,7 @@ trait BrowserStateTools
             if ($item['title'] !== '') { $this->tabs->titleChanged($id, $item['title']); }
         }
         $this->persistSession();
-        $this->showToast('arrow.uturn.backward', 'Undid tab organization');
+        $this->showToast('arrow.uturn.backward', String(localized: 'Undid tab organization'));
         return true;
     }
     /** Translates current http(s) page or restores the original URL when already translated. */
@@ -264,7 +264,7 @@ trait BrowserStateTools
             } else {
                 $this->tabs->commit($id, $orig);
             }
-            $this->showToast('translate', 'Showing original page');
+            $this->showToast('translate', String(localized: 'Showing original page'));
             return;
         }
         $url = $this->tabs->displayAddress();
@@ -277,7 +277,7 @@ trait BrowserStateTools
         } else {
             $this->tabs->commit($id, $translated);
         }
-        $this->showToast('translate', 'Translating page…');
+        $this->showToast('translate', String(localized: 'Translating page…'));
     }
     public function isCurrentTabTranslated(): bool
     {
@@ -306,7 +306,7 @@ trait BrowserStateTools
         if ($view !== null && !$view->isDestroyed() && method_exists($view->page(), 'clearCookies')) {
             $ok = $view->page()->clearCookies($target);
         }
-        $this->showToast('trash', $currentSiteOnly ? 'Cleared cookies for ' . ($this->currentHost() ?: 'site') : 'Cleared all cookies in profile');
+        $this->showToast('trash', $currentSiteOnly ? ($this->currentHost() !== '' ? String(localized: 'Cleared cookies for {host}', host: $this->currentHost()) : String(localized: 'Cleared cookies for site')) : String(localized: 'Cleared all cookies in profile'));
         return $ok;
     }
     public function clearFaviconCache(): void
@@ -315,7 +315,7 @@ trait BrowserStateTools
         foreach ($this->tabs->items as $id => $_) {
             $this->tabs->update($id, ['favicon' => null, 'faviconOrigin' => null]);
         }
-        $this->showToast('globe', 'Favicon cache cleared');
+        $this->showToast('globe', String(localized: 'Favicon cache cleared'));
     }
     public function openCookieInspector(): void
     {
@@ -353,7 +353,7 @@ trait BrowserStateTools
         }
         $this->inspectedCookies = array_values(array_filter($this->inspectedCookies, static fn(array $c) => ($c['name'] ?? '') !== $name));
         $this->deleteCookieNameDraft = '';
-        $this->showToast('trash', "Deleted cookie \"{$name}\"");
+        $this->showToast('trash', String(localized: 'Deleted cookie "{name}"', name: $name));
         return $ok;
     }
     public function openPrivacyCleanup(): void
@@ -382,14 +382,14 @@ trait BrowserStateTools
         if ($this->cleanupFavicons) { $this->clearFaviconCache(); $done[] = 'favicons'; }
         if ($this->cleanupCookies) { $this->clearCookies(false); $done[] = 'cookies'; }
         $this->privacyCleanupVisible = false;
-        if ($done !== []) { $this->showToast('checkmark.shield', 'Privacy cleanup complete', implode(', ', $done)); }
+        if ($done !== []) { $this->showToast('checkmark.shield', String(localized: 'Privacy cleanup complete'), implode(', ', $done)); }
         return $done;
     }
     public function makeDefaultBrowser(): bool
     {
         $ok = method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'setAsDefaultBrowser')
             && \MyPHP\Plugins\Chromium\Runtime::setAsDefaultBrowser();
-        $this->showToast('safari', $ok ? 'Requested macOS default browser change' : 'Open macOS System Settings > Desktop & Dock to set Default Browser');
+        $this->showToast('safari', $ok ? String(localized: 'Requested macOS default browser change') : String(localized: 'Open macOS System Settings > Desktop & Dock to set Default Browser'));
         return $ok;
     }
 }

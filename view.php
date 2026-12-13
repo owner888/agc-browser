@@ -52,7 +52,7 @@ return function () {
     $chosen = $this->selectedAddressSuggestion($suggestions);
     $newSpace = fn() => Menu('New Space', systemImage: 'plus')(
         Button('Use Default Profile', action: fn() => App::later(fn() => App::go(fn() => $this->createSpace(null)))),
-        Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button('Use ' . $profile->name,
+        Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button(String(localized: 'Use {name}', name: $profile->name),
             action: fn() => App::later(fn() => App::go(fn() => $this->createSpace($profile->storeId))))),
     )->labelStyle(LabelStyle::iconOnly)->help('New Space');
     $addToFolderMenu = function (Closure $move, ?string $currentParent = null, ?string $selfId = null) use ($folders) {
@@ -211,7 +211,7 @@ return function () {
             HStack(spacing: 6)(
                 Image(systemName: $this->livePrsExpanded ? 'chevron.down' : 'chevron.right')->font(Font::system(10, Weight::semibold))->foregroundStyle(Color::secondary),
                 Image(systemName: 'arrow.triangle.pull')->font(Font::system(13, Weight::medium))->foregroundStyle($folderTint),
-                Text(verbatim: 'PRs · ' . $this->liveGithubRepo)->font(Font::system(12, Weight::semibold))->lineLimit(1),
+                Text('PRs · {repo}', repo: $this->liveGithubRepo)->font(Font::system(12, Weight::semibold))->lineLimit(1),
                 Spacer(),
                 Text(verbatim: (string)count($this->livePrs))->font(Font::caption)->foregroundStyle(Color::secondary),
                 Button(action: fn() => App::later(fn() => $this->refreshLivePrs()), label: Label('Refresh Pull Requests', systemImage: 'arrow.clockwise'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
@@ -420,10 +420,10 @@ return function () {
         Image(systemName: 'hand.raised.fill')->font(Font::system(40, Weight::regular))->foregroundStyle(Color::orange),
         VStack(spacing: 6)(
             Text('AGC Browser blocked this page')->font(Font::title2)->bold(),
-            Text(verbatim: "{$blockedHost} is on the ad & tracker blocklist.")->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+            Text('{host} is on the ad & tracker blocklist.', host: $blockedHost)->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
         )->frame(maxWidth: 420),
         HStack(spacing: 10)(
-            Button('Continue to ' . $blockedHost, action: fn() => App::later(fn() => $this->continueBlockedPage($tab['id'])))->buttonStyle(ButtonStyle::bordered),
+            Button(String(localized: 'Continue to {host}', host: $blockedHost), action: fn() => App::later(fn() => $this->continueBlockedPage($tab['id'])))->buttonStyle(ButtonStyle::bordered),
             Button(($tab['url'] ?? 'about:blank') !== 'about:blank' ? 'Go Back' : 'Close', action: fn() => App::later(fn() => $this->leaveBlockedPage($tab['id'])))->buttonStyle(ButtonStyle::borderedProminent),
         ),
         Spacer(),
@@ -439,8 +439,8 @@ return function () {
         })->font(Font::system(40, Weight::regular))
             ->foregroundStyle($loadError['kind'] === 'certificate' ? Color::red : Color::secondary),
         VStack(spacing: 6)(
-            Text(verbatim: $loadError['title'])->font(Font::title2)->bold(),
-            Text(verbatim: $loadError['message'])->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+            Text($loadError['title'], ...$loadError['words'])->font(Font::title2)->bold(),
+            Text($loadError['message'], ...$loadError['words'])->font(Font::body)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
             Text(verbatim: $loadError['name'])->font(Font::caption)->foregroundStyle(Color::secondary->opacity(0.75)),
         )->frame(maxWidth: 420),
         HStack(spacing: 10)(
@@ -461,8 +461,8 @@ return function () {
         $body = $pErr !== null
             ? VStack(spacing: 12)(
                 Spacer(),
-                Text(verbatim: $pErr['title'])->font(Font::headline),
-                Text(verbatim: $pErr['message'])->font(Font::caption)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
+                Text($pErr['title'], ...$pErr['words'])->font(Font::headline),
+                Text($pErr['message'], ...$pErr['words'])->font(Font::caption)->foregroundStyle(Color::secondary)->multilineTextAlignment(TextAlignment::center),
                 Button('Try Again', action: fn() => App::later(fn() => $this->retryFailedLoad($paneId)))->buttonStyle(ButtonStyle::borderedProminent),
                 Spacer(),
             )->padding(20)->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)

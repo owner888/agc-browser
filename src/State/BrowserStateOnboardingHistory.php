@@ -58,10 +58,10 @@ trait BrowserStateOnboardingHistory
     {
         if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
         $name = $this->profiles->name($this->activeProfile());
-        $r = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Browsing History?',
-            message: 'Remove saved local history for profile ' . $name . '?',
-            detail: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.',
-            buttons: ['Cancel', 'Clear History'], defaultButton: 0, cancelButton: 0));
+        $r = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: String(localized: 'Clear Browsing History?'),
+            message: String(localized: 'Remove saved local history for profile {name}?', name: $name),
+            detail: String(localized: 'Only local history entries for this profile are removed. Open tabs, saved favorites/folders, other profiles and cookies are kept.'),
+            buttons: [String(localized: 'Cancel'), String(localized: 'Clear History')], defaultButton: 0, cancelButton: 0));
         if ($r->button === 1) { $this->clearCurrentProfileHistory(); }
     }
 
@@ -274,7 +274,7 @@ trait BrowserStateOnboardingHistory
         $url = $row['pendingUrl'] ?? $row['url'];
         if ($url === '' || $url === 'about:blank') { return false; }
         $this->closeTab($id);
-        $this->showToast('archivebox', 'Tab archived');
+        $this->showToast('archivebox', String(localized: 'Tab archived'));
         return true;
     }
     /** Automatically archives non-selected ordinary tabs idle past autoArchiveHours (private excluded). */
@@ -323,7 +323,7 @@ trait BrowserStateOnboardingHistory
     {
         if ($this->isPrivate() || $this->closed) { return; }
         $this->archive->clearProfile($this->activeProfile());
-        $this->showToast('archivebox', 'Archive cleared');
+        $this->showToast('archivebox', String(localized: 'Archive cleared'));
     }
     public function liveViewCount(): int { return count($this->views); }
     public function isTabLoaded(string $id): bool { return isset($this->views[$id]); }
@@ -355,8 +355,8 @@ trait BrowserStateOnboardingHistory
             if ($this->unloadTab($id)) { ++$unloaded; }
         }
         $this->showToast('moon.zzz', $unloaded > 0
-            ? 'Unloaded ' . $unloaded . ' inactive tab' . ($unloaded === 1 ? '' : 's')
-            : 'No inactive tabs to unload');
+            ? String(localized: 'Unloaded {n, plural, one {# inactive tab} other {# inactive tabs}}', n: $unloaded)
+            : String(localized: 'No inactive tabs to unload'));
         return $unloaded;
     }
     /** Automatic hibernation for background tabs idle past the configured threshold. */

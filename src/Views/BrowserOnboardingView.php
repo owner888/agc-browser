@@ -33,7 +33,7 @@ final class BrowserOnboardingView
             Image(systemName: $symbol)->font(Font::system(20, Weight::medium))->foregroundStyle($s->importSource === $key ? Color::black : Color::white)
                 ->frame(width: 44, height: 44)->background($s->importSource === $key ? Color::white : Color::white->opacity(0.2))->cornerRadius(12),
             Text($name)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::white->opacity(0.8)),
-        ))->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Import from ' . $name);
+        ))->buttonStyle(ButtonStyle::plain)->accessibilityLabel(String(localized: 'Import from {name}', name: $name));
         $stageBody = match ($stage) {
             0 => VStack(spacing: 24)(
                 Text('Say Hi to AGC Browser')->font(Font::system(22, Weight::semibold))->foregroundStyle(Color::white),

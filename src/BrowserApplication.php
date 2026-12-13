@@ -55,7 +55,7 @@ final class BrowserApplication
         try { $this->openPrivate(); }
         catch (\Throwable $e) {
             Logger::warn('Browser private window creation failed', 'browser');
-            Dialog::message(new MessageOptions(parent: $this->active()?->window, type: 'warning', title: 'Private Window Unavailable', message: 'Could not create a separate private browsing context.'));
+            Dialog::message(new MessageOptions(parent: $this->active()?->window, type: 'warning', title: String(localized: 'Private Window Unavailable'), message: String(localized: 'Could not create a separate private browsing context.')));
         }
     }
 

@@ -43,7 +43,7 @@ final class BrowserSheets
                                     Text(verbatim: $entry->title)->font(Font::system(13, Weight::medium))->lineLimit(1),
                                     Text(verbatim: $entry->url)->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
                                 )->frame(maxWidth: INF, alignment: Alignment::leading))->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, alignment: Alignment::leading),
-                                Button(action: fn() => App::later(fn() => $s->deleteHistoryEntry($entry->entryId)), label: Image(systemName: 'xmark')->font(Font::system(12, Weight::medium)))->buttonStyle(ButtonStyle::borderless)->accessibilityLabel('Delete history: ' . $entry->title)->help('Remove from History'),
+                                Button(action: fn() => App::later(fn() => $s->deleteHistoryEntry($entry->entryId)), label: Image(systemName: 'xmark')->font(Font::system(12, Weight::medium)))->buttonStyle(ButtonStyle::borderless)->accessibilityLabel(String(localized: 'Delete history: {title}', title: $entry->title))->help('Remove from History'),
                             )->padding(Edge::vertical, 4)),
                     )->frame(maxWidth: INF, maxHeight: INF),
                 HStack()(Spacer(), Button('Done', action: fn() => $s->historyVisible = false)),
@@ -109,7 +109,7 @@ final class BrowserSheets
                                         Text(\AgcBrowser\BrowserAppIcons::CATALOG[$iconId])->font(Font::caption)
                                             ->foregroundStyle($sel ? Color::primary : Color::secondary),
                                     ),
-                                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel('App Icon: ' . \AgcBrowser\BrowserAppIcons::CATALOG[$iconId]);
+                                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel(String(localized: 'App Icon: {name}', name: \AgcBrowser\BrowserAppIcons::CATALOG[$iconId]));
                             }),
                         ),
                     ),
@@ -149,7 +149,7 @@ final class BrowserSheets
                         Toggle('Block ads and trackers', isOn: $adBlockBinding),
                         Toggle('Strip tracking parameters & skip redirects', isOn: $stripBinding),
                         HStack(spacing: 8)(
-                            Text(verbatim: $s->filterLists->ruleCount() . ' filter rules loaded')->font(Font::caption)->foregroundStyle(Color::secondary),
+                            Text('{rules} filter rules loaded', rules: (string)$s->filterLists->ruleCount())->font(Font::caption)->foregroundStyle(Color::secondary),
                             Spacer(),
                             Button($s->updatingFilterLists ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(fn() => $s->updateFilterLists()))
                                 ->buttonStyle(ButtonStyle::bordered)->disabled($s->updatingFilterLists),
@@ -187,7 +187,7 @@ final class BrowserSheets
                                     Image(systemName: 'puzzlepiece.extension')->font(Font::system(13)),
                                     VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
                                         Text(verbatim: $ext['name'] . ' ' . $ext['version'])->font(Font::system(12, Weight::semibold)),
-                                        Text(verbatim: 'MV' . $ext['manifestVersion'] . ($ext['shared'] ? ' · All Profiles' : ' · Current Profile'))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                        ($ext['shared'] ? Text('MV{manifest} · All Profiles', manifest: (string)$ext['manifestVersion']) : Text('MV{manifest} · Current Profile', manifest: (string)$ext['manifestVersion']))->font(Font::caption)->foregroundStyle(Color::secondary),
                                     ),
                                     Spacer(),
                                     Toggle('Enabled', isOn: $enBind)->labelsHidden(),

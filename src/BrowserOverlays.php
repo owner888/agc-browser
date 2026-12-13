@@ -66,7 +66,7 @@ final class BrowserOverlays
             VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
                 HStack(spacing: 8)(
                     Image(systemName: 'sparkle.magnifyingglass')->font(Font::system(18))->foregroundStyle($folderTint),
-                    Text(verbatim: 'Look It Up · ' . $lu['query'])->font(Font::headline)->lineLimit(1),
+                    Text('Look It Up · {query}', query: $lu['query'])->font(Font::headline)->lineLimit(1),
                     Spacer(),
                     Button(action: fn() => $s->dismissLookItUp(), label: Label('Close Look It Up', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
                 ),
@@ -100,12 +100,12 @@ final class BrowserOverlays
                     Text('Organize Tabs Preview')->font(Font::headline),
                 ),
                 $op['duplicates'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                    Text(verbatim: 'Close ' . count($op['duplicates']) . ' duplicate tab(s):')->font(Font::system(12, Weight::semibold)),
+                    Text('{n, plural, one {Close # duplicate tab:} other {Close # duplicate tabs:}}', n: count($op['duplicates']))->font(Font::system(12, Weight::semibold)),
                     Each($op['duplicates'], id: 'id')(fn(array $d) => Text(verbatim: '• ' . $d['title'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1)),
                 ),
                 $op['groups'] === [] ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
-                    Text(verbatim: 'Group into ' . count($op['groups']) . ' folder(s):')->font(Font::system(12, Weight::semibold)),
-                    Each($op['groups'], id: 'domain')(fn(array $g) => Text(verbatim: '• ' . $g['name'] . ' (' . count($g['tabs']) . ' tabs)')->font(Font::caption)->foregroundStyle(Color::secondary)),
+                    Text('{n, plural, one {Group into # folder:} other {Group into # folders:}}', n: count($op['groups']))->font(Font::system(12, Weight::semibold)),
+                    Each($op['groups'], id: 'domain')(fn(array $g) => Text('• {name} ({n, plural, one {# tab} other {# tabs}})', name: $g['name'], n: count($g['tabs']))->font(Font::caption)->foregroundStyle(Color::secondary)),
                 ),
                 HStack(spacing: 8)(
                     Spacer(),
@@ -127,7 +127,7 @@ final class BrowserOverlays
             VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
                 HStack(spacing: 6)(
                     Image(systemName: 'key.viewfinder')->font(Font::system(13, Weight::semibold)),
-                    Text(verbatim: 'Cookies · ' . $ciHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                    Text('Cookies · {host}', host: $ciHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
                     Spacer(),
                     Button(action: fn() => $s->closeCookieInspector(), label: Label('Close Cookie Inspector', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless),
                 ),
@@ -225,8 +225,8 @@ final class BrowserOverlays
                 HStack(spacing: 10)(
                     Image(systemName: 'puzzlepiece.extension.fill')->font(Font::system(22))->foregroundStyle($folderTint),
                     VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                        Text(verbatim: 'Add "' . $ec['name'] . '"?')->font(Font::headline),
-                        Text(verbatim: 'Version ' . $ec['version'] . ' · Manifest V' . $ec['manifestVersion'])->font(Font::caption)->foregroundStyle(Color::secondary),
+                        Text('Add "{name}"?', name: $ec['name'])->font(Font::headline),
+                        Text('Version {version} · Manifest V{manifest}', version: (string)$ec['version'], manifest: (string)$ec['manifestVersion'])->font(Font::caption)->foregroundStyle(Color::secondary),
                     ),
                 ),
                 $ec['description'] !== '' ? Text(verbatim: $ec['description'])->font(Font::system(12))->foregroundStyle(Color::secondary) : null,
@@ -292,7 +292,7 @@ final class BrowserOverlays
             VStack(alignment: HorizontalAlignment::leading, spacing: 10)(
                 HStack()(
                     Image(systemName: 'paintbrush.pointed')->font(Font::system(13, Weight::semibold)),
-                    Text(verbatim: 'Boost · ' . $s->boostDraftHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
+                    Text('Boost · {host}', host: $s->boostDraftHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),
                     Spacer(),
                     Toggle('On', isOn: $bEnabledBinding)->labelsHidden(),
                 ),

@@ -148,8 +148,8 @@ trait BrowserStateProfilesPrivacy
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || count($this->spaces->items) <= 1) { return; }
         $id = $this->spaces->selection;
-        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Delete Space?', message: 'Delete ' . $this->spaceName() . '?',
-            detail: 'Its open tabs will close and its favorites and pinned items will be removed. The associated browser profile and website data are kept.', buttons: ['Delete Space', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: String(localized: 'Delete Space?'), message: String(localized: 'Delete {name}?', name: $this->spaceName()),
+            detail: String(localized: 'Its open tabs will close and its favorites and pinned items will be removed. The associated browser profile and website data are kept.'), buttons: [String(localized: 'Delete Space'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
         if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->spaces->selection !== $id) { return; }
         try { $this->removeConfirmedSpace($id); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
@@ -191,7 +191,7 @@ trait BrowserStateProfilesPrivacy
     {
         if ($this->window === null || $this->window->isDestroyed() || !isset($this->views[$tab])) { $event->preventDefault(); return; }
         if (($opened = $this->pdfOpenDestination($tab, $event)) !== null) { $event->path = $opened; return; } // Open in Preview: no dialog
-        $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: 'Save Download',
+        $path = Dialog::save(new SaveDialogOptions(parent: $this->window, title: String(localized: 'Save Download'),
             defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $this->suggestedDownloadName($event->suggestedName, $tab)));
         if ($path === '') { $event->preventDefault(); }
         else { $event->path = $path; }
@@ -215,7 +215,7 @@ trait BrowserStateProfilesPrivacy
         try {
             $filters = $request->extensions === [] ? [] : [new FileFilter('Website file types', $request->extensions)];
             // The panel names no site: a frame of the page may be the one asking, and the engine tells only the page's origin.
-            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose File', buttonLabel: 'Choose',
+            $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose File'), buttonLabel: String(localized: 'Choose'),
                 filters: $filters, multiple: $request->multiple, createDirectories: false));
             if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view
                 || $view->isDestroyed() || FaviconCache::origin($view->page()->url()) !== $origin) { return []; }
@@ -255,12 +255,18 @@ trait BrowserStateProfilesPrivacy
         $uses = []; $targets = [];
         foreach ($kinds as $kind) {
             if (!isset(self::PERMISSION_LABELS[$kind])) { return null; }
-            if (isset(self::PERMISSION_NETWORK_TARGETS[$kind])) { $targets[] = self::PERMISSION_NETWORK_TARGETS[$kind]; } else { $uses[] = self::PERMISSION_LABELS[$kind]; }
+            if (isset(self::PERMISSION_NETWORK_TARGETS[$kind])) { $targets[] = String(localized: self::PERMISSION_NETWORK_TARGETS[$kind]); } else { $uses[] = String(localized: self::PERMISSION_LABELS[$kind]); }
         }
-        $wants = [...($uses === [] ? [] : ['use ' . implode(' and ', $uses)]), ...($targets === [] ? [] : ['connect to ' . implode(' and to ', $targets)])];
         // The site is named as an address shows it: the scheme's own port is not written.
         $site = preg_replace('~^(https://.+):443$|^(http://.+):80$~', '$1$2', $origin);
-        return $wants === [] ? null : $site . ' wants to ' . implode(' and to ', $wants) . '.';
+        // A list is said two at a time, with the language's own word between: $pair is that message.
+        $listed = static fn(array $words, string $pair): string => array_reduce(array_slice($words, 1), static fn(string $said, string $word): string => String(localized: $pair, first: $said, second: $word), $words[0]);
+        return match (true) {
+            $uses !== [] && $targets !== [] => String(localized: '{site} wants to use {uses} and to connect to {targets}.', site: $site, uses: $listed($uses, '{first} and {second}'), targets: $listed($targets, '{first} and to {second}')),
+            $uses !== [] => String(localized: '{site} wants to use {uses}.', site: $site, uses: $listed($uses, '{first} and {second}')),
+            $targets !== [] => String(localized: '{site} wants to connect to {targets}.', site: $site, targets: $listed($targets, '{first} and to {second}')),
+            default => null,
+        };
     }
 
     /** Whether the waiting request $wait of a tab is no longer the one the engine holds. */
@@ -311,10 +317,12 @@ trait BrowserStateProfilesPrivacy
         Logger::debug("Browser $id site permission request (" . implode(', ', $request->permissions) . ') asked of the user', 'browser');
         $this->permissionPrompt = true;
         try {
-            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Website Permission',
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: String(localized: 'Website Permission'),
                 message: $question,
-                detail: 'Only allow if you trust this site. Chromium may remember your choice ' . ($this->isPrivate() ? 'until this private window closes.' : 'in this browser profile.') . ' macOS may also require system authorization.',
-                buttons: ['Allow', 'Block', 'Cancel'], defaultButton: 2, cancelButton: 2));
+                detail: $this->isPrivate()
+                    ? String(localized: 'Only allow if you trust this site. Chromium may remember your choice until this private window closes. macOS may also require system authorization.')
+                    : String(localized: 'Only allow if you trust this site. Chromium may remember your choice in this browser profile. macOS may also require system authorization.'),
+                buttons: [String(localized: 'Allow'), String(localized: 'Block'), String(localized: 'Cancel')], defaultButton: 2, cancelButton: 2));
             if ($this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()
                 || FaviconCache::origin($view->page()->url()) !== $origin) { return PermissionDecision::Dismiss; }
             return match ($choice->button) { 0 => PermissionDecision::Allow, 1 => PermissionDecision::Deny, default => PermissionDecision::Dismiss };
@@ -327,16 +335,16 @@ trait BrowserStateProfilesPrivacy
         $id = $this->tabs->selection; $view = $this->views[$id] ?? null;
         $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
         $origin = FaviconCache::origin($url);
-        if ($origin === null || $view->page()->isLoading()) { $this->report('Open a loaded website to inspect its permissions.'); return; }
+        if ($origin === null || $view->page()->isLoading()) { $this->report(String(localized: 'Open a loaded website to inspect its permissions.')); return; }
         try {
             $lines = [];
-            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = self::PERMISSION_LABELS[$kind] . ': ' . ucfirst($state->value); }
-            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'info', title: 'Site Permissions', message: $origin,
-                detail: implode("\n", $lines) . "\n\nThese are Chromium site settings; macOS and embedding rules may still deny access. Reset removes remembered choices, not active captures. Close related tabs to stop existing access.",
-                buttons: ['Reset Permissions', 'Done'], defaultButton: 1, cancelButton: 1));
+            foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = String(localized: '{permission}: {state}', permission: String(localized: self::PERMISSION_LABELS[$kind]), state: String(localized: ucfirst($state->value))); }
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'info', title: String(localized: 'Site Permissions'), message: $origin,
+                detail: implode("\n", $lines) . "\n\n" . String(localized: 'These are Chromium site settings; macOS and embedding rules may still deny access. Reset removes remembered choices, not active captures. Close related tabs to stop existing access.'),
+                buttons: [String(localized: 'Reset Permissions'), String(localized: 'Done')], defaultButton: 1, cancelButton: 1));
             if ($choice->button !== 0 || $this->window === null || $this->window->isDestroyed() || $this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return; }
             $this->resetConfirmedSitePermissions($id, $url);
-            Dialog::message(new MessageOptions(parent: $this->window, title: 'Site Permissions Reset', message: 'Remembered site permissions were reset.', detail: 'Close related tabs to stop any already active capture.'));
+            Dialog::message(new MessageOptions(parent: $this->window, title: String(localized: 'Site Permissions Reset'), message: String(localized: 'Remembered site permissions were reset.'), detail: String(localized: 'Close related tabs to stop any already active capture.')));
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
@@ -360,15 +368,15 @@ trait BrowserStateProfilesPrivacy
         $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
         $origin = FaviconCache::origin($url);
         if ($origin === null || $view->page()->isLoading()) {
-            $this->report('Open a loaded HTTP(S) website before clearing its data.'); return;
+            $this->report(String(localized: 'Open a loaded HTTP(S) website before clearing its data.')); return;
         }
         if (!$this->mayCloseDownloads($id)) { return; }
         $this->clearingSiteData = true;
         try {
-            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Clear Current Site Data?',
-                message: 'Remove stored data for ' . $origin . '?',
-                detail: 'Cookies and website storage may be removed, including sign-in state. Cookies shared with related sites may also be affected. This is not a full browsing-data or HTTP cache reset. Open pages can create new data again; close other tabs for this site first.',
-                buttons: ['Clear Site Data', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+            $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: String(localized: 'Clear Current Site Data?'),
+                message: String(localized: 'Remove stored data for {origin}?', origin: $origin),
+                detail: String(localized: 'Cookies and website storage may be removed, including sign-in state. Cookies shared with related sites may also be affected. This is not a full browsing-data or HTTP cache reset. Open pages can create new data again; close other tabs for this site first.'),
+                buttons: [String(localized: 'Clear Site Data'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
             if ($choice->button !== 0) { $this->clearingSiteData = false; return; }
             if ($this->tabs->selection !== $id || ($this->views[$id] ?? null) !== $view || $view->isDestroyed() || $view->page()->isLoading() || !$this->mayCloseDownloads($id)) {
                 throw new \RuntimeException('The selected site changed; confirm again.');
@@ -378,13 +386,13 @@ trait BrowserStateProfilesPrivacy
                 $self = $weak->get();
                 if ($self === null) { return; }
                 $self->clearingSiteData = false;
-                if (!$ok) { $self->report('Site data clearing was not confirmed.'); return; }
+                if (!$ok) { $self->report(String(localized: 'Site data clearing was not confirmed.')); return; }
                 Logger::info('Browser site data clear acknowledged', 'browser');
                 App::go(static function () use ($weak, $origin): void {
                     $state = $weak->get();
                     if ($state?->window === null || $state->window->isDestroyed()) { return; }
-                    Dialog::message(new MessageOptions(parent: $state->window, title: 'Site Data Cleared', message: 'Chromium completed the stored-data clear for ' . $origin . '.',
-                        detail: 'Open pages may create new data. Close and reopen the site to start a new visit.'));
+                    Dialog::message(new MessageOptions(parent: $state->window, title: String(localized: 'Site Data Cleared'), message: String(localized: 'Chromium completed the stored-data clear for {origin}.', origin: $origin),
+                        detail: String(localized: 'Open pages may create new data. Close and reopen the site to start a new visit.')));
                 });
             });
         } catch (Throwable $e) { $this->clearingSiteData = false; $this->report($e->getMessage()); }
@@ -397,10 +405,12 @@ trait BrowserStateProfilesPrivacy
             $name = $this->profiles->name($id);
             if ($delete && $this->spaces->referencesProfile($id)) { throw new \RuntimeException('Delete the spaces using this profile before deleting its login data and identity.'); }
             $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning',
-                title: $delete ? 'Delete Profile and Quit?' : 'Reset Profile Data and Quit?',
-                message: ($delete ? 'Delete profile ' : 'Reset all data in profile ') . $name . '?',
-                detail: 'All tabs will close while Chromium shuts down. Only this named profile’s engine data is removed; Default, other profiles, downloaded files and application settings are kept. ' . ($delete ? 'The name is removed only after disk cleanup succeeds.' : 'The name and ID are kept; its website data will start empty.') . ' Reopen AGC Browser to see the result. This cannot be undone.',
-                buttons: [$delete ? 'Delete and Quit' : 'Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+                title: $delete ? String(localized: 'Delete Profile and Quit?') : String(localized: 'Reset Profile Data and Quit?'),
+                message: $delete ? String(localized: 'Delete profile {name}?', name: $name) : String(localized: 'Reset all data in profile {name}?', name: $name),
+                detail: $delete
+                    ? String(localized: 'All tabs will close while Chromium shuts down. Only this named profile’s engine data is removed; Default, other profiles, downloaded files and application settings are kept. The name is removed only after disk cleanup succeeds. Reopen AGC Browser to see the result. This cannot be undone.')
+                    : String(localized: 'All tabs will close while Chromium shuts down. Only this named profile’s engine data is removed; Default, other profiles, downloaded files and application settings are kept. The name and ID are kept; its website data will start empty. Reopen AGC Browser to see the result. This cannot be undone.'),
+                buttons: [$delete ? String(localized: 'Delete and Quit') : String(localized: 'Reset and Quit'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
             if ($choice->button !== 0 || $this->window->isDestroyed()) { return; }
             $this->requestNamedProfileAction($id, $delete);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
@@ -433,10 +443,10 @@ trait BrowserStateProfilesPrivacy
     public function resetProfileAndQuit(): void
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
-        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Reset All Browser Profiles and Quit?',
-            message: 'Delete Chromium data in Default and every named profile?',
-            detail: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in all profiles. All tabs will close. Profile names are kept, but their website data will start empty. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.',
-            buttons: ['Reset and Quit', 'Cancel'], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: String(localized: 'Reset All Browser Profiles and Quit?'),
+            message: String(localized: 'Delete Chromium data in Default and every named profile?'),
+            detail: String(localized: 'This removes website sign-ins, cookies, website storage, cache, browser-engine settings and other data held in all profiles. All tabs will close. Profile names are kept, but their website data will start empty. Downloaded files, AGC Browser settings, crash reports and the system Safe Storage key outside the profile are kept. The reset runs only after a normal quit. If quit is delayed, Privacy > Cancel Pending Profile Reset cancels the request. Reopen the app to see the result. This cannot be undone.'),
+            buttons: [String(localized: 'Reset and Quit'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1, destructiveButtons: [0]));
         if ($choice->button !== 0 || $this->window->isDestroyed() || $this->clearingSiteData || !$this->mayCloseDownloads()) { return; }
         try {
             Profile::resetOnQuit();
@@ -462,7 +472,7 @@ trait BrowserStateProfilesPrivacy
             $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? 'Profile');
             $named = $this->consumeNamedProfileResetResult();
             $result = Profile::takeResetResult();
-        } catch (Throwable $e) { $this->report('Could not apply the previous profile reset result; reopen to retry.'); return; }
+        } catch (Throwable $e) { $this->report(String(localized: 'Could not apply the previous profile reset result; reopen to retry.')); return; }
         if ($named !== null) {
             Dialog::message(new MessageOptions(parent: $this->window, type: $named->completed ? 'info' : 'warning',
                 title: $named->completed ? ($named->deleteIdentity ? 'Profile Deleted' : 'Profile Data Reset') : 'Profile Cleanup Incomplete',
@@ -479,23 +489,23 @@ trait BrowserStateProfilesPrivacy
     public function shareCrashReport(): void
     {
         if (!CrashReporter::canShare()) {
-            Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report', message: 'No local crash report is available to share.'));
+            Dialog::message(new MessageOptions(parent: $this->window, title: String(localized: 'Crash Report'), message: String(localized: 'No local crash report is available to share.')));
             return;
         }
-        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: 'Share Crash Report?',
-            message: 'Upload one sanitized crash report to the developer server?',
-            detail: 'The report contains app and engine versions, OS architecture and code stack symbols. No browsing history, cookies, passwords, logs or file paths. Anyone with the generated link can view the report until it expires.',
-            buttons: ['Share Report', 'Cancel'], defaultButton: 1, cancelButton: 1));
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: String(localized: 'Share Crash Report?'),
+            message: String(localized: 'Upload one sanitized crash report to the developer server?'),
+            detail: String(localized: 'The report contains app and engine versions, OS architecture and code stack symbols. No browsing history, cookies, passwords, logs or file paths. Anyone with the generated link can view the report until it expires.'),
+            buttons: [String(localized: 'Share Report'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1));
         if ($choice->button !== 0) { return; }
         $link = CrashReporter::shareLatest();
         if ($link === null) {
-            Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: 'Crash Report', message: 'Could not share the report. It remains on this Mac; try again later.'));
+            Dialog::message(new MessageOptions(parent: $this->window, type: 'warning', title: String(localized: 'Crash Report'), message: String(localized: 'Could not share the report. It remains on this Mac; try again later.')));
             return;
         }
-        $message = 'The report link was copied. Send it to the developer.';
+        $message = String(localized: 'The report link was copied. Send it to the developer.');
         try { Clipboard::writeText($link); }
-        catch (Throwable $e) { $message = 'Report shared. Copy the link below and send it to the developer.'; }
-        Dialog::message(new MessageOptions(parent: $this->window, title: 'Crash Report Shared', message: $message, detail: $link));
+        catch (Throwable $e) { $message = String(localized: 'Report shared. Copy the link below and send it to the developer.'); }
+        Dialog::message(new MessageOptions(parent: $this->window, title: String(localized: 'Crash Report Shared'), message: $message, detail: $link));
     }
 
     /** This preview keeps downloads with their source page; do not tear it down while active. */

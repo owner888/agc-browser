@@ -335,7 +335,7 @@ final class BrowserState
         $this->appIcon = $id;
         try { $this->profiles->setAppIcon($id); } catch (Throwable $e) { $this->report($e->getMessage()); return; }
         if ($this->window !== null) { BrowserAppIcons::apply($id); }
-        $this->showToast('app.badge', 'App icon changed to ' . BrowserAppIcons::CATALOG[$id]);
+        $this->showToast('app.badge', String(localized: 'App icon changed to {name}', name: BrowserAppIcons::CATALOG[$id]));
     }
     /** Shows the browser in the language of $tag, a key of BrowserPreferences::LANGUAGES, or in the system's for '': every window and the menu bar at once, and at the next start. */
     public function setLanguage(string $tag): void
@@ -581,7 +581,7 @@ final class BrowserState
         try {
             $view->page()->resetSitePermissions($origin);
             $this->siteSettingsPermissions = $view->page()->sitePermissions($origin);
-            $this->showToast('checkmark.shield', 'Site permissions reset');
+            $this->showToast('checkmark.shield', String(localized: 'Site permissions reset'));
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function isDevToolsOpened(): bool
@@ -691,7 +691,7 @@ final class BrowserState
         foreach ($ids as $id) { $this->closeTab($id); }
         if ($ids !== []) {
             $n = count($ids);
-            $this->showToast('arrow.down.circle', 'Cleared ' . $n . ' tab' . ($n === 1 ? '' : 's'));
+            $this->showToast('arrow.down.circle', String(localized: 'Cleared {n, plural, one {# tab} other {# tabs}}', n: $n));
         }
     }
     /** @return list<string> Ordinary tab IDs positioned above $tabId in the current space. */
@@ -712,7 +712,7 @@ final class BrowserState
         $ids = $this->tabsAbove($tabId);
         foreach ($ids as $id) { $this->closeTab($id); }
         $n = count($ids);
-        if ($n > 0) { $this->showToast('xmark.circle', 'Closed ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        if ($n > 0) { $this->showToast('xmark.circle', String(localized: 'Closed {n, plural, one {# tab} other {# tabs}}', n: $n)); }
         return $n;
     }
     public function toggleTabSelection(string $id): void
@@ -749,7 +749,7 @@ final class BrowserState
         $this->selectedTabIds = [];
         foreach ($ids as $id) { $this->closeTab($id); }
         $n = count($ids);
-        if ($n > 0) { $this->showToast('xmark.circle', 'Closed ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        if ($n > 0) { $this->showToast('xmark.circle', String(localized: 'Closed {n, plural, one {# tab} other {# tabs}}', n: $n)); }
         return $n;
     }
     public function unloadSelectedTabs(): int
@@ -759,7 +759,7 @@ final class BrowserState
         $this->selectedTabIds = [];
         $n = 0;
         foreach ($ids as $id) { if ($this->unloadTab($id)) { ++$n; } }
-        if ($n > 0) { $this->showToast('moon.zzz', 'Unloaded ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        if ($n > 0) { $this->showToast('moon.zzz', String(localized: 'Unloaded {n, plural, one {# tab} other {# tabs}}', n: $n)); }
         return $n;
     }
     public function pinSelectedTabs(string $kind = BrowserSavedItems::PINNED): int
@@ -772,7 +772,7 @@ final class BrowserState
             $this->pinTab($id, $kind);
             if (($this->tabs->items[$id]['savedId'] ?? null) !== null) { ++$n; }
         }
-        if ($n > 0) { $this->showToast('pin', 'Pinned ' . $n . ' tab' . ($n === 1 ? '' : 's')); }
+        if ($n > 0) { $this->showToast('pin', String(localized: 'Pinned {n, plural, one {# tab} other {# tabs}}', n: $n)); }
         return $n;
     }
     /** @param list<BrowserSavedRecord> $favorites @return list<array{id:string,row:?BrowserSavedRecord}> */
@@ -809,7 +809,7 @@ final class BrowserState
         if ($url === '') { return; }
         Clipboard::writeText($url);
         $this->copiedLinkBadge = true;
-        $this->showToast('link', 'Copied URL');
+        $this->showToast('link', String(localized: 'Copied URL'));
         $weak = WeakReference::create($this);
         App::after(1.5, static function () use ($weak): void {
             if (($s = $weak->get()) !== null) { $s->copiedLinkBadge = false; }

@@ -100,8 +100,8 @@ final class BrowserSidebarMenuArchiveTab
     /** Heading for a day ('Y-m-d'): Today, Yesterday, or weekday with month and day, such as "Sunday, June 14". */
     public static function title(string $day, int $now): string
     {
-        if ($day === date('Y-m-d', $now)) { return 'Today'; }
-        if ($day === date('Y-m-d', strtotime('-1 day', $now))) { return 'Yesterday'; }
+        if ($day === date('Y-m-d', $now)) { return String(localized: 'Today'); }
+        if ($day === date('Y-m-d', strtotime('-1 day', $now))) { return String(localized: 'Yesterday'); }
         return date('l, F j', strtotime($day));
     }
 }

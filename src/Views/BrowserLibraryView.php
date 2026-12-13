@@ -98,7 +98,7 @@ final class BrowserLibraryView
                     Each(BrowserState::PERMISSION_LABELS)(fn(string $label, string $key) => HStack()(
                         Text($label)->font(Font::system(12))->foregroundStyle(Color::secondary),
                         Spacer(),
-                        Text(verbatim: ucfirst(($ssPerms[$key] ?? \MyPHP\SitePermissionState::Ask)->value))->font(Font::system(12, Weight::medium)),
+                        Text(ucfirst(($ssPerms[$key] ?? \MyPHP\SitePermissionState::Ask)->value))->font(Font::system(12, Weight::medium)),
                     )),
                 ),
                 Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),

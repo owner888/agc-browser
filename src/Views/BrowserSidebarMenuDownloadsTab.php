@@ -53,12 +53,12 @@ final class BrowserSidebarMenuDownloadsTab
     private static function filterMenu(BrowserState $s): ?View
     {
         if ($s->isPrivate() || $s->profiles->items === []) { return null; }
-        $names = ['default' => 'Default'];
+        $names = ['default' => String(localized: 'Default')];
         foreach ($s->profiles->items as $id => $profile) { $names[$id] = $profile->name; }
         $lit = $s->libraryHover === 'library-downloads-filter';
         return Menu('Filter', label: HStack(spacing: 4)(
             Image(systemName: 'line.3.horizontal.decrease.circle')->font(Font::system(15, Weight::semibold)),
-            Text(verbatim: $names[$s->libraryDownloadsProfile] ?? 'Filter')->font(Font::system(13, Weight::medium))->lineLimit(1),
+            Text(verbatim: $names[$s->libraryDownloadsProfile] ?? String(localized: 'Filter'))->font(Font::system(13, Weight::medium))->lineLimit(1),
         )->foregroundStyle($lit ? Color::primary : Color::secondary)->padding(Edge::horizontal, 12)->frame(height: 36)
             ->background(BrowserSidebarMenu::fill($lit, 8, \MyPHP\UI\Animation::easeOut(0.12))))(
             Picker('Show', selection: $s->libraryDownloadsProfile)(Text('All Downloads')->tag('')),
@@ -92,17 +92,17 @@ final class BrowserSidebarMenuDownloadsTab
             };
             $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'url' => $row['url'], 'profile' => $row['profile'], 'started' => $row['started'], 'state' => $state,
                 'detail' => match ($state) {
-                    'waiting' => 'Choose destination',
-                    'downloading', 'paused' => ucfirst($state) . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
+                    'waiting' => String(localized: 'Choose destination'),
+                    'downloading', 'paused' => String(localized: ucfirst($state)) . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
                     'completed' => self::subtitle($row['name'], $row['url']),
-                    default => ucfirst($state),
+                    default => String(localized: ucfirst($state)),
                 }];
         }
         foreach ($s->pastDownloads() as $record) {
             if (!$shows($record->name, $record->path, $record->url, $record->profileId)) { continue; }
             $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'url' => $record->url, 'profile' => $record->profileId,
                 'started' => $record->startedAt > 0 ? $record->startedAt : $record->finishedAt,
-                'state' => $record->status, 'detail' => $record->status === 'completed' ? self::subtitle($record->name, $record->url) : ucfirst($record->status)];
+                'state' => $record->status, 'detail' => $record->status === 'completed' ? self::subtitle($record->name, $record->url) : String(localized: ucfirst($record->status))];
         }
         usort($downloads, static fn(array $a, array $b): int => $b['started'] <=> $a['started']); // DownloadManager.allDownloads: the one started last first
         return $downloads;
@@ -112,7 +112,7 @@ final class BrowserSidebarMenuDownloadsTab
     public static function subtitle(string $name, string $url): string
     {
         $host = (string)(parse_url($url, PHP_URL_HOST) ?? '');
-        return self::kind($name) . ($host === '' ? '' : ' from ' . $host);
+        return $host === '' ? String(localized: self::kind($name)) : String(localized: '{kind} from {host}', kind: String(localized: self::kind($name)), host: $host);
     }
 
     /**
@@ -176,9 +176,9 @@ final class BrowserSidebarMenuDownloadsTab
         foreach ($byDay as $day => $list) {
             $ago = (int)(new \DateTimeImmutable($day))->diff($today)->format('%r%a');
             $days[] = ['title' => match (true) {
-                $ago === 0 => 'Today',
-                $ago === 1 => 'Yesterday',
-                $ago >= 2 && $ago < 7 => $ago . ' days ago',
+                $ago === 0 => String(localized: 'Today'),
+                $ago === 1 => String(localized: 'Yesterday'),
+                $ago >= 2 && $ago < 7 => String(localized: '{n, plural, one {# day ago} other {# days ago}}', n: $ago),
                 default => date('F j, Y', strtotime($day)),
             }, 'downloads' => $list];
         }

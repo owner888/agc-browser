@@ -202,19 +202,19 @@ final class BrowserSidebarMenuHistoryTab
     {
         $at = (new DateTimeImmutable('@' . $visited))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
         $today = (new DateTimeImmutable('@' . $now))->setTimezone($at->getTimezone());
-        if ($at->format('Y-m-d') === $today->format('Y-m-d')) { return 'Today'; }
-        if ($at->format('Y-m-d') === $today->modify('-1 day')->format('Y-m-d')) { return 'Yesterday'; }
+        if ($at->format('Y-m-d') === $today->format('Y-m-d')) { return String(localized: 'Today'); }
+        if ($at->format('Y-m-d') === $today->modify('-1 day')->format('Y-m-d')) { return String(localized: 'Yesterday'); }
         $weekOf = static fn(DateTimeImmutable $d): string => $d->modify('-' . (((int)$d->format('w') - $firstWeekday + 7) % 7) . ' days')->format('Y-m-d');
-        if ($at->format('Y') === $today->format('Y') && $weekOf($at) === $weekOf($today)) { return 'This Week'; }
+        if ($at->format('Y') === $today->format('Y') && $weekOf($at) === $weekOf($today)) { return String(localized: 'This Week'); }
         $gone = $at->diff($today);
         // 0 or 1 whole weeks both give "Last Week": 0 happens for a day in the previous calendar week less than 7 days back.
         $weeks = intdiv((int)$gone->days, 7);
-        if ($weeks <= 1) { return 'Last Week'; }
-        if ($weeks <= 4) { return $weeks . ' weeks ago'; }
-        if ($at->format('Y-m') === $today->format('Y-m')) { return 'This Month'; }
+        if ($weeks <= 1) { return String(localized: 'Last Week'); }
+        if ($weeks <= 4) { return String(localized: '{n, plural, one {# week ago} other {# weeks ago}}', n: $weeks); }
+        if ($at->format('Y-m') === $today->format('Y-m')) { return String(localized: 'This Month'); }
         $months = $gone->y * 12 + $gone->m;
-        if ($months === 1) { return 'Last Month'; }
-        if ($months <= 12) { return $months . ' months ago'; }
-        return $gone->y === 1 ? 'Last Year' : $gone->y . ' years ago';
+        if ($months === 1) { return String(localized: 'Last Month'); }
+        if ($months <= 12) { return String(localized: '{n, plural, one {# month ago} other {# months ago}}', n: $months); }
+        return $gone->y === 1 ? String(localized: 'Last Year') : String(localized: '{n, plural, one {# year ago} other {# years ago}}', n: $gone->y);
     }
 }

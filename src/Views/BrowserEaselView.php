@@ -79,7 +79,7 @@ final class BrowserEaselView
                     action: fn() => $s->easelColor = $rgb,
                     label: Circle()->fill(Color::rgb($rgb))->frame(width: 16, height: 16)
                         ->overlay(Circle()->stroke($s->easelColor === $rgb ? Color::primary : Color::clear, 2)),
-                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Color ' . dechex($rgb))),
+                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel(String(localized: 'Color {hex}', hex: dechex($rgb)))),
                 Each(array_keys(self::WIDTHS))(fn(float $w) => Button(self::WIDTHS[$w], action: fn() => $s->easelStrokeWidth = $w)
                     ->buttonStyle($s->easelStrokeWidth === $w ? ButtonStyle::borderedProminent : ButtonStyle::borderless)->font(Font::caption)),
                 Spacer(),

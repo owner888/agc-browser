@@ -65,7 +65,7 @@ final class BrowserTabs
         -14 => ['ERR_UPLOAD_FILE_CHANGED', 'Your file couldn’t be accessed', 'It may have been moved, edited, or deleted.'],
         -400 => ['ERR_CACHE_MISS', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
         -401 => ['ERR_CACHE_READ_FAILURE', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
-        -331 => ['ERR_NETWORK_IO_SUSPENDED', 'Your connection was interrupted', 'Your device went to sleep.'],
+        -331 => ['ERR_NETWORK_IO_SUSPENDED', 'Your connection was interrupted', 'Your computer went to sleep.'],
         -310 => ['ERR_TOO_MANY_REDIRECTS', 'This page isn’t working', '{host} redirected you too many times.'],
         -324 => ['ERR_EMPTY_RESPONSE', 'This page isn’t working', '{host} didn’t send any data.'],
         -346 => ['ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_LENGTH', 'This page isn’t working', '{host} sent an invalid response.'],
@@ -97,11 +97,13 @@ final class BrowserTabs
     /**
      * How a failed load is shown: its kind, which picks the symbol; Chromium's name for the error, its heading and its summary. A
      * certificate error keeps this browser's own words, since Chromium shows those on another page, one with a way past it.
+     * The heading and the summary are messages of the catalog, said by the view in the language of the moment with 'words',
+     * their placeholders: Text($error['title'], ...$error['words']).
      */
     public static function classifyLoadError(int $code, string $url, string $description = ''): array
     {
         $host = parse_url($url, PHP_URL_HOST);
-        $hostStr = is_string($host) && $host !== '' ? $host : ($url !== '' ? $url : 'this site');
+        $hostStr = is_string($host) && $host !== '' ? $host : ($url !== '' ? $url : String(localized: 'this site'));
         $kind = match (true) {
             $code === -106 => 'offline',
             $code === -105 || $code === -137 => 'hostNotFound',
@@ -114,8 +116,7 @@ final class BrowserTabs
         [, $title, $message] = $kind === 'certificate'
             ? [null, 'Connection is not private', "{host}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added."]
             : (self::NET_ERRORS[$code] ?? [null, self::NET_ERROR_HEADING, self::NET_ERROR_SUMMARY]);
-        $words = ['{host}' => $hostStr, '{url}' => $url !== '' ? $url : $hostStr];
-        return ['code' => $code, 'kind' => $kind, 'url' => $url, 'host' => $hostStr, 'name' => $name, 'title' => strtr($title, $words), 'message' => strtr($message, $words)];
+        return ['code' => $code, 'kind' => $kind, 'url' => $url, 'host' => $hostStr, 'name' => $name, 'title' => $title, 'message' => $message, 'words' => ['host' => $hostStr, 'url' => $url !== '' ? $url : $hostStr]];
     }
 
     public function active(): ?array { return $this->items[$this->selection] ?? null; }

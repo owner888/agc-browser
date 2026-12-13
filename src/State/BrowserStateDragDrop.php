@@ -118,11 +118,11 @@ trait BrowserStateDragDrop
         if ($this->isPrivate() || ($row = $this->tabs->active()) === null) { return; }
         if ($row['savedId'] !== null) {
             $this->removeSaved($row['savedId']);
-            $this->showToast('pin.slash', 'Unpinned tab');
+            $this->showToast('pin.slash', String(localized: 'Unpinned tab'));
         } else {
             $this->pinTab($row['id'], BrowserSavedItems::PINNED);
             if (($this->tabs->items[$row['id']]['savedId'] ?? null) !== null) {
-                $this->showToast('pin', 'Pinned tab');
+                $this->showToast('pin', String(localized: 'Pinned tab'));
             }
         }
     }

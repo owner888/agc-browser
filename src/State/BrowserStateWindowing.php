@@ -58,7 +58,7 @@ trait BrowserStateWindowing
         $this->splitFraction = 0.5;
         $this->ensureTabLoaded($this->splitLeftId);
         $this->ensureTabLoaded($this->splitRightId);
-        $this->showToast('rectangle.split.2x1', 'Split View active');
+        $this->showToast('rectangle.split.2x1', String(localized: 'Split View active'));
     }
     public function openNewTabInSplit(string $url = 'about:blank', string $side = 'right'): void
     {
@@ -194,7 +194,7 @@ trait BrowserStateWindowing
             catch (Throwable $e) { $this->report($e->getMessage()); return; }
         }
         $this->tabs->update($id, ['muted' => $next]);
-        $this->showToast($next ? 'speaker.slash' : 'speaker.wave.2', $next ? 'Tab muted' : 'Tab unmuted');
+        $this->showToast($next ? 'speaker.slash' : 'speaker.wave.2', $next ? String(localized: 'Tab muted') : String(localized: 'Tab unmuted'));
     }
     public function setTabAudible(string $id, bool $audible): void
     {
@@ -323,7 +323,7 @@ trait BrowserStateWindowing
         unset($this->pdfOpening[$tab]);
         // The same condition as a listed download's Open: only a file that carries the system's quarantine mark.
         if ($e->status !== DownloadStatus::Completed || !$e->quarantined || !is_file($e->path)) {
-            $this->showToast('exclamationmark.triangle', 'The PDF could not be opened');
+            $this->showToast('exclamationmark.triangle', String(localized: 'The PDF could not be opened'));
             return;
         }
         chmod($e->path, 0400);
@@ -396,7 +396,7 @@ trait BrowserStateWindowing
         if ($target === null || $target === $this->spaces->selection || !isset($this->spaces->items[$target])) { return false; }
         $this->switchSpace($target);
         $this->openTab($url, true);
-        $this->showToast('arrow.triangle.branch', 'Routed to ' . $this->spaces->items[$target]->name);
+        $this->showToast('arrow.triangle.branch', String(localized: 'Routed to {space}', space: $this->spaces->items[$target]->name));
         return true;
     }
     /** @return list<array{id:string,keyword:string,name:string,template:string}> */
@@ -459,7 +459,7 @@ trait BrowserStateWindowing
                 if (!$this->closed) {
                     $this->profiles->setFilterListsUpdatedAt(time());
                     $this->syncNativeContentBlocker();
-                    $this->showToast('checkmark.shield', 'Filter lists updated (' . $res['rules'] . ' rules)');
+                    $this->showToast('checkmark.shield', String(localized: 'Filter lists updated ({rules} rules)', rules: (string)$res['rules']));
                 }
             } catch (Throwable $e) {
                 if (!$this->closed) { $this->report($e->getMessage()); }
@@ -529,7 +529,7 @@ trait BrowserStateWindowing
         }
         $this->profiles->setAdBlockerAllowlist($list);
         $this->syncNativeContentBlocker();
-        $this->showToast('hand.raised', $block ? "Blocking ads on {$dom}" : "Paused ad blocker on {$dom}");
+        $this->showToast('hand.raised', $block ? String(localized: 'Blocking ads on {domain}', domain: $dom) : String(localized: 'Paused ad blocker on {domain}', domain: $dom));
     }
     public function removeAdBlockerAllowlist(string $domain): void
     {
@@ -611,13 +611,13 @@ trait BrowserStateWindowing
             'zapSelectors' => $this->boostDraftZaps, 'customCss' => $this->boostDraftCss,
         ]);
         Clipboard::writeText($json);
-        $this->showToast('doc.on.doc', 'Copied Boost JSON');
+        $this->showToast('doc.on.doc', String(localized: 'Copied Boost JSON'));
         return $json;
     }
     public function importBoostJson(string $json): bool
     {
         $parsed = BrowserBoosts::importJson($json);
-        if ($parsed === null) { $this->report('Invalid Boost JSON format.'); return false; }
+        if ($parsed === null) { $this->report(String(localized: 'Invalid Boost JSON format.')); return false; }
         $this->boostDraftHost = $parsed['host'];
         $this->boostDraftName = $parsed['name'];
         $this->boostDraftFont = $parsed['fontFamily'];
@@ -625,7 +625,7 @@ trait BrowserStateWindowing
         $this->boostDraftZaps = $parsed['zapSelectors'];
         $this->boostDraftCss = $parsed['customCss'];
         $this->boostDraftEnabled = true;
-        $this->showToast('square.and.arrow.down', 'Imported Boost draft for ' . $parsed['host']);
+        $this->showToast('square.and.arrow.down', String(localized: 'Imported Boost draft for {host}', host: $parsed['host']));
         return true;
     }
     public function setThemeAppearance(string $appearance): void
@@ -640,7 +640,7 @@ trait BrowserStateWindowing
         if ($view === null || $view->isDestroyed() || !method_exists($view->page(), 'setZapMode')) { return; }
         $this->closeBoostEditor();
         $view->page()->setZapMode(true);
-        $this->showToast('wand.and.stars', 'Click any element to hide it', 'CSS selector copied to clipboard · Esc to cancel');
+        $this->showToast('wand.and.stars', String(localized: 'Click any element to hide it'), String(localized: 'CSS selector copied to clipboard · Esc to cancel'));
     }
     public function closeBoostEditor(): void { $this->boostEditorVisible = false; }
     public function saveBoostDraft(): ?string
@@ -669,7 +669,7 @@ trait BrowserStateWindowing
         $this->boostDraftId = $id;
         $this->boostEditorVisible = false;
         if ($this->tabs->selection !== '') { $this->applyBoostsToTab($this->tabs->selection); }
-        $this->showToast('paintbrush.pointed', 'Saved Boost for ' . $host);
+        $this->showToast('paintbrush.pointed', String(localized: 'Saved Boost for {host}', host: $host));
         return $id;
     }
     public function toggleBoost(string $id): void

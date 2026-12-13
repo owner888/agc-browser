@@ -802,6 +802,14 @@ same(['zh-Hans', 'zh-Hans', true, true], [\MyPHP\App::locale(), (new ReflectionP
 $zhMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
 same(['新建笔记', '设置…', '清除浏览历史…'], [$zhMenu->itemById('browser-new-note')?->label, $zhMenu->itemById('browser-settings')?->label, $zhMenu->itemById('clear-browsing-history')?->label],
     'language: the menu bar built in Chinese says its items in Chinese');
+// What code says outside a view is said in the language too: a toast and its count, a site's permission question, an error page's words, a heading of the Library.
+$zhOffline = BrowserTabs::classifyLoadError(-102, 'http://localhost:9/');
+same(['已关闭 3 个标签页', 'https://cam.example 想使用摄像头和麦克风。', 'https://both.example 想连接你本地网络上的设备以及这台 Mac 上的 App 和服务。', '无法访问此网站', 'localhost 拒绝了我们的连接请求。', 'PDF，来自 example.com', '3 天前'],
+    [String(localized: 'Closed {n, plural, one {# tab} other {# tabs}}', n: 3), BrowserState::permissionQuestion('https://cam.example', [\MyPHP\PermissionRequest::CAMERA, \MyPHP\PermissionRequest::MICROPHONE]),
+        BrowserState::permissionQuestion('https://both.example', [\MyPHP\PermissionRequest::LOCAL_NETWORK, \MyPHP\PermissionRequest::LOOPBACK_NETWORK]),
+        String($zhOffline['title'], ...$zhOffline['words']), String($zhOffline['message'], ...$zhOffline['words']), \AgcBrowser\BrowserSidebarMenuDownloadsTab::subtitle('a.pdf', 'https://example.com/a.pdf'),
+        \AgcBrowser\BrowserSidebarMenuDownloadsTab::days([['started' => (time() - 3 * 86400) * 1000]], time())[0]['title']],
+    'language: toasts, the permission question, the error page and the Library\'s headings are said in Chinese');
 $pState->setLanguage('en');
 $pUI->frame(3);
 check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');
@@ -826,11 +834,20 @@ foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php
         }
     }
 }
-// Not words: symbols and examples of what to type. Put together: the starts of texts built in code, not messages yet.
+// Not words: symbols and examples of what to type.
 $notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={q}', 'CmdOrCtrl+Shift+K', 'http://127.0.0.1:47823/mcp', '⌘T', '→ '];
-$putTogether = ['Import from ', 'Delete history: ', 'App Icon: ', 'Use ', 'Continue to ', 'Theme preset ', 'Color '];
 check(count(array_unique($viewTexts)) > 300, 'languages: the literal texts of the views and of String(localized:) are found (' . count(array_unique($viewTexts)) . ')');
-same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords, $putTogether)), 'languages: every literal text of a view is a message of locales/en.json');
+same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords)), 'languages: every literal text of a view is a message of locales/en.json');
+same([], array_values(array_filter(array_unique($viewTexts), fn(string $text) => preg_match('/^[A-Z][a-z]+( [a-z]+)* $|: $/', $text) === 1)), 'languages: no text is the start of one put together in code; that is a message with a placeholder');
+// A word said through a variable is no literal the search above finds: the tables' words are messages too.
+$tabsClass = new ReflectionClass(BrowserTabs::class);
+$stateClass = new ReflectionClass(BrowserState::class);
+$certificateWords = BrowserTabs::classifyLoadError(-202, 'https://badcert.example/');
+$tableWords = [$tabsClass->getConstant('NET_ERROR_HEADING'), $tabsClass->getConstant('NET_ERROR_SUMMARY'), ...array_merge(...array_map(fn(array $row) => [$row[1], $row[2]], array_values($tabsClass->getConstant('NET_ERRORS')))),
+    $certificateWords['title'], $certificateWords['message'], ...array_values(BrowserState::PERMISSION_LABELS), ...array_values($stateClass->getConstant('PERMISSION_NETWORK_TARGETS')), '{first} and {second}', '{first} and to {second}',
+    ...array_map(fn(\MyPHP\SitePermissionState $state) => ucfirst($state->value), \MyPHP\SitePermissionState::cases()),
+    ...array_map(\AgcBrowser\BrowserSidebarMenuDownloadsTab::kind(...), ['a.dmg', 'b.pdf', 'c.png', 'd.zip', 'e.mov', 'f.mp3', 'g.txt', 'h']), 'Downloading', 'Paused', 'Canceled', 'Interrupted'];
+same([], array_values(array_diff(array_unique($tableWords), $catalogKeys('en'))), 'languages: every word of a table said through String(localized:) is a message of locales/en.json');
 same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Settings shortcut Cmd+, registered');
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
 check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');
@@ -1177,7 +1194,10 @@ same('certificate', $certErr['kind'], 'CEF -200..-219 classifies as certificate 
 check(str_contains($certErr['message'], 'No exception was added'), 'certificate error message confirms strict TLS with no bypass');
 same('other', BrowserTabs::classifyLoadError(-300, 'https://err.example/', 'Invalid URL')['kind'], 'unknown CEF error classifies as other');
 // The words are Chromium's own error page's: the error's name, its heading and the summary for that error.
-$wordsOf = fn(int $code, string $url, string $text = ''): array => array_values(array_intersect_key(BrowserTabs::classifyLoadError($code, $url, $text), ['name' => 1, 'title' => 1, 'message' => 1]));
+$wordsOf = function (int $code, string $url, string $text = ''): array {
+    $error = BrowserTabs::classifyLoadError($code, $url, $text);
+    return [$error['name'], String($error['title'], ...$error['words']), String($error['message'], ...$error['words'])]; // as the page's Text says them
+};
 same([['ERR_ADDRESS_UNREACHABLE', 'This site can’t be reached', 'http://192.168.1.9/ is unreachable.'],
         ['ERR_CONNECTION_TIMED_OUT', 'This site can’t be reached', 'slow.example took too long to respond.'],
         ['ERR_CONNECTION_REFUSED', 'This site can’t be reached', 'localhost refused to connect.'],

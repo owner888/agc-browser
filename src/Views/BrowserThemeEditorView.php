@@ -63,7 +63,7 @@ final class BrowserThemeEditorView
                 HStack(spacing: 4)(Each(range(0, 8))(fn(int $i) => Button(action: fn() => $s->chooseThemePreset($i),
                     label: Circle()->fill(Color::rgb(\AgcBrowser\BrowserTheme::presets($s->themePresetPage)[$i]))
                         ->overlay(Circle()->stroke(Color::primary->opacity(0.08), lineWidth: 1))->frame(width: 22, height: 22))
-                    ->buttonStyle(ButtonStyle::plain)->accessibilityLabel('Theme preset ' . ($i + 1))))->id('presets-' . $s->themePresetPage),
+                    ->buttonStyle(ButtonStyle::plain)->accessibilityLabel(String(localized: 'Theme preset {n}', n: (string)($i + 1)))))->id('presets-' . $s->themePresetPage),
                 Button(action: fn() => $s->changeThemePresetPage(1), label: Image(systemName: 'chevron.right')->font(Font::system(13, Weight::semibold))->frame(width: 20, height: 20))
                     ->buttonStyle(ButtonStyle::plain)->foregroundStyle(Color::secondary)->disabled($s->themePresetPage === 2)->accessibilityLabel('Next presets'),
             ),

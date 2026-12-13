@@ -472,6 +472,182 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Default();
     }
+
+    /**
+     * Says "Choose" in the language the app shows.
+     */
+    public static function Choose(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Choose();
+    }
+
+    /**
+     * Says "Allow" in the language the app shows.
+     */
+    public static function Allow(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Allow();
+    }
+
+    /**
+     * Says "Block" in the language the app shows.
+     */
+    public static function Block(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Block();
+    }
+
+    /**
+     * Says "Today" in the language the app shows.
+     */
+    public static function Today(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Today();
+    }
+
+    /**
+     * Says "Yesterday" in the language the app shows.
+     */
+    public static function Yesterday(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Yesterday();
+    }
+
+    /**
+     * Says "Camera" in the language the app shows.
+     */
+    public static function Camera(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Camera();
+    }
+
+    /**
+     * Says "Microphone" in the language the app shows.
+     */
+    public static function Microphone(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Microphone();
+    }
+
+    /**
+     * Says "Location" in the language the app shows.
+     */
+    public static function Location(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Location();
+    }
+
+    /**
+     * Says "Notifications" in the language the app shows.
+     */
+    public static function Notifications(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Notifications();
+    }
+
+    /**
+     * Says "Ask" in the language the app shows.
+     */
+    public static function Ask(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Ask();
+    }
+
+    /**
+     * Says "Unknown" in the language the app shows.
+     */
+    public static function Unknown(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Unknown();
+    }
+
+    /**
+     * Says "Image" in the language the app shows.
+     */
+    public static function Image(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Image();
+    }
+
+    /**
+     * Says "Video" in the language the app shows.
+     */
+    public static function Video(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Video();
+    }
+
+    /**
+     * Says "Audio" in the language the app shows.
+     */
+    public static function Audio(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Audio();
+    }
+
+    /**
+     * Says "PDF" in the language the app shows.
+     */
+    public static function PDF(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->PDF();
+    }
+
+    /**
+     * Says "Archive" in the language the app shows.
+     */
+    public static function Archive(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Archive();
+    }
+
+    /**
+     * Says "Document" in the language the app shows.
+     */
+    public static function Document(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Document();
+    }
+
+    /**
+     * Says "Download" in the language the app shows.
+     */
+    public static function Download(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Download();
+    }
+
+    /**
+     * Says "Downloading" in the language the app shows.
+     */
+    public static function Downloading(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Downloading();
+    }
+
+    /**
+     * Says "Paused" in the language the app shows.
+     */
+    public static function Paused(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Paused();
+    }
+
+    /**
+     * Says "Canceled" in the language the app shows.
+     */
+    public static function Canceled(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Canceled();
+    }
+
+    /**
+     * Says "Interrupted" in the language the app shows.
+     */
+    public static function Interrupted(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Interrupted();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -933,6 +1109,182 @@ final class LocalesMessages
     public function Default(): string
     {
         return Locales::$catalog->format($this->locale, 'Default', []);
+    }
+
+    /**
+     * Says "Choose" in the language of these messages.
+     */
+    public function Choose(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Choose', []);
+    }
+
+    /**
+     * Says "Allow" in the language of these messages.
+     */
+    public function Allow(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Allow', []);
+    }
+
+    /**
+     * Says "Block" in the language of these messages.
+     */
+    public function Block(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Block', []);
+    }
+
+    /**
+     * Says "Today" in the language of these messages.
+     */
+    public function Today(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Today', []);
+    }
+
+    /**
+     * Says "Yesterday" in the language of these messages.
+     */
+    public function Yesterday(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Yesterday', []);
+    }
+
+    /**
+     * Says "Camera" in the language of these messages.
+     */
+    public function Camera(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Camera', []);
+    }
+
+    /**
+     * Says "Microphone" in the language of these messages.
+     */
+    public function Microphone(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Microphone', []);
+    }
+
+    /**
+     * Says "Location" in the language of these messages.
+     */
+    public function Location(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Location', []);
+    }
+
+    /**
+     * Says "Notifications" in the language of these messages.
+     */
+    public function Notifications(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Notifications', []);
+    }
+
+    /**
+     * Says "Ask" in the language of these messages.
+     */
+    public function Ask(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Ask', []);
+    }
+
+    /**
+     * Says "Unknown" in the language of these messages.
+     */
+    public function Unknown(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Unknown', []);
+    }
+
+    /**
+     * Says "Image" in the language of these messages.
+     */
+    public function Image(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Image', []);
+    }
+
+    /**
+     * Says "Video" in the language of these messages.
+     */
+    public function Video(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Video', []);
+    }
+
+    /**
+     * Says "Audio" in the language of these messages.
+     */
+    public function Audio(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Audio', []);
+    }
+
+    /**
+     * Says "PDF" in the language of these messages.
+     */
+    public function PDF(): string
+    {
+        return Locales::$catalog->format($this->locale, 'PDF', []);
+    }
+
+    /**
+     * Says "Archive" in the language of these messages.
+     */
+    public function Archive(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Archive', []);
+    }
+
+    /**
+     * Says "Document" in the language of these messages.
+     */
+    public function Document(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Document', []);
+    }
+
+    /**
+     * Says "Download" in the language of these messages.
+     */
+    public function Download(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Download', []);
+    }
+
+    /**
+     * Says "Downloading" in the language of these messages.
+     */
+    public function Downloading(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Downloading', []);
+    }
+
+    /**
+     * Says "Paused" in the language of these messages.
+     */
+    public function Paused(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Paused', []);
+    }
+
+    /**
+     * Says "Canceled" in the language of these messages.
+     */
+    public function Canceled(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Canceled', []);
+    }
+
+    /**
+     * Says "Interrupted" in the language of these messages.
+     */
+    public function Interrupted(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Interrupted', []);
     }
 }
 

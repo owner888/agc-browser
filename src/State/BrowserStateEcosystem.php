@@ -101,7 +101,7 @@ trait BrowserStateEcosystem
     public function pickUnpackedExtension(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: 'Choose Extension Folder, .zip or .crx', canChooseFiles: true, canChooseDirectories: true,
+        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose Extension Folder, .zip or .crx'), canChooseFiles: true, canChooseDirectories: true,
             filters: [new FileFilter('Browser Extension', ['zip', 'crx'])]));
         if ($paths !== null && isset($paths[0])) { $this->beginInstallExtension($paths[0]); }
     }
@@ -138,7 +138,7 @@ trait BrowserStateEcosystem
                 'permissions' => $meta['permissions'], 'hostPermissions' => $meta['hostPermissions'],
             ];
             $this->profiles->setExtensions($list);
-            $this->showToast('puzzlepiece.extension', 'Installed ' . $meta['name'], 'Restart to activate in Chromium');
+            $this->showToast('puzzlepiece.extension', String(localized: 'Installed {name}', name: $meta['name']), String(localized: 'Restart to activate in Chromium'));
             return $id;
         } catch (Throwable $e) {
             BrowserExtensions::removeDirectory($dest);
@@ -177,7 +177,7 @@ trait BrowserStateEcosystem
             $kept[] = $e;
         }
         $this->profiles->setExtensions($kept);
-        $this->showToast('puzzlepiece.extension', 'Extension removed');
+        $this->showToast('puzzlepiece.extension', String(localized: 'Extension removed'));
     }
     /** Opens an installed extension's default_popup HTML in a floating popover (ref: Nook Extension toolbar popup). */
     public function openExtensionPopup(string $id): bool
@@ -408,7 +408,7 @@ trait BrowserStateEcosystem
         if ($this->isPrivate() || $this->closed || $this->activeNoteId === null) { return; }
         $this->notes->update($this->activeNoteId, $this->noteDraftTitle, $this->noteDraftBody);
         $this->notifyWorkspaceMutated();
-        $this->showToast('doc.text', 'Note saved');
+        $this->showToast('doc.text', String(localized: 'Note saved'));
     }
     public function addCardToActiveEasel(string $title, string $text, string $url = ''): ?string
     {
@@ -498,7 +498,7 @@ trait BrowserStateEcosystem
         $cid = $this->notes->addEaselCard($this->activeNoteId, $this->tabLabel($tab), $tab['url'], $tab['url'], $captured ? $pngPath : '');
         if ($cid !== null) {
             $this->notifyWorkspaceMutated();
-            $this->showToast('camera.viewfinder', 'Captured tab to Easel');
+            $this->showToast('camera.viewfinder', String(localized: 'Captured tab to Easel'));
         }
         return $cid;
     }
@@ -513,7 +513,7 @@ trait BrowserStateEcosystem
                 if (($t['url'] ?? '') === $c['url'] && isset($this->views[$tid]) && !$this->views[$tid]->isDestroyed() && method_exists($this->views[$tid]->page(), 'captureToFile') && $c['imagePath'] !== '') {
                     if ($this->views[$tid]->page()->captureToFile($c['imagePath'])) {
                         unset($this->easelImages[$c['imagePath']]);
-                        $this->showToast('arrow.clockwise', 'Snapshot refreshed');
+                        $this->showToast('arrow.clockwise', String(localized: 'Snapshot refreshed'));
                         return true;
                     }
                 }
@@ -536,7 +536,7 @@ trait BrowserStateEcosystem
         $this->liveGithubRepo = $this->liveGithubRepoDraft = $norm;
         $this->livePrs = [];
         try { $this->profiles->setLiveGithubRepo($norm); } catch (Throwable $e) { $this->report($e->getMessage()); }
-        if ($norm !== '') { $this->showToast('arrow.triangle.pull', 'Live PR folder set to ' . $norm); }
+        if ($norm !== '') { $this->showToast('arrow.triangle.pull', String(localized: 'Live PR folder set to {repo}', repo: $norm)); }
     }
     public function toggleLivePrsExpanded(): void { $this->livePrsExpanded = !$this->livePrsExpanded; }
     public function refreshLivePrs(?string $mockJson = null): void
