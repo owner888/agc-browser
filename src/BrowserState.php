@@ -24,6 +24,8 @@ final class BrowserState
     public readonly FindState $find;
     /** Nook's per-window CommandPalette; the sidebar's address editor is separate, `addressFocused`. */
     public readonly CommandPaletteState $commandPalette;
+    /** Nook's DialogManager: the dialog over this window, as the Quit dialog. */
+    public readonly DialogState $dialog;
     public readonly DownloadStore $downloads;
     public readonly BrowserProfiles $profiles;
     public readonly BrowserSpaces $spaces;
@@ -35,10 +37,10 @@ final class BrowserState
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
-    public bool $restoreSession = true, $warnBeforeQuitting = true, $quitHudVisible = false, $zoomBubbleVisible = false;
+    public bool $restoreSession = true, $warnBeforeQuitting = true, $zoomBubbleVisible = false;
     /** The language chosen in Settings, a key of BrowserPreferences::languages(); '' follows the system's. */
     public string $language = '';
-    private int $quitHudGen = 0, $zoomBubbleGen = 0;
+    private int $zoomBubbleGen = 0;
     public string $hoverStatusUrl = '';
     public int $idleUnloadMinutes = 30, $autoArchiveHours = 12;
     private ?\Closure $unsubscribeUpdater = null;
@@ -157,7 +159,7 @@ final class BrowserState
     public array $selectedTabIds = [];
     /** @var array<string,bool> per-Space collapsed state for the pinned section */
     public array $collapsedPinnedBySpace = [];
-    public bool $draftNewTab = false, $paletteSearchFocused = false;
+    public bool $draftNewTab = false, $paletteSearchFocused = false, $dialogFocused = false;
     private int $draftGeneration = 0;
     private string $addressPrefill = '';
     public ?string $addressChoice = null, $addressHoverChoice = null;
@@ -222,7 +224,7 @@ final class BrowserState
 
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
     {
-        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
+        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->dialog = new DialogState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
         $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
@@ -395,22 +397,6 @@ final class BrowserState
         if (!$this->isPrivate() && !$this->closed) {
             try { $this->profiles->setWarnBeforeQuitting($on); } catch (Throwable $e) { $this->report($e->getMessage()); }
         }
-    }
-    public function showQuitHud(float $duration = 1.5): void
-    {
-        if ($this->closed) { return; }
-        if ($this->window !== null && method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'showQuitHud')
-            && \MyPHP\Plugins\Chromium\Runtime::showQuitHud('Hold ⌘Q to Quit', $duration)) {
-            return;
-        }
-        $this->quitHudVisible = true;
-        $gen = ++$this->quitHudGen;
-        if ($this->window === null || $duration <= 0.0) { return; }
-        $weak = WeakReference::create($this);
-        App::after($duration, static function () use ($weak, $gen): void {
-            $s = $weak->get();
-            if ($s !== null && !$s->closed && $s->quitHudGen === $gen) { $s->quitHudVisible = false; }
-        });
     }
     public function toggleSidebar(): void
     {
@@ -1210,6 +1196,16 @@ final class BrowserState
         $this->addressFocused = true;
     }
 
+    /** Nook's DialogView onChange(of: isVisible): shown, the keyboard leaves the page and the fields for the dialog
+     * (makeFirstResponder(nil)), so its Escape and Return reach it. */
+    public function dialogVisibilityChanged(): void
+    {
+        if (!$this->dialog->isVisible) { $this->dialogFocused = false; return; }
+        $this->paletteSearchFocused = false; $this->find->focused = false;
+        if ($this->addressFocused) { $this->dismissAddress(); }
+        $this->dialogFocused = true;
+    }
+
     /** Nook's onChange(of: commandPalette.isVisible): shown, the field takes the prefill and the focus; hidden, the draft goes. */
     public function commandPaletteVisibilityChanged(): void
     {
@@ -1590,7 +1586,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->quitHudVisible = false; ++$this->quitHudGen; $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->dialog->closeDialog(); $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         $this->favicons->clear(); $this->savedImages = []; $this->downloadIcons = []; $this->previewingDownload = null; ++$this->downloadPreviewGen;
         $this->downloads->items = []; $this->recordedDownloads = [];

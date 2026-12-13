@@ -421,5 +421,28 @@ in its Space, else the first of `displayOrder()` (the Favorites, then pinned,
 then regular pages, folders left out); a private window opens empty. The
 earlier launch flow, taken from Arc, deselected the page and opened the palette.
 
+Quit dialog (AGC-116) — Nook v1.7.0 DialogManager.swift, DialogView.swift and
+BrowserManager.showQuitDialog. The window's `DialogState` (isVisible,
+activeDialog, closesOnBackdropClick; showDialog/closeDialog, the dialog kept
+0.25s to fade) is drawn by `BrowserDialogView` over all else: the 0.4 black
+scrim closing it, a StandardDialog card (500pt at most, 16pt inside and corner,
+raised surface, hairline, floating shadow), DialogFooter and DialogButtonStyle
+(primary the Space's accent, its text a 4.5:1 shade of it). ⌘Q is an item of its
+own, as Nook replaces .appTermination; AppKit's terminate: would skip the dialog.
+With Warn before quitting on it shows the dialog, Always Quit turns the warning
+off and quits; off, it quits. The Dock's Quit passes only the downloads check,
+Nook's applicationShouldTerminate. Escape and Return are taken window-wide while
+the dialog shows; as it shows the keyboard leaves the page and fields for it
+(Nook's makeFirstResponder(nil)). The earlier hold-⌘Q HUD, from Chrome and Arc,
+is gone.
+
+The quit dialog's look and texts are Arc's (AGC-117), on Nook's DialogState
+and host: a 449pt card, 27pt inside, 20pt corners, dark with a touch of the
+Space's accent; the app's icon and "Quit AGC Browser?"; "Quit, and don’t ask
+again" on the left, "Cancel" with an ESC keycap and "Quit" with a Return keycap
+on the right, 36pt high, the accent filling Quit. As in Arc, a second ⌘Q while
+the dialog shows quits, and so does ⌘Q held 0.65s (`quitIfKeyHeld`, MyPHP's
+`Runtime::isQuitKeyHeld`).
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

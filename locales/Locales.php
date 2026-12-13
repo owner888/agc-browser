@@ -420,6 +420,14 @@ final class Locales
     }
 
     /**
+     * Says "Quit" in the language the app shows.
+     */
+    public static function Quit(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Quit();
+    }
+
+    /**
      * Says "Previous" in the language the app shows.
      */
     public static function Previous(): string
@@ -1359,6 +1367,14 @@ final class LocalesMessages
     public function Private(): string
     {
         return Locales::$catalog->format($this->locale, 'Private', []);
+    }
+
+    /**
+     * Says "Quit" in the language of these messages.
+     */
+    public function Quit(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Quit', []);
     }
 
     /**

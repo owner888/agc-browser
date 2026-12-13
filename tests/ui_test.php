@@ -922,7 +922,7 @@ same('CmdOrCtrl+,', $appMenu->itemById('browser-settings')?->accelerator, 'Setti
 $settingsHome = array_values(array_filter($appMenu->items, static fn(\MyPHP\MenuItem $top): bool => array_filter($top->submenu, static fn(\MyPHP\MenuItem $i): bool => $i->id === 'browser-settings') !== []));
 same(PHP_OS_FAMILY === 'Darwin' ? 'appMenu' : 'viewMenu', count($settingsHome) === 1 ? $settingsHome[0]->role : null, 'Settings… is in the app menu on macOS (Apple HIG, a SwiftUI Settings scene), and in View elsewhere, once');
 if (PHP_OS_FAMILY === 'Darwin') {
-    same(['about', '', 'browser-settings', '', 'services', '', 'hide', 'hideOthers', 'unhide', '', 'quit'], array_map(static fn(\MyPHP\MenuItem $i): string => $i->role !== '' && $i->role !== 'separator' ? $i->role : ($i->id === 'browser-settings' ? $i->id : ''), $settingsHome[0]->submenu),
+    same(['about', '', 'browser-settings', '', 'services', '', 'hide', 'hideOthers', 'unhide', '', 'browser-quit'], array_map(static fn(\MyPHP\MenuItem $i): string => $i->role !== '' && $i->role !== 'separator' ? $i->role : (in_array($i->id, ['browser-settings', 'browser-quit'], true) ? $i->id : ''), $settingsHome[0]->submenu),
         'the macOS app menu keeps the standard items around Settings…');
 }
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
@@ -2499,16 +2499,41 @@ same('hologram', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon 
 $winA->settingsVisible = true;
 $m63UI->frame(3);
 check($m63UI->byText('App Icon') !== null && $m63UI->byLabel('App Icon: Hologram') !== null, 'Settings renders 6-variant App Icon gallery');
-// Hold ⌘Q to Quit HUD confirmation guard.
+// Nook's Quit dialog (BrowserManager.showQuitDialog, DialogManager.showQuitDialog, DialogView).
 $qWins = new \ReflectionProperty($m63App, 'windows');
 $qWins->setValue($m63App, [1 => $winA]);
-$winA->settingsVisible = false;
-check($m63App->shouldConfirmQuit(100.0) && $winA->quitHudVisible, 'first Cmd+Q arms quit confirmation and displays Hold ⌘Q HUD');
-$m63UI->frame(3);
-check($m63UI->byText('Hold ⌘Q to Quit') !== null, 'Hold ⌘Q HUD pill renders centered over window');
-check(!$m63App->shouldConfirmQuit(100.4), 'holding/repeating Cmd+Q within 1.5s confirms quit');
-$winA->setWarnBeforeQuitting(false);
-check(!$m63App->shouldConfirmQuit(200.0), 'disabling Warn before quitting allows immediate Cmd+Q');
+$winA->settingsVisible = false; $winA->setWarnBeforeQuitting(true);
+$quits = 0; $quit = function () use (&$quits): void { ++$quits; };
+$qItem = $m63App->menu()->itemById('browser-quit');
+check(PHP_OS_FAMILY !== 'Darwin' || ($qItem !== null && $qItem->accelerator === 'CmdOrCtrl+Q' && $qItem->role === ''), 'Cmd+Q is an item of its own, routed to the Quit dialog, not AppKit\'s terminate: (Nook replaces .appTermination)');
+check(!str_contains((string) file_get_contents(__DIR__ . '/../app.php'), 'shouldConfirmQuit'), 'a quit from the Dock passes only the downloads check, as Nook\'s applicationShouldTerminate');
+{
+    $m63App->showQuitDialog($quit); $m63UI->frame(3);
+    check($winA->dialog->isVisible && $quits === 0, 'with Warn before quitting on, Cmd+Q shows the Quit dialog');
+    check($m63UI->byText('Quit AGC Browser?') !== null && $m63UI->byText('Quit, and don’t ask again') !== null
+        && $m63UI->byText('Cancel') !== null && $m63UI->byText('ESC') !== null && $m63UI->byText('Quit') !== null,
+        'the Quit dialog says what Arc\'s does: its title, Quit, and don’t ask again, Cancel with ESC and Quit');
+    $m63UI->click(4, 300); $m63UI->frame(3);
+    check(!$winA->dialog->isVisible && $quits === 0, 'a click on the scrim closes the Quit dialog');
+    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->clickText('Cancel'); $m63UI->frame(3);
+    check(!$winA->dialog->isVisible && $quits === 0, 'Cancel closes the Quit dialog without quitting');
+    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->input->push(['key', '', \MyPHP\UI\Key::ESCAPE, 0]); $m63UI->frame(3);
+    check(!$winA->dialog->isVisible && $quits === 0, 'Escape is Cancel\'s shortcut');
+    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->input->push(['key', '', \MyPHP\UI\Key::RETURN, 0]); $m63UI->frame(3);
+    check($quits === 1, 'Return is Quit\'s shortcut'); $quits = 0;
+    $m63App->showQuitDialog($quit); $m63UI->frame(3); $m63UI->clickText('Quit'); $m63UI->frame(3);
+    check($quits === 1 && $winA->warnBeforeQuitting, 'Quit quits and keeps the warning');
+    $m63App->showQuitDialog($quit, fn() => false); $m63UI->frame(3); $m63App->showQuitDialog($quit); $m63UI->frame(3);
+    check($quits === 2 && !$winA->dialog->isVisible, 'Cmd+Q pressed again while the Quit dialog shows quits, as Arc');
+    $m63App->showQuitDialog($quit, fn() => true); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
+    check($quits === 3 && !$winA->dialog->isVisible, 'Cmd+Q held quits, as Arc');
+    $m63App->showQuitDialog($quit, fn() => false); $m63App->quitIfKeyHeld(); $m63UI->frame(3);
+    check($quits === 3 && $winA->dialog->isVisible, 'Cmd+Q let go leaves the Quit dialog up');
+    $m63UI->clickText('Quit, and don’t ask again'); $m63UI->frame(3);
+    check($quits === 4 && !$winA->warnBeforeQuitting && !BrowserProfiles::open($m63File)->warnBeforeQuitting(), '“Quit, and don’t ask again” turns Warn before quitting off for good and quits');
+}
+$quits = 0; $winA->setWarnBeforeQuitting(false); $m63App->showQuitDialog($quit);
+check($quits === 1 && !$winA->dialog->isVisible, 'with Warn before quitting off, Cmd+Q quits at once');
 // Cross-Space Favorite click dismisses Command Palette and stays visible via tabVisibleInSpace.
 $spOther = $winA->spaces->create('Other Space', null);
 $favOther = $winA->saved->create($spOther, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://www.baidu.com/', 'Baidu Fav');

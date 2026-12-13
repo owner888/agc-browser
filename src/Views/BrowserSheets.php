@@ -84,7 +84,7 @@ final class BrowserSheets
                             ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES), \AgcBrowser\BrowserPreferences::SEARCH_ENGINES),
                         ),
                         Toggle('Restore tabs on startup', isOn: $restoreBinding),
-                        Toggle('Warn before quitting (Hold ⌘Q)', isOn: $warnQuitBinding),
+                        Toggle('Warn before quitting AGC Browser', isOn: $warnQuitBinding),
                         Picker('Unload inactive tabs after', selection: $idleBinding)(
                             ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(\AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS), \AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS),
                         ),

@@ -51,7 +51,7 @@ App::use(\MyPHP\Plugins\Updater\Native\Native::plugin());
 App::setMenu($browser->menu());
 App::onLocaleChanged(static function () use ($browser): void { $browser->rebuildMenu(); }); // a menu item's label is said as the menu is built
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
-    if (!$browser->mayQuit() || $browser->shouldConfirmQuit()) { $event->cancel(); }
+    if (!$browser->mayQuit()) { $event->cancel(); }
 });
 // Standard macOS browser lifecycle (like Arc/Safari/Chrome): closing the last window keeps the app alive;
 // clicking the Dock icon reopens a window, and only Cmd+Q quits.

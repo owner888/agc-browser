@@ -589,6 +589,7 @@ return function () {
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
         ->onChange(of: $this->commandPalette->isVisible, action: fn() => $this->commandPaletteVisibilityChanged())
+        ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
             ($pipTab = $this->activePiPTab()) !== null && $this->pipMode === 'docked'
                 ? VStack(spacing: 4)(
@@ -674,14 +675,8 @@ return function () {
         ->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);
-        if ($this->quitHudVisible) {
-            return ZStack(alignment: Alignment::center)(
-                Text('Hold ⌘Q to Quit')->font(Font::system(28, Weight::bold))->foregroundStyle(Color::white)
-                    ->shadow(Color::black->opacity(0.35), radius: 2, y: 1)
-                    ->padding(Edge::horizontal, 52)->padding(Edge::vertical, 24)
-                    ->background(Color::black->opacity(0.38))->cornerRadius(22)->id('quit-hud'),
-            )->frame(maxWidth: INF, maxHeight: INF)->allowsHitTesting(false);
-        }
+        // Nook's DialogView, over all else in the window (WindowView's top layer): the Quit dialog.
+        if (($dialog = \AgcBrowser\BrowserDialogView::host($this, $folderTint)) !== null) { return $dialog; }
         // A download opened in place, over all else in the window.
         if ($this->previewingDownload !== null && ($preview = \AgcBrowser\BrowserDownloadPreviewOverlay::view($this, $w, $h)) !== null) { return $preview; }
         if ($this->peek !== null && !$this->addressPanelVisible()) { return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h); }

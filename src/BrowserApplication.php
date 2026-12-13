@@ -17,7 +17,6 @@ final class BrowserApplication
     private ?BrowserState $regular = null;
     private ?int $lastActive = null;
     private bool $hibernationScheduled = false;
-    private float $quitArmedUntil = 0.0;
 
     public function __construct(private readonly BrowserProfiles $profiles, private readonly bool $fixture = false) {}
 
@@ -236,7 +235,9 @@ final class BrowserApplication
                 new MenuItem(role: 'about'), MenuItem::separator(), $settings, MenuItem::separator(),
                 new MenuItem(role: 'services'), MenuItem::separator(),
                 new MenuItem(role: 'hide'), new MenuItem(role: 'hideOthers'), new MenuItem(role: 'unhide'), MenuItem::separator(),
-                new MenuItem(role: 'quit'),
+                // Nook replaces the app's Quit (CommandGroup(replacing: .appTermination)) to route ⌘Q through the Quit
+                // dialog: an item of its own, the role's words; AppKit's terminate: would skip it. The Dock's Quit does not come here.
+                new MenuItem(\MyPHP\L10n::in(App::locale())->get('menuQuitApp', ['app' => App::name()]), fn() => App::later(fn() => $this->showQuitDialog()), 'CmdOrCtrl+Q', id: 'browser-quit'),
             ] : []),
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem(String(localized: 'New Tab'), function (): void {
@@ -361,27 +362,47 @@ final class BrowserApplication
         return true;
     }
 
-    /** Chrome/Arc "Hold ⌘Q to Quit" guard: first ⌘Q shows HUD; holding ⌘Q for 0.65s OR pressing ⌘Q again within 1.5s quits. */
-    public function shouldConfirmQuit(?float $now = null): bool
+    /** The window showing the Quit dialog, while it shows. */
+    private ?BrowserState $quitDialogIn = null;
+
+    /** ⌘Q: with Warn before quitting on, Arc's Quit dialog in the active window (Nook's BrowserManager.showQuitDialog
+     * shows it the same way); ⌘Q again while it shows, or ⌘Q held, quits, as Arc. "Quit, and don’t ask again" turns
+     * the warning off and quits, Quit quits, Cancel or a click on the scrim closes it. Off, or with no window, it quits
+     * at once. Every quit, this or the Dock's, still passes mayQuit(), Nook's applicationShouldTerminate. */
+    public function showQuitDialog(?Closure $quit = null, ?Closure $keyHeld = null): void
     {
-        if (!$this->profiles->warnBeforeQuitting() || $this->windows === []) { return false; }
-        $t = $now ?? microtime(true);
-        if ($t <= $this->quitArmedUntil) {
-            $this->quitArmedUntil = 0.0;
-            return false;
+        $quit ??= static fn() => App::quit();
+        if ($this->quitDialogIn !== null && $this->quitDialogIn->dialog->isVisible) { // ⌘Q pressed again
+            $this->quitDialogIn->dialog->closeDialog(); $this->quitDialogIn = null; $quit(); return;
         }
-        $this->quitArmedUntil = $t + 1.5;
-        $win = $this->active() ?? array_first($this->windows);
-        $win?->showQuitHud(1.5);
-        if ($win?->window !== null && method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'isQuitKeyHeld')) {
-            $armedAt = $this->quitArmedUntil;
-            App::after(0.65, function () use ($armedAt): void {
-                if ($this->quitArmedUntil === $armedAt && \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld()) {
-                    $this->quitArmedUntil = microtime(true) + 2.0;
-                    App::quit();
-                }
-            });
+        $state = $this->active() ?? array_first($this->windows);
+        if (!$this->profiles->warnBeforeQuitting() || $state === null || $state->window?->isDestroyed()) { $quit(); return; }
+        $state->window?->focus();
+        $this->quitDialogIn = $state;
+        $state->dialog->showDialog(BrowserDialogView::quitDialog($state,
+            onAlwaysQuit: function () use ($state, $quit): void {
+                try { $this->profiles->setWarnBeforeQuitting(false); } catch (\Throwable $e) { Logger::warn('Browser could not save Warn before quitting', 'browser'); }
+                foreach ($this->windows as $w) { $w->warnBeforeQuitting = false; }
+                $state->dialog->closeDialog(); $this->quitDialogIn = null; $quit();
+            },
+            onQuit: function () use ($state, $quit): void { $state->dialog->closeDialog(); $this->quitDialogIn = null; $quit(); },
+        ));
+        // ⌘Q held: still down after the time a key takes to repeat, it quits.
+        $keyHeld ??= static fn(): bool => \MyPHP\Plugins\Chromium\Runtime::isQuitKeyHeld();
+        $this->quitHold = [$state, $quit, $keyHeld];
+        App::after(0.65, fn() => $this->quitIfKeyHeld());
+    }
+
+    /** @var array{0: BrowserState, 1: Closure, 2: Closure}|null the Quit dialog's window, how to quit, and whether ⌘Q is down */
+    private ?array $quitHold = null;
+
+    /** 0.65s after ⌘Q showed the Quit dialog: ⌘Q still down quits. */
+    public function quitIfKeyHeld(): void
+    {
+        if ($this->quitHold === null) { return; }
+        [$state, $quit, $keyHeld] = $this->quitHold; $this->quitHold = null;
+        if ($this->quitDialogIn === $state && $state->dialog->isVisible && $keyHeld()) {
+            $state->dialog->closeDialog(); $this->quitDialogIn = null; $quit();
         }
-        return true;
     }
 }
