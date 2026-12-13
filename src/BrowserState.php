@@ -865,7 +865,8 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try { $this->spaces->setIcon($id, $symbol); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
-    private function addTab(string $url, bool $background, string $spaceId, ?string $savedId = null): void
+    /** @param ?array{entries: list<array{url: string, title: string}>, index: int} $history a back list to put back as it loads */
+    private function addTab(string $url, bool $background, string $spaceId, ?string $savedId = null, ?array $history = null): void
     {
         if ($this->closed || $this->window?->isDestroyed()) { return; }
         try {
@@ -875,6 +876,7 @@ final class BrowserState
             if ($this->isPrivate() && $profileId !== null) { throw new \LogicException('Private tabs cannot use a persistent profile'); }
             $this->profiles->name($profileId); // unknown named identities never fall back to Default
             $id = $this->tabs->add('about:blank', !$background, $profileId, $spaceId, $savedId);
+            if ($history !== null) { $this->pendingHistory[$id] = $history; }
             if ($savedId !== null && ($seed = $this->savedIcon($savedId)) !== null) {
                 $this->tabs->update($id, ['favicon' => $seed, 'faviconPng' => $this->saved->items[$savedId]->favicon?->bytes]);
             }
@@ -959,7 +961,9 @@ final class BrowserState
             if ($restore !== null && $restore['index'] > 0 && $view->engine() === \MyPHP\WebEngine::Chromium && $url === BrowserContentBlocker::sanitizeUrl($restore['entries'][$restore['index']]['url'], $this->stripTrackingParams)) {
                 $restore['entries'][$restore['index']]['url'] = $url;
                 $view->page()->restoreNavigationHistory($restore['entries'], $restore['index']);
+                Logger::debug("Browser $id back list restored: {$restore['index']} entries before the page", 'browser');
             } else {
+                if ($restore !== null) { Logger::debug("Browser $id back list not restored: " . ($restore['index'] === 0 ? 'none before the page' : ($view->engine() !== \MyPHP\WebEngine::Chromium ? 'not Chromium' : 'the page is another')), 'browser'); }
                 $view->page()->loadURL($url);
             }
         } catch (Throwable $e) {
@@ -1481,6 +1485,10 @@ final class BrowserState
         unset($this->permissionWaits[$id], $this->autoReloads[$id]); // the engine withdrew what the old document asked; a page that loaded is no error page
         $this->tabs->commit($id, $url);
         $this->recordTabHistory($id);
+        if (($saved = $this->tabs->items[$id]['savedId'] ?? null) !== null && isset($this->tabHistory[$id]) && isset($this->saved->items[$saved])) {
+            try { $this->saved->setHistory($saved, $this->tabHistory[$id]); }
+            catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
         $this->syncFavicon($id);
         if ($url !== 'about:blank') { $this->applySavedZoom($id, $url); }
         $tab = $this->tabs->items[$id] ?? null;
@@ -1503,6 +1511,7 @@ final class BrowserState
         $view = $this->views[$id] ?? null;
         if ($this->isPrivate() || $view === null || $view->isDestroyed() || $view->engine() !== \MyPHP\WebEngine::Chromium) { return; } // only Chromium tells its history
         $h = $view->page()->navigationHistory();
+        Logger::debug("Browser $id back list read: " . count($h['entries']) . " entries, at {$h['index']}", 'browser');
         if ($h['index'] < 0) { return; }
         $from = max(0, $h['index'] - self::HISTORY_KEPT);
         $entries = array_map(static fn(array $e): array => ['url' => $e['url'], 'title' => mb_substr($e['title'], 0, 512)], array_slice($h['entries'], $from, $h['index'] - $from + 1));

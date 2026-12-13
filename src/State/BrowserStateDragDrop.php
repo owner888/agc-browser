@@ -156,7 +156,9 @@ trait BrowserStateDragDrop
             $this->dismissAddress();
             $live = $this->savedTab($id);
             if ($live !== null) { $this->tabs->selection = $live; $this->selectionChanged(); return; }
-            $this->addTab($row->url, false, $this->spaces->selection, $id);
+            // Nook's openPages: it opens at the page it last showed, its back list put back; else at its own URL.
+            $h = self::sessionHistory($row->history);
+            $this->addTab($h === null ? $row->url : $h['entries'][$h['index']]['url'], false, $this->spaces->selection, $id, $h);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     public function moveSaved(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void

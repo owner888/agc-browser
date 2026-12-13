@@ -745,6 +745,15 @@ $sPending = (new \ReflectionProperty(BrowserState::class, 'pendingHistory'))->ge
 same([['https://three.example/start', 'https://three.example/'], 1], [array_column(array_values($sPending)[0]['entries'] ?? [], 'url'), array_values($sPending)[0]['index'] ?? null], 'a restored tab keeps its back list, put back as it first loads');
 $restored->persistSession();
 same($sHist, array_values(array_filter(array_map(static fn($r) => $r->history, BrowserProfiles::open($sessionFile)->sessionTabs()->ordered()), static fn(string $h) => $h !== ''))[0] ?? null, 'a tab restored and not loaded since keeps its back list across another restart');
+// A Favorite or pinned page keeps the page it last showed and its back list (Nook's DeviceState.openPages).
+$sFav = $restored->saved->create($restored->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://home.example/', 'Home');
+$sFavTab = $restored->tabs->add('https://home.example/', false, $restored->activeProfile(), $restored->spaces->selection, $sFav);
+$sFavHist = json_encode(['entries' => [['url' => 'https://home.example/', 'title' => 'Home'], ['url' => 'https://home.example/page', 'title' => 'Page']], 'index' => 1]);
+(new \ReflectionProperty(BrowserState::class, 'tabHistory'))->setValue($restored, [$sFavTab => $sFavHist]);
+$sNavigated = new \ReflectionMethod(BrowserState::class, 'navigated');
+(new \ReflectionProperty(BrowserState::class, 'views'))->setValue($restored, []); // no page: the back list is the one Chromium gave before
+$sNavigated->invoke($restored, $sFavTab, 'https://home.example/page');
+same($sFavHist, BrowserProfiles::open($sessionFile)->savedItems()->items[$sFav]->history ?? null, 'a Favorite keeps the page it showed and its back list across a restart');
 same([null, null, null], [BrowserState::sessionHistory(''), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/"}],"index":0}'), BrowserState::sessionHistory('{"entries":[{"url":"https://a.test/","title":""}],"index":3}')], 'a back list not of its shape is none');
 $restored->switchAdjacentSpace(1);
 same($sp1, $restored->spaces->selection, 'Next Space wraps to first Space');

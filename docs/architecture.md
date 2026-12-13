@@ -461,6 +461,9 @@ list; the session record keeps the page and up to 30 entries before it
 documents standing for them and then loads the page, so Back, Forward and the
 swipe are Chromium's own; a document reached by Back loads its page in its place.
 Forward entries are not kept: Chromium goes forward only to pages it showed.
+A Favorite or pinned page keeps the page it last showed and its back list the
+same way (`BrowserSavedRecord::$history`, Nook's DeviceState.openPages) and
+reopens there.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

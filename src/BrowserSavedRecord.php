@@ -14,6 +14,8 @@ final class BrowserSavedRecord
     public ?Blob $favicon = null;
     public ?string $parentId = null;
     public bool $open = true;
+    /** The page it last showed and the back list before it, as BrowserSessionRecord::$history; '' for none (it opens at $url). */
+    public string $history = '';
 
     public function __construct(
         public string $savedId,

@@ -223,6 +223,14 @@ final class BrowserSavedItems
         $row->title = self::isFolder($row->kind) ? self::validatedFolderTitle($title) : (trim($title) === '' ? $row->url : mb_substr(trim($title), 0, 512));
         $this->save();
     }
+    /** Nook's DeviceState.openPages: the page a Favorite or pinned page showed last, and its back list, kept across a restart. */
+    public function setHistory(string $id, string $history): void
+    {
+        $row = $this->get($id);
+        if ($row->history === $history) { return; }
+        $row->history = $history;
+        $this->save();
+    }
     public function toggleFolder(string $id, ?bool $open = null): bool
     {
         $row = $this->get($id);
