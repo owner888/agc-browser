@@ -660,51 +660,43 @@ final class Locales
     }
 
     /**
-     * Says "Classic" in the language the app shows.
+     * Says "Solid" in the language the app shows.
      */
-    public static function Classic(): string
+    public static function Solid(): string
     {
-        return self::in(\MyPHP\I18n::locale())->Classic();
+        return self::in(\MyPHP\I18n::locale())->Solid();
     }
 
     /**
-     * Says "Midnight" in the language the app shows.
+     * Says "Gradient" in the language the app shows.
      */
-    public static function Midnight(): string
+    public static function Gradient(): string
     {
-        return self::in(\MyPHP\I18n::locale())->Midnight();
+        return self::in(\MyPHP\I18n::locale())->Gradient();
     }
 
     /**
-     * Says "Emerald" in the language the app shows.
+     * Says "Glass" in the language the app shows.
      */
-    public static function Emerald(): string
+    public static function Glass(): string
     {
-        return self::in(\MyPHP\I18n::locale())->Emerald();
+        return self::in(\MyPHP\I18n::locale())->Glass();
     }
 
     /**
-     * Says "Sunset" in the language the app shows.
+     * Says "Multicolor" in the language the app shows.
      */
-    public static function Sunset(): string
+    public static function Multicolor(): string
     {
-        return self::in(\MyPHP\I18n::locale())->Sunset();
+        return self::in(\MyPHP\I18n::locale())->Multicolor();
     }
 
     /**
-     * Says "Hologram" in the language the app shows.
+     * Says "Material" in the language the app shows.
      */
-    public static function Hologram(): string
+    public static function Material(): string
     {
-        return self::in(\MyPHP\I18n::locale())->Hologram();
-    }
-
-    /**
-     * Says "Blueprint" in the language the app shows.
-     */
-    public static function Blueprint(): string
-    {
-        return self::in(\MyPHP\I18n::locale())->Blueprint();
+        return self::in(\MyPHP\I18n::locale())->Material();
     }
 
     /**
@@ -1610,51 +1602,43 @@ final class LocalesMessages
     }
 
     /**
-     * Says "Classic" in the language of these messages.
+     * Says "Solid" in the language of these messages.
      */
-    public function Classic(): string
+    public function Solid(): string
     {
-        return Locales::$catalog->format($this->locale, 'Classic', []);
+        return Locales::$catalog->format($this->locale, 'Solid', []);
     }
 
     /**
-     * Says "Midnight" in the language of these messages.
+     * Says "Gradient" in the language of these messages.
      */
-    public function Midnight(): string
+    public function Gradient(): string
     {
-        return Locales::$catalog->format($this->locale, 'Midnight', []);
+        return Locales::$catalog->format($this->locale, 'Gradient', []);
     }
 
     /**
-     * Says "Emerald" in the language of these messages.
+     * Says "Glass" in the language of these messages.
      */
-    public function Emerald(): string
+    public function Glass(): string
     {
-        return Locales::$catalog->format($this->locale, 'Emerald', []);
+        return Locales::$catalog->format($this->locale, 'Glass', []);
     }
 
     /**
-     * Says "Sunset" in the language of these messages.
+     * Says "Multicolor" in the language of these messages.
      */
-    public function Sunset(): string
+    public function Multicolor(): string
     {
-        return Locales::$catalog->format($this->locale, 'Sunset', []);
+        return Locales::$catalog->format($this->locale, 'Multicolor', []);
     }
 
     /**
-     * Says "Hologram" in the language of these messages.
+     * Says "Material" in the language of these messages.
      */
-    public function Hologram(): string
+    public function Material(): string
     {
-        return Locales::$catalog->format($this->locale, 'Hologram', []);
-    }
-
-    /**
-     * Says "Blueprint" in the language of these messages.
-     */
-    public function Blueprint(): string
-    {
-        return Locales::$catalog->format($this->locale, 'Blueprint', []);
+        return Locales::$catalog->format($this->locale, 'Material', []);
     }
 
     /**

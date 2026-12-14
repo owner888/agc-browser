@@ -13,6 +13,7 @@ use Edge;
 use Font;
 use GraphicsContext;
 use HorizontalAlignment;
+use PickerStyle;
 use KeyEquivalent;
 use KeyPressResult;
 use LabelStyle;
@@ -55,6 +56,7 @@ final class BrowserSheets
             $engineBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
             $restoreBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->restoreSession, fn(bool $v) => $s->setRestoreSession($v));
             $startupBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
+            $appIconBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->appIcon, fn(string $v) => $s->setAppIcon($v));
             $warnQuitBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
             $languageBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->language, fn(string $v) => $s->setLanguage($v));
             $idleBinding = new \MyPHP\UI\Declarative\Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
@@ -99,25 +101,23 @@ final class BrowserSheets
                         ),
                         LabeledContent('Sidebar Width', (int)round($s->sidebarWidth) . ' pt'),
                     ),
+                    // Arc's Settings › Icon: a row for each, its radio button, the icon at 52pt and its name, Current Icon under the one in use.
                     $s->isPrivate() ? null : Section('App Icon')(
-                        HStack(spacing: 10)(
+                        Picker('App Icon', selection: $appIconBinding)(
                             Each(array_keys(\AgcBrowser\BrowserAppIcons::CATALOG))(function (string $iconId) use ($s) {
                                 $img = \AgcBrowser\BrowserAppIcons::previewImage($iconId);
-                                $sel = $s->appIcon === $iconId;
-                                return Button(
-                                    action: fn() => App::later(fn() => $s->setAppIcon($iconId)),
-                                    label: VStack(spacing: 4)(
-                                        ($img !== null
-                                            ? Image($img)->resizable()->scaledToFit()->frame(width: 48, height: 48)
-                                            : RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))->frame(width: 48, height: 48))
-                                            ->cornerRadius(12)
-                                            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($sel ? Color::accentColor : Color::clear, 2.5)->allowsHitTesting(false)),
-                                        Text(\AgcBrowser\BrowserAppIcons::CATALOG[$iconId])->font(Font::caption)
-                                            ->foregroundStyle($sel ? Color::primary : Color::secondary),
+                                return HStack(spacing: 16)(
+                                    // The PNG is a macOS app icon: its square is 824 of the 1024 points, so 64pt shows it at Arc's 52.
+                                    $img !== null ? Image($img)->resizable()->scaledToFit()->frame(width: 64, height: 64)
+                                        : RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))->frame(width: 52, height: 52)->padding(6),
+                                    VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                                        Text(\AgcBrowser\BrowserAppIcons::CATALOG[$iconId])->font(Font::system(15, Weight::semibold)),
+                                        $s->appIcon === $iconId ? Text(verbatim: mb_strtoupper(String(localized: 'Current Icon')))->font(Font::system(11, Weight::bold))->foregroundStyle(Color::accentColor) : null,
                                     ),
-                                )->buttonStyle(ButtonStyle::plain)->accessibilityLabel(String(localized: 'App Icon: {name}', name: \AgcBrowser\BrowserAppIcons::CATALOG[$iconId]));
+                                    Spacer(),
+                                )->padding(Edge::vertical, 4)->tag($iconId)->accessibilityLabel(String(localized: 'App Icon: {name}', name: \AgcBrowser\BrowserAppIcons::CATALOG[$iconId]));
                             }),
-                        ),
+                        )->pickerStyle(PickerStyle::radioGroup)->labelsHidden(),
                     ),
                     $s->isPrivate() ? null : Section('Links & Air Traffic Control')(
                         Toggle('Allow agc-browser:// launcher links', isOn: $launcherBinding),

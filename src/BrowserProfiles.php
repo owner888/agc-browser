@@ -496,7 +496,7 @@ final class BrowserProfiles
     public function appIcon(): string
     {
         $v = $this->preferences()->appIcon;
-        return BrowserAppIcons::valid($v) ? $v : 'classic';
+        return BrowserAppIcons::valid($v) ? $v : BrowserAppIcons::DEFAULT;
     }
     public function setAppIcon(string $id): void
     {

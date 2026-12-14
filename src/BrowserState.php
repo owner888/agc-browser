@@ -36,7 +36,7 @@ final class BrowserState
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
     public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
-    public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = 'classic';
+    public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = BrowserAppIcons::DEFAULT;
     public bool $restoreSession = true, $warnBeforeQuitting = true, $zoomBubbleVisible = false;
     /** Settings › On Startup, Nook's StartupLoadMode (STARTUP_LOAD_MODES). */
     public string $startupLoadMode = 'favoritesAndSpace';

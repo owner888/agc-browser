@@ -2862,15 +2862,28 @@ $winA->refreshLivePrs(json_encode([
 $m63UI->frame(3);
 same(1, count($winA->livePrs), 'refreshLivePrs populates GitHub PR live folder');
 check($m63UI->byText('PRs · owner888/agc-browser') !== null && $m63UI->byText('Add FFI filter engine') !== null, 'Live PR folder renders PR items in sidebar');
-// Arc-style switchable App Icons: 6 valid RGBA PNG assets, persisted selection, and Settings gallery.
+// Arc-style switchable App Icons: ten macOS app icon PNGs (1024 square, transparent around the icon), the app's own the default,
+// persisted selection, and Arc's Settings › Icon list: a radio button for each, the icon, its name, Current Icon under the one in use.
 foreach (array_keys(\AgcBrowser\BrowserAppIcons::CATALOG) as $iconKey) {
-    check(is_file(\AgcBrowser\BrowserAppIcons::path($iconKey)), "App icon PNG exists: $iconKey");
+    $iconSize = @getimagesize(\AgcBrowser\BrowserAppIcons::path($iconKey));
+    same([1024, 1024], $iconSize === false ? null : [$iconSize[0], $iconSize[1]], "App icon PNG exists, 1024 square: $iconKey");
 }
-$winA->setAppIcon('hologram');
-same('hologram', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon persists across store reload');
+same('assets/icons/' . \AgcBrowser\BrowserAppIcons::DEFAULT . '.png', json_decode((string)file_get_contents(__DIR__ . '/../myphp.json'), true)['icon'] ?? null, "the app's own icon (myphp.json) is the default App Icon");
+same(\AgcBrowser\BrowserAppIcons::DEFAULT, (new \AgcBrowser\BrowserPreferences())->appIcon, 'a new profile has the default App Icon');
+$winA->setAppIcon('neon-outline');
+same('neon-outline', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon persists across store reload');
 $winA->settingsVisible = true;
 $m63UI->frame(3);
-check($m63UI->byText('App Icon') !== null && $m63UI->byLabel('App Icon: Hologram') !== null, 'Settings renders 6-variant App Icon gallery');
+$iconRadios = []; $todo = [$m63UI->root];
+while ($todo !== []) { $nd = array_pop($todo); if ($nd->kind === \MyPHP\UI\Node::RADIO) { $iconRadios[] = $nd; } foreach ($nd->kids as $k) { $todo[] = $k; } }
+same([count(\AgcBrowser\BrowserAppIcons::CATALOG), 1], [count($iconRadios), count(array_filter($iconRadios, fn($r) => $r->on))], 'Settings lists every App Icon with a radio button, the one in use on');
+check($m63UI->byText('NEON OUTLINE') === null && $m63UI->byText('Neon Outline') !== null && $m63UI->byText('CURRENT ICON') !== null, 'the one in use says Current Icon under its name');
+for ($scrolls = 0; $scrolls < 20 && ($glassRow = $m63UI->byText('Glass')) !== null && $m63UI->rect($glassRow)[1] > $m63UI->h - 80; $scrolls++) { // the list is far down Settings
+    [$gx] = $m63UI->middle($glassRow); $m63UI->wheel($gx, $m63UI->h / 2, 0, -200); $m63UI->frame(2);
+}
+$m63UI->clickText('Glass'); $m63UI->frame(3);
+same('glass', $winA->appIcon, 'a click on an App Icon row chooses it');
+unset($iconRadios, $todo, $iconSize, $glassRow, $scrolls, $gx);
 // Nook's Quit dialog (BrowserManager.showQuitDialog, DialogManager.showQuitDialog, DialogView).
 $qWins = new \ReflectionProperty($m63App, 'windows');
 $qWins->setValue($m63App, [1 => $winA]);

@@ -52,7 +52,7 @@ final class BrowserPreferences
     public bool $tidyDownloads = false;
     public bool $autoPiP = false;
     public string $liveGithubRepo = '';
-    public string $appIcon = 'classic';
+    public string $appIcon = BrowserAppIcons::DEFAULT;
     public bool $warnBeforeQuitting = true;
     /** The language the browser shows, a key of languages(); '' follows the system's. */
     public string $language = '';
