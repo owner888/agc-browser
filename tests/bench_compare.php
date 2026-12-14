@@ -7,9 +7,11 @@ declare(strict_types=1);
 //   php tests/bench_compare.php --run           measures the running browsers over 60 seconds
 //   php tests/bench_compare.php --run --seconds=120 --detail
 //
-// Protocol: in each browser to compare, open the same tabs (the same pages, signed in alike), let them load, leave every
-// window visible and untouched, then run --run. All of them are measured over the same window, so that they share the
-// machine's conditions. A browser's processes are all those macOS accounts to it (its responsible pid, as Activity
+// Protocol: in each browser to compare, open the same tabs (the same pages, signed in alike) and let them load. A page
+// that shows draws, and one hidden or covered does not (Chromium and WebKit both stop drawing it), so what a run measures
+// depends on which windows show: the idle cost is measured with every browser's window minimized; a page's cost one
+// browser at a time, its window in front showing that page and every other minimized. Leave them untouched, then run
+// --run. All the running browsers are measured over the same window, so that they share the machine's conditions. A browser's processes are all those macOS accounts to it (its responsible pid, as Activity
 // Monitor groups them) or that descend from it: a WebKit browser's web content processes are no children of it, and a
 // Chromium one's helpers are not named after it. Memory is the physical footprint (Activity Monitor's Memory), not
 // the RSS; idle CPU is the CPU time all of them used over the window, as a share of one core.
@@ -146,7 +148,8 @@ foreach ($targets as $name => $app) {
     if ($detail) { echo implode("\n", $lines), "\n"; }
 }
 echo "\nPages are the processes showing web pages (Chromium renderers, also for extensions; WebKit web content). Idle CPU is a share of one core\n"
-    . "over the window. Memory is the physical footprint (Activity Monitor's Memory).\n";
+    . "over the window. Memory is the physical footprint (Activity Monitor's Memory). A page that shows draws and one hidden or covered does not:\n"
+    . "compare idle CPU with every window minimized, or one browser at a time with the others minimized.\n";
 if (count(array_unique($pageCounts)) > 1) { // a fair comparison has the same pages loaded everywhere
     echo "\nThe browsers show different numbers of pages (" . implode(', ', array_map(fn($n, $c) => "$n $c", array_keys($pageCounts), $pageCounts))
         . "): open only the same tabs in each, and select each tab once so that it loads, before comparing.\n";
