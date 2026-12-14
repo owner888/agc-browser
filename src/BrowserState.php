@@ -570,7 +570,7 @@ final class BrowserState
     public function ensureActiveLoaded(): void
     {
         if ($this->tabs->selection !== '') { $this->ensureTabLoaded($this->tabs->selection); }
-        if ($this->isSplit()) {
+        if ($this->isInSplit($this->tabs->selection)) { // the pair loads only when it is on screen: after Arc's launch (nothing chosen) it waits for a click, as its other tabs do
             if ($this->splitLeftId !== null) { $this->ensureTabLoaded($this->splitLeftId); }
             if ($this->splitRightId !== null) { $this->ensureTabLoaded($this->splitRightId); }
         }
@@ -1152,6 +1152,15 @@ final class BrowserState
         return !$this->closed && $view !== null && $this->window !== null && $view->window() === $this->window;
     }
 
+    /** Tab $id's page got the focus (MyPHP's Page 'focus'): a click in a split pane's page makes that pane the one in use, as Arc's. */
+    public function pageFocused(string $id): void
+    {
+        if ($this->closed || $this->tabs->selection === $id || !in_array($id, [$this->splitLeftId, $this->splitRightId], true)) { return; }
+        if (!$this->isInSplit($this->tabs->selection)) { return; } // only between the panes on screen: a page loading in the background (or one left over) chooses nothing
+        $this->tabs->selection = $id;
+        $this->selectionChanged();
+    }
+
     /** Whether this window shows tab $id: selected, or a pane of its split (Nook's TabsController.shows). */
     public function shows(string $id): bool
     {
@@ -1231,6 +1240,7 @@ final class BrowserState
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
+        $view->page()->on('focus', static function () use ($weak, $id): void { $weak->get()?->pageFocused($id); });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));

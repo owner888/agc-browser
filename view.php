@@ -130,18 +130,24 @@ return function () {
         foreach ([(string) $this->splitLeftId, (string) $this->splitRightId] as $pairId) { if (in_array($pairId, $ordTabIds, true)) { $splitAnchor = $pairId; break; } }
     }
     // The split pair's sidebar row as Arc's, its four looks measured from Arc's screenshots (white over the sidebar):
-    // at rest the two halves plain, a hairline between (16%); under the pointer a 36pt row (20%) whose halves are tiles
-    // of their own (25%, 28pt, 4pt in and apart), no hairline; chosen, the row at 10% with the hairline and one close button
-    // at its end (the tab shown); chosen and under the pointer, the tiles with a close button each. The title is its tooltip.
-    $splitHalf = function (string $id, bool $tile, bool $closes) use ($rowAction) {
+    // not chosen, the two halves plain with a hairline between (16%); not chosen under the pointer, the row at 10%, the
+    // hairline (15%) and one close button at its end for the pair; chosen (so from entering the split), a 36pt row at 20% whose
+    // halves are tiles of their own (25%, 28pt, 4pt in and apart); chosen under the pointer, a close button on each tile.
+    // The row's close button is Arc's 10pt cross at 64%, 13pt in from the edge; a tile's 7pt at 73%, its middle 13pt in from the tile's edge, the favicon 6pt in. The title is its tooltip.
+    $pairClose = fn(string $key, string $label, Closure $action, float $font, float $alpha, float $box = 20) => Button(action: fn() => App::later($action),
+        label: Image(systemName: 'xmark')->font(Font::system($font, Weight::medium))->foregroundStyle(Color::primary->opacity($alpha))->frame(width: $box, height: $box))
+        ->buttonStyle(ButtonStyle::plain)->background($this->hoveredTabAction === $key ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(6)
+        ->onHover(function (bool $inside) use ($key) { if ($inside) { $this->hoveredTabAction = $key; } elseif ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } })
+        ->accessibilityLabel(Text(verbatim: $label))->help(Text(verbatim: $label))->id($key);
+    $splitHalf = function (string $id, bool $tile, bool $closes) use ($pairClose) {
         $t = $this->tabs->items[$id];
         return HStack(spacing: 8)(
             $t['favicon'] !== null ? Image($t['favicon'])->resizable()->scaledToFit()->frame(width: 16, height: 16)->cornerRadius(4)
                 : Image(systemName: 'globe')->font(Font::system(13))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
             Text(verbatim: $this->tabLabel($t))->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1)->truncationMode(TruncationMode::tail),
             Spacer(minLength: 4),
-            $closes ? $rowAction('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), 'xmark', fn() => $this->closeTab($id)) : null,
-        )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, maxHeight: INF)
+            $closes ? $pairClose('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), fn() => $this->closeTab($id), 11, 0.73, 16) : null,
+        )->padding(Edge::leading, $tile ? 6 : 8)->padding(Edge::trailing, $closes ? 5 : 8)->frame(maxWidth: INF, maxHeight: INF)
             ->background($tile ? Color::primary->opacity(0.07) : Color::clear)->cornerRadius(8)
             ->onHover(function (bool $inside) use ($id): void { if ($inside) { $this->hoveredSplitHalf = $id; } elseif ($this->hoveredSplitHalf === $id) { $this->hoveredSplitHalf = null; } })
             ->onTapGesture(function () use ($id): void { $this->tabs->selection = $id; $this->selectionChanged(); })
@@ -152,19 +158,19 @@ return function () {
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($id))),
             )->id('split-half-' . $id);
     };
-    $splitTabRow = function () use ($splitHalf, $rowAction) {
+    $splitTabRow = function () use ($splitHalf, $pairClose) {
         $left = (string) $this->splitLeftId; $right = (string) $this->splitRightId;
         $chosen = in_array($this->tabs->selection, [$left, $right], true);
         $hovered = $this->hoveredSplitRow;
         $hairline = fn(float $alpha) => Rectangle()->fill(Color::primary->opacity($alpha))->frame(width: 1)->padding(Edge::vertical, 8);
-        $shown = $chosen ? $this->tabs->selection : $left;
-        return HStack(spacing: $hovered ? 4 : 0)(
-            $splitHalf($left, $hovered, $hovered && $chosen),
-            $hovered ? null : $hairline($chosen ? 0.15 : 0.16),
-            $splitHalf($right, $hovered, $hovered && $chosen),
-            $chosen && !$hovered ? $rowAction('close-pair-' . $shown, String(localized: 'Close: {title}', title: $this->tabs->items[$shown]['title']), 'xmark', fn() => $this->closeTab($shown))->padding(Edge::trailing, 6) : null,
-        )->padding($hovered ? 4 : 0)->frame(maxWidth: INF, height: 36)
-            ->background($hovered ? Color::primary->opacity(0.2) : ($chosen ? Color::primary->opacity(0.1) : Color::clear))->cornerRadius(12)
+        $pairTitle = $this->tabs->items[$left]['title'] . ' · ' . $this->tabs->items[$right]['title'];
+        return HStack(spacing: $chosen ? 4 : 0)(
+            $splitHalf($left, $chosen, $chosen && $hovered),
+            $chosen ? null : $hairline($hovered ? 0.15 : 0.16),
+            $splitHalf($right, $chosen, $chosen && $hovered),
+            !$chosen && $hovered ? $pairClose('close-pair', String(localized: 'Close: {title}', title: $pairTitle), function () use ($left, $right): void { $this->closeTab($right); $this->closeTab($left); }, 12, 0.64)->padding(Edge::trailing, 8) : null,
+        )->padding($chosen ? 4 : 0)->frame(maxWidth: INF, height: 36)
+            ->background($chosen ? Color::primary->opacity(0.2) : ($hovered ? Color::primary->opacity(0.1) : Color::clear))->cornerRadius(12)
             ->onHover(function (bool $inside): void { $this->hoveredSplitRow = $inside; })
             ->padding(Edge::vertical, 2)->id('split-row');
     };
@@ -462,7 +468,7 @@ return function () {
                     $this->isPrivate() ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder())),
                     $this->isPrivate() ? null : Button('Edit Theme Color…', systemImage: 'paintpalette', action: fn() => $this->openThemeEditor()),
                 )->id('space-header')->offset(x: $this->spaceSwipeOffset),
-            )->frame(maxWidth: INF, height: 36, alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0)),
+            )->frame(maxWidth: INF, height: 36, alignment: Alignment::topLeading)->clipped(),
         )->padding(Edge::horizontal, 8)->padding(Edge::bottom, 2));
     }
     $blockedUrl = $tab['blockedUrl'] ?? null;
@@ -567,8 +573,8 @@ return function () {
             $header,
             $body,
         )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)
-            // Clipped, not only rounded: the toolbar's own background stays inside the 6pt corners.
-            ->clipShape(RoundedRectangle(cornerRadius: 6))
+            // Rounded, so clipped as SwiftUI's: the toolbar's own background stays inside the 6pt corners.
+            ->cornerRadius(6)
             // Arc's pane in use glows with a soft light all round, white at about 20% fading over 8pt, not the accent's colour.
             ->shadow($focused ? Color::white->opacity(0.2) : Color::clear, radius: 8, y: 0)
             // And it has a 2pt ring of the accent inside its edge, the other pane none.
@@ -921,7 +927,7 @@ return function () {
             $indicator = $spaceTheme === null ? Color::secondary : Color::rgb($spaceTheme->accent());
             return ZStack(alignment: Alignment::topLeading)(
                 $neighborOverlay === null || $libraryOut ? null : ZStack(alignment: Alignment::topLeading)($neighborOverlay)
-                    ->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)->clipShape(RoundedRectangle(cornerRadius: 0))
+                    ->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)->clipped()
                     ->padding(Edge::top, $neighborTop)->allowsHitTesting(false),
                 $libraryOut ? null : $dragDropLine,
                 $libraryOut ? null : $dragCard,

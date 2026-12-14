@@ -2087,18 +2087,49 @@ $m37Pick->clickText('Right Page'); \MyPHP\App::dispatch(); $m37Pick->frame(3);
 same($sT2, $m37->tabs->selection, 'a click on a half of the pair\'s row opens that tab');
 check(!str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), '->setBounds('), 'a saved window is made where it was, not moved there after its first frame told readyToShow to nobody');
 unset($m37Pick);
-// The pair's row has Arc's four looks: at rest no close button; chosen, one, for the tab shown; under the pointer, the halves
-// as tiles and, chosen, a close button on each; under the pointer and not chosen, none.
+// The pair's row has Arc's four looks: not chosen, no close button; not chosen under the pointer, one at its end for the pair;
+// chosen (so on entering the split), the halves as tiles and no close button; chosen under the pointer, one on each tile.
 $m37Look = function (string $selection, bool $hovered) use ($m37): array {
     $m37->tabs->selection = $selection; $m37->hoveredSplitRow = $hovered;
     $ui = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $ui->frame(3);
-    return [$ui->byLabel('Close: Left Page') !== null, $ui->byLabel('Close: Right Page') !== null];
+    return [$ui->byLabel('Close: Left Page') !== null, $ui->byLabel('Close: Right Page') !== null, $ui->byLabel('Close: Left Page · Right Page') !== null];
 };
-same([false, false], $m37Look('', false), 'the pair\'s row at rest has no close button');
-same([false, true], $m37Look($sT2, false), 'chosen, it has one at its end, for the tab shown');
-same([true, true], $m37Look($sT2, true), 'chosen and under the pointer, each half has its own');
-same([false, false], $m37Look('', true), 'under the pointer and not chosen, its halves are tiles with none');
+same([false, false, false], $m37Look('', false), 'the pair\'s row not chosen has no close button');
+same([false, false, true], $m37Look('', true), 'not chosen under the pointer, one at its end closes the pair');
+same([false, false, false], $m37Look($sT2, false), 'chosen, its halves are tiles with none');
+same([true, true, false], $m37Look($sT2, true), 'chosen and under the pointer, each tile has its own');
+$m37->tabs->selection = $sT2; $m37->hoveredSplitRow = true;
+$m37Tiles = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Tiles->frame(3);
+$m37X = $m37Tiles->byLabel('Close: Left Page');
+same([16.0, 16.0], [$m37X?->w, $m37X?->h], 'a tile\'s close button keeps its size in a narrow tile: the title is cut short, not the button');
+$m37TileOf = function (\MyPHP\UI\Node $n, \MyPHP\UI\Node $x) use (&$m37TileOf): ?\MyPHP\UI\Node { foreach ($n->kids as $k) { if ($k === $x) { return $n; } if (($f = $m37TileOf($k, $x)) !== null) { return $f; } } return null; };
+$m37Row = $m37X === null ? null : $m37TileOf((new ReflectionProperty($m37Tiles, 'root'))->getValue($m37Tiles), $m37X);
+while ($m37Row !== null && $m37Row->radius !== 8.0) { $m37Row = $m37TileOf((new ReflectionProperty($m37Tiles, 'root'))->getValue($m37Tiles), $m37Row); }
+same(13.0, $m37Row === null ? null : round($m37Row->x + $m37Row->w - ($m37X->x + $m37X->w / 2), 1), 'a tile\'s close button sits as Arc\'s, its middle 13pt in from the tile\'s edge');
+unset($m37TileOf, $m37Row);
+unset($m37Tiles, $m37X);
+$m37->tabs->selection = ''; $m37->hoveredSplitRow = true;
+$m37Row = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Row->frame(3);
+$m37X = $m37Row->byLabel('Close: Left Page · Right Page');
+same([20.0, 18.0], [$m37X?->w, $m37X === null ? null : round(($m37->sidebarWidth - 10) - ($m37X->x + $m37X->w) + $m37X->w / 2, 2)], 'the pair\'s close button keeps its 20pt, Arc\'s cross 18pt in from the row\'s edge (MyPHP squeezed it under its background, UI-29)');
+unset($m37Row, $m37X);
 $m37->hoveredSplitRow = false; $m37->tabs->selection = $sT2;
+// A click in a pane's page (MyPHP's Page 'focus') makes that pane the one in use, as Arc's; a page outside the split changes nothing.
+$m37->tabs->selection = $sT1; $m37->selectionChanged();
+$m37->pageFocused($sT2);
+same($sT2, $m37->tabs->selection, 'a click in the other pane\'s page makes it the one in use');
+$m37Outside = $m37->tabs->add('https://outside.example/', false, null, $m37Sp);
+$m37->pageFocused($m37Outside);
+same($sT2, $m37->tabs->selection, 'a page outside the split getting the focus chooses nothing');
+check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), "->on('focus', static function () use (\$weak, \$id): void { \$weak->get()?->pageFocused(\$id); });"), 'each page reports its focus to the window it is in');
+$m37->closeTab($m37Outside);
+// After Arc's launch nothing is chosen and the pair waits, its pages unloaded: a page of it getting the focus then chooses
+// nothing, and the window loads the pair only with a half of it chosen.
+$m37->tabs->selection = ''; $m37->selectionChanged();
+$m37->pageFocused($sT2);
+same('', $m37->tabs->selection, 'with nothing chosen, a page of the pair getting the focus chooses nothing');
+check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), 'if ($this->isInSplit($this->tabs->selection)) { // the pair loads only when it is on screen'), 'the window loads the pair\'s pages only with a half of it chosen');
+$m37->tabs->selection = $sT2; $m37->selectionChanged();
 unset($m37Look);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
