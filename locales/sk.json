@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "Pri spustení sa načíta posledný otvorený panel, obľúbené a panely aktuálneho priestoru.",
     "Open in another window": "Otvorené v inom okne",
     "Move Here": "Presunúť sem",
-    "Go to Window": "Prejsť do okna"
+    "Go to Window": "Prejsť do okna",
+    "Separate Tabs": "Oddeliť panely"
 }

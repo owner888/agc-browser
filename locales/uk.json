@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "Під час запуску завантажуються остання відкрита вкладка, вибране й вкладки поточного простору.",
     "Open in another window": "Відкрито в іншому вікні",
     "Move Here": "Перемістити сюди",
-    "Go to Window": "Перейти до вікна"
+    "Go to Window": "Перейти до вікна",
+    "Separate Tabs": "Розділити вкладки"
 }

@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة وعلامات تبويب المساحة الحالية عند بدء التشغيل.",
     "Open in another window": "مفتوح في نافذة أخرى",
     "Move Here": "نقل إلى هنا",
-    "Go to Window": "الانتقال إلى النافذة"
+    "Go to Window": "الانتقال إلى النافذة",
+    "Separate Tabs": "فصل علامات التبويب"
 }

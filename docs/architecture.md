@@ -505,8 +505,20 @@ tabs or spaces prunes the other windows' choices (`siblingTabsChanged`).
 Closing a window keeps its tabs for the others: the pages it held that no
 other window shows unload, and load again where chosen, with their back lists. Hibernation leaves alone a tab
 any window shows. A new window opens on no page with the palette open, as
-Arc's. Only the first window restores the session and warms tabs. Saving every
-window's frame and selection is still to do.
+Arc's. Only the first window restores the session and warms tabs.
+
+Saved windows (AGC-131) are Nook's DeviceState.windows. Each regular window has
+a `BrowserWindowRecord`: the space it shows, the tab it shows in each space,
+its split, and its frame. Tabs are named by their session keys. The records are
+kept in `BrowserSessionWindows`. A window mirrors its record as it changes
+(`persistSession`, and half a second after it moves or resizes); in full screen
+it keeps the last frame. A window opening takes the first record no open
+window has (`claimWindowRecord`). A window closed while others stay drops its
+record; quitting, every record stays. At launch the first window takes the
+first record, then `restoreWindows()` opens one window per record left, each as
+it was, and the first comes back to the front with Arc's launch. With session
+restore off a window keeps its frame but not its tabs, and the extra records
+are forgotten. A Dock reopen takes the last window's record.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

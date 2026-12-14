@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "起動時に最後に開いていたタブ、お気に入り、現在のスペースのタブを読み込みます。",
     "Open in another window": "別のウインドウで開いています",
     "Move Here": "ここに移動",
-    "Go to Window": "ウインドウに移動"
+    "Go to Window": "ウインドウに移動",
+    "Separate Tabs": "タブを分離"
 }

@@ -100,6 +100,8 @@ final class BrowserState
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.
     public ?string $splitLeftId = null, $splitRightId = null;
+    /** The half of the sidebar's split row under the pointer (Nook's SplitHalfLabel hover), null for none. */
+    public ?string $hoveredSplitHalf = null;
     public float $splitFraction = 0.5;
     public bool $splitDividerHovered = false;
     private ?float $splitDragStart = null;
@@ -255,6 +257,12 @@ final class BrowserState
         'navigationRequests', 'autoReloads', 'autoReloadToken', 'translatedOriginals', 'sessionBlockedBypass', 'downloadIcons', 'pdfOpening', 'siblings', 'pageOwners'];
     /** @var list<WeakReference<self>> the windows sharing these tabs, this one among them */
     private array $siblings = [];
+    /** Whether it opened beside another window, sharing its tabs (File › New Window, a saved window restored). */
+    private bool $openedBeside = false;
+    /** Its saved record's key (BrowserWindowRecord), '' for a window with none: a private or Mini one. */
+    public string $windowKey = '';
+    /** The frame its record had, for the window to take as it opens; null for none. */
+    public ?\MyPHP\Rectangle $restoredFrame = null;
     /** @var array<string,int> by tab, the window that last chose its page (spl_object_id), Nook's TabsController.pageOwners */
     private array $pageOwners = [];
 
@@ -266,6 +274,7 @@ final class BrowserState
         $this->downloads = $sibling?->downloads ?? new DownloadStore(); $this->favicons = $sibling?->favicons ?? new FaviconCache(); $this->filterLists = $sibling?->filterLists ?? new BrowserFilterLists();
         if ($sibling !== null) { foreach (self::SHARED as $name) { $this->$name = &$sibling->$name; } }
         $this->siblings[] = WeakReference::create($this);
+        $this->openedBeside = $sibling !== null;
         $this->profiles = $profiles; $this->spaces = $sibling?->spaces->forWindow() ?? $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
@@ -373,6 +382,64 @@ final class BrowserState
         try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection, $this->tabHistory, $this->recentTabIds); }
         catch (Throwable) { Logger::warn('Browser could not persist session tabs', 'browser'); }
         foreach ($this->otherWindows() as $s) { $s->siblingTabsChanged(); } // the tabs are theirs too
+        $this->mirrorWindow();
+    }
+
+    /** Nook's TabsController.attach(window:): a regular window opening takes its saved record, the first no open window has,
+     * else a new one; with session restore on, it shows the space, the tabs and the split the record had, and its frame is the
+     * record's. Returns whether it had a record. */
+    public function claimWindowRecord(): bool
+    {
+        if ($this->isPrivate() || $this->miniMode || $this->windowKey !== '') { return false; }
+        $windows = $this->profiles->sessionWindows();
+        $row = $windows->claim(array_map(static fn(self $s) => $s->windowKey, $this->otherWindows()));
+        $this->windowKey = $row?->windowKey ?? Profile::newId();
+        if ($row === null) { return false; }
+        $parts = array_map('intval', explode(',', $row->frame));
+        if (count($parts) === 4 && $parts[2] > 0 && $parts[3] > 0) { $this->restoredFrame = new \MyPHP\Rectangle(...$parts); }
+        if (!$this->restoreSession) { return true; }
+        $byKey = array_column($this->tabs->items, 'id', 'sessionKey');
+        $chosen = [];
+        foreach ((array) json_decode($row->selections, true) as $space => $key) {
+            $id = $byKey[$key] ?? null;
+            if ($id !== null && isset($this->spaces->items[$space]) && ($this->tabs->items[$id]['spaceId'] ?? null) === $space) { $chosen[(string) $space] = $id; }
+        }
+        $this->selectedBySpace = $chosen;
+        if (isset($this->spaces->items[$row->spaceId])) { $this->spaces->selection = $row->spaceId; } // this window's space; the one saved as active stays
+        $this->tabs->selection = $chosen[$this->spaces->selection] ?? '';
+        $left = $byKey[$row->splitLeft] ?? null; $right = $byKey[$row->splitRight] ?? null;
+        if ($left !== null && $right !== null && $left !== $right && in_array($this->tabs->selection, [$left, $right], true)) {
+            [$this->splitLeftId, $this->splitRightId, $this->splitFraction] = [$left, $right, max(0.2, min(0.8, $row->splitFraction))];
+        }
+        $this->address = $this->tabs->displayAddress();
+        return true;
+    }
+
+    private int $frameToken = 0;
+    /** The window moved or was resized: its record takes the frame half a second after the last change. */
+    public function frameChanged(): void
+    {
+        $token = ++$this->frameToken;
+        App::after(0.5, function () use ($token): void { if ($token === $this->frameToken) { $this->mirrorWindow(); } });
+    }
+
+    /** Nook's TabsController.mirror: the window's record as it is now, its frame unless in full screen (that keeps the last). */
+    public function mirrorWindow(): void
+    {
+        if ($this->windowKey === '' || $this->closed) { return; }
+        $keyOf = fn(?string $id): string => $id === null ? '' : (string) ($this->tabs->items[$id]['sessionKey'] ?? '');
+        $selections = [];
+        foreach ([...$this->selectedBySpace, $this->spaces->selection => $this->tabs->selection] as $space => $id) {
+            if (($key = $keyOf($id)) !== '') { $selections[(string) $space] = $key; }
+        }
+        $frame = '';
+        if ($this->window !== null && !$this->window->isDestroyed() && !$this->window->isFullScreen()) {
+            $b = $this->window->bounds();
+            $frame = "{$b->x},{$b->y},{$b->width},{$b->height}";
+        }
+        $split = $this->splitLeftId !== null && $this->splitRightId !== null;
+        try { $this->profiles->sessionWindows()->mirror($this->windowKey, $this->spaces->selection, $selections, $split ? $keyOf($this->splitLeftId) : '', $split ? $keyOf($this->splitRightId) : '', $this->splitFraction, $frame); }
+        catch (Throwable) { Logger::warn('Browser could not save the window', 'browser'); }
     }
 
     /** @internal another window changed the tabs or the spaces they share: what this window chose of them and is gone goes,
@@ -404,7 +471,7 @@ final class BrowserState
      */
     public function startBackgroundLoads(): void
     {
-        if ($this->otherWindows() !== []) { return; } // the first window warms the restored tabs; a window beside it finds them
+        if ($this->openedBeside) { return; } // the first window warms the restored tabs; a window beside it finds them
         if ($this->isPrivate() || $this->closed || $this->backgroundStarted) { return; }
         $this->backgroundStarted = true;
         $queue = [];
@@ -1007,9 +1074,12 @@ final class BrowserState
         if ($this->isPrivate() || $this->saved->pinnedOutline($spaceId) === []) { return; }
         $this->collapsedPinnedBySpace[$spaceId] = !$this->isPinnedCollapsed($spaceId);
     }
-    public function copyCurrentURL(): void
+    /** Copies the selected tab's address, or tab $id's (the link in a split pane's toolbar). */
+    public function copyCurrentURL(?string $id = null): void
     {
-        $url = $this->tabs->displayAddress();
+        $tab = $id === null ? $this->tabs->active() : ($this->tabs->items[$id] ?? null);
+        $url = $tab === null ? '' : (string) ($tab['pendingUrl'] ?? $tab['url']);
+        if ($url === 'about:blank') { $url = ''; }
         if ($url === '') { return; }
         Clipboard::writeText($url);
         $this->copiedLinkBadge = true;
@@ -1136,6 +1206,7 @@ final class BrowserState
      * WebViewCoordinator.cleanupWindow, before the window destroys its pages. Quitting, every window closes: none moves. */
     public function windowClosing(): void
     {
+        $this->mirrorWindow(); // as it closes: the frame it had, which the last window reopens with
         if (App::quitting() || $this->window === null) { return; }
         foreach ($this->views as $id => $view) {
             if ($view->isDestroyed() || $view->window() !== $this->window) { continue; }
@@ -1621,8 +1692,9 @@ final class BrowserState
         });
     }
 
-    public function back(): void { $this->navigateHistory('back'); }
-    public function forward(): void { $this->navigateHistory('forward'); }
+    /** Back and forward in the selected tab, or in tab $id (a split pane's own toolbar). */
+    public function back(?string $id = null): void { $this->navigateHistory('back', $id); }
+    public function forward(?string $id = null): void { $this->navigateHistory('forward', $id); }
     public function reload(?string $id = null): void
     {
         $target = $id ?? $this->tabs->selection;
@@ -1899,6 +1971,9 @@ final class BrowserState
                     if (($h = self::sessionHistory($this->tabHistory[$id] ?? '')) !== null) { $this->pendingHistory[$id] = $h; }
                     if (isset($this->tabs->items[$id])) { $this->tabs->update($id, ['showWeb' => false, 'loading' => false, 'back' => false, 'forward' => false]); }
                 }
+            }
+            if (!App::quitting() && $this->windowKey !== '') { // a window closed while others stay is gone; quitting, every window opens again
+                try { $this->profiles->sessionWindows()->remove($this->windowKey); } catch (Throwable) { Logger::warn('Browser could not forget the window', 'browser'); }
             }
             $this->siblings = array_values(array_filter($this->siblings, fn(WeakReference $r) => ($s = $r->get()) !== null && $s !== $this));
             foreach (self::SHARED as $name) { $value = $this->$name; unset($this->$name); $this->$name = $value; }

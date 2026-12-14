@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "Den senast öppna fliken, favoriterna och flikarna i det aktuella utrymmet läses in vid start.",
     "Open in another window": "Öppen i ett annat fönster",
     "Move Here": "Flytta hit",
-    "Go to Window": "Gå till fönstret"
+    "Go to Window": "Gå till fönstret",
+    "Separate Tabs": "Separera flikar"
 }

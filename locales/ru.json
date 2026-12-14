@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "При запуске загружаются последняя открытая вкладка, избранное и вкладки текущего пространства.",
     "Open in another window": "Открыто в другом окне",
     "Move Here": "Переместить сюда",
-    "Go to Window": "Перейти к окну"
+    "Go to Window": "Перейти к окну",
+    "Separate Tabs": "Разделить вкладки"
 }

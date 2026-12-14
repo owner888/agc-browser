@@ -39,14 +39,31 @@ final class BrowserApplication
 
     /** File › New Window: another regular window beside those open, sharing their tabs, as Nook's and Arc's. It opens on
      * the space of the window it comes from, no page chosen, the Command Palette open, as Arc's new window. */
-    public function newWindow(): BrowserState
+    public function newWindow(bool $restoring = false): BrowserState
     {
         $beside = $this->regular?->window !== null && !$this->regular->window->isDestroyed() ? $this->regular : null;
         $state = new BrowserState($this->profiles, skipOnboarding: $this->fixture || $beside !== null, sibling: $beside);
+        $state->claimWindowRecord(); // a saved window's, opening again as it was (Nook's TabsController.attach)
         $this->attach($state);
         $this->regular = $state;
-        if ($beside !== null) { $state->startNewWindow(); }
+        if ($beside !== null && !$restoring) { $state->startNewWindow(); }
         return $state;
+    }
+
+    /** Nook's BrowserManager.restoreSavedWindows: at launch, after the first window, a window for every saved one no open window
+     * has, each as it was; with session restore off they are forgotten. Returns the windows opened. @return list<BrowserState> */
+    public function restoreWindows(): array
+    {
+        $windows = $this->profiles->sessionWindows();
+        $claimed = array_map(static fn(BrowserState $s) => $s->windowKey, array_filter($this->windows, static fn(BrowserState $s) => $s->windowKey !== ''));
+        $left = array_values(array_diff(array_keys($windows->items), $claimed));
+        if ($this->regular === null || !$this->regular->restoreSession) {
+            foreach ($left as $key) { $windows->remove($key); }
+            return [];
+        }
+        $opened = [];
+        foreach ($left as $_) { $opened[] = $this->newWindow(restoring: true); }
+        return $opened;
     }
 
     /** Call in a Fiber because a new private CEF context initializes asynchronously. */
@@ -162,6 +179,7 @@ final class BrowserApplication
         $state->onWorkspaceMutated = fn(BrowserState $src) => $this->broadcastWorkspaceChange($src);
         $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
+        if ($state->restoredFrame !== null) { $window->setBounds($state->restoredFrame); } // where it was when it closed
         $id = spl_object_id($window);
         $this->windows[$id] = $state; $this->lastActive = $id;
         $window->on('close', static function (CloseEvent $event) use ($state): void {
@@ -173,6 +191,9 @@ final class BrowserApplication
             if (!$state->isPrivate() && !$state->miniMode) { $this->regular = $state; } // the regular window last used: the Dock and links come back to it
             Logger::debug('Browser window became key', 'browser');
         });
+        // Its record follows the frame, once the window settles (Nook's TabsController.mirror on the window's frame).
+        $window->on('resize', static function () use ($state): void { $state->frameChanged(); });
+        $window->on('move', static function () use ($state): void { $state->frameChanged(); });
         // Nook's LibrarySwipeSurfaceView stops tracking when its window resigns key. Without this a gesture that loses its end event would leave the Library half open until the idle timeout.
         $window->on('blur', static function () use ($state): void { $state->interruptLibrarySwipe(); });
         $window->on('readyToShow', static function (Window $window) use ($state): void {

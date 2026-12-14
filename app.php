@@ -76,6 +76,8 @@ App::whenReady(static function () use ($browser, $profiles): void {
             $openedExternal = true;
         }
     }
+    // The other windows saved open again as they were, behind the first (Nook's BrowserManager.restoreSavedWindows).
+    if ($browser->restoreWindows() !== []) { $state->window?->focus(); }
     // Arc's launch: no page selected, the sidebar on New Tab, the Command Palette open on the open tabs, the last used first.
     if (!$openedExternal) { $state->startLikeArc(); }
 });

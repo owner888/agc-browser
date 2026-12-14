@@ -122,6 +122,44 @@ return function () {
             ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
     )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: 36)->cornerRadius(12)->border($folderTint, 1.5)->padding(Edge::leading, $indent);
     $ordOutline = $this->ordinaryOutline();
+    // Nook's SpaceView.splitPair: the window's split pair drawn as one row, at the left tab's row, or the right's when the left
+    // has none here (a Favorite or a pinned page).
+    $splitAnchor = null;
+    if ($this->isSplit()) {
+        $ordTabIds = array_column(array_column(array_filter($ordOutline, static fn(array $i) => $i['type'] === 'tab'), 'tab'), 'id');
+        foreach ([(string) $this->splitLeftId, (string) $this->splitRightId] as $pairId) { if (in_array($pairId, $ordTabIds, true)) { $splitAnchor = $pairId; break; } }
+    }
+    // Nook's SplitHalfLabel: a half of the row, its favicon and title, a close button while the pointer is on it.
+    $splitHalf = function (string $id) use ($rowAction) {
+        $t = $this->tabs->items[$id];
+        $hovered = $this->hoveredSplitHalf === $id;
+        return HStack(spacing: 8)(
+            $t['favicon'] !== null ? Image($t['favicon'])->resizable()->scaledToFit()->frame(width: 16, height: 16)->cornerRadius(4)
+                : Image(systemName: 'globe')->font(Font::system(13))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
+            Text(verbatim: $this->tabLabel($t))->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1)->truncationMode(TruncationMode::tail),
+            Spacer(minLength: 4),
+            $hovered ? $rowAction('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), 'xmark', fn() => $this->closeTab($id)) : null,
+        )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, maxHeight: INF)
+            ->background($hovered ? Color::primary->opacity(0.045) : Color::clear)
+            ->onHover(function (bool $inside) use ($id): void { if ($inside) { $this->hoveredSplitHalf = $id; } elseif ($this->hoveredSplitHalf === $id) { $this->hoveredSplitHalf = null; } })
+            ->onTapGesture(function () use ($id): void { $this->tabs->selection = $id; $this->selectionChanged(); })
+            ->contextMenu(
+                Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(fn() => $this->swapSplitPanes())),
+                Button('Separate Tabs', systemImage: 'rectangle.split.2x1.slash', action: fn() => App::later(fn() => $this->exitSplit())),
+                Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($id))),
+            )->id('split-half-' . $id);
+    };
+    // Nook's SplitTabRow: the two halves with a hairline between, the whole row the selection while the window shows the pair.
+    $splitTabRow = function () use ($splitHalf, $dark) {
+        $active = in_array($this->tabs->selection, [$this->splitLeftId, $this->splitRightId], true);
+        return HStack(spacing: 0)(
+            $splitHalf((string) $this->splitLeftId),
+            Rectangle()->fill(Color::primary->opacity(0.08))->frame(width: 1)->padding(Edge::vertical, 6),
+            $splitHalf((string) $this->splitRightId),
+        )->frame(maxWidth: INF, height: 36)
+            ->background($active ? Color::white->opacity($dark ? 0.14 : 0.72) : Color::clear)->cornerRadius(12)
+            ->padding(Edge::vertical, 2)->id('split-row');
+    };
     $ordAboveMap = []; $ordSeen = 0;
     foreach ($ordOutline as $oi) {
         if ($oi['type'] === 'tab') { $ordAboveMap[$oi['tab']['id']] = $ordSeen++; }
@@ -238,9 +276,10 @@ return function () {
             ->background($this->activeNoteId === $n->noteId ? Color::primary->opacity(0.1) : Color::clear)->cornerRadius(10)
             ->onTapGesture(fn() => $this->openNote($n->noteId))
             ->contextMenu(Button('Delete', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->deleteNote($n->noteId))))),
-        Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename, $folderTint, $ordAboveMap, $ordSelCount) {
+        Each($ordOutline, id: 'key')(function (array $item) use ($renderSavedRow, $rowAction, $addToFolderMenu, $inlineRename, $folderTint, $ordAboveMap, $ordSelCount, $splitAnchor, $splitTabRow) {
             if ($item['type'] === 'saved') { return $renderSavedRow($item['entry']); }
             $row = $item['tab'];
+            if ($splitAnchor !== null && $this->isInSplit($row['id'])) { return $row['id'] === $splitAnchor ? $splitTabRow() : null; } // the pair is one row, at its anchor
             if ($this->renamingId === $row['id']) { return $inlineRename($row['id'], 'globe', Color::secondary); }
             $id = $row['id']; $isDragging = $this->draggingRowId === $id;
             $multiSelected = isset($this->selectedTabIds[$id]);
@@ -491,19 +530,34 @@ return function () {
                     $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary) : null,
                     Spacer(),
                 )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04))));
-        return VStack(spacing: 0)(
-            HStack(spacing: 6)(
-                Circle()->fill($focused ? $folderTint : Color::secondary->opacity(0.3))->frame(width: 6, height: 6),
-                Text(verbatim: $this->tabLabel($pTab))->font(Font::system(11, Weight::semibold))->lineLimit(1),
-                $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1) : null,
+        // Arc's split pane toolbar: back and forward (and reload on the pane in use) at the start, the link and the domain alone
+        // in the middle (no path, no www.), close at the end; it is the page's colour, no bar of its own.
+        $pDomain = str_starts_with($pHost = strtolower($pHost), 'www.') ? substr($pHost, 4) : $pHost;
+        $paneButton = fn(string $label, string $symbol, Closure $action, bool $enabled = true) => Button(action: fn() => App::later($action),
+            label: Label($label, systemImage: $symbol))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->disabled(!$enabled)->help($label);
+        $loading = $pTab['loading'] ?? false;
+        $header = ZStack()(
+            HStack(spacing: 2)(
+                $paneButton('Back', 'arrow.left', fn() => $this->back($paneId), $pTab['back'] ?? false),
+                $paneButton('Forward', 'arrow.right', fn() => $this->forward($paneId), $pTab['forward'] ?? false),
+                $focused ? $paneButton($loading ? 'Stop' : 'Reload', $loading ? 'xmark' : 'arrow.clockwise', fn() => $loading ? $this->stop($paneId) : $this->reload($paneId)) : null,
                 Spacer(),
-                $side === 'right' ? Button(action: fn() => App::later(fn() => $this->swapSplitPanes()), label: Label('Swap Panes', systemImage: 'arrow.left.arrow.right'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Swap Split Panes') : null,
-                Button(action: fn() => App::later(fn() => $this->exitSplit($side === 'left' ? 'right' : 'left')), label: Label('Close Split Pane', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close Pane'),
-            )->padding(Edge::horizontal, 10)->frame(height: 28)->background(Color::primary->opacity($focused ? 0.08 : 0.03))
-                ->onTapGesture(function () use ($paneId): void { $this->tabs->selection = $paneId; $this->selectionChanged(); }),
+                $paneButton('Close Split Pane', 'xmark', fn() => $this->exitSplit($side === 'left' ? 'right' : 'left')),
+            ),
+            $pDomain !== '' ? HStack(spacing: 6)(
+                Button(action: fn() => App::later(fn() => $this->copyCurrentURL($paneId)), label: Image(systemName: 'link')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary))
+                    ->buttonStyle(ButtonStyle::plain)->help('Copy Link'),
+                Text(verbatim: $pDomain)->font(Font::system(13, Weight::medium))->lineLimit(1),
+            )->frame(maxWidth: 260) : null,
+        )->padding(Edge::horizontal, 8)->frame(height: 34)->background(Color::systemBackground)
+            ->onTapGesture(function () use ($paneId): void { $this->tabs->selection = $paneId; $this->selectionChanged(); })
+            ->id('split-toolbar-' . $side);
+        return VStack(spacing: 0)(
+            $header,
             $body,
-        )->frame(maxWidth: INF, maxHeight: INF)->cornerRadius(12)
-            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($focused ? $folderTint->opacity(0.55) : Color::primary->opacity(0.08), $focused ? 1.5 : 1)->allowsHitTesting(false))
+        )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(12)
+            // Arc marks the pane in use with a ring of the accent, the other with none.
+            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($focused ? $folderTint : Color::clear, 3)->allowsHitTesting(false))
             ->id('split-pane-' . $side);
     };
     $activeNote = $this->activeNote();

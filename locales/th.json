@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "โหลดแถบที่เปิดล่าสุด รายการโปรด และแถบของพื้นที่ปัจจุบันเมื่อเปิดแอป",
     "Open in another window": "เปิดอยู่ในหน้าต่างอื่น",
     "Move Here": "ย้ายมาที่นี่",
-    "Go to Window": "ไปที่หน้าต่าง"
+    "Go to Window": "ไปที่หน้าต่าง",
+    "Separate Tabs": "แยกแถบ"
 }

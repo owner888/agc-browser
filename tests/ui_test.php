@@ -525,6 +525,37 @@ check($mwA->pageOwnerWindow($mwT6) === $mwA && $mwElse->byText('Open in another 
 check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), '$state->windowClosing();'), 'a closing window passes the pages others show to them before it destroys its pages');
 unset($mwElse);
 unset($mwA, $mwB, $mwC, $mwProfiles); @unlink($mwFile);
+// Nook's DeviceState.windows: each regular window saves what it shows and where it is; quitting, they all open again as they were.
+$wrFile = sys_get_temp_dir() . '/agc-wr-test-' . bin2hex(random_bytes(4)) . '.store';
+$wrP = BrowserProfiles::open($wrFile);
+$wrA = new BrowserState($wrP);
+check(!$wrA->claimWindowRecord() && $wrA->windowKey !== '', 'a first window has no record yet and makes one');
+$wrT1 = $modelTab($wrA, 'https://one.example/'); $wrT2 = $modelTab($wrA, 'https://two.example/');
+$wrB = new BrowserState($wrP, sibling: $wrA);
+check(!$wrB->claimWindowRecord() && $wrB->windowKey !== $wrA->windowKey, 'a window beside it takes no record of the open one');
+$wrB->tabs->selection = $wrT1; $wrB->selectionChanged(); $wrB->enterSplit($wrT2);
+$wrB->mirrorWindow(); $wrA->mirrorWindow();
+same(2, count($wrP->sessionWindows()->items), 'each window has its record');
+$wrRow = $wrP->sessionWindows()->items[$wrA->windowKey];
+$wrP->sessionWindows()->mirror($wrA->windowKey, $wrRow->spaceId, (array) json_decode($wrRow->selections, true), '', '', 0.5, '40,60,900,700');
+$wrP2 = BrowserProfiles::open($wrFile);
+$wrA2 = new BrowserState($wrP2);
+check($wrA2->claimWindowRecord(), 'the first window opening again takes the first record');
+same(['https://two.example/', [40, 60, 900, 700]], [$wrA2->tabs->items[$wrA2->tabs->selection]['url'] ?? null, $wrA2->restoredFrame === null ? null : [$wrA2->restoredFrame->x, $wrA2->restoredFrame->y, $wrA2->restoredFrame->width, $wrA2->restoredFrame->height]], 'it shows the tab it showed, where it was');
+$wrB2 = new BrowserState($wrP2, sibling: $wrA2);
+check($wrB2->claimWindowRecord() && $wrB2->windowKey === $wrB->windowKey, 'the next window takes the next record');
+$wrUrl = static fn(BrowserState $s, ?string $id) => $id === null ? null : ($s->tabs->items[$id]['url'] ?? null);
+same(['https://one.example/', 'https://one.example/', 'https://two.example/'], [$wrUrl($wrB2, $wrB2->tabs->selection), $wrUrl($wrB2, $wrB2->splitLeftId), $wrUrl($wrB2, $wrB2->splitRightId)], 'and shows its tab and its split again');
+check($wrA2->tabs->selection !== $wrB2->tabs->selection, 'each window as it was, sharing the tabs');
+$wrB2->windowClosed();
+same([$wrA2->windowKey], array_keys(BrowserProfiles::open($wrFile)->sessionWindows()->items), 'a window closed while another stays leaves no record');
+$wrA2->windowClosed();
+same([$wrA2->windowKey], array_keys(BrowserProfiles::open($wrFile)->sessionWindows()->items), 'the last window\'s record stays, so it opens again');
+$wrP3 = BrowserProfiles::open($wrFile); $wrP3->setRestoreSession(false);
+$wrA3 = new BrowserState($wrP3);
+check($wrA3->claimWindowRecord() && $wrA3->tabs->selection === '' && $wrA3->restoredFrame !== null, 'with session restore off a window keeps its frame, not its tabs');
+check(str_contains((string) file_get_contents(__DIR__ . '/../app.php'), '$browser->restoreWindows()'), 'launch opens the other saved windows');
+unset($wrA, $wrB, $wrA2, $wrB2, $wrA3, $wrP, $wrP2, $wrP3); @unlink($wrFile);
 // Nook's WindowBackground().backgroundDraggable(): the frame around the page, the strip above it among it, moves the window.
 $dragState = new BrowserState(BrowserProfiles::memory());
 $modelTab($dragState, 'https://drag.example/');
@@ -2013,7 +2044,18 @@ same('left', $m37->splitSideOf($sT1), 'splitSideOf identifies left pane');
 same('right', $m37->splitSideOf($sT2), 'splitSideOf identifies right pane');
 $m37UI = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760);
 $m37UI->frame(3);
-check($m37UI->byLabel('Swap Panes') !== null && $m37UI->byLabel('Close Split Pane') !== null, 'Split View renders dual-pane headers with Swap and Close controls');
+// Arc's pane toolbar: back, forward, the link and the domain alone, close; reload only on the pane in use.
+check($m37UI->byLabel('Back') !== null && $m37UI->byLabel('Close Split Pane') !== null && $m37UI->byText('left.example') !== null && $m37UI->byText('right.example') !== null, 'each split pane has Arc\'s toolbar: back, forward, its domain, close');
+check($m37UI->byText('https://left.example/') === null && $m37UI->byLabel('Swap Panes') === null, 'the toolbar shows the domain alone, no swap button');
+// Nook's SplitTabRow: the pair is one sidebar row, the two titles side by side.
+$m37Count = function (\MyPHP\UI\Node $n, string $text) use (&$m37Count): int {
+    $c = ($n->kind === \MyPHP\UI\Node::RICH ? $n->plainText() : $n->text) === $text ? 1 : 0;
+    foreach ($n->kids as $k) { $c += $m37Count($k, $text); }
+    return $c;
+};
+$m37Root = (new \ReflectionProperty($m37UI, 'root'))->getValue($m37UI);
+same([2, 2], [$m37Count($m37Root, 'Left Page'), $m37Count($m37Root, 'Right Page')], 'each title shows twice: in the sidebar\'s one row of the pair, and in its pane, which shows it until the page loads');
+unset($m37Count);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
 $m37->finishSplitResize();

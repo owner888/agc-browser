@@ -705,5 +705,6 @@
     "Your last open tab, favorites, and current space tabs are loaded on start.": "启动时加载你上次打开的标签页、收藏和当前空间的标签页。",
     "Open in another window": "已在另一个窗口中打开",
     "Move Here": "移到这里",
-    "Go to Window": "前往窗口"
+    "Go to Window": "前往窗口",
+    "Separate Tabs": "拆开标签页"
 }

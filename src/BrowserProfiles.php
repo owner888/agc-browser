@@ -15,6 +15,7 @@ final class BrowserProfiles
     private ?BrowserSpaces $spaces = null;
     private ?BrowserSavedItems $savedItems = null;
     private ?BrowserSessionTabs $sessionTabs = null;
+    private ?BrowserSessionWindows $sessionWindows = null;
     private ?BrowserHistory $history = null;
     private ?BrowserDownloadHistory $downloadHistory = null;
     private ?BrowserArchive $archive = null;
@@ -34,11 +35,11 @@ final class BrowserProfiles
     /** Explicit test store. Real app supplies a disk URL after data-path setup. */
     public static function memory(): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserWindowRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(isStoredInMemoryOnly: true))));
     }
     public static function open(string $path): self
     {
-        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
+        return new self(new ModelContext(new ModelContainer(for: [BrowserProfileRecord::class, BrowserSpaceRecord::class, BrowserSavedRecord::class, BrowserSessionRecord::class, BrowserWindowRecord::class, BrowserHistoryRecord::class, BrowserDownloadRecord::class, BrowserArchiveRecord::class, BrowserNoteRecord::class, BrowserPreferences::class], configuration: new ModelConfiguration(url: $path))));
     }
 
     private function preferences(): BrowserPreferences
@@ -519,6 +520,7 @@ final class BrowserProfiles
     public function spaces(): BrowserSpaces { return $this->spaces ??= new BrowserSpaces($this->context); }
     public function savedItems(): BrowserSavedItems { $this->spaces(); return $this->savedItems ??= new BrowserSavedItems($this->context); }
     public function sessionTabs(): BrowserSessionTabs { $this->spaces(); return $this->sessionTabs ??= new BrowserSessionTabs($this->context); }
+    public function sessionWindows(): BrowserSessionWindows { return $this->sessionWindows ??= new BrowserSessionWindows($this->context); }
     public function history(): BrowserHistory { return $this->history ??= new BrowserHistory($this->context); }
     public function downloadHistory(): BrowserDownloadHistory { return $this->downloadHistory ??= new BrowserDownloadHistory($this->context); }
     public function archive(): BrowserArchive { return $this->archive ??= new BrowserArchive($this->context); }
