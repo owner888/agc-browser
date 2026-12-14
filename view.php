@@ -530,14 +530,16 @@ return function () {
                     $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary) : null,
                     Spacer(),
                 )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04))));
-        // Arc's split pane toolbar: back and forward (and reload on the pane in use) at the start, the link and the domain alone
-        // in the middle (no path, no www.), close at the end; it is the page's colour, no bar of its own.
+        // Arc's split pane toolbar, its measures: 32pt high over a hairline, 28pt buttons 8pt apart from 7.5pt in, the icons
+        // white at 68% (25% disabled); back and forward (and reload on the pane in use), the link and the domain alone in the
+        // middle (no path, no www., white at 76%), close at the end; the page's colour, no bar of its own.
         $pDomain = str_starts_with($pHost = strtolower($pHost), 'www.') ? substr($pHost, 4) : $pHost;
         $paneButton = fn(string $label, string $symbol, Closure $action, bool $enabled = true) => Button(action: fn() => App::later($action),
-            label: Label($label, systemImage: $symbol))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->disabled(!$enabled)->help($label);
+            label: Image(systemName: $symbol)->font(Font::system(14, Weight::regular))->foregroundStyle(Color::primary->opacity($enabled ? 0.68 : 0.25))->frame(width: 28, height: 28))
+            ->buttonStyle(ButtonStyle::plain)->disabled(!$enabled)->accessibilityLabel(Text($label))->help($label);
         $loading = $pTab['loading'] ?? false;
         $header = ZStack()(
-            HStack(spacing: 2)(
+            HStack(spacing: 8)(
                 $paneButton('Back', 'arrow.left', fn() => $this->back($paneId), $pTab['back'] ?? false),
                 $paneButton('Forward', 'arrow.right', fn() => $this->forward($paneId), $pTab['forward'] ?? false),
                 $focused ? $paneButton($loading ? 'Stop' : 'Reload', $loading ? 'xmark' : 'arrow.clockwise', fn() => $loading ? $this->stop($paneId) : $this->reload($paneId)) : null,
@@ -545,19 +547,21 @@ return function () {
                 $paneButton('Close Split Pane', 'xmark', fn() => $this->exitSplit($side === 'left' ? 'right' : 'left')),
             ),
             $pDomain !== '' ? HStack(spacing: 6)(
-                Button(action: fn() => App::later(fn() => $this->copyCurrentURL($paneId)), label: Image(systemName: 'link')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary))
+                Button(action: fn() => App::later(fn() => $this->copyCurrentURL($paneId)), label: Image(systemName: 'link')->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary->opacity(0.68)))
                     ->buttonStyle(ButtonStyle::plain)->help('Copy Link'),
-                Text(verbatim: $pDomain)->font(Font::system(13, Weight::medium))->lineLimit(1),
+                Text(verbatim: $pDomain)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary->opacity(0.76))->lineLimit(1),
             )->frame(maxWidth: 260) : null,
-        )->padding(Edge::horizontal, 8)->frame(height: 34)->background(Color::systemBackground)
+        )->padding(Edge::horizontal, 7.5)->frame(height: 32)->background(Color::systemBackground)
+            ->overlay(Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 1)->allowsHitTesting(false), Alignment::bottom)
             ->onTapGesture(function () use ($paneId): void { $this->tabs->selection = $paneId; $this->selectionChanged(); })
             ->id('split-toolbar-' . $side);
         return VStack(spacing: 0)(
             $header,
             $body,
-        )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(12)
-            // Arc marks the pane in use with a ring of the accent, the other with none.
-            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($focused ? $folderTint : Color::clear, 3)->allowsHitTesting(false))
+        )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(6)
+            // Arc marks the pane in use with a 2pt ring of the accent inside its edge, glowing, the other with none.
+            ->overlay(RoundedRectangle(cornerRadius: 5)->stroke($focused ? $folderTint : Color::clear, 2)->padding(1)->allowsHitTesting(false))
+            ->shadow($focused ? $folderTint->opacity(0.45) : Color::clear, radius: 8, y: 0)
             ->id('split-pane-' . $side);
     };
     $activeNote = $this->activeNote();
@@ -568,12 +572,13 @@ return function () {
             ? $noteOrEaselView
             : ($showSplit
             ? GeometryReader(function (GeometryProxy $g) use ($renderPane, $folderTint) {
-                $totalW = max(120.0, $g->size[0] - 24.0);
-                $leftW = max(80.0, ($totalW - 8.0) * $this->splitFraction);
-                $rightW = max(80.0, ($totalW - 8.0) - $leftW);
+                // Arc's split: 10pt around the panes and between them (the panes had 8pt more on the right before: 24pt taken for 16).
+                $totalW = max(120.0, $g->size[0] - 20.0);
+                $leftW = max(80.0, ($totalW - 10.0) * $this->splitFraction);
+                $rightW = max(80.0, ($totalW - 10.0) - $leftW);
                 return HStack(spacing: 0)(
                     $renderPane((string)$this->splitLeftId, 'left')->frame(width: $leftW, maxHeight: INF),
-                    Rectangle()->fill(Color::clear)->frame(width: 8, maxHeight: INF)
+                    Rectangle()->fill(Color::clear)->frame(width: 10, maxHeight: INF)
                         ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->splitDividerHovered ? $folderTint : Color::primary->opacity(0.14))->frame(width: 3, height: 48)->allowsHitTesting(false))
                         ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)
                         ->onHover(fn(bool $inside) => $this->splitDividerHovered = $inside)
@@ -583,7 +588,7 @@ return function () {
                         ->onTapGesture(fn() => $this->resetSplitFraction(), count: 2)
                         ->id('split-divider'),
                     $renderPane((string)$this->splitRightId, 'right')->frame(width: $rightW, maxHeight: INF),
-                )->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('split-view');
+                )->padding(10)->frame(maxWidth: INF, maxHeight: INF)->id('split-view');
             })->frame(maxWidth: INF, maxHeight: INF)
             : ($tab !== null && $this->isPageShownElsewhere($tab['id'])
             ? $pageElsewhere($tab['id'])

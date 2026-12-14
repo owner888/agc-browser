@@ -2055,7 +2055,19 @@ $m37Count = function (\MyPHP\UI\Node $n, string $text) use (&$m37Count): int {
 };
 $m37Root = (new \ReflectionProperty($m37UI, 'root'))->getValue($m37UI);
 same([2, 2], [$m37Count($m37Root, 'Left Page'), $m37Count($m37Root, 'Right Page')], 'each title shows twice: in the sidebar\'s one row of the pair, and in its pane, which shows it until the page loads');
-unset($m37Count);
+// Arc's measures, taken from its screenshot: 28pt buttons 36pt apart from 7.5pt in, 10pt around and between the panes.
+$m37All = function (\MyPHP\UI\Node $n, string $label) use (&$m37All): array {
+    $out = $n->label === $label ? [$n] : [];
+    foreach ($n->kids as $k) { $out = [...$out, ...$m37All($k, $label)]; }
+    return $out;
+};
+$m37Paned = fn(string $label) => array_values(array_filter($m37All($m37Root, $label), fn($n) => $n->x > $m37->sidebarWidth));
+[$m37Back, $m37Fwd] = [$m37Paned('Back')[0] ?? null, $m37Paned('Forward')[0] ?? null];
+$m37Close = $m37Paned('Close Split Pane');
+same([28.0, 28.0, 36.0], [$m37Back?->w, $m37Back?->h, $m37Fwd === null || $m37Back === null ? null : $m37Fwd->x - $m37Back->x], 'the pane toolbar\'s buttons are Arc\'s: 28pt, 36pt apart');
+$m37RightBack = $m37Paned('Back')[1] ?? null;
+same([10.0, 10.0], count($m37Close) === 2 && $m37RightBack !== null ? [round(($m37RightBack->x - 7.5) - ($m37Close[0]->x + 28 + 7.5), 1), round(1120 - ($m37Close[1]->x + 28 + 7.5), 1)] : null, 'the panes have Arc\'s 10pt between them and at the window\'s edge');
+unset($m37Count, $m37All);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
 $m37->finishSplitResize();
