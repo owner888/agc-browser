@@ -525,6 +525,13 @@ check($mwA->pageOwnerWindow($mwT6) === $mwA && $mwElse->byText('Open in another 
 check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), '$state->windowClosing();'), 'a closing window passes the pages others show to them before it destroys its pages');
 unset($mwElse);
 unset($mwA, $mwB, $mwC, $mwProfiles); @unlink($mwFile);
+// Nook's WindowBackground().backgroundDraggable(): the frame around the page, the strip above it among it, moves the window.
+$dragState = new BrowserState(BrowserProfiles::memory());
+$modelTab($dragState, 'https://drag.example/');
+$dragView = new Headless(Content::file(__DIR__ . '/../view.php', $dragState)->view, 1120, 760); $dragView->frame(3);
+$dragOn = new \ReflectionMethod($dragView->rt, 'onHandle');
+check($dragOn->invoke($dragView->rt, 1000.0, 3.0), 'the strip above the page moves the window');
+unset($dragView, $dragState);
 
 unset($attach);
 

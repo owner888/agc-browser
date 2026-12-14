@@ -593,6 +593,9 @@ return function () {
                 $this->isCurrentPagePdf() ? \AgcBrowser\BrowserPdfControls::view($this) : null,
             )))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
+        // Nook's WindowBackground().backgroundDraggable(): the window moves by the frame around the page, the strip above it
+        // among it, as by a title bar; the page and the controls keep their presses.
+        ->gesture(WindowDragGesture())
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
     if (!$sidebarVisible) {
