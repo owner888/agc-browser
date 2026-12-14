@@ -339,9 +339,11 @@ trait BrowserStateDragDrop
         $stride = 38.0;
         // 3. Pinned section (above New Tab button).
         if ($canPin && $ntR !== null && $py < $ntR[1]) {
-            $outline = $this->saved->pinnedOutline($this->spaces->selection);
+            $outline = $this->shownPinnedOutline(); // the rows drawn: a folded section's one, the split pair as one
+            $fullPinned = $this->saved->pinnedOutline($this->spaces->selection);
             if ($outline === []) {
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = 0; $this->dropPlacement = 'before';
+                $this->dropIndexInOutline($outline, $fullPinned);
                 return true;
             }
             $pinnedTopY = $ntR[1] - 27.5 - count($outline) * $stride;
@@ -349,6 +351,7 @@ trait BrowserStateDragDrop
             if ($relY >= count($outline) * $stride) {
                 $this->dropTargetSection = 'pinned'; $this->dropIndex = count($outline); $this->dropPlacement = 'before';
                 $this->dropLineY = $pinnedTopY + count($outline) * $stride;
+                $this->dropIndexInOutline($outline, $fullPinned);
                 return true;
             }
             $idx = max(0, min(count($outline) - 1, (int)floor($relY / $stride)));
@@ -374,14 +377,16 @@ trait BrowserStateDragDrop
             }
             // Hide no-op drop line immediately adjacent to the dragged row itself.
             if ($this->dropTargetSection === 'pinned' && $sourceKind !== 'ordinary') {
-                $srcIdx = array_find_key($outline, static fn(array $r) => $r['row']->savedId === $id);
+                $srcIdx = array_find_key($outline, fn(array $r) => $r['row']->savedId === $id || ($this->isInSplit((string)$this->savedTab($id)) && $this->rowTab($r) === $this->splitAnchorId()));
                 $gap = $this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0);
                 if ($srcIdx !== null && ($gap === $srcIdx || $gap === $srcIdx + 1)) { $this->dropLineY = null; }
             }
+            $this->dropIndexInOutline($outline, $fullPinned);
             return true;
         }
-        // 4. Unified ordinary section below "+ New Tab" (Nook TabTree .tabs: folders and loose tabs interleaved).
-        $ordOutline = $this->ordinaryOutline();
+        // 4. Unified ordinary section below "+ New Tab" (Nook TabTree .tabs: folders and loose tabs interleaved), measured
+        // over the rows drawn: the split pair is one row.
+        $ordOutline = $this->shownOrdinaryOutline();
         $ordTopY = $ntR !== null ? $ntR[1] + 30.5 : $py;
         if ($ordOutline === []) {
             if ($isFolder && $this->isPrivate()) { return true; }
@@ -394,6 +399,7 @@ trait BrowserStateDragDrop
             if ($isFolder && $this->isPrivate()) { return true; }
             $this->dropTargetSection = 'ordinary'; $this->dropIndex = count($ordOutline); $this->dropPlacement = 'before'; $this->dropDepth = 0;
             $this->dropLineY = $ordTopY + count($ordOutline) * $stride;
+            $this->dropIndexInOutline($ordOutline, $this->ordinaryOutline());
             return true;
         }
         $idx = max(0, min(count($ordOutline) - 1, (int)floor($relY / $stride)));
@@ -428,12 +434,37 @@ trait BrowserStateDragDrop
         }
         // Hide no-op drop line immediately adjacent to the dragged row itself.
         if ($this->dropTargetSection === 'ordinary') {
-            $srcKey = ($sourceKind === 'ordinary' ? 'tab:' : 'saved:') . $id;
-            $srcIdx = array_find_key($ordOutline, static fn(array $r) => $r['key'] === $srcKey);
+            $srcKey = ($sourceKind === 'ordinary' ? 'tab:' . $id : 'saved:' . $id);
+            $srcTab = $sourceKind === 'ordinary' ? $id : $this->savedTab($id);
+            $anchor = $srcTab !== null && $this->isInSplit($srcTab) ? $this->splitAnchorId() : null;
+            $srcIdx = array_find_key($ordOutline, fn(array $r) => $r['key'] === $srcKey || ($anchor !== null && $this->rowTab($r) === $anchor));
             $gap = $this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0);
             if ($srcIdx !== null && ($gap === $srcIdx || $gap === $srcIdx + 1)) { $this->dropLineY = null; }
         }
+        $this->dropIndexInOutline($ordOutline, $this->ordinaryOutline());
         return true;
+    }
+    /**
+     * The drop's index, found among the rows drawn ($shown), made an index into the whole outline the drop commits to ($full);
+     * past the split pair's row is before the next row drawn, so a drop below the pair lands below both of its tabs.
+     * @param list<array<string,mixed>> $shown @param list<array<string,mixed>> $full
+     */
+    private function dropIndexInOutline(array $shown, array $full): void
+    {
+        if ($this->dropIndex === null || !in_array($this->dropTargetSection, ['ordinary', 'folder', 'pinned'], true)) { return; }
+        $key = static fn(array $e): string => $e['key'] ?? 'saved:' . $e['row']->savedId;
+        $keys = array_map($key, $full);
+        $at = $this->dropIndex;
+        $anchor = $this->splitAnchorId();
+        if ($at < count($shown) && $this->dropPlacement === 'after' && $anchor !== null && $this->rowTab($shown[$at]) === $anchor) { ++$at; $this->dropPlacement = 'before'; }
+        $this->dropIndex = $at < count($shown) ? (int) array_search($key($shown[$at]), $keys, true) : count($keys);
+    }
+    /** The tab a sidebar row shows: an open tab's own, a saved row's live one; null for a folder or a saved row with none. @param array<string,mixed> $e */
+    private function rowTab(array $e): ?string
+    {
+        if (($e['type'] ?? null) === 'tab') { return $e['tab']['id']; }
+        $row = $e['row'] ?? $e['entry']['row'];
+        return BrowserSavedItems::isFolder($row->kind) ? null : $this->savedTab($row->savedId);
     }
     /** Commits a resolved pointer drop using Nook TabsController+Sidebar semantics. */
     private function commitPointerDrop(string $id, string $sourceKind): void

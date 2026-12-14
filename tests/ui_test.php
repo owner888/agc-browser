@@ -2205,6 +2205,41 @@ same([$m37Drag, $sT2, $m37Drag, false], [$m37->splitLeftId, $m37->splitRightId, 
 $m37->enterSplit($sT1, 'left'); $m37->tabs->selection = $sT2; $m37->selectionChanged();
 $m37Resolve->invoke($m37, $m37Drag, 'ordinary', 120.0, 380.0);
 same(false, $m37->splitPreview, 'back over the sidebar, the cards go');
+// Nook's SplitHalfTab: a half of the sidebar's pair row is its tab's drag source, dimmed while dragged, dropping as any tab.
+$m37UI->frame(3);
+[$m37Hx, $m37Hy] = $m37UI->middle($m37UI->find($m37UI->byText($m37->tabLabel($m37->tabs->items[$sT2]))->id));
+$m37UI->press($m37Hx, $m37Hy); $m37UI->drag($m37Hx, $m37Hy + 20); $m37UI->frame(2);
+same($sT2, $m37->draggingRowId, 'dragging the right half of the pair row drags its tab');
+$m37UI->release($m37Hx, $m37Hy + 20); $m37UI->frame(2);
+same([null, $sT1, $sT2], [$m37->draggingRowId, $m37->splitLeftId, $m37->splitRightId], 'let go on the row, the pair stays as it was');
+$m37Resolve->invoke($m37, $sT2, 'ordinary', 300.0, 380.0);
+$m37Commit->invoke($m37, $sT2, 'ordinary');
+same([$sT1, $sT2], [$m37->splitLeftId, $m37->splitRightId], 'the right half dropped on the left card leaves the pair, a tab cannot be both panes');
+same(count($m37->ordinaryOutline()) - 1, count($m37->shownOrdinaryOutline()), 'the pair is one row of the sidebar');
+$m37Resolve->invoke($m37, $sT1, 'ordinary', 120.0, 300.0 + 30.5 + 38.0 * count($m37->shownOrdinaryOutline()) + 10.0);
+same(['ordinary', count($m37->ordinaryOutline())], [$m37->dropTargetSection, $m37->dropIndex], 'below the last row drawn is past the last tab, the pair counted as one row');
+$m37Commit->invoke($m37, $sT1, 'ordinary');
+same('tab:' . $sT1, array_column($m37->ordinaryOutline(), 'key')[count($m37->ordinaryOutline()) - 1], 'the left half dropped there moves its tab to the end');
+same([$sT1, $sT2, $sT1], [$m37->splitLeftId, $m37->splitRightId, $m37->splitAnchorId()], 'the pair stays, its row now with the left tab at the end');
+unset($m37Hx, $m37Hy);
+// Nook's SpaceView.splitPair looks at every row drawn: with both tabs pinned, the pair is one row in the pinned section.
+$m37->pinTab($sT1, \AgcBrowser\BrowserSavedItems::PINNED); $m37->pinTab($sT2, \AgcBrowser\BrowserSavedItems::PINNED);
+$m37S1 = $m37->tabs->items[$sT1]['savedId']; $m37S2 = $m37->tabs->items[$sT2]['savedId'];
+same([$sT1, $sT2, count($m37->saved->pinnedOutline($m37Sp)) - 1], [$m37->splitAnchorId(), $m37->splitHiddenHalf(), count($m37->shownPinnedOutline())], 'both pinned: the pair takes the pinned row of the left tab, the right has none');
+$m37UI->frame(3);
+same([true, true, false], [$keyed($m37UI, 'split-row') !== null, $keyed($m37UI, 'saved-row-' . $m37S1) === null, $keyed($m37UI, 'saved-row-' . $m37S2) !== null], 'drawn as one row, neither pinned row on its own');
+$m37->removeSaved($m37S1); $m37->removeSaved($m37S2);
+same([$sT1, $sT2], [$m37->splitLeftId, $m37->splitRightId], 'unpinned again, the pair stays');
+unset($m37S1, $m37S2);
+// Arc's split pane toolbar takes its page's theme color (Page::themeColor): white icons and text on a dark one, black on a light one.
+$m37Ink = function () use ($m37UI, $keyed): ?array { $m37UI->frame(2); $bar = $keyed($m37UI, 'split-toolbar-left'); $n = $bar === null ? null : $m37UI->byText('left.example', $bar); return $n?->ts === null ? null : [$n->ts->color, round($n->ts->alpha, 2)]; };
+$m37->tabs->update($sT1, ['themeColor' => [0x102030, 1.0]]);
+same([0xffffff, 0.76], $m37Ink(), 'a dark theme color: the pane toolbar is in it, its domain white at 76%');
+$m37->tabs->update($sT1, ['themeColor' => [0xf0f0e0, 1.0]]);
+same([0x000000, 0.76], $m37Ink(), 'a light one: black');
+$m37->tabs->update($sT1, ['themeColor' => null]);
+$m37None = $m37Ink(); check($m37None !== null && $m37None[1] === 0.76 && !in_array($m37None[0], [0x000000, 0xffffff], true), 'none: the window background, the primary text color'); unset($m37None);
+unset($m37Ink);
 // A pinned tab (as one in a folder) splits as well, as Nook's tab of it; a folder does not.
 $m37->pinTab($m37Drag, \AgcBrowser\BrowserSavedItems::PINNED);
 $m37Pinned = $m37->tabs->items[$m37Drag]['savedId'];

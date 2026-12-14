@@ -30,7 +30,7 @@ final class BrowserTabs
     {
         $id = 'tab-' . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'loadCommitted' => false, 'back' => false, 'forward' => false, 'zoom' => 1.0, 'muted' => false, 'audible' => false, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'ordPos' => $ordPos, 'loadError' => null, 'blockedUrl' => null];
+        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'loadCommitted' => false, 'back' => false, 'forward' => false, 'zoom' => 1.0, 'muted' => false, 'audible' => false, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'themeColor' => null, 'ordPos' => $ordPos, 'loadError' => null, 'blockedUrl' => null];
         if ($select || $this->selection === '') { $this->selection = $id; }
         return $id;
     }

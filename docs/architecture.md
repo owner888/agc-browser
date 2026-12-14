@@ -531,5 +531,19 @@ does nothing. Open tabs, pinned tabs (in folders too) and favorites take
 part, as Nook's tabs of them; a saved one with no page yet opens it in the
 background first (`savedTabOpened`). Folders do not.
 
+The split pair is one sidebar row (`splitAnchorId`, Nook's SpaceView.splitPair:
+of all the rows drawn, pinned, in folders or open, at the left tab's row, or
+the right's when the left has none, as a Favorite or in a closed folder;
+AGC-157). Each half is its tab's drag source (AGC-155, Nook's SplitHalfTab),
+a pinned tab's dragging as its pinned row, dropping as any tab does; the
+pair stays. Drops are measured over the rows drawn (`shownPinnedOutline`,
+`shownOrdinaryOutline`) and committed to the whole outline, so a drop below
+the pair lands below both of its tabs.
+
+A split pane's toolbar takes its page's theme color (AGC-156): the page's
+`themeColorChanged`, which MyPHP reads for Chromium pages in a world of the
+page's own, is kept on the tab as `themeColor`; on it the icons and text are
+white, or black on a light color (MyPHP Theme's text on the accent).
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

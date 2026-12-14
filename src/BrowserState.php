@@ -937,6 +937,53 @@ final class BrowserState
         $walkSaved = null; // it holds itself by reference: let go, or every call leaves a cycle
         return $out;
     }
+    /**
+     * The pinned section's rows as the sidebar draws them: a folded section shows its selected tab alone (Nook/Arc), and the
+     * split pair's other half has no row of its own. @return list<array{row:BrowserSavedRecord,depth:int,open:bool,count:int}>
+     */
+    public function shownPinnedOutline(bool $withHalves = false): array
+    {
+        $space = $this->spaces->selection;
+        $outline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($space);
+        if ($this->isPinnedCollapsed($space)) {
+            $active = $this->tabs->active()['savedId'] ?? null;
+            $outline = array_values(array_filter($outline, static fn(array $e) => $e['row']->savedId === $active));
+        }
+        $hidden = $withHalves ? null : $this->splitHiddenHalf();
+        return $hidden === null ? $outline : array_values(array_filter($outline, fn(array $e) => $this->savedTab($e['row']->savedId) !== $hidden));
+    }
+    /**
+     * Nook's SpaceView.splitPair: the tab whose row draws the window's split pair, of all the rows the sidebar draws (pinned,
+     * in folders, or open tabs), the left tab's, or the right's when the left has none (a Favorite, or in a closed folder); null
+     * when there is no pair here.
+     */
+    public function splitAnchorId(): ?string
+    {
+        if (!$this->isSplit()) { return null; }
+        $rows = [];
+        foreach ($this->shownPinnedOutline(true) as $e) { if (($t = $this->savedTab($e['row']->savedId)) !== null) { $rows[$t] = true; } }
+        foreach ($this->ordinaryOutline() as $i) {
+            $t = $i['type'] === 'tab' ? $i['tab']['id'] : $this->savedTab($i['entry']['row']->savedId);
+            if ($t !== null) { $rows[$t] = true; }
+        }
+        foreach ([(string) $this->splitLeftId, (string) $this->splitRightId] as $pairId) { if (isset($rows[$pairId])) { return $pairId; } }
+        return null;
+    }
+    /** The split pair's half drawn in its anchor's row, which has none of its own; null with no pair drawn. */
+    public function splitHiddenHalf(): ?string
+    {
+        $anchor = $this->splitAnchorId();
+        if ($anchor === null) { return null; }
+        return $anchor === $this->splitLeftId ? $this->splitRightId : $this->splitLeftId;
+    }
+    /** The ordinary outline as the sidebar draws it: the split pair's other half has no row of its own. @return list<array<string,mixed>> */
+    public function shownOrdinaryOutline(): array
+    {
+        $outline = $this->ordinaryOutline();
+        $hidden = $this->splitHiddenHalf();
+        if ($hidden === null) { return $outline; }
+        return array_values(array_filter($outline, fn(array $i) => ($i['type'] === 'tab' ? $i['tab']['id'] : $this->savedTab($i['entry']['row']->savedId)) !== $hidden));
+    }
     /** @param list<array{kind:string,id:string}> $orderedRoots Persists shared 0..N order across TAB_FOLDERs and ordinary tabs. */
     private function resequenceOrdinaryRoots(array $orderedRoots): void
     {
@@ -1252,6 +1299,8 @@ final class BrowserState
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
         $view->page()->on('mouseDown', static function () use ($weak, $id): void { $weak->get()?->pageMouseDown($id); });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
+        // The page's theme color (its <meta name="theme-color">), which a split pane's toolbar takes, as Arc's.
+        $view->page()->on('themeColorChanged', static function (?array $color) use ($weak, $id): void { $weak->get()?->tabs->update($id, ['themeColor' => $color]); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
