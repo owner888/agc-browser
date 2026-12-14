@@ -2067,7 +2067,18 @@ $m37Close = $m37Paned('Close Split Pane');
 same([28.0, 28.0, 36.0], [$m37Back?->w, $m37Back?->h, $m37Fwd === null || $m37Back === null ? null : $m37Fwd->x - $m37Back->x], 'the pane toolbar\'s buttons are Arc\'s: 28pt, 36pt apart');
 $m37RightBack = $m37Paned('Back')[1] ?? null;
 same([10.0, 10.0], count($m37Close) === 2 && $m37RightBack !== null ? [round(($m37RightBack->x - 7.5) - ($m37Close[0]->x + 28 + 7.5), 1), round(1120 - ($m37Close[1]->x + 28 + 7.5), 1)] : null, 'the panes have Arc\'s 10pt between them and at the window\'s edge');
-unset($m37Count, $m37All);
+// The panes clip what they hold to their 6pt corners (the toolbar's background showed past them), and the one in use glows with
+// Arc's soft light, white at 20% blurred over 8pt, the other not.
+$m37Panes = [];
+$m37Find = function (\MyPHP\UI\Node $n) use (&$m37Find, &$m37Panes, $m37): void {
+    if ($n->x > $m37->sidebarWidth && $n->radius === 6.0 && $n->h > 400) { $m37Panes[] = $n; }
+    foreach ($n->kids as $k) { $m37Find($k); }
+};
+$m37Find($m37Root);
+$m37Glow = array_map(static fn($n) => array_values(array_filter((new \ReflectionProperty($n, 'shadows'))->getValue($n), static fn(array $sh) => $sh[5] > 0)), $m37Panes);
+same([2, true, true], [count($m37Panes), ($m37Panes[0]->clip ?? 0) !== 0, ($m37Panes[1]->clip ?? 0) !== 0], 'both panes clip to their 6pt corners');
+same([[[0.0, 0.0, 16.0, 0.0, 0xFFFFFF, 0.2, false]]], array_values(array_filter($m37Glow, static fn(array $g) => $g !== [])), 'one pane glows: Arc\'s light, white at 20%, blurred over 8pt');
+unset($m37Count, $m37All, $m37Find);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
 $m37->finishSplitResize();

@@ -558,10 +558,13 @@ return function () {
         return VStack(spacing: 0)(
             $header,
             $body,
-        )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)->cornerRadius(6)
-            // Arc marks the pane in use with a 2pt ring of the accent inside its edge, glowing, the other with none.
+        )->frame(maxWidth: INF, maxHeight: INF)->background(Color::systemBackground)
+            // Clipped, not only rounded: the toolbar's own background stays inside the 6pt corners.
+            ->clipShape(RoundedRectangle(cornerRadius: 6))
+            // Arc's pane in use glows with a soft light all round, white at about 20% fading over 8pt, not the accent's colour.
+            ->shadow($focused ? Color::white->opacity(0.2) : Color::clear, radius: 8, y: 0)
+            // And it has a 2pt ring of the accent inside its edge, the other pane none.
             ->overlay(RoundedRectangle(cornerRadius: 5)->stroke($focused ? $folderTint : Color::clear, 2)->padding(1)->allowsHitTesting(false))
-            ->shadow($focused ? $folderTint->opacity(0.45) : Color::clear, radius: 8, y: 0)
             ->id('split-pane-' . $side);
     };
     $activeNote = $this->activeNote();
