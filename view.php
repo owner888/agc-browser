@@ -129,35 +129,43 @@ return function () {
         $ordTabIds = array_column(array_column(array_filter($ordOutline, static fn(array $i) => $i['type'] === 'tab'), 'tab'), 'id');
         foreach ([(string) $this->splitLeftId, (string) $this->splitRightId] as $pairId) { if (in_array($pairId, $ordTabIds, true)) { $splitAnchor = $pairId; break; } }
     }
-    // Nook's SplitHalfLabel: a half of the row, its favicon and title, a close button while the pointer is on it.
-    $splitHalf = function (string $id) use ($rowAction) {
+    // The split pair's sidebar row as Arc's, its four looks measured from Arc's screenshots (white over the sidebar):
+    // at rest the two halves plain, a hairline between (16%); under the pointer a 36pt row (20%) whose halves are tiles
+    // of their own (25%, 28pt, 4pt in and apart), no hairline; chosen, the row at 10% with the hairline and one close button
+    // at its end (the tab shown); chosen and under the pointer, the tiles with a close button each. The title is its tooltip.
+    $splitHalf = function (string $id, bool $tile, bool $closes) use ($rowAction) {
         $t = $this->tabs->items[$id];
-        $hovered = $this->hoveredSplitHalf === $id;
         return HStack(spacing: 8)(
             $t['favicon'] !== null ? Image($t['favicon'])->resizable()->scaledToFit()->frame(width: 16, height: 16)->cornerRadius(4)
                 : Image(systemName: 'globe')->font(Font::system(13))->foregroundStyle(Color::secondary)->frame(width: 16, height: 16),
             Text(verbatim: $this->tabLabel($t))->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1)->truncationMode(TruncationMode::tail),
             Spacer(minLength: 4),
-            $hovered ? $rowAction('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), 'xmark', fn() => $this->closeTab($id)) : null,
+            $closes ? $rowAction('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), 'xmark', fn() => $this->closeTab($id)) : null,
         )->padding(Edge::horizontal, 8)->frame(maxWidth: INF, maxHeight: INF)
-            ->background($hovered ? Color::primary->opacity(0.045) : Color::clear)
+            ->background($tile ? Color::primary->opacity(0.07) : Color::clear)->cornerRadius(8)
             ->onHover(function (bool $inside) use ($id): void { if ($inside) { $this->hoveredSplitHalf = $id; } elseif ($this->hoveredSplitHalf === $id) { $this->hoveredSplitHalf = null; } })
             ->onTapGesture(function () use ($id): void { $this->tabs->selection = $id; $this->selectionChanged(); })
+            ->help(Text(verbatim: $t['title']))
             ->contextMenu(
                 Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(fn() => $this->swapSplitPanes())),
                 Button('Separate Tabs', systemImage: 'rectangle.split.2x1.slash', action: fn() => App::later(fn() => $this->exitSplit())),
                 Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($id))),
             )->id('split-half-' . $id);
     };
-    // Nook's SplitTabRow: the two halves with a hairline between, the whole row the selection while the window shows the pair.
-    $splitTabRow = function () use ($splitHalf, $dark) {
-        $active = in_array($this->tabs->selection, [$this->splitLeftId, $this->splitRightId], true);
-        return HStack(spacing: 0)(
-            $splitHalf((string) $this->splitLeftId),
-            Rectangle()->fill(Color::primary->opacity(0.08))->frame(width: 1)->padding(Edge::vertical, 6),
-            $splitHalf((string) $this->splitRightId),
-        )->frame(maxWidth: INF, height: 36)
-            ->background($active ? Color::white->opacity($dark ? 0.14 : 0.72) : Color::clear)->cornerRadius(12)
+    $splitTabRow = function () use ($splitHalf, $rowAction) {
+        $left = (string) $this->splitLeftId; $right = (string) $this->splitRightId;
+        $chosen = in_array($this->tabs->selection, [$left, $right], true);
+        $hovered = $this->hoveredSplitRow;
+        $hairline = fn(float $alpha) => Rectangle()->fill(Color::primary->opacity($alpha))->frame(width: 1)->padding(Edge::vertical, 8);
+        $shown = $chosen ? $this->tabs->selection : $left;
+        return HStack(spacing: $hovered ? 4 : 0)(
+            $splitHalf($left, $hovered, $hovered && $chosen),
+            $hovered ? null : $hairline($chosen ? 0.15 : 0.16),
+            $splitHalf($right, $hovered, $hovered && $chosen),
+            $chosen && !$hovered ? $rowAction('close-pair-' . $shown, String(localized: 'Close: {title}', title: $this->tabs->items[$shown]['title']), 'xmark', fn() => $this->closeTab($shown))->padding(Edge::trailing, 6) : null,
+        )->padding($hovered ? 4 : 0)->frame(maxWidth: INF, height: 36)
+            ->background($hovered ? Color::primary->opacity(0.2) : ($chosen ? Color::primary->opacity(0.1) : Color::clear))->cornerRadius(12)
+            ->onHover(function (bool $inside): void { $this->hoveredSplitRow = $inside; })
             ->padding(Edge::vertical, 2)->id('split-row');
     };
     $ordAboveMap = []; $ordSeen = 0;

@@ -100,8 +100,9 @@ final class BrowserState
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.
     public ?string $splitLeftId = null, $splitRightId = null;
-    /** The half of the sidebar's split row under the pointer (Nook's SplitHalfLabel hover), null for none. */
+    /** The half of the sidebar's split row under the pointer, null for none; and whether the pointer is on the row. */
     public ?string $hoveredSplitHalf = null;
+    public bool $hoveredSplitRow = false;
     public float $splitFraction = 0.5;
     public bool $splitDividerHovered = false;
     private ?float $splitDragStart = null;

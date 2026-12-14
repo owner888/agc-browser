@@ -177,9 +177,12 @@ final class BrowserApplication
         $title = $state->miniMode ? String(localized: 'AGC Browser — Mini') : ($state->isPrivate() ? String(localized: 'AGC Browser — Private') : ($this->fixture ? 'AGC Browser — Profile Fixture' : 'AGC Browser'));
         $state->onShortcutsChanged = fn() => App::setMenu($this->menu());
         $state->onWorkspaceMutated = fn(BrowserState $src) => $this->broadcastWorkspaceChange($src);
-        $window = $state->window = new Window(new WindowOptions(title: $title, width: $state->miniMode ? 680 : 1200, height: $state->miniMode ? 560 : 720, minWidth: 470, minHeight: 382,
+        // A saved window opens where it was when it closed. Made there, not moved after: moving it draws it at once (setFrame:display:),
+        // and its first frame tells 'readyToShow' only once, before the listeners below would hear it.
+        $f = $state->restoredFrame;
+        $window = $state->window = new Window(new WindowOptions(title: $title, width: $f?->width ?? ($state->miniMode ? 680 : 1200), height: $f?->height ?? ($state->miniMode ? 560 : 720),
+            x: $f?->x ?? 0, y: $f?->y ?? 0, minWidth: 470, minHeight: 382,
             content: Content::file(__DIR__ . '/../view.php', $state)));
-        if ($state->restoredFrame !== null) { $window->setBounds($state->restoredFrame); } // where it was when it closed
         $id = spl_object_id($window);
         $this->windows[$id] = $state; $this->lastActive = $id;
         $window->on('close', static function (CloseEvent $event) use ($state): void {

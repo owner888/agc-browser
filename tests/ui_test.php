@@ -2079,6 +2079,27 @@ $m37Glow = array_map(static fn($n) => array_values(array_filter((new \Reflection
 same([2, true, true], [count($m37Panes), ($m37Panes[0]->clip ?? 0) !== 0, ($m37Panes[1]->clip ?? 0) !== 0], 'both panes clip to their 6pt corners');
 same([[[0.0, 0.0, 16.0, 0.0, 0xFFFFFF, 0.2, false]]], array_values(array_filter($m37Glow, static fn(array $g) => $g !== [])), 'one pane glows: Arc\'s light, white at 20%, blurred over 8pt');
 unset($m37Count, $m37All, $m37Find);
+// After Arc's launch no page is chosen but the pair stays: a click on a half of its row opens that tab (MyPHP's sidebar wrote
+// back the empty choice it started the frame with over the row's own, UI-26).
+$m37->tabs->selection = ''; $m37->selectionChanged();
+$m37Pick = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Pick->frame(3);
+$m37Pick->clickText('Right Page'); \MyPHP\App::dispatch(); $m37Pick->frame(3);
+same($sT2, $m37->tabs->selection, 'a click on a half of the pair\'s row opens that tab');
+check(!str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), '->setBounds('), 'a saved window is made where it was, not moved there after its first frame told readyToShow to nobody');
+unset($m37Pick);
+// The pair's row has Arc's four looks: at rest no close button; chosen, one, for the tab shown; under the pointer, the halves
+// as tiles and, chosen, a close button on each; under the pointer and not chosen, none.
+$m37Look = function (string $selection, bool $hovered) use ($m37): array {
+    $m37->tabs->selection = $selection; $m37->hoveredSplitRow = $hovered;
+    $ui = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $ui->frame(3);
+    return [$ui->byLabel('Close: Left Page') !== null, $ui->byLabel('Close: Right Page') !== null];
+};
+same([false, false], $m37Look('', false), 'the pair\'s row at rest has no close button');
+same([false, true], $m37Look($sT2, false), 'chosen, it has one at its end, for the tab shown');
+same([true, true], $m37Look($sT2, true), 'chosen and under the pointer, each half has its own');
+same([false, false], $m37Look('', true), 'under the pointer and not chosen, its halves are tiles with none');
+$m37->hoveredSplitRow = false; $m37->tabs->selection = $sT2;
+unset($m37Look);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
 $m37->finishSplitResize();
