@@ -99,7 +99,11 @@ final class BrowserState
     /** @var array<string, string> cached site permission states for Site Settings popover */
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.
-    public ?string $splitLeftId = null, $splitRightId = null;
+    // Each change of a pane turns the reading of the top color (the pane toolbar's) on for the tabs in the split and off for the rest.
+    public ?string $splitLeftId = null { set { $this->splitLeftId = $value; $this->syncTopColor(); } }
+    public ?string $splitRightId = null { set { $this->splitRightId = $value; $this->syncTopColor(); } }
+    /** @var array<string, \Closure> the tabs whose page tells its top color, and how to stop it: only the split's panes, whose toolbars take it */
+    private array $topColorStops = [];
     /** The pane of the split last in use (Nook's activeSide): coming back to the pair from another tab, either half of its row brings it back. */
     public ?string $splitLastActive = null;
     /** The half of the sidebar's split row under the pointer, null for none; and whether the pointer is on the row. */
@@ -1301,8 +1305,6 @@ final class BrowserState
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
         $view->page()->on('mouseDown', static function () use ($weak, $id): void { $weak->get()?->pageMouseDown($id); });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
-        // The color along the page's top edge as drawn, which a split pane's toolbar takes, as Arc's.
-        $view->page()->on('topColorChanged', static function (int $color) use ($weak, $id): void { $weak->get()?->topColorChanged($id, $color); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
@@ -1325,6 +1327,7 @@ final class BrowserState
         });
         $view->page()->on('downloadProgress', static function (DownloadProgress $e) use ($weak, $id): void { $weak->get()?->downloadProgressed($id, $e); });
         Logger::debug("Browser $id Chromium page created on first navigation", 'browser');
+        $this->syncTopColor(); // a pane of the split, loaded now
         return $view;
     }
 
@@ -1846,7 +1849,7 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id], $this->tabHistory[$id], $this->pendingHistory[$id]);
+            unset($this->views[$id], $this->topColorStops[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id], $this->tabHistory[$id], $this->pendingHistory[$id]);
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             if ($this->splitLeftId === $id || $this->splitRightId === $id) {
                 $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
@@ -1906,6 +1909,26 @@ final class BrowserState
         if ($id === $this->tabs->selection && $this->isCurrentPagePdf()) { $this->revealPdfControls(); } // PageSession.pdfLoadStateChanged: a PDF loaded shows its controls
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         $this->syncAddress($id);
+    }
+
+    /**
+     * The color along the page's top edge as drawn, which a split pane's toolbar takes, as Arc's, read for the tabs in the split
+     * alone: reading it keeps Chromium drawing the page (its screencast), which cost a page 42% of a core idle when every tab did.
+     */
+    private function syncTopColor(): void
+    {
+        $want = [];
+        foreach ([$this->splitLeftId, $this->splitRightId] as $id) { if ($id !== null && isset($this->views[$id])) { $want[$id] = true; } }
+        foreach ($this->topColorStops as $id => $stop) {
+            if (isset($want[$id])) { continue; }
+            if (isset($this->views[$id]) && !$this->views[$id]->isDestroyed()) { $stop(); }
+            unset($this->topColorStops[$id]);
+        }
+        foreach (array_keys($want) as $id) {
+            if (isset($this->topColorStops[$id])) { continue; }
+            $weak = new BrowserPageOwner($this->siblings, $id);
+            $this->topColorStops[$id] = $this->views[$id]->page()->on('topColorChanged', static function (int $color) use ($weak, $id): void { $weak->get()?->topColorChanged($id, $color); });
+        }
     }
 
     private function topColorChanged(string $id, int $color): void
@@ -2046,7 +2069,7 @@ final class BrowserState
             foreach (array_keys($this->views) as $id) {
                 $view = $this->views[$id];
                 if ($view->isDestroyed() || $view->window() === $this->window) {
-                    unset($this->views[$id], $this->navigationRequests[$id]);
+                    unset($this->views[$id], $this->topColorStops[$id], $this->navigationRequests[$id]);
                     if (($h = self::sessionHistory($this->tabHistory[$id] ?? '')) !== null) { $this->pendingHistory[$id] = $h; }
                     if (isset($this->tabs->items[$id])) { $this->tabs->update($id, ['showWeb' => false, 'loading' => false, 'back' => false, 'forward' => false]); }
                 }

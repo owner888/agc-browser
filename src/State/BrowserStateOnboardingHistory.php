@@ -347,7 +347,7 @@ trait BrowserStateOnboardingHistory
         $hadView = isset($this->views[$id]);
         if ($hadView) {
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
+            unset($this->views[$id], $this->topColorStops[$id], $this->iconRequests[$id], $this->navigationRequests[$id]);
             // Loaded again, it gets its back list back, as after a restart.
             if (($h = self::sessionHistory($this->tabHistory[$id] ?? '')) !== null) { $this->pendingHistory[$id] = $h; }
         }

@@ -2231,6 +2231,14 @@ same([true, true, false], [$keyed($m37UI, 'split-row') !== null, $keyed($m37UI, 
 $m37->removeSaved($m37S1); $m37->removeSaved($m37S2);
 same([$sT1, $sT2], [$m37->splitLeftId, $m37->splitRightId], 'unpinned again, the pair stays');
 unset($m37S1, $m37S2);
+// Reading the top color keeps Chromium drawing the page (its screencast): only the split's panes read it, not every tab (42% of a
+// core idle with five tabs); the split's setters turn it on and off, a pane loaded later turns it on.
+$m37Src = (string) file_get_contents(__DIR__ . '/../src/BrowserState.php');
+same(1, substr_count($m37Src, "->on('topColorChanged'"), 'the top color is listened to in one place, the sync of the split panes');
+check(str_contains($m37Src, 'public ?string $splitLeftId = null { set { $this->splitLeftId = $value; $this->syncTopColor(); } }') && str_contains($m37Src, '$this->syncTopColor(); // a pane of the split, loaded now'), 'setting a pane, and loading one, syncs the top color readers');
+$m37Stops = new \ReflectionProperty($m37, 'topColorStops');
+same([], $m37Stops->getValue($m37), 'panes with no page loaded read no top color');
+unset($m37Src, $m37Stops);
 // Arc's split pane toolbar takes the color along its page's top edge (Page::topColor): white icons and text on a dark one, black on a light one.
 $m37Ink = function () use ($m37UI, $keyed): ?array { $m37UI->frame(2); $bar = $keyed($m37UI, 'split-toolbar-left'); $n = $bar === null ? null : $m37UI->byText('left.example', $bar); return $n?->ts === null ? null : [$n->ts->color, round($n->ts->alpha, 2)]; };
 $m37->tabs->update($sT1, ['topColor' => 0x102030]);

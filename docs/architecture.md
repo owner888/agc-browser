@@ -547,6 +547,10 @@ as Arc's (AGC-158; measured: Arc's bar is the page's top color even on a
 site with no `theme-color`): MyPHP's `topColorChanged`, read from the drawn
 page every second, is kept on the tab as `topColor`; on it the icons and text
 are white, or black on a light color (MyPHP Theme's text on the accent).
+Only the split's panes listen to it (`syncTopColor`, run by the setters of
+`splitLeftId` / `splitRightId` and as a pane's page is made): reading it
+keeps Chromium drawing the page, which with every tab listening cost 42% of
+a core idle with five tabs (AGC-164).
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
