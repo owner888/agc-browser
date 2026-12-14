@@ -1,29 +1,39 @@
 <?php
 declare(strict_types=1);
 
-// Cross-browser macOS benchmark helper: compares installed size, cold launch,
-// process-tree RSS (main + all helpers/renderers/GPU) and idle CPU% across
-// AGC Browser, Nook, Google Chrome, Safari and Arc on the same Mac.
+// Cross-browser macOS benchmark (M3.12): each running browser's processes, memory and idle CPU, side by side on one Mac.
 //
-// Run in an interactive macOS desktop session (not SSH background):
-//   php tests/bench_compare.php [--run] [--samples=10] [--url=https://example.com]
-// Without --run, prints installed bundle sizes & detected browsers only (safe, non-intrusive).
+//   php tests/bench_compare.php                 installed bundle sizes, and which browsers are running
+//   php tests/bench_compare.php --run           measures the running browsers over 60 seconds
+//   php tests/bench_compare.php --run --seconds=120 --detail
+//
+// Protocol: in each browser to compare, open the same tabs (the same pages, signed in alike), let them load, leave every
+// window visible and untouched, then run --run. All of them are measured over the same window, so that they share the
+// machine's conditions. A browser's processes are all those macOS accounts to it (its responsible pid, as Activity
+// Monitor groups them) or that descend from it: a WebKit browser's web content processes are no children of it, and a
+// Chromium one's helpers are not named after it. Memory is the physical footprint (Activity Monitor's Memory), not
+// the RSS; idle CPU is the CPU time all of them used over the window, as a share of one core.
 
 $doRun = in_array('--run', $argv, true);
-$samples = 10;
-$url = 'https://example.com';
+$detail = in_array('--detail', $argv, true);
+$seconds = 60;
 foreach (array_slice($argv, 1) as $arg) {
-    if (str_starts_with($arg, '--samples=')) { $samples = max(3, min(60, (int)substr($arg, 10))); }
-    elseif (str_starts_with($arg, '--url=')) { $url = substr($arg, 6); }
+    if (str_starts_with($arg, '--seconds=')) { $seconds = max(10, min(600, (int)substr($arg, 10))); }
 }
 
-$agcApp = realpath(__DIR__ . '/../dist/darwin-arm64/AGC Browser.app') ?: '';
-$targets = [
-    'AGC Browser' => ['app' => $agcApp, 'proc' => 'AGC Browser'],
-    'Nook' => ['app' => '/Applications/Nook.app', 'proc' => 'Nook'],
-    'Google Chrome' => ['app' => '/Applications/Google Chrome.app', 'proc' => 'Google Chrome'],
-    'Safari' => ['app' => '/Applications/Safari.app', 'proc' => 'Safari'],
-    'Arc' => ['app' => '/Applications/Arc.app', 'proc' => 'Arc'],
+$targets = [ // shown name => the .app the process runs from
+    'AGC Browser' => 'AGC Browser.app',
+    'Nook' => 'Nook.app',
+    'Google Chrome' => 'Google Chrome.app',
+    'Safari' => 'Safari.app',
+    'Arc' => 'Arc.app',
+];
+$installed = [
+    'AGC Browser' => realpath(__DIR__ . '/../dist/darwin-arm64/AGC Browser.app') ?: '',
+    'Nook' => '/Applications/Nook.app',
+    'Google Chrome' => '/Applications/Google Chrome.app',
+    'Safari' => '/Applications/Safari.app',
+    'Arc' => '/Applications/Arc.app',
 ];
 
 function appSizeMb(string $path): ?float
@@ -34,73 +44,87 @@ function appSizeMb(string $path): ?float
     return (int)$m[1] / 1024.0;
 }
 
-/** Sums RSS (MB) and CPU (%) across every process matching $prefix (main + helpers/WebContent).
- * @return array{procs:int,rss_mb:float,cpu:float} */
-function sampleProcessTree(string $prefix): array
+/** bench_procstat.c, built once into the temporary folder (again when the source is newer). */
+function procstat(): string
 {
-    $raw = (string)shell_exec('ps -eo pid=,rss=,%cpu=,comm= 2>/dev/null');
-    $procs = 0; $rssKb = 0; $cpu = 0.0;
-    $needle = strtolower($prefix);
-    foreach (explode("\n", trim($raw)) as $line) {
-        if (!preg_match('/^\s*(\d+)\s+(\d+)\s+([0-9.]+)\s+(.+)$/', $line, $m)) { continue; }
-        $comm = strtolower(trim($m[4]));
-        if (str_contains($comm, $needle)) {
-            ++$procs;
-            $rssKb += (int)$m[2];
-            $cpu += (float)$m[3];
-        }
+    $src = __DIR__ . '/bench_procstat.c';
+    $bin = sys_get_temp_dir() . '/agc-bench-procstat';
+    if (!is_file($bin) || filemtime($bin) < filemtime($src)) {
+        exec('xcrun clang -O2 -o ' . escapeshellarg($bin) . ' ' . escapeshellarg($src) . ' 2>&1', $out, $code);
+        if ($code !== 0) { throw new RuntimeException("building bench_procstat.c failed:\n" . implode("\n", $out)); }
     }
-    return ['procs' => $procs, 'rss_mb' => $rssKb / 1024.0, 'cpu' => $cpu];
+    return $bin;
+}
+
+/** Every process: pid => [parent, responsible, footprint bytes, cpu ns, path]. @return array<int, array{0:int,1:int,2:int,3:int,4:string}> */
+function snapshot(string $bin): array
+{
+    exec(escapeshellarg($bin), $lines, $code);
+    if ($code !== 0) { throw new RuntimeException('bench_procstat failed'); }
+    $rows = [];
+    foreach ($lines as $line) {
+        $f = explode("\t", $line, 6);
+        if (count($f) === 6) { $rows[(int)$f[0]] = [(int)$f[1], (int)$f[2], (int)$f[3], (int)$f[4], $f[5]]; }
+    }
+    return $rows;
+}
+
+/** The pids of the browser whose app is $app: its own processes, those accounted to them, and their descendants. @return list<int> */
+function browserPids(array $rows, string $app): array
+{
+    $needle = '/' . $app . '/Contents/MacOS/';
+    $roots = [];
+    foreach ($rows as $pid => $r) { if ($r[1] === $pid && str_contains($r[4], $needle)) { $roots[$pid] = true; } }
+    if ($roots === []) { return []; }
+    $out = [];
+    foreach ($rows as $pid => $r) {
+        $in = isset($roots[$r[1]]);
+        for ($p = $pid, $hops = 0; !$in && $p > 1 && $hops < 64; $p = $rows[$p][0] ?? 0, $hops++) { $in = isset($roots[$p]); }
+        if ($in) { $out[] = $pid; }
+    }
+    return $out;
 }
 
 echo "=== Cross-Browser macOS Benchmark ===\n";
 if (!$doRun) {
-    echo "(Inventory mode; pass --run in an interactive desktop session to measure live RSS & idle CPU)\n\n";
-    printf("%-16s | %-12s | %s\n", 'Browser', 'Installed MB', 'Path');
-    echo str_repeat('-', 78) . "\n";
-    foreach ($targets as $name => $info) {
-        $mb = appSizeMb($info['app']);
-        printf("%-16s | %-12s | %s\n",
-            $name,
-            $mb !== null ? sprintf('%8.1f MB', $mb) : 'not found',
-            $mb !== null ? $info['app'] : '-');
+    $rows = snapshot(procstat());
+    printf("%-16s | %-12s | %-8s | %s\n", 'Browser', 'Installed MB', 'Running', 'Path');
+    echo str_repeat('-', 90) . "\n";
+    foreach ($installed as $name => $path) {
+        $mb = appSizeMb($path);
+        printf("%-16s | %-12s | %-8s | %s\n", $name, $mb !== null ? sprintf('%8.1f MB', $mb) : 'not found',
+            browserPids($rows, $targets[$name]) !== [] ? 'yes' : 'no', $mb !== null ? $path : '-');
     }
+    echo "\nOpen the same tabs in the browsers to compare, then run with --run.\n";
     exit(0);
 }
 
-printf("%-16s | %-10s | %-10s | %-8s | %-10s | %-8s\n",
-    'Browser', 'Bundle MB', 'Launch s', 'Procs', 'Tree RSS', 'Idle CPU');
-echo str_repeat('-', 76) . "\n";
+$bin = procstat();
+$before = snapshot($bin);
+$t0 = hrtime(true);
+$running = array_filter(array_map(fn(string $app) => browserPids($before, $app), $targets), fn(array $p) => $p !== []);
+if ($running === []) { fwrite(STDERR, "No browser to compare is running.\n"); exit(1); }
+printf("Measuring %s over %d s; leave the windows untouched...\n", implode(', ', array_keys($running)), $seconds);
+sleep($seconds);
+$after = snapshot($bin);
+$wallNs = hrtime(true) - $t0;
 
-foreach ($targets as $name => $info) {
-    $mb = appSizeMb($info['app']);
-    if ($mb === null) { continue; }
-    // Skip if already running so we don't disturb an active user session.
-    if (sampleProcessTree($info['proc'])['procs'] > 0) {
-        printf("%-16s | %7.1f MB | %-10s | %-8s | %-10s | %-8s\n", $name, $mb, 'running', '-', '-', '-');
-        continue;
+printf("\n%-16s | %-6s | %-12s | %-10s | %-12s\n", 'Browser', 'Procs', 'Memory', 'Idle CPU', 'Installed');
+echo str_repeat('-', 68) . "\n";
+foreach ($targets as $name => $app) {
+    $pids = browserPids($after, $app);
+    if ($pids === []) { continue; }
+    $mem = 0; $cpuNs = 0; $lines = [];
+    foreach ($pids as $pid) {
+        $r = $after[$pid];
+        $mem += $r[2];
+        $used = $r[3] - (isset($before[$pid]) ? $before[$pid][3] : 0); // a process started during the window: all of its time
+        $cpuNs += max(0, $used);
+        $lines[] = sprintf("    %6d %8.1f MB %6.2f%%  %s", $pid, $r[2] / 1048576, 100 * max(0, $used) / $wallNs, $r[4]);
     }
-    $t0 = hrtime(true);
-    shell_exec('open -a ' . escapeshellarg($info['app']) . ' ' . escapeshellarg($url) . ' 2>/dev/null');
-    $launchSec = 0.0;
-    for ($i = 0; $i < 100; ++$i) {
-        usleep(50_000);
-        if (sampleProcessTree($info['proc'])['procs'] > 0) {
-            $launchSec = (hrtime(true) - $t0) / 1e9;
-            break;
-        }
-    }
-    sleep(3); // settle initial page load
-    $rssSum = 0.0; $cpuSum = 0.0; $maxProcs = 0;
-    for ($s = 0; $s < $samples; ++$s) {
-        $snap = sampleProcessTree($info['proc']);
-        $rssSum += $snap['rss_mb'];
-        $cpuSum += $snap['cpu'];
-        $maxProcs = max($maxProcs, $snap['procs']);
-        sleep(1);
-    }
-    printf("%-16s | %7.1f MB | %7.2f s  | %-8d | %7.1f MB | %6.2f%%\n",
-        $name, $mb, $launchSec, $maxProcs, $rssSum / $samples, $cpuSum / $samples);
-    shell_exec('osascript -e ' . escapeshellarg('tell application "' . $name . '" to quit') . ' 2>/dev/null');
-    sleep(2);
+    $mb = appSizeMb($installed[$name]);
+    printf("%-16s | %6d | %9.1f MB | %8.2f%% | %s\n", $name, count($pids), $mem / 1048576, 100 * $cpuNs / $wallNs,
+        $mb !== null ? sprintf('%8.1f MB', $mb) : '-');
+    if ($detail) { echo implode("\n", $lines), "\n"; }
 }
+echo "\nIdle CPU is a share of one core over the window. Memory is the physical footprint (Activity Monitor's Memory).\n";
