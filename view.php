@@ -606,8 +606,9 @@ return function () {
                 $rightW = max(80.0, ($totalW - 10.0) - $leftW);
                 return HStack(spacing: 0)(
                     $renderPane((string)$this->splitLeftId, 'left')->frame(width: $leftW, maxHeight: INF),
+                    // Arc's handle, measured from its screenshot: 2 by 24pt, white at 15% over the window, in the middle of the gap.
                     Rectangle()->fill(Color::clear)->frame(width: 10, maxHeight: INF)
-                        ->overlay(RoundedRectangle(cornerRadius: 2)->fill($this->splitDividerHovered ? $folderTint : Color::primary->opacity(0.14))->frame(width: 3, height: 48)->allowsHitTesting(false))
+                        ->overlay(RoundedRectangle(cornerRadius: 1)->fill($this->splitDividerHovered ? $folderTint : Color::primary->opacity(0.15))->frame(width: 2, height: 24)->allowsHitTesting(false)->id('split-handle'))
                         ->pointerStyle(\MyPHP\UI\Cursor::ResizeColumn)
                         ->onHover(fn(bool $inside) => $this->splitDividerHovered = $inside)
                         ->gesture(DragGesture(minimumDistance: 2)

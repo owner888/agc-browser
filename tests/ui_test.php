@@ -2240,6 +2240,11 @@ same([0x000000, 0.76], $m37Ink(), 'a light one: black');
 $m37->tabs->update($sT1, ['topColor' => null]);
 $m37None = $m37Ink(); check($m37None !== null && $m37None[1] === 0.76 && !in_array($m37None[0], [0x000000, 0xffffff], true), 'none: the window background, the primary text color'); unset($m37None);
 unset($m37Ink);
+// Arc's divider handle, measured: 2 by 24pt in the middle of the 10pt gap.
+$m37Handle = $keyed($m37UI, 'split-handle'); $m37Gap = $keyed($m37UI, 'split-divider');
+$m37HR = $m37Handle === null ? null : $m37UI->rect($m37Handle); $m37GR = $m37Gap === null ? null : $m37UI->rect($m37Gap);
+same([2.0, 24.0, 4.0], $m37HR === null || $m37GR === null ? null : [round($m37HR[2], 1), round($m37HR[3], 1), round($m37HR[0] - $m37GR[0], 1)], 'the split handle is 2 by 24pt, 4pt into the 10pt gap');
+unset($m37Handle, $m37Gap, $m37HR, $m37GR);
 // A pinned tab (as one in a folder) splits as well, as Nook's tab of it; a folder does not.
 $m37->pinTab($m37Drag, \AgcBrowser\BrowserSavedItems::PINNED);
 $m37Pinned = $m37->tabs->items[$m37Drag]['savedId'];
