@@ -1116,10 +1116,13 @@ $privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::A
 $privPref->downloadProgressed('tab-1', new DownloadProgress(9, DownloadStatus::Completed, 'https://example.com/secret.pdf', '/tmp/secret.pdf', 'secret.pdf', 100, 100, 0, true));
 same([], $privPref->pastDownloads(), 'private window never records or exposes persistent download history');
 $pState->setIdleUnloadMinutes(15);
-$idleTab1 = $modelTab($pState, 'https://idle1.example/'); $pState->touchTab($idleTab1, 100.0);
-$idleTab2 = $modelTab($pState, 'https://idle2.example/'); $pState->touchTab($idleTab2, 2000.0);
+// Times on the clock the tabs were touched by (hrtime, from the machine's start): the test's own, now and 1900s before, so
+// the other tabs, touched as the test made them, are not idle however long ago the machine started.
+$idleNow = hrtime(true) / 1e9;
+$idleTab1 = $modelTab($pState, 'https://idle1.example/'); $pState->touchTab($idleTab1, $idleNow - 1900.0);
+$idleTab2 = $modelTab($pState, 'https://idle2.example/'); $pState->touchTab($idleTab2, $idleNow);
 $pState->tabs->selection = $idleTab2; $pState->selectionChanged();
-same(1, $pState->hibernateIdleTabs(2000.0), 'idle hibernation unloads background tab past threshold only');
+same(1, $pState->hibernateIdleTabs($idleNow), 'idle hibernation unloads background tab past threshold only');
 check(!$pState->tabs->items[$idleTab1]['showWeb'] && $pState->tabs->items[$idleTab2]['showWeb'], 'active tab stays loaded while idle background tab unloads');
 $idleTab3 = $modelTab($pState, 'https://dl.example/'); $pState->touchTab($idleTab3, 100.0);
 $pState->downloads->update($idleTab3, new DownloadProgress(11, DownloadStatus::AwaitingDestination, 'https://dl.example/a.bin', '/tmp/a.bin', 'a.bin', 0, 100), 1_700_000_000_000, 'default');
@@ -2123,20 +2126,56 @@ $m37X = $m37Row->byLabel('Close: Left Page · Right Page');
 same([20.0, 18.0], [$m37X?->w, $m37X === null ? null : round(($m37->sidebarWidth - 10) - ($m37X->x + $m37X->w) + $m37X->w / 2, 2)], 'the pair\'s close button keeps its 20pt, Arc\'s cross 18pt in from the row\'s edge (MyPHP squeezed it under its background, UI-29)');
 unset($m37Row, $m37X);
 $m37->hoveredSplitRow = false; $m37->tabs->selection = $sT2;
-// A click in a pane's page (MyPHP's Page 'focus') makes that pane the one in use, as Arc's; a page outside the split changes nothing.
+// A click in a pane's page (MyPHP's Page 'mouseDown') makes that pane the one in use, as Nook's; a page outside the split changes nothing.
 $m37->tabs->selection = $sT1; $m37->selectionChanged();
-$m37->pageFocused($sT2);
+$m37->pageMouseDown($sT2);
 same($sT2, $m37->tabs->selection, 'a click in the other pane\'s page makes it the one in use');
 $m37Outside = $m37->tabs->add('https://outside.example/', false, null, $m37Sp);
-$m37->pageFocused($m37Outside);
+$m37->pageMouseDown($m37Outside);
 same($sT2, $m37->tabs->selection, 'a page outside the split getting the focus chooses nothing');
-check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), "->on('focus', static function () use (\$weak, \$id): void { \$weak->get()?->pageFocused(\$id); });"), 'each page reports its focus to the window it is in');
+check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), "->on('mouseDown', static function () use (\$weak, \$id): void { \$weak->get()?->pageMouseDown(\$id); });") && !str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), "->on('focus', static function () use (\$weak, \$id)"), 'each page reports a press in it to the window it is in, not its focus: the focus also moves by itself as the pair shows again');
 $m37->closeTab($m37Outside);
 // After Arc's launch nothing is chosen and the pair waits, its pages unloaded: a page of it getting the focus then chooses
 // nothing, and the window loads the pair only with a half of it chosen.
+// The pair's halves share the row evenly, a long title cut short, a short one whole (MyPHP UI-33): Grok beside a long title.
+$m37Titles = [$m37->tabs->items[$sT1]['title'], $m37->tabs->items[$sT2]['title']];
+$m37->tabs->update($sT1, ['title' => 'pig — AI coding agent for terminal and browser']); $m37->tabs->update($sT2, ['title' => 'Grok']);
+$m37->tabs->selection = ''; $m37->selectionChanged(); $m37->hoveredSplitRow = false;
+$m37Even = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Even->frame(3);
+$m37Grok = $m37Even->byText('Grok');
+check($m37Grok !== null && $m37Grok->w >= 26.0, 'beside a long title the short one shows whole in its half of the pair');
+$m37->hoveredSplitRow = true;
+$m37Hover = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Hover->frame(3);
+same([$m37Grok?->x, $m37Even->byText('pig — AI coding agent for terminal and browser')?->x], [$m37Hover->byText('Grok')?->x, $m37Hover->byText('pig — AI coding agent for terminal and browser')?->x], 'the pair\'s cross comes over the row as Arc\'s: neither half moves');
+$m37->hoveredSplitRow = false; unset($m37Hover);
+$m37->tabs->update($sT1, ['title' => $m37Titles[0]]); $m37->tabs->update($sT2, ['title' => $m37Titles[1]]);
+unset($m37Even, $m37Grok, $m37Titles);
+// Arc's: back to the pair from another tab, either half of its row brings back the pane last in use; a half chooses itself
+// only with the pair chosen (a second click).
+$m37->tabs->selection = $sT2; $m37->selectionChanged();
+$m37Away = $m37->tabs->add('https://away.example/', true, null, $m37Sp); $m37->selectionChanged();
+$m37Back = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Back->frame(3);
+$m37Back->clickText($m37->tabLabel($m37->tabs->items[$sT1])); \MyPHP\App::dispatch(); $m37Back->frame(3);
+same($sT2, $m37->tabs->selection, 'back to the pair by its left half, the right pane last in use is chosen again');
+$m37Back->clickText($m37->tabLabel($m37->tabs->items[$sT1])); \MyPHP\App::dispatch(); $m37Back->frame(3);
+same($sT1, $m37->tabs->selection, 'and a second click on the left half chooses it');
+$m37->closeTab($m37Away); $m37->tabs->selection = $sT2; $m37->selectionChanged();
+unset($m37Back, $m37Away);
+// Coming to the pair from another tab, its first frame lays the panes out beside the sidebar, not across the window over it
+// (the split's GeometryReader was built for the window's width first: MyPHP UI-34).
+$m37Other = $m37->tabs->add('https://other.example/', true, null, $m37Sp); $m37->selectionChanged();
+$m37Jump = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Jump->frame(3);
+$m37->tabs->selection = $sT1; $m37->selectionChanged(); $m37Jump->frame(1);
+$m37Xs = []; $m37Walk = function (\MyPHP\UI\Node $n) use (&$m37Walk, &$m37Xs): void { if ($n->text === 'left.example') { $m37Xs[] = $n->x; } foreach ($n->kids as $k) { $m37Walk($k); } };
+$m37Walk((new ReflectionProperty($m37Jump, 'root'))->getValue($m37Jump));
+$m37PaneX = $m37Xs === [] ? null : max($m37Xs); // the left pane's toolbar, its domain: right of the sidebar's address
+$m37First = $m37PaneX; $m37Xs = []; $m37Jump->frame(3); $m37Walk((new ReflectionProperty($m37Jump, 'root'))->getValue($m37Jump));
+same([true, max($m37Xs)], [$m37First !== null, $m37First], 'coming from another tab, the pair\'s first frame lays its panes where they stay, not wider across the window and over the sidebar');
+$m37->closeTab($m37Other); $m37->tabs->selection = $sT2; $m37->selectionChanged();
+unset($m37Jump, $m37Xs, $m37Walk, $m37PaneX, $m37First, $m37Other);
 $m37->tabs->selection = ''; $m37->selectionChanged();
-$m37->pageFocused($sT2);
-same('', $m37->tabs->selection, 'with nothing chosen, a page of the pair getting the focus chooses nothing');
+$m37->pageMouseDown($sT2);
+same('', $m37->tabs->selection, 'with nothing chosen, a press in a page of the pair chooses nothing');
 check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), 'if ($this->isInSplit($this->tabs->selection)) { // the pair loads only when it is on screen'), 'the window loads the pair\'s pages only with a half of it chosen');
 $m37->tabs->selection = $sT2; $m37->selectionChanged();
 unset($m37Look);

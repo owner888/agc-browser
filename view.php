@@ -139,7 +139,7 @@ return function () {
         ->buttonStyle(ButtonStyle::plain)->background($this->hoveredTabAction === $key ? Color::primary->opacity(0.08) : Color::clear)->cornerRadius(6)
         ->onHover(function (bool $inside) use ($key) { if ($inside) { $this->hoveredTabAction = $key; } elseif ($this->hoveredTabAction === $key) { $this->hoveredTabAction = null; } })
         ->accessibilityLabel(Text(verbatim: $label))->help(Text(verbatim: $label))->id($key);
-    $splitHalf = function (string $id, bool $tile, bool $closes) use ($pairClose) {
+    $splitHalf = function (string $id, bool $tile, bool $closes, float $reserve = 0.0) use ($pairClose) {
         $t = $this->tabs->items[$id];
         return HStack(spacing: 8)(
             $t['favicon'] !== null ? Image($t['favicon'])->resizable()->scaledToFit()->frame(width: 16, height: 16)->cornerRadius(4)
@@ -147,10 +147,11 @@ return function () {
             Text(verbatim: $this->tabLabel($t))->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1)->truncationMode(TruncationMode::tail),
             Spacer(minLength: 4),
             $closes ? $pairClose('close-' . $id, String(localized: 'Close: {title}', title: $t['title']), fn() => $this->closeTab($id), 11, 0.73, 16) : null,
-        )->padding(Edge::leading, $tile ? 6 : 8)->padding(Edge::trailing, $closes ? 5 : 8)->frame(maxWidth: INF, maxHeight: INF)
+        )->padding(Edge::leading, $tile ? 6 : 8)->padding(Edge::trailing, ($closes ? 5 : 8) + $reserve)->frame(maxWidth: INF, maxHeight: INF)
             ->background($tile ? Color::primary->opacity(0.07) : Color::clear)->cornerRadius(8)
             ->onHover(function (bool $inside) use ($id): void { if ($inside) { $this->hoveredSplitHalf = $id; } elseif ($this->hoveredSplitHalf === $id) { $this->hoveredSplitHalf = null; } })
-            ->onTapGesture(function () use ($id): void { $this->tabs->selection = $id; $this->selectionChanged(); })
+            // Arc's: back to the pair from another tab, either half brings back the pane last in use; with the pair chosen, a half chooses itself.
+            ->onTapGesture(function () use ($id, $tile): void { $last = $this->splitLastActive; $this->tabs->selection = !$tile && $last !== null && $this->isInSplit($last) ? $last : $id; $this->selectionChanged(); })
             ->help(Text(verbatim: $t['title']))
             ->contextMenu(
                 Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(fn() => $this->swapSplitPanes())),
@@ -167,9 +168,10 @@ return function () {
         return HStack(spacing: $chosen ? 4 : 0)(
             $splitHalf($left, $chosen, $chosen && $hovered),
             $chosen ? null : $hairline($hovered ? 0.15 : 0.16),
-            $splitHalf($right, $chosen, $chosen && $hovered),
-            !$chosen && $hovered ? $pairClose('close-pair', String(localized: 'Close: {title}', title: $pairTitle), function () use ($left, $right): void { $this->closeTab($right); $this->closeTab($left); }, 12, 0.64)->padding(Edge::trailing, 8) : null,
+            // Arc's: the pair's cross comes over the right half, the halves staying where they are; its title only gives way to it.
+            $splitHalf($right, $chosen, $chosen && $hovered, !$chosen && $hovered ? 20.0 : 0.0),
         )->padding($chosen ? 4 : 0)->frame(maxWidth: INF, height: 36)
+            ->overlay(!$chosen && $hovered ? $pairClose('close-pair', String(localized: 'Close: {title}', title: $pairTitle), function () use ($left, $right): void { $this->closeTab($right); $this->closeTab($left); }, 12, 0.64)->padding(Edge::trailing, 8) : EmptyView(), alignment: Alignment::trailing)
             ->background($chosen ? Color::primary->opacity(0.2) : ($hovered ? Color::primary->opacity(0.1) : Color::clear))->cornerRadius(12)
             ->onHover(function (bool $inside): void { $this->hoveredSplitRow = $inside; })
             ->padding(Edge::vertical, 2)->id('split-row');

@@ -76,7 +76,7 @@ final class BrowserSplitPreviewOverlay
             )->frame(width: self::CARD_W, height: self::CARD_H)->padding(self::CARD_INSET)
                 ->background($color->opacity(0.1))
                 // NookDesign's nookFloatingSurface: a raised card, its hairline, the floating shadow.
-                ->clipShape($shape)->background(RoundedRectangle(cornerRadius: self::RADIUS)->fill(Color::systemBackground))
+                ->clipShape($shape)->background(RoundedRectangle(cornerRadius: self::RADIUS)->fill(Color::controlBackgroundColor))
                 ->overlay(RoundedRectangle(cornerRadius: self::RADIUS)->stroke(Color::primary->opacity(0.08), 1))
                 ->shadow(Color::black->opacity(0.16), radius: 32, y: 12)
                 ->animation(Animation::spring(0.22), value: $hovered) // NookDesign.Motion.standard

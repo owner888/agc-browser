@@ -100,6 +100,8 @@ final class BrowserState
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.
     public ?string $splitLeftId = null, $splitRightId = null;
+    /** The pane of the split last in use (Nook's activeSide): coming back to the pair from another tab, either half of its row brings it back. */
+    public ?string $splitLastActive = null;
     /** The half of the sidebar's split row under the pointer, null for none; and whether the pointer is on the row. */
     public ?string $hoveredSplitHalf = null;
     public bool $hoveredSplitRow = false;
@@ -1157,8 +1159,11 @@ final class BrowserState
         return !$this->closed && $view !== null && $this->window !== null && $view->window() === $this->window;
     }
 
-    /** Tab $id's page got the focus (MyPHP's Page 'focus'): a click in a split pane's page makes that pane the one in use, as Arc's. */
-    public function pageFocused(string $id): void
+    /**
+     * A mouse button pressed in tab $id's page (MyPHP's Page 'mouseDown'): in a split pane's page it makes that pane the one in
+     * use, as Nook's web view's mouseDown does. Not the page's focus: that also moves by itself, as the pair shows again.
+     */
+    public function pageMouseDown(string $id): void
     {
         if ($this->closed || $this->tabs->selection === $id || !in_array($id, [$this->splitLeftId, $this->splitRightId], true)) { return; }
         if (!$this->isInSplit($this->tabs->selection)) { return; } // only between the panes on screen: a page loading in the background (or one left over) chooses nothing
@@ -1245,7 +1250,7 @@ final class BrowserState
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
-        $view->page()->on('focus', static function () use ($weak, $id): void { $weak->get()?->pageFocused($id); });
+        $view->page()->on('mouseDown', static function () use ($weak, $id): void { $weak->get()?->pageMouseDown($id); });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
@@ -1386,6 +1391,7 @@ final class BrowserState
     /** Native Profiles menu: selection never changes an existing tab's context. */
     public function selectionChanged(): void
     {
+        if ($this->isInSplit($this->tabs->selection)) { $this->splitLastActive = $this->tabs->selection; }
         // The sidebar is left out of the palette's dismiss layer so its rows take the click (AGC-76): picking a page there is a click outside the palette.
         if ($this->commandPalette->isVisible) { $this->dismissAddress(); }
         if (str_starts_with($this->tabs->selection, 'folder:')) {
