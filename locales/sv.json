@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Sista fliken, favoriter och utrymme",
     "Only your last open tab is loaded. Other tabs load when selected.": "Bara den senast öppna fliken läses in. Andra flikar läses in när du väljer dem.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Den senast öppna fliken och favoriterna läses in vid start. Utrymmets flikar läses in när du väljer dem.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den senast öppna fliken, favoriterna och flikarna i det aktuella utrymmet läses in vid start."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den senast öppna fliken, favoriterna och flikarna i det aktuella utrymmet läses in vid start.",
+    "Open in another window": "Öppen i ett annat fönster",
+    "Move Here": "Flytta hit",
+    "Go to Window": "Gå till fönstret"
 }

@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Τελευταία καρτέλα, αγαπημένα και χώρος",
     "Only your last open tab is loaded. Other tabs load when selected.": "Φορτώνεται μόνο η τελευταία ανοιχτή καρτέλα σας. Οι άλλες καρτέλες φορτώνονται όταν τις επιλέξετε.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Η τελευταία ανοιχτή καρτέλα σας και τα αγαπημένα φορτώνονται κατά την εκκίνηση. Οι καρτέλες του χώρου φορτώνονται όταν τις επιλέξετε.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Η τελευταία ανοιχτή καρτέλα σας, τα αγαπημένα και οι καρτέλες του τρέχοντος χώρου φορτώνονται κατά την εκκίνηση."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Η τελευταία ανοιχτή καρτέλα σας, τα αγαπημένα και οι καρτέλες του τρέχοντος χώρου φορτώνονται κατά την εκκίνηση.",
+    "Open in another window": "Ανοιχτό σε άλλο παράθυρο",
+    "Move Here": "Μετακίνηση εδώ",
+    "Go to Window": "Μετάβαση στο παράθυρο"
 }

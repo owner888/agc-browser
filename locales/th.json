@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "แถบล่าสุด รายการโปรด และพื้นที่",
     "Only your last open tab is loaded. Other tabs load when selected.": "โหลดเฉพาะแถบที่เปิดล่าสุด แถบอื่นจะโหลดเมื่อเลือก",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "โหลดแถบที่เปิดล่าสุดและรายการโปรดเมื่อเปิดแอป แถบของพื้นที่จะโหลดเมื่อเลือก",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "โหลดแถบที่เปิดล่าสุด รายการโปรด และแถบของพื้นที่ปัจจุบันเมื่อเปิดแอป"
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "โหลดแถบที่เปิดล่าสุด รายการโปรด และแถบของพื้นที่ปัจจุบันเมื่อเปิดแอป",
+    "Open in another window": "เปิดอยู่ในหน้าต่างอื่น",
+    "Move Here": "ย้ายมาที่นี่",
+    "Go to Window": "ไปที่หน้าต่าง"
 }

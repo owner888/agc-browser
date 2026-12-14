@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Darrera pestanya, preferits i espai",
     "Only your last open tab is loaded. Other tabs load when selected.": "Només es carrega la darrera pestanya oberta. Les altres pestanyes es carreguen quan les seleccioneu.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "La darrera pestanya oberta i els preferits es carreguen en obrir. Les pestanyes de l’espai es carreguen quan les seleccioneu.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "La darrera pestanya oberta, els preferits i les pestanyes de l’espai actual es carreguen en obrir."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "La darrera pestanya oberta, els preferits i les pestanyes de l’espai actual es carreguen en obrir.",
+    "Open in another window": "Obert en una altra finestra",
+    "Move Here": "Mou aquí",
+    "Go to Window": "Ves a la finestra"
 }

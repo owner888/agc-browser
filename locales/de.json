@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Letzter Tab, Favoriten & Space",
     "Only your last open tab is loaded. Other tabs load when selected.": "Nur dein zuletzt geöffneter Tab wird geladen. Andere Tabs werden geladen, wenn du sie auswählst.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Dein zuletzt geöffneter Tab und deine Favoriten werden beim Start geladen. Tabs des Space werden geladen, wenn du sie auswählst.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Dein zuletzt geöffneter Tab, deine Favoriten und die Tabs des aktuellen Space werden beim Start geladen."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Dein zuletzt geöffneter Tab, deine Favoriten und die Tabs des aktuellen Space werden beim Start geladen.",
+    "Open in another window": "In einem anderen Fenster geöffnet",
+    "Move Here": "Hierher bewegen",
+    "Go to Window": "Zum Fenster"
 }

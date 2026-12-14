@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "最後のタブ、お気に入り、スペース",
     "Only your last open tab is loaded. Other tabs load when selected.": "最後に開いていたタブだけを読み込みます。ほかのタブは選択したときに読み込みます。",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "起動時に最後に開いていたタブとお気に入りを読み込みます。スペースのタブは選択したときに読み込みます。",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "起動時に最後に開いていたタブ、お気に入り、現在のスペースのタブを読み込みます。"
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "起動時に最後に開いていたタブ、お気に入り、現在のスペースのタブを読み込みます。",
+    "Open in another window": "別のウインドウで開いています",
+    "Move Here": "ここに移動",
+    "Go to Window": "ウインドウに移動"
 }

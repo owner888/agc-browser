@@ -362,7 +362,7 @@ trait BrowserStateOnboardingHistory
     {
         $unloaded = 0;
         foreach (array_keys($this->tabs->items) as $id) {
-            if ($id === $this->tabs->selection) { continue; }
+            if ($id === $this->tabs->selection || $this->shownElsewhere($id)) { continue; }
             if ($this->unloadTab($id)) { ++$unloaded; }
         }
         $this->showToast('moon.zzz', $unloaded > 0
@@ -377,7 +377,7 @@ trait BrowserStateOnboardingHistory
         $cutoff = ($now ?? (hrtime(true) / 1e9)) - $this->idleUnloadMinutes * 60.0;
         $unloaded = 0;
         foreach (array_keys($this->tabs->items) as $id) {
-            if ($id === $this->tabs->selection) { continue; }
+            if ($id === $this->tabs->selection || $this->shownElsewhere($id)) { continue; }
             $last = $this->tabLastActive[$id] ?? null;
             if ($last !== null && $last <= $cutoff && $this->unloadTab($id)) { ++$unloaded; }
         }

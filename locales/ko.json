@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "마지막 탭, 즐겨찾기 및 스페이스",
     "Only your last open tab is loaded. Other tabs load when selected.": "마지막으로 열려 있던 탭만 로드됩니다. 다른 탭은 선택할 때 로드됩니다.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "시작할 때 마지막으로 열려 있던 탭과 즐겨찾기가 로드됩니다. 스페이스의 탭은 선택할 때 로드됩니다.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "시작할 때 마지막으로 열려 있던 탭, 즐겨찾기 및 현재 스페이스의 탭이 로드됩니다."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "시작할 때 마지막으로 열려 있던 탭, 즐겨찾기 및 현재 스페이스의 탭이 로드됩니다.",
+    "Open in another window": "다른 윈도우에서 열려 있음",
+    "Move Here": "여기로 이동",
+    "Go to Window": "윈도우로 이동"
 }

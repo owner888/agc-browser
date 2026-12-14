@@ -482,5 +482,31 @@ stops it too. Two differences from Nook: Favorites are warmed as Nook's setting
 descriptions say, though its code warms only the Space's tabs; and Low Power
 Mode is not checked, since MyPHP has no API for it.
 
+Multiple regular windows (AGC-128), Nook's TabsController and BrowserWindowState:
+the regular windows share one tree of tabs. File › New Window (⌘N,
+`BrowserApplication::newWindow()`) opens a `BrowserState` beside the last used
+one (`sibling:`). Its `BrowserTabs` shares the items and the numbering, and its
+`BrowserSpaces` (`forWindow()`) shares the spaces. The tabs' pages and what is
+kept per tab (`BrowserState::SHARED`) are bound by reference to the other
+window's. The selection, the space shown, the split, the palette and the dialogs
+stay the window's own. Only one space is saved as active, the one a window
+chose last. A tab's page reports to the window it is in (`BrowserPageOwner`).
+Page ownership (AGC-129) is Nook's TabsController.pageOwnerWindow: the
+latest window to choose a tab holds its live page (`takeControl`). Choosing
+moves the page there as it is (MyPHP's `WebView::moveTo`). Another window still
+showing the tab shows Nook's PageElsewhereView ("Open in another window",
+Move Here, Go to Window), in the page or a split pane. A window about to close
+(its `close` listener, `windowClosing()`) hands the pages another window shows
+to that window before it destroys its pages; when quitting, none moves. The
+placeholder uses `Color::secondary` at 0.6 where Nook's uses `.tertiary`, and
+regular-size buttons where Nook's are large: MyPHP has no hierarchical
+tertiary style or `controlSize` yet. A change to the
+tabs or spaces prunes the other windows' choices (`siblingTabsChanged`).
+Closing a window keeps its tabs for the others: the pages it held that no
+other window shows unload, and load again where chosen, with their back lists. Hibernation leaves alone a tab
+any window shows. A new window opens on no page with the palette open, as
+Arc's. Only the first window restores the session and warms tabs. Saving every
+window's frame and selection is still to do.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

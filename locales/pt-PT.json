@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Último separador, favoritos e espaço",
     "Only your last open tab is loaded. Other tabs load when selected.": "Só é carregado o último separador aberto. Os outros separadores são carregados quando os seleciona.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "O último separador aberto e os favoritos são carregados ao iniciar. Os separadores do espaço são carregados quando os seleciona.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "O último separador aberto, os favoritos e os separadores do espaço atual são carregados ao iniciar."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "O último separador aberto, os favoritos e os separadores do espaço atual são carregados ao iniciar.",
+    "Open in another window": "Aberto noutra janela",
+    "Move Here": "Mover para aqui",
+    "Go to Window": "Ir para a janela"
 }

@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Son sekme, favoriler ve alan",
     "Only your last open tab is loaded. Other tabs load when selected.": "Yalnızca son açık sekmeniz yüklenir. Diğer sekmeler seçildiğinde yüklenir.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Son açık sekmeniz ve favorileriniz başlangıçta yüklenir. Alanın sekmeleri seçildiğinde yüklenir.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Son açık sekmeniz, favorileriniz ve geçerli alanın sekmeleri başlangıçta yüklenir."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Son açık sekmeniz, favorileriniz ve geçerli alanın sekmeleri başlangıçta yüklenir.",
+    "Open in another window": "Başka bir pencerede açık",
+    "Move Here": "Buraya Taşı",
+    "Go to Window": "Pencereye Git"
 }

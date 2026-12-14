@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Utolsó lap, kedvencek és tér",
     "Only your last open tab is loaded. Other tabs load when selected.": "Csak a legutóbb megnyitott lap töltődik be. A többi lap akkor töltődik be, amikor kiválasztja.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Indításkor betöltődik a legutóbb megnyitott lap és a kedvencek. A tér lapjai akkor töltődnek be, amikor kiválasztja őket.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Indításkor betöltődik a legutóbb megnyitott lap, a kedvencek és az aktuális tér lapjai."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Indításkor betöltődik a legutóbb megnyitott lap, a kedvencek és az aktuális tér lapjai.",
+    "Open in another window": "Másik ablakban van megnyitva",
+    "Move Here": "Áthelyezés ide",
+    "Go to Window": "Ugrás az ablakhoz"
 }

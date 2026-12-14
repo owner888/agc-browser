@@ -8,7 +8,7 @@ use MyPHP\{App, CloseEvent, Dialog, Logger, Menu, MenuItem, MessageOptions, Wind
 use MyPHP\Plugins\Chromium\PrivateProfile;
 use MyPHP\UI\Content;
 
-/** One regular browser window and independent ephemeral private windows.
+/** Regular browser windows sharing one tree of tabs (Nook's TabsController), and independent ephemeral private windows.
  * Menu commands are bound to the window that owned the click, not a global tab. */
 final class BrowserApplication
 {
@@ -28,14 +28,25 @@ final class BrowserApplication
         return $this->lastActive === null ? null : ($this->windows[$this->lastActive] ?? null);
     }
 
+    /** The regular window last used, brought forward; a new one when none is open. */
     public function openRegular(): BrowserState
     {
         if ($this->regular?->window !== null && !$this->regular->window->isDestroyed()) {
             $this->regular->window->focus(); return $this->regular;
         }
-        $state = new BrowserState($this->profiles, skipOnboarding: $this->fixture);
+        return $this->newWindow();
+    }
+
+    /** File › New Window: another regular window beside those open, sharing their tabs, as Nook's and Arc's. It opens on
+     * the space of the window it comes from, no page chosen, the Command Palette open, as Arc's new window. */
+    public function newWindow(): BrowserState
+    {
+        $beside = $this->regular?->window !== null && !$this->regular->window->isDestroyed() ? $this->regular : null;
+        $state = new BrowserState($this->profiles, skipOnboarding: $this->fixture || $beside !== null, sibling: $beside);
         $this->attach($state);
-        return $this->regular = $state;
+        $this->regular = $state;
+        if ($beside !== null) { $state->startNewWindow(); }
+        return $state;
     }
 
     /** Call in a Fiber because a new private CEF context initializes asynchronously. */
@@ -153,9 +164,13 @@ final class BrowserApplication
             content: Content::file(__DIR__ . '/../view.php', $state)));
         $id = spl_object_id($window);
         $this->windows[$id] = $state; $this->lastActive = $id;
-        $window->on('close', static function (CloseEvent $event) use ($state): void { if (!$state->mayCloseDownloads()) { $event->cancel(); } });
+        $window->on('close', static function (CloseEvent $event) use ($state): void {
+            if (!$state->mayCloseDownloads()) { $event->cancel(); return; }
+            $state->windowClosing(); // its pages other windows show move there before it destroys them
+        });
         $window->on('focus', function () use ($id, $state): void {
             $this->lastActive = $id; $this->refreshMenus($state);
+            if (!$state->isPrivate() && !$state->miniMode) { $this->regular = $state; } // the regular window last used: the Dock and links come back to it
             Logger::debug('Browser window became key', 'browser');
         });
         // Nook's LibrarySwipeSurfaceView stops tracking when its window resigns key. Without this a gesture that loses its end event would leave the Library half open until the idle timeout.
@@ -166,7 +181,7 @@ final class BrowserApplication
         });
         $window->on('closed', function () use ($id, $state): void {
             unset($this->windows[$id]);
-            if ($this->regular === $state) { $this->regular = null; }
+            if ($this->regular === $state) { $this->regular = $state->otherWindows()[0] ?? null; }
             if ($this->lastActive === $id) { $this->lastActive = array_key_last($this->windows); }
             try { $state->windowClosed(); }
             catch (\Throwable $e) { Logger::error('Browser private context close could not be acknowledged', 'browser'); }
@@ -251,7 +266,7 @@ final class BrowserApplication
                 new MenuItem(String(localized: 'Reopen Closed Tab'), $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
                 new MenuItem(String(localized: 'Pin Tab'), $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
                 new MenuItem(String(localized: 'Copy Current URL'), $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),
-                new MenuItem(String(localized: 'New Window'), fn() => App::later($this->openRegular(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
+                new MenuItem(String(localized: 'New Window'), fn() => App::later($this->newWindow(...)), 'CmdOrCtrl+N', id: 'browser-new-window'),
                 new MenuItem(String(localized: 'New Private Window'), fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))), 'CmdOrCtrl+Shift+N', id: 'browser-new-private'),
                 MenuItem::separator(),
                 new MenuItem(String(localized: 'Import Browser Data…'), $this->action(fn(BrowserState $s) => $s->openOnboarding(1)), id: 'browser-import-data'),

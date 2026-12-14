@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Tab cuối cùng, mục ưa thích và không gian",
     "Only your last open tab is loaded. Other tabs load when selected.": "Chỉ tab mở cuối cùng được tải. Các tab khác được tải khi bạn chọn.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Tab mở cuối cùng và mục ưa thích được tải khi khởi động. Các tab của không gian được tải khi bạn chọn.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab mở cuối cùng, mục ưa thích và các tab của không gian hiện tại được tải khi khởi động."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab mở cuối cùng, mục ưa thích và các tab của không gian hiện tại được tải khi khởi động.",
+    "Open in another window": "Đang mở trong cửa sổ khác",
+    "Move Here": "Chuyển về đây",
+    "Go to Window": "Đi tới cửa sổ"
 }

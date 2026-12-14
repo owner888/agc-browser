@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Última aba, favoritos e espaço",
     "Only your last open tab is loaded. Other tabs load when selected.": "Somente a última aba aberta é carregada. As outras abas carregam quando selecionadas.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "A última aba aberta e os favoritos são carregados ao iniciar. As abas do espaço carregam quando selecionadas.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "A última aba aberta, os favoritos e as abas do espaço atual são carregados ao iniciar."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "A última aba aberta, os favoritos e as abas do espaço atual são carregados ao iniciar.",
+    "Open in another window": "Aberta em outra janela",
+    "Move Here": "Mover para Cá",
+    "Go to Window": "Ir para a Janela"
 }

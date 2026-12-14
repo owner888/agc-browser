@@ -364,7 +364,7 @@ trait BrowserStateEcosystem
         if ($this->isPrivate() || $this->closed) { return; }
         $this->sidebarWidth = $this->profiles->sidebarWidth();
         $this->searchEngine = $this->profiles->searchEngine();
-        $this->window?->invalidate();
+        $this->siblingTabsChanged(); // a space another window removed, and its tabs
     }
     // --- M6.3: Built-in Notes & Easels ---
     /** @return list<BrowserNoteRecord> */

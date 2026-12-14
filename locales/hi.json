@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "आख़िरी टैब, पसंदीदा और स्पेस",
     "Only your last open tab is loaded. Other tabs load when selected.": "सिर्फ़ आपका आख़िरी खुला टैब लोड होता है। बाकी टैब चुनने पर लोड होते हैं।",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "लॉन्च पर आपका आख़िरी खुला टैब और पसंदीदा लोड होते हैं। स्पेस के टैब चुनने पर लोड होते हैं।",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "लॉन्च पर आपका आख़िरी खुला टैब, पसंदीदा और मौजूदा स्पेस के टैब लोड होते हैं।"
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "लॉन्च पर आपका आख़िरी खुला टैब, पसंदीदा और मौजूदा स्पेस के टैब लोड होते हैं।",
+    "Open in another window": "दूसरी विंडो में खुला है",
+    "Move Here": "यहाँ ले आएँ",
+    "Go to Window": "विंडो पर जाएँ"
 }

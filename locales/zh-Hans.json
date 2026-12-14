@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "上次的标签页、收藏和空间",
     "Only your last open tab is loaded. Other tabs load when selected.": "只加载你上次打开的标签页。其他标签页在选中时加载。",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "启动时加载你上次打开的标签页和收藏。空间中的标签页在选中时加载。",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "启动时加载你上次打开的标签页、收藏和当前空间的标签页。"
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "启动时加载你上次打开的标签页、收藏和当前空间的标签页。",
+    "Open in another window": "已在另一个窗口中打开",
+    "Move Here": "移到这里",
+    "Go to Window": "前往窗口"
 }

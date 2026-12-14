@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "آخر علامة تبويب والمفضلة والمساحة",
     "Only your last open tab is loaded. Other tabs load when selected.": "يتم تحميل آخر علامة تبويب مفتوحة فقط. يتم تحميل علامات التبويب الأخرى عند تحديدها.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة عند بدء التشغيل. يتم تحميل علامات تبويب المساحة عند تحديدها.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة وعلامات تبويب المساحة الحالية عند بدء التشغيل."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "يتم تحميل آخر علامة تبويب مفتوحة والمفضلة وعلامات تبويب المساحة الحالية عند بدء التشغيل.",
+    "Open in another window": "مفتوح في نافذة أخرى",
+    "Move Here": "نقل إلى هنا",
+    "Go to Window": "الانتقال إلى النافذة"
 }

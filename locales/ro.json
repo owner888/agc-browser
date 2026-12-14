@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Ultima filă, favoritele și spațiul",
     "Only your last open tab is loaded. Other tabs load when selected.": "Se încarcă doar ultima filă deschisă. Celelalte file se încarcă atunci când le selectați.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "La pornire se încarcă ultima filă deschisă și favoritele. Filele spațiului se încarcă atunci când le selectați.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "La pornire se încarcă ultima filă deschisă, favoritele și filele spațiului curent."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "La pornire se încarcă ultima filă deschisă, favoritele și filele spațiului curent.",
+    "Open in another window": "Deschisă în altă fereastră",
+    "Move Here": "Mută aici",
+    "Go to Window": "Mergi la fereastră"
 }

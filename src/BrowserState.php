@@ -249,10 +249,24 @@ final class BrowserState
     private string $themeSpace = '';
     private ?array $themeGrabOffset = null;
 
-    public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true)
+    /** What the regular windows share, as Nook's windows share TabsController: the tabs' pages and what is kept of each tab. A window
+     * opened beside another binds these to the other's; the selection, the space shown, the split and the palette stay its own. */
+    private const SHARED = ['views', 'tabHistory', 'pendingHistory', 'tabLastActive', 'recordedDownloads', 'closedTabs', 'savedImages', 'iconRequests',
+        'navigationRequests', 'autoReloads', 'autoReloadToken', 'translatedOriginals', 'sessionBlockedBypass', 'downloadIcons', 'pdfOpening', 'siblings', 'pageOwners'];
+    /** @var list<WeakReference<self>> the windows sharing these tabs, this one among them */
+    private array $siblings = [];
+    /** @var array<string,int> by tab, the window that last chose its page (spl_object_id), Nook's TabsController.pageOwners */
+    private array $pageOwners = [];
+
+    /** $sibling: a regular window this one opens beside (File › New Window), whose tabs it shares. */
+    public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true, ?self $sibling = null)
     {
-        $this->tabs = new BrowserTabs(); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->dialog = new DialogState(); $this->downloads = new DownloadStore(); $this->favicons = new FaviconCache(); $this->filterLists = new BrowserFilterLists();
-        $this->profiles = $profiles; $this->spaces = $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
+        if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) { throw new \LogicException('Only regular windows of one store share their tabs.'); }
+        $this->tabs = new BrowserTabs($sibling?->tabs); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->dialog = new DialogState();
+        $this->downloads = $sibling?->downloads ?? new DownloadStore(); $this->favicons = $sibling?->favicons ?? new FaviconCache(); $this->filterLists = $sibling?->filterLists ?? new BrowserFilterLists();
+        if ($sibling !== null) { foreach (self::SHARED as $name) { $this->$name = &$sibling->$name; } }
+        $this->siblings[] = WeakReference::create($this);
+        $this->profiles = $profiles; $this->spaces = $sibling?->spaces->forWindow() ?? $profiles->spaces(); $this->saved = $profiles->savedItems(); $this->sessionTabs = $profiles->sessionTabs(); $this->history = $profiles->history(); $this->downloadHistory = $profiles->downloadHistory(); $this->archive = $profiles->archive(); $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
@@ -290,7 +304,7 @@ final class BrowserState
                 if ($s !== null && !$s->closed) { $s->updateVersion = \MyPHP\Plugins\Updater\Updater::availableVersion(); }
             });
         }
-        if (!$this->isPrivate() && $this->restoreSession) {
+        if ($sibling === null && !$this->isPrivate() && $this->restoreSession) { // a window beside another finds the tabs restored
             $savedFirst = $ordinary = $recent = [];
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
@@ -358,6 +372,28 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         try { $this->sessionTabs->sync($this->tabs->items, $this->selectedBySpace, $this->spaces->selection, $this->tabs->selection, $this->tabHistory, $this->recentTabIds); }
         catch (Throwable) { Logger::warn('Browser could not persist session tabs', 'browser'); }
+        foreach ($this->otherWindows() as $s) { $s->siblingTabsChanged(); } // the tabs are theirs too
+    }
+
+    /** @internal another window changed the tabs or the spaces they share: what this window chose of them and is gone goes,
+     * as Nook's DeviceState.prune does a window's selection; the window draws again. */
+    public function siblingTabsChanged(): void
+    {
+        if ($this->closed) { return; }
+        $items = $this->tabs->items;
+        if (!isset($this->spaces->items[$this->spaces->selection])) { $this->spaces->selection = (string)array_key_first($this->spaces->items); }
+        $this->selectedBySpace = array_filter($this->selectedBySpace, fn(string $id, string $space) => isset($items[$id], $this->spaces->items[$space]), ARRAY_FILTER_USE_BOTH);
+        $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $id) => isset($items[$id])));
+        $this->selectedTabIds = array_values(array_filter($this->selectedTabIds, static fn(string $id) => isset($items[$id])));
+        if (($this->splitLeftId !== null && !isset($items[$this->splitLeftId])) || ($this->splitRightId !== null && !isset($items[$this->splitRightId]))) {
+            $this->splitLeftId = $this->splitRightId = null;
+        }
+        $sel = $this->tabs->selection;
+        if ($sel !== '' && !str_contains($sel, ':') && (!isset($items[$sel]) || !$this->tabVisibleInSpace($items[$sel], $this->spaces->selection))) {
+            $this->tabs->selection = ''; // the space shows empty, as Nook's after its last tab closed (emptiedSpaces)
+            if (!$this->addressFocused && !$this->commandPalette->isVisible) { $this->address = ''; }
+        }
+        $this->window?->invalidate();
     }
 
     /**
@@ -368,6 +404,7 @@ final class BrowserState
      */
     public function startBackgroundLoads(): void
     {
+        if ($this->otherWindows() !== []) { return; } // the first window warms the restored tabs; a window beside it finds them
         if ($this->isPrivate() || $this->closed || $this->backgroundStarted) { return; }
         $this->backgroundStarted = true;
         $queue = [];
@@ -444,11 +481,18 @@ final class BrowserState
     public function startLikeArc(): void
     {
         if ($this->isPrivate() || $this->closed || $this->onboardingVisible) { return; }
-        if ($this->tabs->selection !== '') { $this->tabs->selection = ''; $this->selectionChanged(); }
-        $this->address = '';
         // As Arc's: every Space's folders start collapsed.
         try { foreach (array_keys($this->spaces->items) as $space) { $this->saved->setAllFoldersOpen((string) $space, false); } }
         catch (Throwable $e) { $this->report($e->getMessage()); }
+        $this->startNewWindow();
+    }
+
+    /** A window opening as Arc's: no page chosen, the Command Palette open on the open tabs (launch, Dock reopen, File › New Window). */
+    public function startNewWindow(): void
+    {
+        if ($this->isPrivate() || $this->closed || $this->onboardingVisible) { return; }
+        if ($this->tabs->selection !== '') { $this->tabs->selection = ''; $this->selectionChanged(); }
+        $this->address = '';
         App::later(function (): void {
             if (!$this->closed && !($this->window?->isDestroyed() ?? false) && !$this->onboardingVisible) { $this->openTab(); }
         });
@@ -468,8 +512,9 @@ final class BrowserState
     {
         if ($this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
         $tab = $this->tabs->items[$id] ?? null;
-        if ($tab === null || !$this->tabVisibleInSpace($tab, $this->spaces->selection) || $tab['url'] === 'about:blank'
-            || isset($this->views[$id]) || $tab['loading']) { return; }
+        if ($tab === null || !$this->tabVisibleInSpace($tab, $this->spaces->selection) || $tab['url'] === 'about:blank') { return; }
+        $this->takeControl($id); // the latest window to choose a page holds it, loaded or about to be (Nook's TabsController.select)
+        if (isset($this->views[$id]) || $tab['loading']) { return; }
         $url = $tab['url'];
         App::go(function () use ($id, $url): void {
             try { $this->navigateTab($id, $url); }
@@ -1018,6 +1063,88 @@ final class BrowserState
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
 
+    /** @return list<self> the other open windows sharing this one's tabs */
+    public function otherWindows(): array
+    {
+        $out = [];
+        foreach ($this->siblings as $ref) {
+            $s = $ref->get();
+            if ($s !== null && $s !== $this && !$s->closed) { $out[] = $s; }
+        }
+        return $out;
+    }
+
+    /** @internal the window whose page $id is in, among those sharing the tabs (BrowserPageOwner) */
+    public function holdsPage(string $id): bool
+    {
+        $view = $this->views[$id] ?? null;
+        return !$this->closed && $view !== null && $this->window !== null && $view->window() === $this->window;
+    }
+
+    /** Whether this window shows tab $id: selected, or a pane of its split (Nook's TabsController.shows). */
+    public function shows(string $id): bool
+    {
+        return !$this->closed && ($this->tabs->selection === $id || $this->splitLeftId === $id || $this->splitRightId === $id);
+    }
+
+    /** Whether another window shows tab $id. */
+    public function shownElsewhere(string $id): bool
+    {
+        return array_any($this->otherWindows(), static fn(self $s) => $s->shows($id));
+    }
+
+    /** Nook's TabsController.pageOwnerWindow: the window showing tab $id that holds its live page, the last to choose it while it
+     * still shows it, else the key window if it shows it, else any window showing it; null when none shows it. */
+    public function pageOwnerWindow(string $id): ?self
+    {
+        $showing = array_values(array_filter([$this, ...$this->otherWindows()], static fn(self $s) => $s->shows($id)));
+        $owner = $this->pageOwners[$id] ?? null;
+        foreach ($showing as $s) { if (spl_object_id($s) === $owner) { return $s; } }
+        foreach ($showing as $s) { if ($s->window?->isFocused() ?? false) { return $s; } }
+        return $showing[0] ?? null;
+    }
+
+    /** True when this window shows tab $id but another holds its page: this one shows the placeholder (Nook's PageElsewhereView). */
+    public function isPageShownElsewhere(string $id): bool
+    {
+        if (!$this->shows($id)) { return false; }
+        $owner = $this->pageOwnerWindow($id);
+        return $owner !== null && $owner !== $this;
+    }
+
+    /** Nook's TabsController.takeControl: tab $id's page moves into this window as it is (WebView::moveTo, Nook's
+     * WebViewCoordinator moving the same view), the latest window to choose it holding it; the others show the placeholder. */
+    public function takeControl(string $id): void
+    {
+        if ($this->closed || !isset($this->tabs->items[$id])) { return; }
+        $this->pageOwners[$id] = spl_object_id($this);
+        $view = $this->views[$id] ?? null;
+        if ($view !== null && $this->window !== null && !$view->isDestroyed() && $view->window() !== $this->window) {
+            try { $view->moveTo($this->window); Logger::debug("Browser $id page moved to another window", 'browser'); }
+            catch (Throwable $e) { $this->report($e->getMessage()); }
+        }
+        foreach ($this->otherWindows() as $s) { if ($s->shows($id)) { $s->window?->invalidate(); } } // they show the placeholder now
+    }
+
+    /** Nook's TabsController.showOwnerWindow: brings forward the window holding tab $id's page (the placeholder's Go to Window). */
+    public function goToPageWindow(string $id): void
+    {
+        $this->pageOwnerWindow($id)?->window?->focus();
+    }
+
+    /** The window is about to close (its 'close' listener): a page it holds that another window shows moves there, as Nook's
+     * WebViewCoordinator.cleanupWindow, before the window destroys its pages. Quitting, every window closes: none moves. */
+    public function windowClosing(): void
+    {
+        if (App::quitting() || $this->window === null) { return; }
+        foreach ($this->views as $id => $view) {
+            if ($view->isDestroyed() || $view->window() !== $this->window) { continue; }
+            $to = array_values(array_filter($this->otherWindows(), static fn(self $s) => $s->shows($id) && $s->window !== null))[0] ?? null;
+            if ($to === null) { continue; }
+            $to->takeControl($id);
+        }
+    }
+
     private function createView(string $id): WebView
     {
         $window = $this->window ?? throw new \LogicException('Browser window is not ready.');
@@ -1027,7 +1154,8 @@ final class BrowserState
             chromiumProfile: $this->tabs->items[$id]['profileId'], chromiumPrivate: $this->private));
         $this->views[$id] = $view;
         $this->touchTab($id);
-        $weak = WeakReference::create($this);
+        // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
+        $weak = new BrowserPageOwner($this->siblings, $id);
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void { $weak->get()?->titled($id, $e->title); });
         $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void { $weak->get()?->navigated($id, $url); });
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
@@ -1760,15 +1888,35 @@ final class BrowserState
     {
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
         $this->finishSidebarResize();
-        $this->persistSession();
+        $others = $this->otherWindows();
+        if ($others !== []) {
+            // The tabs stay, the other windows' (Nook's WebViewCoordinator.cleanupWindow): the pages this window held went with it,
+            // and their tabs load again where they are chosen, their back lists kept. This window lets go of what it shared.
+            foreach (array_keys($this->views) as $id) {
+                $view = $this->views[$id];
+                if ($view->isDestroyed() || $view->window() === $this->window) {
+                    unset($this->views[$id], $this->navigationRequests[$id]);
+                    if (($h = self::sessionHistory($this->tabHistory[$id] ?? '')) !== null) { $this->pendingHistory[$id] = $h; }
+                    if (isset($this->tabs->items[$id])) { $this->tabs->update($id, ['showWeb' => false, 'loading' => false, 'back' => false, 'forward' => false]); }
+                }
+            }
+            $this->siblings = array_values(array_filter($this->siblings, fn(WeakReference $r) => ($s = $r->get()) !== null && $s !== $this));
+            foreach (self::SHARED as $name) { $value = $this->$name; unset($this->$name); $this->$name = $value; }
+            $this->tabs->detach();
+            $this->closed = true; $this->window = null; // the others see it gone before they look again
+            foreach ($others as $s) { $s->siblingTabsChanged(); }
+        } else {
+            $this->persistSession();
+        }
         $this->stopBackgroundLoads(null);
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
         $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->dialog->closeDialog(); $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
-        $this->favicons->clear(); $this->savedImages = []; $this->downloadIcons = []; $this->previewingDownload = null; ++$this->downloadPreviewGen;
-        $this->downloads->items = []; $this->recordedDownloads = [];
+        if ($others === []) { $this->favicons->clear(); $this->downloads->items = []; } // the other windows' still
+        $this->savedImages = []; $this->downloadIcons = []; $this->previewingDownload = null; ++$this->downloadPreviewGen;
+        $this->recordedDownloads = [];
         $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryDrag = null; $this->libraryPageGone(); $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->commandPalette->close(); $this->paletteSearchFocused = false;

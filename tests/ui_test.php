@@ -465,6 +465,67 @@ $arcStart->openTab(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch();
 check($arcStart->commandPalette->isVisible, 'the palette is open over a loading page');
 (new \ReflectionMethod(BrowserState::class, 'syncAddress'))->invoke($arcStart, $arcB);
 check($arcStart->commandPalette->isVisible && $arcStart->tabs->selection === $arcB, 'the page finishing its load leaves the palette open');
+// File › New Window: regular windows share one tree of tabs, as Nook's TabsController; each chooses its own tab and space.
+$mwFile = sys_get_temp_dir() . '/agc-mw-test-' . bin2hex(random_bytes(4)) . '.store';
+$mwProfiles = BrowserProfiles::open($mwFile);
+$mwA = new BrowserState($mwProfiles);
+$mwB = new BrowserState($mwProfiles, sibling: $mwA);
+same([[$mwB], [$mwA]], [$mwA->otherWindows(), $mwB->otherWindows()], 'a window opened beside another knows it, and it the new one');
+$mwT1 = $modelTab($mwA, 'https://one.example/');
+check(isset($mwB->tabs->items[$mwT1]) && $mwB->tabs->selection === '', 'a tab opened in one window is in the other, which keeps its own selection');
+$mwB->tabs->selection = $mwT1; $mwB->selectionChanged();
+$mwT2 = $modelTab($mwA, 'https://two.example/');
+same([$mwT2, $mwT1], [$mwA->tabs->selection, $mwB->tabs->selection], 'each window shows the tab it chose');
+same(['tab-1', 'tab-2'], [$mwT1, $mwT2], 'the windows number the tabs as one');
+check($mwA->shownElsewhere($mwT1) && !$mwA->shownElsewhere($mwT2) && $mwB->shownElsewhere($mwT2), 'a window knows which tabs another shows, which hibernation leaves alone');
+$mwOtherSpace = $mwProfiles->spaces()->create('Other', null);
+$mwB->switchSpace($mwOtherSpace);
+check($mwB->spaces->selection === $mwOtherSpace && $mwA->spaces->selection !== $mwOtherSpace, 'each window shows a space of its own');
+$mwHome = $mwA->spaces->selection; $mwThird = $mwProfiles->spaces()->create('Third', null);
+$mwA->switchSpace($mwThird); // A leaves a space B already left: each window's choice is saved alone
+same(1, count(array_filter(BrowserProfiles::open($mwFile)->spaces()->items, static fn($r) => $r->selected)), 'one space is saved as the active one, so the store opens again');
+$mwA->switchSpace($mwHome); $mwB->switchSpace($mwHome);
+same($mwT1, $mwB->tabs->selection, 'back in the space, the window shows the tab it chose there');
+$mwA->closeTab($mwT1);
+check(!isset($mwB->tabs->items[$mwT1]) && $mwB->tabs->selection === '', 'a tab closed in one window goes from the other, which then shows none');
+$mwT3 = $modelTab($mwB, 'https://three.example/');
+$mwB->windowClosed();
+check(isset($mwA->tabs->items[$mwT3]) && $mwA->otherWindows() === [], 'closing a window leaves its tabs to the others');
+same([], $mwB->tabs->items, 'and lets go of them');
+$mwT4 = $modelTab($mwA, 'https://four.example/');
+check(!isset($mwB->tabs->items[$mwT4]), 'a closed window no longer shares the tabs');
+$mwRefused = false;
+try { new BrowserState(BrowserProfiles::memory(), sibling: $mwA); } catch (\LogicException) { $mwRefused = true; }
+check($mwRefused, 'only windows of one store share their tabs');
+$mwC = new BrowserState($mwProfiles, sibling: $mwA);
+$mwC->tabs->selection = $mwT4; $mwC->selectionChanged();
+$mwC->startNewWindow(); \MyPHP\App::dispatch(); \MyPHP\App::dispatch();
+check($mwC->tabs->selection === '' && $mwC->commandPalette->isVisible && $mwA->tabs->selection === $mwT4, 'a new window opens on no page, its Command Palette open, as Arc\'s');
+check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), "fn() => App::later(\$this->newWindow(...)), 'CmdOrCtrl+N'"), 'File › New Window (⌘N) opens another window beside the open ones');
+$mwSiblings = [\WeakReference::create($mwA)];
+same(null, (new \AgcBrowser\BrowserPageOwner($mwSiblings, $mwT4))->get(), 'a page in no window reports to none');
+// Nook's page ownership: a tab two windows show has its live page in the latest to choose it; the other shows the placeholder.
+$mwT5 = $modelTab($mwA, 'https://five.example/');
+$mwC->tabs->selection = $mwT5; $mwC->selectionChanged(); $mwC->takeControl($mwT5);
+check($mwA->isPageShownElsewhere($mwT5) && !$mwC->isPageShownElsewhere($mwT5) && $mwA->pageOwnerWindow($mwT5) === $mwC, 'the latest window to choose a page holds it; the other shows the placeholder');
+$mwA->takeControl($mwT5);
+check(!$mwA->isPageShownElsewhere($mwT5) && $mwC->isPageShownElsewhere($mwT5), 'Move Here takes it back');
+$mwT6 = $modelTab($mwA, 'https://six.example/');
+check(!$mwA->isPageShownElsewhere($mwT6) && !$mwC->isPageShownElsewhere($mwT6) && $mwC->pageOwnerWindow($mwT6) === $mwA, 'a tab one window shows is that window\'s, with no placeholder');
+$mwC->tabs->selection = $mwT6; $mwC->selectionChanged();
+$mwElse = new Headless(Content::file(__DIR__ . '/../view.php', $mwA)->view, 1120, 760); $mwElse->frame(3);
+check($mwElse->byText('Open in another window') === null, 'the window holding the page shows it');
+$mwElse = new Headless(Content::file(__DIR__ . '/../view.php', $mwC)->view, 1120, 760); $mwElse->frame(3);
+check($mwA->isPageShownElsewhere($mwT6) === false && $mwElse->byText('Open in another window') === null, 'until it takes the page');
+$mwC->takeControl($mwT6);
+$mwElse = new Headless(Content::file(__DIR__ . '/../view.php', $mwA)->view, 1120, 760); $mwElse->frame(3);
+check($mwElse->byText('Open in another window') !== null && $mwElse->byText('Move Here') !== null && $mwElse->byText('Go to Window') !== null, 'the window it left shows Nook\'s placeholder, with Move Here and Go to Window');
+$mwElse->clickText('Move Here'); \MyPHP\App::dispatch(); $mwElse->frame(3);
+check($mwA->pageOwnerWindow($mwT6) === $mwA && $mwElse->byText('Open in another window') === null, 'Move Here brings the page into this window');
+check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserApplication.php'), '$state->windowClosing();'), 'a closing window passes the pages others show to them before it destroys its pages');
+unset($mwElse);
+unset($mwA, $mwB, $mwC, $mwProfiles); @unlink($mwFile);
+
 unset($attach);
 
 $gridState = new BrowserState(BrowserProfiles::memory());

@@ -89,10 +89,19 @@ final class BrowserSpaces
     }
     public function select(string $id): void
     {
-        $next = $this->get($id);
+        $this->get($id);
         if ($id === $this->selection) { return; }
-        $this->active()->selected = false; $next->selected = true;
+        // One space saved as the active one, whichever window chose it last (windows each show a space of their own).
+        foreach ($this->items as $row) { $row->selected = $row->spaceId === $id; }
         $this->save(); $this->selection = $id;
+    }
+
+    /** Another window's view of the spaces, as Nook's BrowserWindowState.spaceID: the same spaces, the space it shows its own. */
+    public function forWindow(): self
+    {
+        $window = clone $this;
+        $window->items = &$this->items;
+        return $window;
     }
     public function rename(string $id, string $name): void
     {

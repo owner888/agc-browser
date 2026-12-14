@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Tab terakhir, favorit & ruang",
     "Only your last open tab is loaded. Other tabs load when selected.": "Hanya tab terakhir yang terbuka yang dimuat. Tab lain dimuat saat dipilih.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Tab terakhir yang terbuka dan favorit dimuat saat dibuka. Tab ruang dimuat saat dipilih.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab terakhir yang terbuka, favorit, dan tab ruang saat ini dimuat saat dibuka."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Tab terakhir yang terbuka, favorit, dan tab ruang saat ini dimuat saat dibuka.",
+    "Open in another window": "Terbuka di jendela lain",
+    "Move Here": "Pindahkan ke Sini",
+    "Go to Window": "Buka Jendela"
 }

@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Ultimo pannello, preferiti e spazio",
     "Only your last open tab is loaded. Other tabs load when selected.": "Viene caricato solo l’ultimo pannello aperto. Gli altri pannelli vengono caricati quando li selezioni.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "All’avvio vengono caricati l’ultimo pannello aperto e i preferiti. I pannelli dello spazio vengono caricati quando li selezioni.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "All’avvio vengono caricati l’ultimo pannello aperto, i preferiti e i pannelli dello spazio attuale."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "All’avvio vengono caricati l’ultimo pannello aperto, i preferiti e i pannelli dello spazio attuale.",
+    "Open in another window": "Aperto in un’altra finestra",
+    "Move Here": "Sposta qui",
+    "Go to Window": "Vai alla finestra"
 }

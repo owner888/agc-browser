@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Siste fane, favoritter og område",
     "Only your last open tab is loaded. Other tabs load when selected.": "Bare den sist åpne fanen lastes inn. Andre faner lastes inn når du velger dem.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Den sist åpne fanen og favorittene lastes inn ved oppstart. Fanene i området lastes inn når du velger dem.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den sist åpne fanen, favorittene og fanene i det gjeldende området lastes inn ved oppstart."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Den sist åpne fanen, favorittene og fanene i det gjeldende området lastes inn ved oppstart.",
+    "Open in another window": "Åpen i et annet vindu",
+    "Move Here": "Flytt hit",
+    "Go to Window": "Gå til vindu"
 }

@@ -3,13 +3,28 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-/** Pure tab model: stable identity, order and independent navigation state. */
+/** Pure tab model: stable identity, order and independent navigation state. The regular windows share one tree of tabs,
+ * as Nook's TabsController holds one for all its windows: each window's model shares the items, its selection is its own. */
 final class BrowserTabs
 {
     /** @var array<string, array{id:string,spaceId:?string,profileId:?string,savedId:?string,sessionKey:string,title:string,customTitle:?string,titleIsFallback:bool,url:string,pendingUrl:?string,showWeb:bool,loading:bool,loadCommitted:bool,back:bool,forward:bool,zoom:float,muted:bool,audible:bool,faviconOrigin:?string,favicon:?\MyPHP\UI\Image,faviconPng:?string,ordPos:?int,loadError:?array{code:int,kind:string,url:string,host:string,title:string,message:string},blockedUrl:?string}> */
     public array $items = [];
     public string $selection = '';
     private int $nextId = 1;
+
+    /** A window's model; given $shared, another window's, it shares that one's tabs and keeps a selection of its own. */
+    public function __construct(?self $shared = null)
+    {
+        if ($shared !== null) { $this->items = &$shared->items; $this->nextId = &$shared->nextId; }
+    }
+
+    /** The window closes while others go on: its model lets go of the shared tabs, which stay theirs. */
+    public function detach(): void
+    {
+        $items = $this->items; $next = $this->nextId;
+        unset($this->items, $this->nextId);
+        $this->items = $items; $this->nextId = $next;
+    }
 
     public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null, ?string $sessionKey = null, bool $lazy = false, ?string $title = null, ?int $ordPos = null): string
     {

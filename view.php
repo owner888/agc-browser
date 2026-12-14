@@ -420,6 +420,18 @@ return function () {
     }
     $blockedUrl = $tab['blockedUrl'] ?? null;
     $blockedHost = $blockedUrl !== null ? ((string)(parse_url($blockedUrl, PHP_URL_HOST) ?? $blockedUrl)) : '';
+    // Nook's PageElsewhereView: in place of a page another window holds, which this one shows too; Move Here takes it.
+    $pageElsewhere = fn(string $id): mixed => VStack()(
+        VStack(spacing: 8)(
+            Image(systemName: 'macwindow.on.rectangle')->font(Font::system(28, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.6)),
+            Text('Open in another window')->font(Font::system(15, Weight::semibold))->foregroundStyle(Color::secondary),
+            ($t = $this->tabLabel($this->tabs->items[$id])) !== '' ? Text(verbatim: $t)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.6))->lineLimit(1) : null,
+            HStack(spacing: 6)(
+                Button('Move Here', action: fn() => App::later(fn() => $this->takeControl($id)))->buttonStyle(ButtonStyle::borderedProminent),
+                Button('Go to Window', action: fn() => App::later(fn() => $this->goToPageWindow($id)))->buttonStyle(ButtonStyle::bordered),
+            ),
+        )->padding(12),
+    )->frame(maxWidth: INF, maxHeight: INF)->background(Color::background)->id('page-elsewhere-' . $id);
     $blockedPageView = $blockedUrl === null ? null : VStack(spacing: 16)(
         Spacer(),
         Image(systemName: 'hand.raised.fill')->font(Font::system(40, Weight::regular))->foregroundStyle(Color::orange),
@@ -463,7 +475,7 @@ return function () {
         $pErr = $pTab['loadError'] ?? null;
         $focused = $this->tabs->selection === $paneId;
         $pHost = (string)(parse_url($pTab['pendingUrl'] ?? $pTab['url'], PHP_URL_HOST) ?? '');
-        $body = $pErr !== null
+        $body = $this->isPageShownElsewhere($paneId) ? $pageElsewhere($paneId) : ($pErr !== null
             ? VStack(spacing: 12)(
                 Spacer(),
                 Text($pErr['title'], ...$pErr['words'])->font(Font::headline),
@@ -478,7 +490,7 @@ return function () {
                     Text(verbatim: $this->tabLabel($pTab))->font(Font::headline),
                     $pHost !== '' ? Text(verbatim: $pHost)->font(Font::caption)->foregroundStyle(Color::secondary) : null,
                     Spacer(),
-                )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04)));
+                )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04))));
         return VStack(spacing: 0)(
             HStack(spacing: 6)(
                 Circle()->fill($focused ? $folderTint : Color::secondary->opacity(0.3))->frame(width: 6, height: 6),
@@ -519,6 +531,8 @@ return function () {
                     $renderPane((string)$this->splitRightId, 'right')->frame(width: $rightW, maxHeight: INF),
                 )->padding(8)->frame(maxWidth: INF, maxHeight: INF)->id('split-view');
             })->frame(maxWidth: INF, maxHeight: INF)
+            : ($tab !== null && $this->isPageShownElsewhere($tab['id'])
+            ? $pageElsewhere($tab['id'])
             : ($blockedPageView !== null
             ? $blockedPageView
             : ($loadErrorView !== null
@@ -577,7 +591,7 @@ return function () {
                     Spacer(),
                 ))->padding(14)->allowsHitTesting(false) : null,
                 $this->isCurrentPagePdf() ? \AgcBrowser\BrowserPdfControls::view($this) : null,
-            ))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
+            )))))))->id($activeNote !== null ? 'note:' . $activeNote->noteId : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : ($tab['id'] ?? 'empty')))
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
         ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);

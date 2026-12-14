@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Последняя вкладка, избранное и пространство",
     "Only your last open tab is loaded. Other tabs load when selected.": "Загружается только последняя открытая вкладка. Остальные вкладки загружаются, когда вы их выбираете.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "При запуске загружаются последняя открытая вкладка и избранное. Вкладки пространства загружаются, когда вы их выбираете.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "При запуске загружаются последняя открытая вкладка, избранное и вкладки текущего пространства."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "При запуске загружаются последняя открытая вкладка, избранное и вкладки текущего пространства.",
+    "Open in another window": "Открыто в другом окне",
+    "Move Here": "Переместить сюда",
+    "Go to Window": "Перейти к окну"
 }

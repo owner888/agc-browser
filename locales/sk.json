@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Posledný panel, obľúbené a priestor",
     "Only your last open tab is loaded. Other tabs load when selected.": "Načíta sa len posledný otvorený panel. Ostatné panely sa načítajú, keď ich vyberiete.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Pri spustení sa načíta posledný otvorený panel a obľúbené. Panely priestoru sa načítajú, keď ich vyberiete.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Pri spustení sa načíta posledný otvorený panel, obľúbené a panely aktuálneho priestoru."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Pri spustení sa načíta posledný otvorený panel, obľúbené a panely aktuálneho priestoru.",
+    "Open in another window": "Otvorené v inom okne",
+    "Move Here": "Presunúť sem",
+    "Go to Window": "Prejsť do okna"
 }

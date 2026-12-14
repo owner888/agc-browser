@@ -702,5 +702,8 @@
     "Last Tab, Favorites & Space": "Dernier onglet, favoris et espace",
     "Only your last open tab is loaded. Other tabs load when selected.": "Seul votre dernier onglet ouvert est chargé. Les autres onglets se chargent lorsque vous les sélectionnez.",
     "Your last open tab and favorites are loaded on start. Space tabs load when selected.": "Votre dernier onglet ouvert et vos favoris sont chargés au démarrage. Les onglets de l’espace se chargent lorsque vous les sélectionnez.",
-    "Your last open tab, favorites, and current space tabs are loaded on start.": "Votre dernier onglet ouvert, vos favoris et les onglets de l’espace actuel sont chargés au démarrage."
+    "Your last open tab, favorites, and current space tabs are loaded on start.": "Votre dernier onglet ouvert, vos favoris et les onglets de l’espace actuel sont chargés au démarrage.",
+    "Open in another window": "Ouvert dans une autre fenêtre",
+    "Move Here": "Déplacer ici",
+    "Go to Window": "Aller à la fenêtre"
 }
