@@ -66,6 +66,16 @@ trait BrowserStateDragDrop
         $this->addTab($h === null ? $row->url : $h['entries'][$h['index']]['url'], true, $this->spaces->selection, $id, $h);
         return $this->savedTab($id);
     }
+    /** A new open tab copying Favorite $id's: at the page its tab shows, with its back list (or the Favorite's own when it has no tab). */
+    private function favoriteCopy(string $id): ?string
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if ($row === null || !$this->isAccessibleSaved($row)) { return null; }
+        $live = $this->savedTab($id);
+        $h = self::sessionHistory($live !== null ? ($this->tabHistory[$live] ?? '') : $row->history);
+        $url = $h !== null ? $h['entries'][$h['index']]['url'] : ($live !== null ? $this->tabs->items[$live]['url'] : $row->url);
+        return $this->addTab($url, true, $this->spaces->selection, null, $h);
+    }
     public function savedLoaded(string $id): bool
     {
         $live = $this->savedTab($id);
@@ -475,7 +485,10 @@ trait BrowserStateDragDrop
         if ($sec === null || $this->closed) { return; }
         if ($sec === 'split') { // Nook's SplitDropCaptureView.performDragOperation: on a card, the tab takes that side; elsewhere over the page, nothing
             if ($splitSide === null) { return; }
-            if ($sourceKind !== 'ordinary') { // a pinned tab or a favorite, as Nook's tab of it: its page, opened in the background if it has none yet
+            if ($sourceKind === BrowserSavedItems::FAVORITE) { // Arc's: a Favorite stays as it is; a copy of its tab, at the page it shows with its back list, takes the side
+                $id = $this->favoriteCopy($id);
+                if ($id === null) { return; }
+            } elseif ($sourceKind !== 'ordinary') { // a pinned tab, as Nook's tab of it: its page, opened in the background if it has none yet
                 $id = $this->savedTabOpened($id);
                 if ($id === null) { return; }
             }

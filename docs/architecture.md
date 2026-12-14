@@ -527,9 +527,11 @@ own gesture, so the pointer stays with it over the web view: the drag state
 overlay records, and shows two cards (`BrowserSplitPreviewOverlay`). A drop
 on a card calls `enterSplit` for that side: beside the chosen page, or in
 place of that pane when a split is open. Anywhere else on the page a drop
-does nothing. Open tabs, pinned tabs (in folders too) and favorites take
-part, as Nook's tabs of them; a saved one with no page yet opens it in the
-background first (`savedTabOpened`). Folders do not.
+does nothing. Open tabs and pinned tabs (in folders too) take part, as
+Nook's tabs of them; a pinned one with no page yet opens it in the
+background first (`savedTabOpened`). A Favorite stays as it is, as Arc's: a
+copy of its tab, at the page it shows with its back list, takes the side
+(`favoriteCopy`, AGC-159). Folders do not.
 
 The split pair is one sidebar row (`splitAnchorId`, Nook's SpaceView.splitPair:
 of all the rows drawn, pinned, in folders or open, at the left tab's row, or
@@ -540,10 +542,11 @@ pair stays. Drops are measured over the rows drawn (`shownPinnedOutline`,
 `shownOrdinaryOutline`) and committed to the whole outline, so a drop below
 the pair lands below both of its tabs.
 
-A split pane's toolbar takes its page's theme color (AGC-156): the page's
-`themeColorChanged`, which MyPHP reads for Chromium pages in a world of the
-page's own, is kept on the tab as `themeColor`; on it the icons and text are
-white, or black on a light color (MyPHP Theme's text on the accent).
+A split pane's toolbar takes the color along its page's top edge as drawn,
+as Arc's (AGC-158; measured: Arc's bar is the page's top color even on a
+site with no `theme-color`): MyPHP's `topColorChanged`, read from the drawn
+page every second, is kept on the tab as `topColor`; on it the icons and text
+are white, or black on a light color (MyPHP Theme's text on the accent).
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

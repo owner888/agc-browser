@@ -552,10 +552,11 @@ return function () {
                 )->frame(maxWidth: INF, maxHeight: INF)->background(Color::primary->opacity(0.04))));
         // Arc's split pane toolbar, its measures: 32pt high over a hairline, 28pt buttons 8pt apart from 7.5pt in, the icons
         // white at 68% (25% disabled); back and forward (and reload on the pane in use), the link and the domain alone in the
-        // middle (no path, no www., white at 76%), close at the end; the page's colour, no bar of its own: its theme colour over the
-        // window's background, the icons and text then white, or black on a light one (MyPHP Theme's text on the accent).
-        $pTheme = $pTab['themeColor'] ?? null;
-        $pInk = $pTheme === null ? Color::primary : ((\MyPHP\UI\Theme::luminance($pTheme[0]) & 255) > 165 ? Color::black : Color::white);
+        // middle (no path, no www., white at 76%), close at the end; the page's colour, no bar of its own: the colour along its top
+        // edge as drawn (measured from Arc's: its bar is the page's top), the icons and text then white, or black on a light one
+        // (MyPHP Theme's text on the accent).
+        $pTop = $pTab['topColor'] ?? null;
+        $pInk = $pTop === null ? Color::primary : ((\MyPHP\UI\Theme::luminance($pTop) & 255) > 165 ? Color::black : Color::white);
         $pDomain = str_starts_with($pHost = strtolower($pHost), 'www.') ? substr($pHost, 4) : $pHost;
         $paneButton = fn(string $label, string $symbol, Closure $action, bool $enabled = true) => Button(action: fn() => App::later($action),
             label: Image(systemName: $symbol)->font(Font::system(14, Weight::regular))->foregroundStyle($pInk->opacity($enabled ? 0.68 : 0.25))->frame(width: 28, height: 28))
@@ -575,7 +576,7 @@ return function () {
                 Text(verbatim: $pDomain)->font(Font::system(13, Weight::medium))->foregroundStyle($pInk->opacity(0.76))->lineLimit(1),
             )->frame(maxWidth: 260) : null,
         )->padding(Edge::horizontal, 7.5)->frame(height: 32)
-            ->background($pTheme !== null ? Color::rgb($pTheme[0], $pTheme[1]) : Color::clear)->background(Color::systemBackground)
+            ->background($pTop !== null ? Color::rgb($pTop) : Color::systemBackground)
             ->overlay(Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 1)->allowsHitTesting(false), Alignment::bottom)
             ->onTapGesture(function () use ($paneId): void { $this->tabs->selection = $paneId; $this->selectionChanged(); })
             ->id('split-toolbar-' . $side);

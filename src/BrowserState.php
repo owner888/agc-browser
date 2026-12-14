@@ -1161,9 +1161,10 @@ final class BrowserState
         try { $this->spaces->setIcon($id, $symbol); } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
     /** @param ?array{entries: list<array{url: string, title: string}>, index: int} $history a back list to put back as it loads */
-    private function addTab(string $url, bool $background, string $spaceId, ?string $savedId = null, ?array $history = null): void
+    /** Opens a tab at $url, its back list given ($history) or none; its id, null when none opened (an error reported). */
+    private function addTab(string $url, bool $background, string $spaceId, ?string $savedId = null, ?array $history = null): ?string
     {
-        if ($this->closed || $this->window?->isDestroyed()) { return; }
+        if ($this->closed || $this->window?->isDestroyed()) { return null; }
         try {
             $url = NavigationInput::url($url);
             if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
@@ -1176,7 +1177,7 @@ final class BrowserState
                 $this->tabs->update($id, ['favicon' => $seed, 'faviconPng' => $this->saved->items[$savedId]->favicon?->bytes]);
             }
             if ($this->tabs->selection === $id) { $this->selectionChanged(); }
-            if ($url === 'about:blank') { return; }
+            if ($url === 'about:blank') { return $id; }
             if ($savedId === null) { $this->tabs->update($id, ['pendingUrl' => $url]); }
             $this->persistSession();
             App::go(function () use ($id, $url): void {
@@ -1185,7 +1186,8 @@ final class BrowserState
                     if ($view !== null && $this->tabs->selection === $id && !$this->commandPalette->isVisible) { $this->addressFocused = false; $this->selectionChanged(); }
                 } catch (Throwable $e) { if ($this->tabs->selection === $id) { $this->report($e->getMessage()); } }
             });
-        } catch (Throwable $e) { $this->report($e->getMessage()); }
+            return $id;
+        } catch (Throwable $e) { $this->report($e->getMessage()); return null; }
     }
 
     /** @return list<self> the other open windows sharing this one's tabs */
@@ -1299,8 +1301,8 @@ final class BrowserState
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void { $weak->get()?->addressChanged($id, $url); });
         $view->page()->on('mouseDown', static function () use ($weak, $id): void { $weak->get()?->pageMouseDown($id); });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void { $weak->get()?->faviconChanged($id, $url, $png); });
-        // The page's theme color (its <meta name="theme-color">), which a split pane's toolbar takes, as Arc's.
-        $view->page()->on('themeColorChanged', static function (?array $color) use ($weak, $id): void { $weak->get()?->tabs->update($id, ['themeColor' => $color]); });
+        // The color along the page's top edge as drawn, which a split pane's toolbar takes, as Arc's.
+        $view->page()->on('topColorChanged', static function (int $color) use ($weak, $id): void { $weak->get()?->topColorChanged($id, $color); });
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
@@ -1904,6 +1906,12 @@ final class BrowserState
         if ($id === $this->tabs->selection && $this->isCurrentPagePdf()) { $this->revealPdfControls(); } // PageSession.pdfLoadStateChanged: a PDF loaded shows its controls
         Logger::debug("Browser $id document committed (" . ($url === 'about:blank' ? 'blank' : 'web') . ')', 'browser');
         $this->syncAddress($id);
+    }
+
+    private function topColorChanged(string $id, int $color): void
+    {
+        $this->tabs->update($id, ['topColor' => $color]);
+        Logger::debug(sprintf("Browser $id top color #%06x", $color), 'browser');
     }
 
     /** The tab's back list and page as the session keeps them, read from Chromium as a page commits. */

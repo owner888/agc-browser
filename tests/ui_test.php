@@ -2231,13 +2231,13 @@ same([true, true, false], [$keyed($m37UI, 'split-row') !== null, $keyed($m37UI, 
 $m37->removeSaved($m37S1); $m37->removeSaved($m37S2);
 same([$sT1, $sT2], [$m37->splitLeftId, $m37->splitRightId], 'unpinned again, the pair stays');
 unset($m37S1, $m37S2);
-// Arc's split pane toolbar takes its page's theme color (Page::themeColor): white icons and text on a dark one, black on a light one.
+// Arc's split pane toolbar takes the color along its page's top edge (Page::topColor): white icons and text on a dark one, black on a light one.
 $m37Ink = function () use ($m37UI, $keyed): ?array { $m37UI->frame(2); $bar = $keyed($m37UI, 'split-toolbar-left'); $n = $bar === null ? null : $m37UI->byText('left.example', $bar); return $n?->ts === null ? null : [$n->ts->color, round($n->ts->alpha, 2)]; };
-$m37->tabs->update($sT1, ['themeColor' => [0x102030, 1.0]]);
-same([0xffffff, 0.76], $m37Ink(), 'a dark theme color: the pane toolbar is in it, its domain white at 76%');
-$m37->tabs->update($sT1, ['themeColor' => [0xf0f0e0, 1.0]]);
+$m37->tabs->update($sT1, ['topColor' => 0x102030]);
+same([0xffffff, 0.76], $m37Ink(), 'a dark top color: the pane toolbar is in it, its domain white at 76%');
+$m37->tabs->update($sT1, ['topColor' => 0xf0f0e0]);
 same([0x000000, 0.76], $m37Ink(), 'a light one: black');
-$m37->tabs->update($sT1, ['themeColor' => null]);
+$m37->tabs->update($sT1, ['topColor' => null]);
 $m37None = $m37Ink(); check($m37None !== null && $m37None[1] === 0.76 && !in_array($m37None[0], [0x000000, 0xffffff], true), 'none: the window background, the primary text color'); unset($m37None);
 unset($m37Ink);
 // A pinned tab (as one in a folder) splits as well, as Nook's tab of it; a folder does not.
@@ -2250,6 +2250,16 @@ same(['right', 'split'], [$m37->splitDropSide, $m37->dropTargetSection], 'a pinn
 $m37Commit->invoke($m37, $m37Pinned, \AgcBrowser\BrowserSavedItems::PINNED);
 same([$sT1, $m37Drag, $m37Drag], [$m37->splitLeftId, $m37->splitRightId, $m37->tabs->selection], 'dropped there, its tab takes the right pane');
 $m37->enterSplit($sT2, 'right'); $m37->tabs->selection = $sT2; $m37->selectionChanged();
+// A Favorite does not go into the split itself, as Arc's: a copy of its tab does (an open tab, at its page with its back list), the
+// Favorite staying as it was. Without a window no tab opens here, so the split is left as it was too.
+$m37Fav = $m37->tabs->add('https://fav.example/', false, null, $m37Sp);
+$m37->pinTab($m37Fav, \AgcBrowser\BrowserSavedItems::FAVORITE);
+$m37FavId = $m37->tabs->items[$m37Fav]['savedId'];
+$m37Resolve->invoke($m37, $m37FavId, \AgcBrowser\BrowserSavedItems::FAVORITE, 300.0, 380.0);
+$m37Commit->invoke($m37, $m37FavId, \AgcBrowser\BrowserSavedItems::FAVORITE);
+same([$sT1, $sT2, $m37FavId], [$m37->splitLeftId, $m37->splitRightId, $m37->tabs->items[$m37Fav]['savedId']], 'a Favorite dropped on a card does not put its own tab in the split');
+$m37->removeSaved($m37FavId); $m37->closeTab($m37Fav);
+unset($m37Fav, $m37FavId);
 $m37->removeSaved($m37Pinned);
 $m37->cancelDrag(); $m37->closeTab($m37Drag);
 unset($m37At, $m37Drag, $m37Resolve, $m37Commit, $m37Pinned);
