@@ -185,6 +185,7 @@ Baseline reference: local Nook `v1.7.0` (`d4cc502a`). Every feature below inspec
   - [x] Package budget & strict signing (`myphp build .`, macOS arm64): `AGC Browser.app` **317.9 MB** installed (down from M0 `364.1 MiB` / `367.4 MB`), **145 MiB** ZIP (down from `156.4 MiB`), **111.4 MB** `.dmg`, `codesign --verify --deep --strict` passed.
   - [x] Full signed CEF multi-process lifecycle regression: `spaces`, `saved`, `private`, `permissions`, and `auth` all passed with `handles 0, live handlers 0/0`.
   - [ ] Live multi-tab CEF process-tree RSS / idle CPU comparison against Nook, Chrome and Safari in an interactive desktop session.
+    Measured (2026-12-15, `tests/bench_compare.php --run`, the same five tabs in each, physical footprint): idle CPU AGC 4.43% after AGC-164 (42.33% before), Nook 0.10%, Arc 0.41%, Safari 2.24%, Chrome (clean profile) 5.38%; memory AGC 1540 MB, Nook 1263 MB, Chrome 1272 MB, Arc 1139 MB, Safari 1859 MB. The main process holds 418 MB (Arc 215 MB): MyPHP's Metal textures (UI-41), PHP's heap and OPcache, and one 32 MB CG Image still to be found.
   - [ ] Production macOS release gate: Apple Developer ID signing, notarization, live HTTPS Ed25519+bsdiff update feed, audited at-rest encryption and durable keychain authorization.
 
 Gate: no sustained leak in repeated close/restore and long sessions; measured background resource bounds, responsive focus/overlays, and full signed macOS beta release.

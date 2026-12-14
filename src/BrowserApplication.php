@@ -201,6 +201,9 @@ final class BrowserApplication
         $window->on('blur', static function () use ($state): void { $state->interruptLibrarySwipe(); });
         $window->on('readyToShow', static function (Window $window) use ($state): void {
             Logger::debug('Browser first frame ready; active=' . (App::isActive() ? 'yes' : 'no') . ', key=' . ($window->isFocused() ? 'yes' : 'no'), 'browser');
+            // What PHP holds, at the first frame and a minute on (the tabs loaded): its heap, OPcache's compiled code and the JIT (M3.12's memory).
+            Logger::debug(self::phpMemory(), 'browser');
+            App::after(60.0, static function (): void { Logger::debug(self::phpMemory(), 'browser'); });
             if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->startBackgroundLoads(); $state->showProfileResetResult(); })); }
         });
         $window->on('closed', function () use ($id, $state): void {
@@ -467,5 +470,21 @@ final class BrowserApplication
         if ($this->quitDialogIn === $state && $state->dialog->isVisible && $keyHeld()) {
             $state->dialog->closeDialog(); $this->quitDialogIn = null; $quit();
         }
+    }
+
+    /** One line of what PHP holds: its heap (in use, reserved, peak), and OPcache's and the JIT's state and use, or that they are off. */
+    public static function phpMemory(): string
+    {
+        $mb = static fn(int|float $b): string => number_format($b / 1048576, 1, '.', '') . ' MB';
+        $line = 'PHP heap ' . $mb(memory_get_usage()) . ' in use, ' . $mb(memory_get_usage(true)) . ' reserved, peak ' . $mb(memory_get_peak_usage(true));
+        $st = function_exists('opcache_get_status') ? @opcache_get_status(false) : false;
+        if (!is_array($st) || !($st['opcache_enabled'] ?? false)) { return $line . '; OPcache off (opcache.enable=' . ini_get('opcache.enable') . ')'; }
+        $m = $st['memory_usage'] ?? [];
+        $line .= '; OPcache on: ' . ($st['opcache_statistics']['num_cached_scripts'] ?? 0) . ' scripts, ' . $mb($m['used_memory'] ?? 0) . ' used of '
+            . $mb(($m['used_memory'] ?? 0) + ($m['free_memory'] ?? 0) + ($m['wasted_memory'] ?? 0));
+        $jit = $st['jit'] ?? [];
+        return $line . (($jit['on'] ?? false)
+            ? '; JIT on (opcache.jit=' . ini_get('opcache.jit') . '): ' . $mb(($jit['buffer_size'] ?? 0) - ($jit['buffer_free'] ?? 0)) . ' used of ' . $mb($jit['buffer_size'] ?? 0)
+            : '; JIT off (opcache.jit=' . ini_get('opcache.jit') . ', opcache.jit_buffer_size=' . ini_get('opcache.jit_buffer_size') . ')');
     }
 }
