@@ -69,6 +69,21 @@ function snapshot(string $bin): array
     return $rows;
 }
 
+/** The bundle the browser whose app is $app runs from, from its main process (Safari's /Applications/Safari.app is a stub of the system volume's). */
+function runningBundle(array $rows, string $app): ?string
+{
+    foreach ($rows as $pid => $r) {
+        if ($r[1] === $pid && ($at = strpos($r[4], '/' . $app . '/Contents/MacOS/')) !== false) { return substr($r[4], 0, $at + 1 + strlen($app)); }
+    }
+    return null;
+}
+
+/** A process that shows web pages: a Chromium renderer, a WebKit web content process. */
+function isPageProcess(string $path): bool
+{
+    return str_contains($path, 'Renderer') || str_contains($path, 'com.apple.WebKit.WebContent');
+}
+
 /** The pids of the browser whose app is $app: its own processes, those accounted to them, and their descendants. @return list<int> */
 function browserPids(array $rows, string $app): array
 {
@@ -109,22 +124,30 @@ sleep($seconds);
 $after = snapshot($bin);
 $wallNs = hrtime(true) - $t0;
 
-printf("\n%-16s | %-6s | %-12s | %-10s | %-12s\n", 'Browser', 'Procs', 'Memory', 'Idle CPU', 'Installed');
-echo str_repeat('-', 68) . "\n";
+printf("\n%-16s | %-6s | %-6s | %-12s | %-10s | %-12s\n", 'Browser', 'Procs', 'Pages', 'Memory', 'Idle CPU', 'Installed');
+echo str_repeat('-', 77) . "\n";
+$pageCounts = [];
 foreach ($targets as $name => $app) {
     $pids = browserPids($after, $app);
     if ($pids === []) { continue; }
-    $mem = 0; $cpuNs = 0; $lines = [];
+    $mem = 0; $cpuNs = 0; $lines = []; $pages = 0;
     foreach ($pids as $pid) {
         $r = $after[$pid];
         $mem += $r[2];
+        if (isPageProcess($r[4])) { ++$pages; }
         $used = $r[3] - (isset($before[$pid]) ? $before[$pid][3] : 0); // a process started during the window: all of its time
         $cpuNs += max(0, $used);
         $lines[] = sprintf("    %6d %8.1f MB %6.2f%%  %s", $pid, $r[2] / 1048576, 100 * max(0, $used) / $wallNs, $r[4]);
     }
-    $mb = appSizeMb($installed[$name]);
-    printf("%-16s | %6d | %9.1f MB | %8.2f%% | %s\n", $name, count($pids), $mem / 1048576, 100 * $cpuNs / $wallNs,
+    $mb = appSizeMb(runningBundle($after, $app) ?? $installed[$name]);
+    $pageCounts[$name] = $pages;
+    printf("%-16s | %6d | %6d | %9.1f MB | %8.2f%% | %s\n", $name, count($pids), $pages, $mem / 1048576, 100 * $cpuNs / $wallNs,
         $mb !== null ? sprintf('%8.1f MB', $mb) : '-');
     if ($detail) { echo implode("\n", $lines), "\n"; }
 }
-echo "\nIdle CPU is a share of one core over the window. Memory is the physical footprint (Activity Monitor's Memory).\n";
+echo "\nPages are the processes showing web pages (Chromium renderers, also for extensions; WebKit web content). Idle CPU is a share of one core\n"
+    . "over the window. Memory is the physical footprint (Activity Monitor's Memory).\n";
+if (count(array_unique($pageCounts)) > 1) { // a fair comparison has the same pages loaded everywhere
+    echo "\nThe browsers show different numbers of pages (" . implode(', ', array_map(fn($n, $c) => "$n $c", array_keys($pageCounts), $pageCounts))
+        . "): open only the same tabs in each, and select each tab once so that it loads, before comparing.\n";
+}
