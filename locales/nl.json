@@ -706,5 +706,9 @@
     "Open in another window": "Geopend in een ander venster",
     "Move Here": "Verplaats hierheen",
     "Go to Window": "Ga naar venster",
-    "Separate Tabs": "Tabbladen scheiden"
+    "Separate Tabs": "Tabbladen scheiden",
+    "Add left split": "Linkerpaneel toevoegen",
+    "Add right split": "Rechterpaneel toevoegen",
+    "Replace left split": "Linkerpaneel vervangen",
+    "Replace right split": "Rechterpaneel vervangen"
 }

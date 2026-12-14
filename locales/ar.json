@@ -706,5 +706,9 @@
     "Open in another window": "مفتوح في نافذة أخرى",
     "Move Here": "نقل إلى هنا",
     "Go to Window": "الانتقال إلى النافذة",
-    "Separate Tabs": "فصل علامات التبويب"
+    "Separate Tabs": "فصل علامات التبويب",
+    "Add left split": "إضافة إلى الجزء الأيسر",
+    "Add right split": "إضافة إلى الجزء الأيمن",
+    "Replace left split": "استبدال الجزء الأيسر",
+    "Replace right split": "استبدال الجزء الأيمن"
 }

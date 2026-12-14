@@ -706,5 +706,9 @@
     "Open in another window": "Aperto in un’altra finestra",
     "Move Here": "Sposta qui",
     "Go to Window": "Vai alla finestra",
-    "Separate Tabs": "Separa pannelli"
+    "Separate Tabs": "Separa pannelli",
+    "Add left split": "Aggiungi riquadro sinistro",
+    "Add right split": "Aggiungi riquadro destro",
+    "Replace left split": "Sostituisci riquadro sinistro",
+    "Replace right split": "Sostituisci riquadro destro"
 }

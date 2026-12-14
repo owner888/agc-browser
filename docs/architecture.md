@@ -520,5 +520,16 @@ it was, and the first comes back to the front with Arc's launch. With session
 restore off a window keeps its frame but not its tabs, and the extra records
 are forgotten. A Dock reopen takes the last window's record.
 
+A tab dragged from the sidebar over the page splits it (AGC-143), as Nook's
+SplitDropCaptureView and SplitPreviewOverlay. The sidebar's drag is MyPHP's
+own gesture, so the pointer stays with it over the web view: the drag state
+(`splitOver`) sees it past the sidebar, inside the page rect the window's
+overlay records, and shows two cards (`BrowserSplitPreviewOverlay`). A drop
+on a card calls `enterSplit` for that side: beside the chosen page, or in
+place of that pane when a split is open. Anywhere else on the page a drop
+does nothing. Open tabs, pinned tabs (in folders too) and favorites take
+part, as Nook's tabs of them; a saved one with no page yet opens it in the
+background first (`savedTabOpened`). Folders do not.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

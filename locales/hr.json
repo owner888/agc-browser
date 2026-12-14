@@ -706,5 +706,9 @@
     "Open in another window": "Otvoreno u drugom prozoru",
     "Move Here": "Premjesti ovamo",
     "Go to Window": "Idi na prozor",
-    "Separate Tabs": "Odvoji kartice"
+    "Separate Tabs": "Odvoji kartice",
+    "Add left split": "Dodaj lijevo okno",
+    "Add right split": "Dodaj desno okno",
+    "Replace left split": "Zamijeni lijevo okno",
+    "Replace right split": "Zamijeni desno okno"
 }

@@ -706,5 +706,9 @@
     "Open in another window": "別のウインドウで開いています",
     "Move Here": "ここに移動",
     "Go to Window": "ウインドウに移動",
-    "Separate Tabs": "タブを分離"
+    "Separate Tabs": "タブを分離",
+    "Add left split": "左側に分割表示",
+    "Add right split": "右側に分割表示",
+    "Replace left split": "左側の分割を置き換え",
+    "Replace right split": "右側の分割を置き換え"
 }

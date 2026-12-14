@@ -706,5 +706,9 @@
     "Open in another window": "เปิดอยู่ในหน้าต่างอื่น",
     "Move Here": "ย้ายมาที่นี่",
     "Go to Window": "ไปที่หน้าต่าง",
-    "Separate Tabs": "แยกแถบ"
+    "Separate Tabs": "แยกแถบ",
+    "Add left split": "เพิ่มบานหน้าต่างซ้าย",
+    "Add right split": "เพิ่มบานหน้าต่างขวา",
+    "Replace left split": "แทนที่บานหน้าต่างซ้าย",
+    "Replace right split": "แทนที่บานหน้าต่างขวา"
 }

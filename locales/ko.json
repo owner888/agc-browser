@@ -706,5 +706,9 @@
     "Open in another window": "다른 윈도우에서 열려 있음",
     "Move Here": "여기로 이동",
     "Go to Window": "윈도우로 이동",
-    "Separate Tabs": "탭 분리"
+    "Separate Tabs": "탭 분리",
+    "Add left split": "왼쪽 분할에 추가",
+    "Add right split": "오른쪽 분할에 추가",
+    "Replace left split": "왼쪽 분할 바꾸기",
+    "Replace right split": "오른쪽 분할 바꾸기"
 }

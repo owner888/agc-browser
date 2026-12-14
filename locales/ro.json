@@ -706,5 +706,9 @@
     "Open in another window": "Deschisă în altă fereastră",
     "Move Here": "Mută aici",
     "Go to Window": "Mergi la fereastră",
-    "Separate Tabs": "Separă filele"
+    "Separate Tabs": "Separă filele",
+    "Add left split": "Adaugă panoul din stânga",
+    "Add right split": "Adaugă panoul din dreapta",
+    "Replace left split": "Înlocuiește panoul din stânga",
+    "Replace right split": "Înlocuiește panoul din dreapta"
 }

@@ -899,6 +899,9 @@ return function () {
                     ->animation(new \MyPHP\UI\Animation(0.10), value: [$this->dropLineY, $this->dropDepth])
                     ->allowsHitTesting(false);
             }
+            // The page, where a tab dragged from the sidebar shows Nook's split cards (SplitDropCaptureView over the web content).
+            $pageX = $sidebarVisible ? $sidebarWidth : 8.0;
+            $this->recordDropRect('page', [$pageX, 8.0, max(0.0, $w - $pageX - 8.0), max(0.0, $h - 16.0)]);
             $dragCard = null;
             if ($this->draggingRowId !== null && $this->dragCardTitle !== '' && ($this->dragX > 0 || $this->dragY > 0)) {
                 // NookDragPreviewWindow: morphs from full sidebar row (W×36) into a 48×48 favorite tile over Favorites.
@@ -930,6 +933,7 @@ return function () {
                     ->frame(width: $sidebarWidth, height: max(0, $h - $neighborTop - 46), alignment: Alignment::topLeading)->clipped()
                     ->padding(Edge::top, $neighborTop)->allowsHitTesting(false),
                 $libraryOut ? null : $dragDropLine,
+                $libraryOut || !$this->splitPreview ? null : \AgcBrowser\BrowserSplitPreviewOverlay::view($this, [$pageX, 8.0, max(0.0, $w - $pageX - 8.0), max(0.0, $h - 16.0)], $folderTint),
                 $libraryOut ? null : $dragCard,
                 $libraryOut ? null : VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
                     Spacer()->frame(height: 10),

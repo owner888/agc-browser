@@ -706,5 +706,9 @@
     "Open in another window": "Ouvert dans une autre fenêtre",
     "Move Here": "Déplacer ici",
     "Go to Window": "Aller à la fenêtre",
-    "Separate Tabs": "Séparer les onglets"
+    "Separate Tabs": "Séparer les onglets",
+    "Add left split": "Ajouter le volet gauche",
+    "Add right split": "Ajouter le volet droit",
+    "Replace left split": "Remplacer le volet gauche",
+    "Replace right split": "Remplacer le volet droit"
 }

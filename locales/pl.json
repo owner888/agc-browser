@@ -706,5 +706,9 @@
     "Open in another window": "Otwarte w innym oknie",
     "Move Here": "Przenieś tutaj",
     "Go to Window": "Przejdź do okna",
-    "Separate Tabs": "Rozdziel karty"
+    "Separate Tabs": "Rozdziel karty",
+    "Add left split": "Dodaj lewy panel",
+    "Add right split": "Dodaj prawy panel",
+    "Replace left split": "Zastąp lewy panel",
+    "Replace right split": "Zastąp prawy panel"
 }

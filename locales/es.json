@@ -706,5 +706,9 @@
     "Open in another window": "Abierta en otra ventana",
     "Move Here": "Mover aquí",
     "Go to Window": "Ir a la ventana",
-    "Separate Tabs": "Separar pestañas"
+    "Separate Tabs": "Separar pestañas",
+    "Add left split": "Añadir panel izquierdo",
+    "Add right split": "Añadir panel derecho",
+    "Replace left split": "Reemplazar panel izquierdo",
+    "Replace right split": "Reemplazar panel derecho"
 }

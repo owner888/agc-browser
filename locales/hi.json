@@ -706,5 +706,9 @@
     "Open in another window": "दूसरी विंडो में खुला है",
     "Move Here": "यहाँ ले आएँ",
     "Go to Window": "विंडो पर जाएँ",
-    "Separate Tabs": "टैब अलग करें"
+    "Separate Tabs": "टैब अलग करें",
+    "Add left split": "बायाँ पैन जोड़ें",
+    "Add right split": "दायाँ पैन जोड़ें",
+    "Replace left split": "बायाँ पैन बदलें",
+    "Replace right split": "दायाँ पैन बदलें"
 }

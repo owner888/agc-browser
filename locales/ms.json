@@ -706,5 +706,9 @@
     "Open in another window": "Dibuka dalam tetingkap lain",
     "Move Here": "Alih ke Sini",
     "Go to Window": "Pergi ke Tetingkap",
-    "Separate Tabs": "Asingkan Tab"
+    "Separate Tabs": "Asingkan Tab",
+    "Add left split": "Tambah anak tetingkap kiri",
+    "Add right split": "Tambah anak tetingkap kanan",
+    "Replace left split": "Ganti anak tetingkap kiri",
+    "Replace right split": "Ganti anak tetingkap kanan"
 }

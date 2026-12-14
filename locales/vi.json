@@ -706,5 +706,9 @@
     "Open in another window": "Đang mở trong cửa sổ khác",
     "Move Here": "Chuyển về đây",
     "Go to Window": "Đi tới cửa sổ",
-    "Separate Tabs": "Tách các tab"
+    "Separate Tabs": "Tách các tab",
+    "Add left split": "Thêm khung bên trái",
+    "Add right split": "Thêm khung bên phải",
+    "Replace left split": "Thay khung bên trái",
+    "Replace right split": "Thay khung bên phải"
 }

@@ -706,5 +706,9 @@
     "Open in another window": "Ανοιχτό σε άλλο παράθυρο",
     "Move Here": "Μετακίνηση εδώ",
     "Go to Window": "Μετάβαση στο παράθυρο",
-    "Separate Tabs": "Διαχωρισμός καρτελών"
+    "Separate Tabs": "Διαχωρισμός καρτελών",
+    "Add left split": "Προσθήκη αριστερού τμήματος",
+    "Add right split": "Προσθήκη δεξιού τμήματος",
+    "Replace left split": "Αντικατάσταση αριστερού τμήματος",
+    "Replace right split": "Αντικατάσταση δεξιού τμήματος"
 }

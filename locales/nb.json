@@ -706,5 +706,9 @@
     "Open in another window": "Åpen i et annet vindu",
     "Move Here": "Flytt hit",
     "Go to Window": "Gå til vindu",
-    "Separate Tabs": "Skill faner"
+    "Separate Tabs": "Skill faner",
+    "Add left split": "Legg til venstre panel",
+    "Add right split": "Legg til høyre panel",
+    "Replace left split": "Erstatt venstre panel",
+    "Replace right split": "Erstatt høyre panel"
 }

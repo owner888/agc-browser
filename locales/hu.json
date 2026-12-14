@@ -706,5 +706,9 @@
     "Open in another window": "Másik ablakban van megnyitva",
     "Move Here": "Áthelyezés ide",
     "Go to Window": "Ugrás az ablakhoz",
-    "Separate Tabs": "Lapok szétválasztása"
+    "Separate Tabs": "Lapok szétválasztása",
+    "Add left split": "Bal oldali panel hozzáadása",
+    "Add right split": "Jobb oldali panel hozzáadása",
+    "Replace left split": "Bal oldali panel cseréje",
+    "Replace right split": "Jobb oldali panel cseréje"
 }

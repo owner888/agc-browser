@@ -706,5 +706,9 @@
     "Open in another window": "Відкрито в іншому вікні",
     "Move Here": "Перемістити сюди",
     "Go to Window": "Перейти до вікна",
-    "Separate Tabs": "Розділити вкладки"
+    "Separate Tabs": "Розділити вкладки",
+    "Add left split": "Додати ліву панель",
+    "Add right split": "Додати праву панель",
+    "Replace left split": "Замінити ліву панель",
+    "Replace right split": "Замінити праву панель"
 }

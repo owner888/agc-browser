@@ -56,6 +56,16 @@ trait BrowserStateDragDrop
         foreach ($this->tabs->items as $tab) { if ($tab['savedId'] === $id) { return $tab['id']; } }
         return null;
     }
+    /** The tab of saved item $id, opened in the background (at the page it last showed) when it has none yet. */
+    private function savedTabOpened(string $id): ?string
+    {
+        if (($live = $this->savedTab($id)) !== null) { return $live; }
+        $row = $this->saved->items[$id] ?? null;
+        if ($row === null || BrowserSavedItems::isFolder($row->kind) || !$this->isAccessibleSaved($row)) { return null; }
+        $h = self::sessionHistory($row->history);
+        $this->addTab($h === null ? $row->url : $h['entries'][$h['index']]['url'], true, $this->spaces->selection, $id, $h);
+        return $this->savedTab($id);
+    }
     public function savedLoaded(string $id): bool
     {
         $live = $this->savedTab($id);
@@ -240,6 +250,25 @@ trait BrowserStateDragDrop
         $this->dropLineY = null; $this->dropIndex = null; $this->dropDepth = 0;
         $this->dropIndicatorSide = $this->dropPlacement = $this->dragCardTitle = $this->lastHapticKey = '';
         $this->dragCardIcon = null;
+        $this->splitOver(null, 0.0);
+    }
+    /**
+     * A tab dragged over the page at ($px, $py), or away from it ($px null): Nook's SplitViewManager preview, the two
+     * cards shown, the side the pointer is on (its card's or its magnet's) and the side a drop takes.
+     */
+    private function splitOver(?float $px, float $py): void
+    {
+        $area = $this->dropRects['page'] ?? null;
+        if ($px === null || $area === null || $px < $area[0] || $px > $area[0] + $area[2] || $py < $area[1] || $py > $area[1] + $area[3]) {
+            $this->splitPreview = false; $this->splitPreviewSide = $this->splitDropSide = null;
+            $this->splitMagnet = ['left' => [0.0, 0.0], 'right' => [0.0, 0.0]];
+            return;
+        }
+        $at = BrowserSplitPreviewOverlay::locate($area, $px, $py);
+        $this->splitPreview = true;
+        $this->splitDropSide = $at['drop'];
+        $this->splitPreviewSide = $at['drop'] ?? $at['magnet'];
+        $this->splitMagnet = $at['pull'];
     }
     /** Plays a trackpad haptic tick once whenever the canonical drop destination changes (Nook NookDragSessionManager). */
     private function tickDropHaptic(): void
@@ -251,6 +280,7 @@ trait BrowserStateDragDrop
             'pinned' => 'pinned:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)) . ':' . $this->dropDepth,
             'tab-folder' => 'tab-folder:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)) . ':' . $this->dropDepth,
             'ordinary' => 'ord:' . ((int)$this->dropIndex + ($this->dropPlacement === 'after' ? 1 : 0)),
+            'split' => 'split:' . ($this->splitPreviewSide ?? ''), // Nook's MagneticCardView: a tick as a card takes or lets go of the tab
             default => 'none',
         };
         if ($key === $this->lastHapticKey) { return; }
@@ -279,6 +309,8 @@ trait BrowserStateDragDrop
         $this->dropTargetSection = $this->dropTargetFolderId = $this->dropIndicatorId = null;
         $this->dropLineY = null; $this->dropIndex = null; $this->dropDepth = 0; $this->dropPlacement = $this->dropIndicatorSide = '';
         $sideR = $this->dropRects['sidebar'] ?? null;
+        $this->splitOver(!BrowserSavedItems::isFolder($sourceKind) && $sideR !== null && $px > $sideR[0] + $sideR[2] + 24.0 ? $px : null, $py);
+        if ($this->splitPreview) { $this->dropTargetSection = 'split'; return true; }
         if ($sideR !== null && ($px < $sideR[0] - 16.0 || $px > $sideR[0] + $sideR[2] + 24.0)) { return true; }
         $isFolder = BrowserSavedItems::isFolder($sourceKind);
         $canPin = !$this->isPrivate() && ($sourceKind !== 'ordinary' || ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank');
@@ -407,8 +439,19 @@ trait BrowserStateDragDrop
     private function commitPointerDrop(string $id, string $sourceKind): void
     {
         $sec = $this->dropTargetSection; $idx = $this->dropIndex; $place = $this->dropPlacement; $folder = $this->dropTargetFolderId;
+        $splitSide = $this->splitDropSide;
         $this->clearDragIndicators();
         if ($sec === null || $this->closed) { return; }
+        if ($sec === 'split') { // Nook's SplitDropCaptureView.performDragOperation: on a card, the tab takes that side; elsewhere over the page, nothing
+            if ($splitSide === null) { return; }
+            if ($sourceKind !== 'ordinary') { // a pinned tab or a favorite, as Nook's tab of it: its page, opened in the background if it has none yet
+                $id = $this->savedTabOpened($id);
+                if ($id === null) { return; }
+            }
+            if ($this->isSplit() && (($splitSide === 'left' && $this->splitLeftId === $id) || ($splitSide === 'right' && $this->splitRightId === $id))) { return; }
+            $this->enterSplit($id, $splitSide);
+            return;
+        }
         if ($sec === 'favorite') {
             if ($this->isPrivate() || BrowserSavedItems::isFolder($sourceKind)) { return; }
             $favs = $this->profileFavorites();

@@ -706,5 +706,9 @@
     "Open in another window": "Otvorené v inom okne",
     "Move Here": "Presunúť sem",
     "Go to Window": "Prejsť do okna",
-    "Separate Tabs": "Oddeliť panely"
+    "Separate Tabs": "Oddeliť panely",
+    "Add left split": "Pridať ľavý panel",
+    "Add right split": "Pridať pravý panel",
+    "Replace left split": "Nahradiť ľavý panel",
+    "Replace right split": "Nahradiť pravý panel"
 }

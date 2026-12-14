@@ -706,5 +706,9 @@
     "Open in another window": "已在另一個視窗中打開",
     "Move Here": "移到這裡",
     "Go to Window": "前往視窗",
-    "Separate Tabs": "拆開標籤頁"
+    "Separate Tabs": "拆開標籤頁",
+    "Add left split": "加入左側分割畫面",
+    "Add right split": "加入右側分割畫面",
+    "Replace left split": "取代左側分割畫面",
+    "Replace right split": "取代右側分割畫面"
 }

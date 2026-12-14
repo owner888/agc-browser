@@ -706,5 +706,9 @@
     "Open in another window": "Öppen i ett annat fönster",
     "Move Here": "Flytta hit",
     "Go to Window": "Gå till fönstret",
-    "Separate Tabs": "Separera flikar"
+    "Separate Tabs": "Separera flikar",
+    "Add left split": "Lägg till vänster panel",
+    "Add right split": "Lägg till höger panel",
+    "Replace left split": "Ersätt vänster panel",
+    "Replace right split": "Ersätt höger panel"
 }

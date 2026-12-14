@@ -706,5 +706,9 @@
     "Open in another window": "Terbuka di jendela lain",
     "Move Here": "Pindahkan ke Sini",
     "Go to Window": "Buka Jendela",
-    "Separate Tabs": "Pisahkan Tab"
+    "Separate Tabs": "Pisahkan Tab",
+    "Add left split": "Tambahkan panel kiri",
+    "Add right split": "Tambahkan panel kanan",
+    "Replace left split": "Ganti panel kiri",
+    "Replace right split": "Ganti panel kanan"
 }

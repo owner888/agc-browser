@@ -706,5 +706,9 @@
     "Open in another window": "Obert en una altra finestra",
     "Move Here": "Mou aquí",
     "Go to Window": "Ves a la finestra",
-    "Separate Tabs": "Separa les pestanyes"
+    "Separate Tabs": "Separa les pestanyes",
+    "Add left split": "Afegeix la subfinestra esquerra",
+    "Add right split": "Afegeix la subfinestra dreta",
+    "Replace left split": "Substitueix la subfinestra esquerra",
+    "Replace right split": "Substitueix la subfinestra dreta"
 }

@@ -706,5 +706,9 @@
     "Open in another window": "Aberto noutra janela",
     "Move Here": "Mover para aqui",
     "Go to Window": "Ir para a janela",
-    "Separate Tabs": "Separar separadores"
+    "Separate Tabs": "Separar separadores",
+    "Add left split": "Adicionar painel esquerdo",
+    "Add right split": "Adicionar painel direito",
+    "Replace left split": "Substituir painel esquerdo",
+    "Replace right split": "Substituir painel direito"
 }

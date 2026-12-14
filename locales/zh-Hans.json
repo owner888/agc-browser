@@ -706,5 +706,9 @@
     "Open in another window": "已在另一个窗口中打开",
     "Move Here": "移到这里",
     "Go to Window": "前往窗口",
-    "Separate Tabs": "拆开标签页"
+    "Separate Tabs": "拆开标签页",
+    "Add left split": "添加到左侧分屏",
+    "Add right split": "添加到右侧分屏",
+    "Replace left split": "替换左侧分屏",
+    "Replace right split": "替换右侧分屏"
 }

@@ -706,5 +706,9 @@
     "Open in another window": "פתוח בחלון אחר",
     "Move Here": "העברה לכאן",
     "Go to Window": "מעבר לחלון",
-    "Separate Tabs": "הפרדת כרטיסיות"
+    "Separate Tabs": "הפרדת כרטיסיות",
+    "Add left split": "הוספה לחלונית השמאלית",
+    "Add right split": "הוספה לחלונית הימנית",
+    "Replace left split": "החלפת החלונית השמאלית",
+    "Replace right split": "החלפת החלונית הימנית"
 }

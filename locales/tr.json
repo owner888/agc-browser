@@ -706,5 +706,9 @@
     "Open in another window": "Başka bir pencerede açık",
     "Move Here": "Buraya Taşı",
     "Go to Window": "Pencereye Git",
-    "Separate Tabs": "Sekmeleri Ayır"
+    "Separate Tabs": "Sekmeleri Ayır",
+    "Add left split": "Sol bölmeye ekle",
+    "Add right split": "Sağ bölmeye ekle",
+    "Replace left split": "Sol bölmeyi değiştir",
+    "Replace right split": "Sağ bölmeyi değiştir"
 }

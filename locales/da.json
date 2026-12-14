@@ -706,5 +706,9 @@
     "Open in another window": "Åben i et andet vindue",
     "Move Here": "Flyt hertil",
     "Go to Window": "Gå til vindue",
-    "Separate Tabs": "Adskil faner"
+    "Separate Tabs": "Adskil faner",
+    "Add left split": "Tilføj venstre panel",
+    "Add right split": "Tilføj højre panel",
+    "Replace left split": "Erstat venstre panel",
+    "Replace right split": "Erstat højre panel"
 }

@@ -214,6 +214,11 @@ final class BrowserState
     public ?int $dropIndex = null;
     public int $dropDepth = 0;
     public float $dragX = 0.0, $dragY = 0.0, $dragGrabX = 36.0, $dragGrabY = 18.0;
+    /** A tab dragged over the page (Nook's SplitViewManager preview): the cards shown, the side under the pointer, the side a drop there takes, and each card's pull toward the pointer. */
+    public bool $splitPreview = false;
+    public ?string $splitPreviewSide = null, $splitDropSide = null;
+    /** @var array{left: array{0: float, 1: float}, right: array{0: float, 1: float}} */
+    public array $splitMagnet = ['left' => [0.0, 0.0], 'right' => [0.0, 0.0]];
     private string $lastHapticKey = '';
     /** @var array<string, array{0: float, 1: float, 2: float, 3: float}> */
     private array $dropRects = [];
@@ -409,7 +414,7 @@ final class BrowserState
         if (isset($this->spaces->items[$row->spaceId])) { $this->spaces->selection = $row->spaceId; } // this window's space; the one saved as active stays
         $this->tabs->selection = $chosen[$this->spaces->selection] ?? '';
         $left = $byKey[$row->splitLeft] ?? null; $right = $byKey[$row->splitRight] ?? null;
-        if ($left !== null && $right !== null && $left !== $right && in_array($this->tabs->selection, [$left, $right], true)) {
+        if ($left !== null && $right !== null && $left !== $right) { // Nook's DeviceState: a split stays while both its tabs do, chosen or not (Arc's launch chooses nothing)
             [$this->splitLeftId, $this->splitRightId, $this->splitFraction] = [$left, $right, max(0.2, min(0.8, $row->splitFraction))];
         }
         $this->address = $this->tabs->displayAddress();

@@ -706,5 +706,9 @@
     "Open in another window": "Avoinna toisessa ikkunassa",
     "Move Here": "Siirrä tähän",
     "Go to Window": "Siirry ikkunaan",
-    "Separate Tabs": "Erota välilehdet"
+    "Separate Tabs": "Erota välilehdet",
+    "Add left split": "Lisää vasen ruutu",
+    "Add right split": "Lisää oikea ruutu",
+    "Replace left split": "Korvaa vasen ruutu",
+    "Replace right split": "Korvaa oikea ruutu"
 }

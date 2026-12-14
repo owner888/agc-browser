@@ -547,6 +547,15 @@ check($wrB2->claimWindowRecord() && $wrB2->windowKey === $wrB->windowKey, 'the n
 $wrUrl = static fn(BrowserState $s, ?string $id) => $id === null ? null : ($s->tabs->items[$id]['url'] ?? null);
 same(['https://one.example/', 'https://one.example/', 'https://two.example/'], [$wrUrl($wrB2, $wrB2->tabs->selection), $wrUrl($wrB2, $wrB2->splitLeftId), $wrUrl($wrB2, $wrB2->splitRightId)], 'and shows its tab and its split again');
 check($wrA2->tabs->selection !== $wrB2->tabs->selection, 'each window as it was, sharing the tabs');
+// Arc's launch chooses nothing, the split kept unloaded (AGC-142): the record keeps the split, and the next launch brings it back.
+$wrB2->tabs->selection = ''; $wrB2->selectionChanged(); $wrB2->mirrorWindow();
+$wrP4 = BrowserProfiles::open($wrFile); $wrB3 = new BrowserState($wrP4);
+$wrB3Row = $wrP4->sessionWindows()->items[$wrB2->windowKey] ?? null;
+same(['https://one.example/', 'https://two.example/'], $wrB3Row === null ? null : [$wrB3Row->splitLeft === '' ? null : 'https://one.example/', $wrB3Row->splitRight === '' ? null : 'https://two.example/'], 'with nothing chosen the window still saves its split');
+$wrP4->sessionWindows()->items = array_filter($wrP4->sessionWindows()->items, fn($r) => $r->windowKey === $wrB2->windowKey);
+check($wrB3->claimWindowRecord() && $wrUrl($wrB3, $wrB3->splitLeftId) === 'https://one.example/' && $wrUrl($wrB3, $wrB3->splitRightId) === 'https://two.example/', 'and opening again brings the split back though neither half was chosen');
+$wrB2->tabs->selection = $wrB2->splitLeftId ?? ''; $wrB2->selectionChanged();
+unset($wrB3, $wrB3Row, $wrP4);
 $wrB2->windowClosed();
 same([$wrA2->windowKey], array_keys(BrowserProfiles::open($wrFile)->sessionWindows()->items), 'a window closed while another stays leaves no record');
 $wrA2->windowClosed();
@@ -2131,6 +2140,45 @@ same('', $m37->tabs->selection, 'with nothing chosen, a page of the pair getting
 check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), 'if ($this->isInSplit($this->tabs->selection)) { // the pair loads only when it is on screen'), 'the window loads the pair\'s pages only with a half of it chosen');
 $m37->tabs->selection = $sT2; $m37->selectionChanged();
 unset($m37Look);
+// A tab dragged from the sidebar over the page shows Nook's two split cards (SplitPreviewOverlay): 20pt in from each side,
+// centered, the drop taking a card's 237 x 394 and its magnet drawing it 45% of the way toward the pointer.
+$m37At = \AgcBrowser\BrowserSplitPreviewOverlay::locate([260.0, 8.0, 852.0, 744.0], 300.0, 380.0);
+same(['left', 'left'], [$m37At['drop'], $m37At['magnet']], 'over the left card, a drop takes the left side and its magnet holds the tab');
+same([[round((300 - (280 + 157.5)) * 0.45, 2), round((380 - (8 + 372)) * 0.45, 2)], [0.0, 0.0]], [array_map(fn($v) => round($v, 2), $m37At['pull']['left']), $m37At['pull']['right']], 'the left card is drawn 45% of the way toward the pointer, the right one stays');
+$m37At = \AgcBrowser\BrowserSplitPreviewOverlay::locate([260.0, 8.0, 852.0, 744.0], 1112.0 - 20.0 - 100.0, 380.0);
+same(['right', 'right'], [$m37At['drop'], $m37At['magnet']], 'over the right card, the right side');
+$m37At = \AgcBrowser\BrowserSplitPreviewOverlay::locate([260.0, 8.0, 852.0, 744.0], 686.0, 380.0);
+same([null, null], [$m37At['drop'], $m37At['magnet']], 'between the cards, neither');
+$m37Drag = $m37->tabs->add('https://dragged.example/', false, null, $m37Sp);
+$m37Resolve = new ReflectionMethod($m37, 'resolvePointerDrop'); $m37Commit = new ReflectionMethod($m37, 'commitPointerDrop');
+$m37->recordDropRect('sidebar', [0.0, 0.0, 260.0, 760.0]); $m37->recordDropRect('new-tab', [8.0, 300.0, 244.0, 36.0]); $m37->recordDropRect('page', [260.0, 8.0, 852.0, 744.0]);
+$m37Resolve->invoke($m37, $m37Drag, 'ordinary', 686.0, 380.0);
+same([true, null, 'split'], [$m37->splitPreview, $m37->splitPreviewSide, $m37->dropTargetSection], 'over the page, the cards show, neither under the pointer');
+$m37Cards = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760); $m37Cards->frame(3);
+same([true, true], [$m37Cards->byText('Replace left split') !== null, $m37Cards->byText('Replace right split') !== null], 'with a split, the cards replace a side of it');
+unset($m37Cards);
+$m37Commit->invoke($m37, $m37Drag, 'ordinary');
+same([false, $sT1, $sT2], [$m37->splitPreview, $m37->splitLeftId, $m37->splitRightId], 'dropped between the cards, nothing changes and the cards go');
+$m37Resolve->invoke($m37, $m37Drag, 'ordinary', 300.0, 380.0);
+same(['left', 'left'], [$m37->splitPreviewSide, $m37->splitDropSide], 'over the left card it is the one under the pointer');
+$m37Commit->invoke($m37, $m37Drag, 'ordinary');
+same([$m37Drag, $sT2, $m37Drag, false], [$m37->splitLeftId, $m37->splitRightId, $m37->tabs->selection, $m37->splitPreview], 'dropped on the left card, the tab replaces the left pane and is chosen');
+$m37->enterSplit($sT1, 'left'); $m37->tabs->selection = $sT2; $m37->selectionChanged();
+$m37Resolve->invoke($m37, $m37Drag, 'ordinary', 120.0, 380.0);
+same(false, $m37->splitPreview, 'back over the sidebar, the cards go');
+// A pinned tab (as one in a folder) splits as well, as Nook's tab of it; a folder does not.
+$m37->pinTab($m37Drag, \AgcBrowser\BrowserSavedItems::PINNED);
+$m37Pinned = $m37->tabs->items[$m37Drag]['savedId'];
+$m37Resolve->invoke($m37, $m37Pinned, \AgcBrowser\BrowserSavedItems::FOLDER, 300.0, 380.0);
+same(false, $m37->splitPreview, 'a folder dragged over the page shows no cards');
+$m37Resolve->invoke($m37, $m37Pinned, \AgcBrowser\BrowserSavedItems::PINNED, 1000.0, 380.0);
+same(['right', 'split'], [$m37->splitDropSide, $m37->dropTargetSection], 'a pinned tab over the right card shows it under the pointer');
+$m37Commit->invoke($m37, $m37Pinned, \AgcBrowser\BrowserSavedItems::PINNED);
+same([$sT1, $m37Drag, $m37Drag], [$m37->splitLeftId, $m37->splitRightId, $m37->tabs->selection], 'dropped there, its tab takes the right pane');
+$m37->enterSplit($sT2, 'right'); $m37->tabs->selection = $sT2; $m37->selectionChanged();
+$m37->removeSaved($m37Pinned);
+$m37->cancelDrag(); $m37->closeTab($m37Drag);
+unset($m37At, $m37Drag, $m37Resolve, $m37Commit, $m37Pinned);
 $m37->resizeSplit(1000.0, 800.0);
 same(0.8, $m37->splitFraction, 'resizeSplit clamps maximum fraction at 0.8');
 $m37->finishSplitResize();

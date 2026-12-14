@@ -706,5 +706,9 @@
     "Open in another window": "In einem anderen Fenster geöffnet",
     "Move Here": "Hierher bewegen",
     "Go to Window": "Zum Fenster",
-    "Separate Tabs": "Tabs trennen"
+    "Separate Tabs": "Tabs trennen",
+    "Add left split": "Linke Teilansicht hinzufügen",
+    "Add right split": "Rechte Teilansicht hinzufügen",
+    "Replace left split": "Linke Teilansicht ersetzen",
+    "Replace right split": "Rechte Teilansicht ersetzen"
 }

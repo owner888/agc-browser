@@ -706,5 +706,9 @@
     "Open in another window": "Open in another window",
     "Move Here": "Move Here",
     "Go to Window": "Go to Window",
-    "Separate Tabs": "Separate Tabs"
+    "Separate Tabs": "Separate Tabs",
+    "Add left split": "Add left split",
+    "Add right split": "Add right split",
+    "Replace left split": "Replace left split",
+    "Replace right split": "Replace right split"
 }
