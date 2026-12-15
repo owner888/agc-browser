@@ -13,6 +13,8 @@ trait BrowserStateTools
 {
     // --- M3.13: Custom Keyboard Shortcuts, PiP, Link Preview & Screenshot Capture ---
     public function shortcutFor(string $actionId): string { return $this->profiles->shortcutFor($actionId); }
+    /** The profiles besides the default, which a new Space may use (the create menu's New Space). @return list<object> */
+    public function namedProfiles(): array { return array_values($this->profiles->items); }
     public function startEditShortcut(string $actionId): void
     {
         if (!isset(BrowserShortcuts::ACTIONS[$actionId])) { return; }

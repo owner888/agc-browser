@@ -96,6 +96,8 @@ final class BrowserState
     /** @var array<string, float> private-window-only host zoom levels (never written to disk) */
     private array $privateZoomLevels = [];
     public bool $siteSettingsVisible = false;
+    /** The sidebar's create menu, Arc's popover above its + (BrowserCreateMenu). */
+    public bool $createMenuVisible = false;
     /** @var array<string, string> cached site permission states for Site Settings popover */
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.

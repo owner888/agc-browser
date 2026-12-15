@@ -2893,7 +2893,19 @@ $unreadUI->frame(3);
 check($unreadUI->byLabel('(2) Home / X') !== null, 'the favorite tile with its unread dot renders');
 
 // The sidebar's bottom bar as Nook's SidebarBottomBar: one Library button (archivebox) with Arc's hint, New Space, no Downloads button.
-check($unreadUI->byLabel('Library') !== null && $unreadUI->byLabel('New Space') !== null, 'the bottom bar has the Library and New Space buttons');
+check($unreadUI->byLabel('Library') !== null && $unreadUI->byLabel('Actions') !== null, 'the bottom bar has the Library button and the + menu');
+// The + is Arc's create menu: a popover above it, the + an × while it is open, each row's shortcut beside it.
+[$ax, $ay] = $unreadUI->middle($unreadUI->byLabel('Actions'));
+$unreadUI->click($ax, $ay); $unreadUI->frame(3);
+$createRows = array_map(fn(string $t) => $unreadUI->byLabel($t), ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab']);
+check($unreadState->createMenuVisible && !in_array(null, $createRows, true), 'the + opens Arc\'s create menu: New Space, New Folder, New Easel, New Boost, New Split, New Tab');
+$createYs = array_map(fn($n) => $unreadUI->rect($n)[1], array_slice($createRows, 0, 5)); // New Tab's label is the sidebar's row's too
+$sortedYs = $createYs; sort($sortedYs);
+same($sortedYs, $createYs, 'its rows in Arc\'s order');
+check($unreadUI->byText(\MyPHP\UI\DrawnMenu::shortcutText(str_replace('CmdOrCtrl', PHP_OS_FAMILY === 'Darwin' ? 'Super' : 'Ctrl', $unreadState->shortcutFor('new_tab')))) !== null, 'a row shows the shortcut that does the same, as Arc\'s');
+$unreadUI->click($ax, $ay); $unreadUI->frame(3);
+check(!$unreadState->createMenuVisible, 'the × closes it');
+same(['Ctrl+Shift+=', 'Ctrl+Shift+E'], [\AgcBrowser\BrowserShortcuts::ACTIONS['split_add']['default'], \AgcBrowser\BrowserShortcuts::ACTIONS['new_easel']['default']], 'New Split and New Easel have Arc\'s shortcuts');
 check($unreadUI->byText('View Library') === null, 'the Library hint is hidden until the pointer is on the button');
 $unreadState->libraryHover = 'sidebar-library'; $unreadUI->frame(3);
 check($unreadUI->byText('View Library') !== null, 'the pointer on the Library button shows Arc\'s View Library hint');

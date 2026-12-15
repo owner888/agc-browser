@@ -52,11 +52,6 @@ return function () {
     };
     $suggestions = $this->addressPanelVisible() ? $this->addressSuggestions() : [];
     $chosen = $this->selectedAddressSuggestion($suggestions);
-    $newSpace = fn() => Menu('New Space', systemImage: 'plus')(
-        Button('Use Default Profile', action: fn() => App::later(fn() => App::go(fn() => $this->createSpace(null)))),
-        Each(array_values($this->profiles->items), id: 'storeId')(fn($profile) => Button(String(localized: 'Use {name}', name: $profile->name),
-            action: fn() => App::later(fn() => App::go(fn() => $this->createSpace($profile->storeId))))),
-    )->labelStyle(LabelStyle::iconOnly)->help('New Space');
     $addToFolderMenu = function (Closure $move, ?string $currentParent = null, ?string $selfId = null) use ($folders) {
         if ($folders === []) { return null; }
         $chain = $selfId === null ? [] : ($this->saved->folderChain($selfId) ?? []);
@@ -67,7 +62,7 @@ return function () {
                 $folders),
         );
     };
-    // Arc's Favorite menu, item for item: Copy Link, Rename…, Mute, Customize Page…, Edit Pinned Page, Add Split View,
+    // Arc's Favorite menu, item for item: Copy Link, Rename…, Mute, Customize Page…, Edit Pinned Page, Add/Open in Split View,
     // Duplicate, Move to, Close Tab (its tab, when it has one: Arc's word, the Favorite stays), Remove Favorite, with Share
     // (macOS's sharing services). Arc's Change Icon… is left out for now: a Favorite has no icon of its own yet.
     $favoriteMenu = function (BrowserSavedRecord $row) {
@@ -86,7 +81,10 @@ return function () {
                 Button('Replace Pinned URL with Current', action: fn() => App::later(fn() => $this->replaceSavedURLWithCurrent($id)))->disabled(!$this->savedHasLeftHome($id)),
             ),
             Divider(),
-            Button('Add Split View', action: fn() => App::later(fn() => $this->splitWithSaved($id)))->disabled($this->tabs->selection === '' || $this->savedActive($id)),
+            // Arc's: the Favorite shown adds a split beside it with a new tab; another opens beside the page shown.
+            $this->savedActive($id)
+                ? Button('Add Split View', action: fn() => App::later(fn() => $this->openNewTabInSplit()))->disabled($this->isSplit())
+                : Button('Open in Split View', action: fn() => App::later(fn() => $this->splitWithSaved($id)))->disabled($this->tabs->selection === ''),
             Button('Duplicate', action: fn() => App::later(fn() => $this->duplicateSaved($id))),
             Menu('Move to')(...array_map(fn(BrowserSpaceRecord $sp) => Button($sp->name, action: fn() => App::later(fn() => $this->moveSaved($id, BrowserSavedItems::PINNED, null, true, $sp->spaceId))), $spaces)),
             Divider(),
@@ -776,7 +774,7 @@ return function () {
                 HStack(spacing: 2)(
                     \AgcBrowser\BrowserSidebarLibraryButton::view($this),
                     Spacer(minLength: 0),
-                    $this->isPrivate() ? null : $newSpace(),
+                    $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
                 ),
             )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)));
     $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);

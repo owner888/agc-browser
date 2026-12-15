@@ -777,5 +777,8 @@
     "Move to": "移到",
     "Remove Favorite": "移除收藏",
     "This is what opens first when you click this tab or its favicon.": "点按这个标签页或它的图标时，最先打开的就是这里。",
-    "Share": "共享"
+    "Share": "共享",
+    "Actions": "操作",
+    "New Boost": "新建 Boost",
+    "New Split": "新建分屏"
 }

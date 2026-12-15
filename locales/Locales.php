@@ -1018,6 +1018,14 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Share();
     }
+
+    /**
+     * Says "Actions" in the language the app shows.
+     */
+    public static function Actions(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Actions();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -2023,6 +2031,14 @@ final class LocalesMessages
     public function Share(): string
     {
         return Locales::$catalog->format($this->locale, 'Share', []);
+    }
+
+    /**
+     * Says "Actions" in the language of these messages.
+     */
+    public function Actions(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Actions', []);
     }
 }
 

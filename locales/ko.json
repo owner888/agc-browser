@@ -777,5 +777,8 @@
     "Move to": "이동",
     "Remove Favorite": "즐겨찾기 제거",
     "This is what opens first when you click this tab or its favicon.": "이 탭이나 아이콘을 클릭하면 가장 먼저 열리는 페이지입니다.",
-    "Share": "공유"
+    "Share": "공유",
+    "Actions": "동작",
+    "New Boost": "새 Boost",
+    "New Split": "새 분할"
 }

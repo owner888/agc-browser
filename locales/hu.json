@@ -777,5 +777,8 @@
     "Move to": "Áthelyezés ide",
     "Remove Favorite": "Kedvenc eltávolítása",
     "This is what opens first when you click this tab or its favicon.": "Ez nyílik meg először, ha erre a lapra vagy az ikonjára kattint.",
-    "Share": "Megosztás"
+    "Share": "Megosztás",
+    "Actions": "Műveletek",
+    "New Boost": "Új Boost",
+    "New Split": "Új felosztás"
 }

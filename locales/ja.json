@@ -777,5 +777,8 @@
     "Move to": "移動",
     "Remove Favorite": "お気に入りを削除",
     "This is what opens first when you click this tab or its favicon.": "このタブやそのアイコンをクリックしたときに最初に開くページです。",
-    "Share": "共有"
+    "Share": "共有",
+    "Actions": "アクション",
+    "New Boost": "新規Boost",
+    "New Split": "新規分割"
 }

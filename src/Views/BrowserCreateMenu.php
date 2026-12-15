@@ -1,0 +1,80 @@
+<?php
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use Closure;
+use Color;
+use Edge;
+use Font;
+use MyPHP\App;
+use MyPHP\UI\DrawnMenu;
+use MyPHP\UI\Declarative\View;
+use Weight;
+
+/**
+ * The sidebar's + and Arc's create menu above it: a popover pointing at the button, which shows × while it is open; New Space,
+ * New Folder; New Easel, New Boost; New Split, New Tab, each with its icon and, where it has one, the shortcut that does the
+ * same (Arc's: ⌃⇧E, ⌃⇧=, ⌘T). New Space asks which profile, in a menu, when there are profiles besides the default.
+ */
+final class BrowserCreateMenu
+{
+    /** NookDesign.SidebarChrome.button and .icon; the rows as measured on Arc's: 40 pt high, a 22 pt icon, 15 pt titles. */
+    private const BUTTON = 30.0, ICON = 15.0, ROW = 40.0, ROW_ICON = 22.0, WIDTH = 230.0;
+
+    public static function button(BrowserState $s): View
+    {
+        $open = $s->createMenuVisible;
+        return BrowserSidebarMenu::iconButton($s, 'sidebar-create', 'Actions', $open ? 'xmark' : 'plus', fn() => $s->createMenuVisible = !$s->createMenuVisible, self::BUTTON, 8.0,
+            Image(systemName: $open ? 'xmark' : 'plus')->font(Font::system(self::ICON))->foregroundStyle(Color::primary))
+            ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
+    }
+
+    private static function menu(BrowserState $s): View
+    {
+        $shortcut = fn(string $action): string => DrawnMenu::shortcutText(str_replace('CmdOrCtrl', PHP_OS_FAMILY === 'Darwin' ? 'Super' : 'Ctrl', $s->shortcutFor($action)));
+        $profiles = $s->namedProfiles();
+        return VStack(spacing: 0)(
+            $profiles === []
+                ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(fn() => $s->createSpace(null)))
+                : Menu('New Space', label: self::rowLabel($s, 'new-space', 'New Space', 'plus.square.on.square', ''))(
+                    Button('Use Default Profile', action: fn() => self::run($s, fn() => App::go(fn() => $s->createSpace(null)))),
+                    ...array_map(fn($profile) => Button(String(localized: 'Use {name}', name: $profile->name), action: fn() => self::run($s, fn() => App::go(fn() => $s->createSpace($profile->storeId)))), $profiles),
+                ),
+            self::row($s, 'new-folder', 'New Folder', 'folder', '', fn() => $s->createFolder()),
+            Divider()->padding(Edge::vertical, 6)->padding(Edge::horizontal, 10),
+            self::row($s, 'new-easel', 'New Easel', 'scribble', $shortcut('new_easel'), fn() => $s->createEasel()),
+            self::row($s, 'new-boost', 'New Boost', 'wand.and.stars', '', fn() => $s->openBoostEditor(), $s->currentHost() === ''),
+            Divider()->padding(Edge::vertical, 6)->padding(Edge::horizontal, 10),
+            self::row($s, 'new-split', 'New Split', 'rectangle.split.2x1', $shortcut('split_add'), fn() => $s->openNewTabInSplit(), $s->tabs->selection === '' || $s->isSplit()),
+            self::row($s, 'new-tab', 'New Tab', 'plus.square', $shortcut('new_tab'), fn() => $s->openTab()),
+        )->padding(8)->frame(width: self::WIDTH)->id('create-menu');
+    }
+
+    /** The popover closes, then the row's action runs, on the next turn as a menu's does. */
+    private static function run(BrowserState $s, Closure $action): void
+    {
+        $s->createMenuVisible = false;
+        $s->libraryHover = '';
+        App::later($action);
+    }
+
+    private static function row(BrowserState $s, string $id, string $title, string $symbol, string $shortcut, Closure $action, bool $disabled = false): View
+    {
+        return Button(action: fn() => $disabled ? null : self::run($s, $action), label: self::rowLabel($s, $id, $title, $symbol, $shortcut, $disabled))
+            ->buttonStyle(\ButtonStyle::plain)->disabled($disabled)->accessibilityLabel($title)->id('create-' . $id);
+    }
+
+    private static function rowLabel(BrowserState $s, string $id, string $title, string $symbol, string $shortcut, bool $disabled = false): View
+    {
+        $hovered = !$disabled && $s->libraryHover === 'create-' . $id;
+        return HStack(spacing: 12)(
+            Image(systemName: $symbol)->font(Font::system(17))->foregroundStyle(Color::primary)->frame(width: self::ROW_ICON, height: self::ROW_ICON),
+            Text($title)->font(Font::system(15, Weight::semibold))->foregroundStyle(Color::primary),
+            Spacer(minLength: 8),
+            $shortcut === '' ? null : Text(verbatim: $shortcut)->font(Font::system(13))->foregroundStyle(Color::secondary),
+        )->padding(Edge::horizontal, 10)->frame(maxWidth: INF, height: self::ROW)
+            ->background($hovered ? Color::accentColor->opacity(0.55) : Color::clear)->cornerRadius(8)->opacity($disabled ? 0.4 : 1)
+            ->onHover(BrowserSidebarMenu::hovers($s, 'create-' . $id));
+    }
+}

@@ -296,7 +296,7 @@ final class BrowserApplication
                     });
                 }, $k('new_tab'), id: 'browser-new-tab'),
                 new MenuItem(String(localized: 'New Note'), $this->action(fn(BrowserState $s) => $s->createNote()), 'CmdOrCtrl+Alt+N', id: 'browser-new-note'),
-                new MenuItem(String(localized: 'New Easel'), $this->action(fn(BrowserState $s) => $s->createEasel()), id: 'browser-new-easel'),
+                new MenuItem(String(localized: 'New Easel'), $this->action(fn(BrowserState $s) => $s->createEasel()), $k('new_easel'), id: 'browser-new-easel'),
                 new MenuItem(String(localized: 'Reopen Closed Tab'), $this->action(fn(BrowserState $s) => $s->reopenClosedTab()), $k('reopen_tab'), disabled: true, id: 'browser-reopen-tab'),
                 new MenuItem(String(localized: 'Pin Tab'), $this->action(fn(BrowserState $s) => $s->togglePinCurrentTab()), $k('pin_tab'), disabled: true, id: 'browser-pin-tab'),
                 new MenuItem(String(localized: 'Copy Current URL'), $this->action(fn(BrowserState $s) => $s->copyCurrentURL()), $k('copy_url'), id: 'browser-copy-url'),

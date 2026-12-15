@@ -18,7 +18,8 @@ final class BrowserShortcuts
         'print' => ['label' => 'Print…', 'default' => 'CmdOrCtrl+P'],
         'capture_page' => ['label' => 'Capture Page Screenshot…', 'default' => 'CmdOrCtrl+Shift+P'],
         'toggle_sidebar' => ['label' => 'Toggle Sidebar', 'default' => 'CmdOrCtrl+S'],
-        'split_add' => ['label' => 'Add Split View', 'default' => 'CmdOrCtrl+Shift+D'],
+        'split_add' => ['label' => 'Add Split View', 'default' => 'Ctrl+Shift+='], // Arc's New Split
+        'new_easel' => ['label' => 'New Easel', 'default' => 'Ctrl+Shift+E'], // Arc's
         'command_bar' => ['label' => 'Open Command Bar', 'default' => 'CmdOrCtrl+L'],
         'mute_tab' => ['label' => 'Mute / Unmute Tab', 'default' => 'CmdOrCtrl+Shift+M'],
         'toggle_pip' => ['label' => 'Picture-in-Picture', 'default' => 'CmdOrCtrl+Shift+V'],
