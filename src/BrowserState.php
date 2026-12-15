@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, Power, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Power, WindowOpenRequest, WindowOptions, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
 use MyPHP\UI\Image;
 use Throwable;
@@ -170,9 +170,7 @@ final class BrowserState
     // M3.13: Custom Keyboard Shortcuts, Floating/Docked PiP, Link Preview Card & Page Screenshot Capture.
     public ?\Closure $onShortcutsChanged = null;
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
-    public ?string $pipTabId = null;
-    public string $pipMode = 'docked';
-    /** @var array<string, true> tabs whose video the browser put in the system's picture in picture on a tab switch, so coming back takes it back (Nook's PiPManager.automaticItems) */
+    /** @var array<string, true> tabs whose video the browser put in Chromium's picture in picture window on a tab switch, so coming back takes it back (Nook's PiPManager.automaticItems) */
     public array $automaticPiP = [];
     /** @var ?array{url:string,host:string,title:string,summary:string,loading:bool} */
     public ?array $linkPreview = null;
@@ -1147,6 +1145,11 @@ final class BrowserState
         $url = $tab === null ? '' : (string) ($tab['pendingUrl'] ?? $tab['url']);
         if ($url === 'about:blank') { $url = ''; }
         if ($url === '') { return; }
+        $this->copiedURL($url);
+    }
+
+    private function copiedURL(string $url): void
+    {
         Clipboard::writeText($url);
         $this->copiedLinkBadge = true;
         $this->showToast('link', String(localized: 'Copied URL'));
@@ -1315,6 +1318,7 @@ final class BrowserState
         $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
             App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
         });
+        $view->page()->setWindowOpenHandler(static fn(WindowOpenRequest $r): ?WindowOptions => $weak->get()?->windowOpenRequested($id, $r));
         $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use ($weak, $id): void { $weak->get()?->loading($id, $loading, $back, $forward); });
         if (in_array('statusMessage', \MyPHP\Page::EVENTS, true)) {
             $view->page()->on('statusMessage', static function (string $url) use ($weak, $id): void {
@@ -1325,6 +1329,8 @@ final class BrowserState
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
         $view->page()->on('renderProcessGone', static function (string $reason) use ($weak, $id): void { $weak->get()?->rendererGone($id, $reason); });
+        // Whether the tab plays sound, as Nook's hasPlayingAudio: the speaker in its row, the media controls and automatic picture in picture.
+        $view->page()->on('audibleChanged', static function (bool $audible) use ($weak, $id): void { $weak->get()?->setTabAudible($id, $audible); });
         if (!self::$watchingWake) {
             self::$watchingWake = true;
             Power::onResume(static function (): void { self::$wokeAt = hrtime(true) / 1e9; });
@@ -1429,6 +1435,8 @@ final class BrowserState
         $id = $this->tabs->items[$tab]['savedId'] ?? null;
         $row = $id === null ? null : ($this->saved->items[$id] ?? null);
         if ($row === null || $row->url !== $url) { return; }
+        // A site's icon with its unread mark (X's red dot) is the page's state, not the favorite's icon: kept, it stayed on the tile after the tab closed.
+        if (BrowserTidy::unreadBadge($url, $this->tabs->items[$tab]['title']) !== null) { return; }
         $this->savedImages[$id] = $image;
         try { $this->saved->setFavicon($id, $png); } catch (Throwable) { Logger::warn('Could not save destination icon', 'browser'); }
     }
@@ -1445,6 +1453,25 @@ final class BrowserState
         }
         $this->window?->invalidate();
     }
+    /**
+     * Nook's createWebViewWith: a sign-in popup (isLikelyOAuthOrExternalWindow: a sign-in address, or a popup of another site
+     * with a size) shows in its own window as a real popup, so window.opener carries the result back to the page (X's
+     * "Continue with Google"); another popup opens as a tab, as a link does.
+     */
+    public function windowOpenRequested(string $source, WindowOpenRequest $r): ?WindowOptions
+    {
+        $tab = $this->tabs->items[$source] ?? null;
+        if ($this->closed || $tab === null) { return null; }
+        $from = strtolower((string)parse_url((string)($tab['url'] ?? ''), PHP_URL_HOST));
+        $to = strtolower((string)parse_url($r->url, PHP_URL_HOST));
+        if (!BrowserRouting::isLikelyOAuthPopup($r->url) && !($r->width > 0 && $r->height > 0 && $from !== $to)) {
+            App::later(fn() => $this->newTabRequested($source, $r->url, false));
+            return null;
+        }
+        Logger::debug("Browser $source sign-in popup opened in its own window", 'browser');
+        return new WindowOptions(title: $to, width: $r->width > 0 ? $r->width : 500, height: $r->height > 0 ? $r->height : 600);
+    }
+
     private function newTabRequested(string $source, string $url, bool $background): void
     {
         // Renderer requests from a tab closed or hidden in the meantime are
@@ -1479,17 +1506,16 @@ final class BrowserState
                     $back = $this->views[$tab['id']] ?? null;
                     if ($back !== null && !$back->isDestroyed()) { $back->page()->togglePictureInPicture(false); }
                 }
-                if ($this->autoPiP && $prevActive !== null && $prevActive !== $tab['id'] && $this->pipTabId === null) {
+                // The profile's setting, which the Settings window changes for every window, not this window's copy of it.
+                $autoPiP = !$this->isPrivate() && $this->profiles->autoPiP();
+                if ($autoPiP && $prevActive !== null && $prevActive !== $tab['id']) {
                     $prevRow = $this->tabs->items[$prevActive] ?? null;
-                    if ($prevRow !== null && ($prevRow['audible'] ?? false) && BrowserTidy::allowsAutoPiP((string)($prevRow['pendingUrl'] ?? $prevRow['url']))) {
-                        if ($this->visibility !== \NavigationSplitViewVisibility::detailOnly) {
-                            $this->pipTabId = $prevActive;
-                            $this->pipMode = 'docked';
-                        } elseif (($prevView = $this->views[$prevActive] ?? null) !== null && !$prevView->isDestroyed()) {
-                            // No sidebar to dock to: the system's picture in picture window, as Nook falls back to it.
-                            $this->automaticPiP[$prevActive] = true;
-                            $prevView->page()->togglePictureInPicture(true, automatic: true);
-                        }
+                    // Chromium's picture in picture window, at the screen's corner over every app: the developer chose it over Nook's
+                    // docking in the sidebar.
+                    if ($prevRow !== null && ($prevRow['audible'] ?? false) && BrowserTidy::allowsAutoPiP((string)($prevRow['pendingUrl'] ?? $prevRow['url']))
+                        && ($prevView = $this->views[$prevActive] ?? null) !== null && !$prevView->isDestroyed()) {
+                        $this->automaticPiP[$prevActive] = true;
+                        $prevView->page()->togglePictureInPicture(true, automatic: true);
                     }
                 }
                 $this->selectedBySpace[$this->spaces->selection] = $tab['id'];
@@ -1882,7 +1908,6 @@ final class BrowserState
                     $this->tabs->selection = $survivor;
                 }
             }
-            if ($this->pipTabId === $id) { $this->pipTabId = null; }
             unset($this->automaticPiP[$id], $this->translatedOriginals[$id]);
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
@@ -2153,7 +2178,7 @@ final class BrowserState
         $this->closed = true;
         $this->window = null;
         $this->views = []; $this->iconRequests = []; $this->navigationRequests = []; $this->selectedBySpace = []; $this->closedTabs = []; $this->tabLastActive = []; $this->recentTabIds = []; $this->selectedTabIds = [];
-        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->dialog->closeDialog(); $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->pipTabId = null; $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
+        $this->tabSwitcher = null; $this->toast = null; ++$this->toastGen; $this->dialog->closeDialog(); $this->zoomBubbleVisible = false; ++$this->zoomBubbleGen; $this->hoverStatusUrl = ''; $this->hoverSidebarVisible = false; $this->siteSettingsVisible = false; $this->siteSettingsPermissions = []; $this->privateZoomLevels = []; $this->splitLeftId = $this->splitRightId = null; $this->dismissPeek(); $this->sessionBlockedBypass = []; $this->boostEditorVisible = false; $this->aiSidebarVisible = false; $this->aiMessages = []; $this->aiApiKey = ''; $this->pendingExtensionConsent = null; $this->closeExtensionPopup(); $this->linkPreview = null; $this->lookupResult = null; $this->lookupLoading = false; $this->privacyCleanupVisible = false; $this->cookieInspectorVisible = false; $this->organizePreview = null; $this->lastOrganizeUndo = null; $this->activeNoteId = null; $this->easelLiveStroke = []; $this->easelLiveShape = null; $this->easelImages = []; $this->translatedOriginals = [];
         $this->tabs->items = []; $this->tabs->selection = '';
         if ($others === []) { $this->favicons->clear(); $this->downloads->items = []; } // the other windows' still
         $this->savedImages = []; $this->downloadIcons = []; $this->previewingDownload = null; ++$this->downloadPreviewGen;

@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Dopušta stranici koju odobrite upotrebu mikrofona.";
 "NSLocationUsageDescription" = "Dopušta stranici koju odobrite traženje vaše lokacije.";
 "NSLocalNetworkUsageDescription" = "Otvara stranice u vašoj lokalnoj mreži i dopušta stranici koju odobrite povezivanje s uređajima u njoj.";
+"NSBluetoothAlwaysUsageDescription" = "Dopusti web-stranici koju odobriš korištenje Bluetootha, na primjer za prijavu pristupnim ključem na telefonu.";

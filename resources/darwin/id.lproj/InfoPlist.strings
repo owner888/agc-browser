@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Mengizinkan situs yang Anda setujui menggunakan mikrofon.";
 "NSLocationUsageDescription" = "Mengizinkan situs yang Anda setujui meminta lokasi Anda.";
 "NSLocalNetworkUsageDescription" = "Membuka situs di jaringan lokal Anda dan mengizinkan situs yang Anda setujui terhubung ke perangkat di jaringan tersebut.";
+"NSBluetoothAlwaysUsageDescription" = "Izinkan situs web yang Anda setujui menggunakan Bluetooth, misalnya untuk masuk dengan kunci sandi di ponsel Anda.";

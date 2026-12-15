@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Salli hyväksymäsi verkkosivuston käyttää mikrofonia.";
 "NSLocationUsageDescription" = "Salli hyväksymäsi verkkosivuston pyytää sijaintiasi.";
 "NSLocalNetworkUsageDescription" = "Avaa verkkosivustoja lähiverkossasi ja anna hyväksymäsi verkkosivuston muodostaa yhteys sen laitteisiin.";
+"NSBluetoothAlwaysUsageDescription" = "Salli hyväksymäsi verkkosivuston käyttää Bluetoothia, esimerkiksi kirjautumiseen puhelimesi pääsyavaimella.";

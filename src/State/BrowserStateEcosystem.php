@@ -101,7 +101,7 @@ trait BrowserStateEcosystem
     public function pickUnpackedExtension(): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
-        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose Extension Folder, .zip or .crx'), canChooseFiles: true, canChooseDirectories: true,
+        $paths = Dialog::open(new OpenDialogOptions(parent: $this->window, title: String(localized: 'Choose Extension Folder, .zip or .crx'), files: true, directories: true,
             filters: [new FileFilter(String(localized: 'Browser Extension'), ['zip', 'crx'])]));
         if ($paths !== null && isset($paths[0])) { $this->beginInstallExtension($paths[0]); }
     }

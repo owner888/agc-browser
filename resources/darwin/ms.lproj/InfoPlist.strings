@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Membenarkan tapak yang anda luluskan menggunakan mikrofon.";
 "NSLocationUsageDescription" = "Membenarkan tapak yang anda luluskan meminta lokasi anda.";
 "NSLocalNetworkUsageDescription" = "Membuka tapak pada rangkaian setempat anda dan membenarkan tapak yang anda luluskan bersambung ke peranti pada rangkaian itu.";
+"NSBluetoothAlwaysUsageDescription" = "Benarkan tapak web yang anda luluskan menggunakan Bluetooth, contohnya untuk log masuk dengan kunci laluan pada telefon anda.";

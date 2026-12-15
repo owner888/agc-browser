@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Consenti a un sito web che approvi di usare il microfono.";
 "NSLocationUsageDescription" = "Consenti a un sito web che approvi di richiedere la tua posizione.";
 "NSLocalNetworkUsageDescription" = "Apri i siti web della tua rete locale e consenti a un sito web che approvi di connettersi ai dispositivi della rete.";
+"NSBluetoothAlwaysUsageDescription" = "Consenti a un sito web che approvi di usare il Bluetooth, ad esempio per accedere con una passkey sul telefono.";

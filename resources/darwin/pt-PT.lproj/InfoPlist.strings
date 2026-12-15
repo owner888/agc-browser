@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Permitir que um site aprovado por si utilize o microfone.";
 "NSLocationUsageDescription" = "Permitir que um site aprovado por si peça a sua localização.";
 "NSLocalNetworkUsageDescription" = "Abrir sites da sua rede local e permitir que um site aprovado por si se ligue aos dispositivos dessa rede.";
+"NSBluetoothAlwaysUsageDescription" = "Permitir que um site aprovado por si utilize o Bluetooth, por exemplo para iniciar sessão com uma chave de acesso no seu telemóvel.";

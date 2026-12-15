@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "מאפשר לאתר שאושר להשתמש במיקרופון.";
 "NSLocationUsageDescription" = "מאפשר לאתר שאושר לבקש את המיקום שלך.";
 "NSLocalNetworkUsageDescription" = "פותח אתרים ברשת המקומית שלך ומאפשר לאתר שאושר להתחבר למכשירים בה.";
+"NSBluetoothAlwaysUsageDescription" = "לאפשר לאתר שאישרת להשתמש ב-Bluetooth, למשל כדי להתחבר עם מפתח גישה בטלפון שלך.";

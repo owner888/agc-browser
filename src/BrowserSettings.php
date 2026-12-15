@@ -36,8 +36,9 @@ final class BrowserSettings
         'developer' => ['Developer', 'hammer', \Color::gray, ['devtools', 'inspector', 'console', 'network', 'mcp', 'browser control'], 'Tools for developers, such as the local DevMCP server.'],
         'tweaks' => ['Tweaks', 'wand.and.stars', \Color::orange, ['youtube', 'shorts', 'thumbnails', 'sponsorblock', 'facebook', 'instagram', 'reels', 'download', 'social media'], 'Changes to how some sites look, and folders kept up to date.'],
     ];
-    /** Nook's sidebarGroups: groups set apart by space. @var list<list<string>> */
-    public const GROUPS = [['general', 'appearance'], ['ai'], ['privacy', 'adBlocker', 'links'], ['shortcuts', 'extensions', 'developer'], ['tweaks']];
+    /** The sidebar's groups, set apart by space as System Settings' are, none of a single tab (the developer chose these over
+     * Nook's sidebarGroups, whose AI and Tweaks stood alone): the app, privacy and sites, extending it. @var list<list<string>> */
+    public const GROUPS = [['general', 'appearance', 'shortcuts'], ['privacy', 'adBlocker', 'links', 'tweaks'], ['ai', 'extensions', 'developer']];
 
     /** The tab shown, the search's text. */
     public string $tab = 'general', $query = '';
@@ -88,20 +89,10 @@ final class BrowserSettings
         $this->tab = array_pop($this->forward);
     }
 
-    /** The sidebar's rows: the tabs a search finds, in order, each marked when it starts a group after the first.
-     * @return list<array{id: string, gap: bool}> */
+    /** The sidebar's groups: the tabs a search finds, in order, groups left empty gone. @return list<list<string>> */
     public function shown(): array
     {
-        $rows = [];
-        foreach (self::GROUPS as $group) {
-            $first = true;
-            foreach ($group as $tab) {
-                if (!$this->matches($tab)) { continue; }
-                $rows[] = ['id' => $tab, 'gap' => $first && $rows !== []];
-                $first = false;
-            }
-        }
-        return $rows;
+        return array_values(array_filter(array_map(fn(array $group) => array_values(array_filter($group, $this->matches(...))), self::GROUPS)));
     }
 
     /** Nook's SettingsTabs.matches: the name, in the language shown or in English, or one of its words. */

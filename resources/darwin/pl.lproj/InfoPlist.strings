@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Pozwala zatwierdzonej przez Ciebie witrynie używać mikrofonu.";
 "NSLocationUsageDescription" = "Pozwala zatwierdzonej przez Ciebie witrynie prosić o Twoją lokalizację.";
 "NSLocalNetworkUsageDescription" = "Otwiera witryny w Twojej sieci lokalnej i pozwala zatwierdzonej przez Ciebie witrynie łączyć się z urządzeniami w tej sieci.";
+"NSBluetoothAlwaysUsageDescription" = "Zezwól zatwierdzonej przez Ciebie witrynie na używanie Bluetooth, na przykład do logowania kluczem dostępu w telefonie.";

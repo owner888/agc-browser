@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "允许你批准的网站使用麦克风。";
 "NSLocationUsageDescription" = "允许你批准的网站请求你的位置。";
 "NSLocalNetworkUsageDescription" = "打开你本地网络上的网站，并让你批准的网站连接到网络中的设备。";
+"NSBluetoothAlwaysUsageDescription" = "允许你批准的网站使用蓝牙，例如用手机上的通行密钥登录。";

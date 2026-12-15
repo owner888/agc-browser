@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Permite unui site pe care îl aprobați să folosească microfonul.";
 "NSLocationUsageDescription" = "Permite unui site pe care îl aprobați să vă solicite localizarea.";
 "NSLocalNetworkUsageDescription" = "Deschide site-uri din rețeaua locală și permite unui site pe care îl aprobați să se conecteze la dispozitivele din aceasta.";
+"NSBluetoothAlwaysUsageDescription" = "Permite unui site web aprobat de tine să folosească Bluetooth, de exemplu pentru autentificarea cu o cheie de acces de pe telefon.";

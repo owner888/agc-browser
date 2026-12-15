@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Lar et nettsted du godkjenner, bruke mikrofonen.";
 "NSLocationUsageDescription" = "Lar et nettsted du godkjenner, be om posisjonen din.";
 "NSLocalNetworkUsageDescription" = "Åpner nettsteder på det lokale nettverket ditt og lar et nettsted du godkjenner, koble til enheter på det.";
+"NSBluetoothAlwaysUsageDescription" = "La et nettsted du godkjenner, bruke Bluetooth, for eksempel til å logge på med en tilgangsnøkkel på telefonen.";

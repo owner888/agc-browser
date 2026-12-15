@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "允許你核准的網站使用麥克風。";
 "NSLocationUsageDescription" = "允許你核准的網站要求取得你的位置。";
 "NSLocalNetworkUsageDescription" = "打開你區域網路上的網站，並讓你核准的網站連線到網路中的裝置。";
+"NSBluetoothAlwaysUsageDescription" = "允許你核准的網站使用藍牙，例如用手機上的密碼鑰匙登入。";

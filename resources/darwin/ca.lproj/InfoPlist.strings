@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Permet que un lloc que aprovis utilitzi el micròfon.";
 "NSLocationUsageDescription" = "Permet que un lloc que aprovis sol·liciti la teva ubicació.";
 "NSLocalNetworkUsageDescription" = "Obre llocs de la teva xarxa local i permet que un lloc que aprovis es connecti als dispositius que hi ha.";
+"NSBluetoothAlwaysUsageDescription" = "Permet que un lloc web que aprovis utilitzi el Bluetooth, per exemple per iniciar la sessió amb una clau d'accés del telèfon.";

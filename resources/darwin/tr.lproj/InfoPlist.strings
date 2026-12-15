@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Onayladığınız bir sitenin mikrofonu kullanmasına izin verir.";
 "NSLocationUsageDescription" = "Onayladığınız bir sitenin konumunuzu istemesine izin verir.";
 "NSLocalNetworkUsageDescription" = "Yerel ağınızdaki siteleri açar ve onayladığınız bir sitenin bu ağdaki aygıtlara bağlanmasına izin verir.";
+"NSBluetoothAlwaysUsageDescription" = "Onayladığınız bir web sitesinin Bluetooth kullanmasına izin verin; örneğin telefonunuzdaki geçiş anahtarıyla oturum açmak için.";

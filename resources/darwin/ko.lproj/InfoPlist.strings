@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "사용자가 승인한 웹 사이트가 마이크를 사용할 수 있도록 허용합니다.";
 "NSLocationUsageDescription" = "사용자가 승인한 웹 사이트가 사용자의 위치를 요청할 수 있도록 허용합니다.";
 "NSLocalNetworkUsageDescription" = "로컬 네트워크에 있는 웹 사이트를 열고, 사용자가 승인한 웹 사이트가 네트워크의 기기에 연결할 수 있도록 합니다.";
+"NSBluetoothAlwaysUsageDescription" = "사용자가 승인한 웹 사이트가 Bluetooth를 사용할 수 있도록 허용합니다(예: 휴대폰의 패스키로 로그인).";

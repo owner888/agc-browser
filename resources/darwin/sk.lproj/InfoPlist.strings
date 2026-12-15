@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Umožní webu, ktorý schválite, používať mikrofón.";
 "NSLocationUsageDescription" = "Umožní webu, ktorý schválite, žiadať o vašu polohu.";
 "NSLocalNetworkUsageDescription" = "Otvára weby vo vašej lokálnej sieti a umožní webu, ktorý schválite, pripojiť sa k zariadeniam v nej.";
+"NSBluetoothAlwaysUsageDescription" = "Povoliť webu, ktorý schválite, používať Bluetooth, napríklad na prihlásenie prístupovým kľúčom v telefóne.";

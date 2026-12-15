@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Lehetővé teszi, hogy egy Ön által jóváhagyott webhely használja a mikrofont.";
 "NSLocationUsageDescription" = "Lehetővé teszi, hogy egy Ön által jóváhagyott webhely lekérje a helyzetét.";
 "NSLocalNetworkUsageDescription" = "Megnyitja a helyi hálózatán lévő webhelyeket, és lehetővé teszi, hogy egy Ön által jóváhagyott webhely csatlakozzon a hálózat eszközeihez.";
+"NSBluetoothAlwaysUsageDescription" = "Engedélyezi, hogy egy általad jóváhagyott webhely Bluetootht használjon, például a telefonodon lévő azonosítókulccsal való bejelentkezéshez.";

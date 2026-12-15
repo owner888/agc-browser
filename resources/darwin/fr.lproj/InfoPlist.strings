@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Autoriser un site web que vous approuvez à utiliser le micro.";
 "NSLocationUsageDescription" = "Autoriser un site web que vous approuvez à demander votre position.";
 "NSLocalNetworkUsageDescription" = "Ouvrir des sites web de votre réseau local et laisser un site web que vous approuvez se connecter aux appareils de ce réseau.";
+"NSBluetoothAlwaysUsageDescription" = "Autoriser un site web que vous approuvez à utiliser le Bluetooth, par exemple pour vous connecter avec une clé d’identification sur votre téléphone.";

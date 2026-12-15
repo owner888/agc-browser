@@ -294,6 +294,17 @@ final class BrowserSavedItems
         }
         if ($changed) { $this->save(); }
     }
+    /** Arc's Edit Pinned URL: the page a Favorite or pinned tab opens first, an HTTP(S) address as create() takes it. */
+    public function setUrl(string $id, string $url): void
+    {
+        $row = $this->get($id);
+        if (self::isFolder($row->kind)) { throw new RuntimeException('A folder has no address'); }
+        $url = NavigationInput::url($url);
+        if ($url === 'about:blank') { throw new RuntimeException('Open a website before pinning it.'); }
+        if ($row->url === $url) { return; }
+        $row->url = $url;
+        $this->save();
+    }
     public function setFavicon(string $id, string $png): void
     {
         $row = $this->get($id); $blob = self::png($png);

@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "許可したWebサイトがマイクを使用できるようにします。";
 "NSLocationUsageDescription" = "許可したWebサイトが位置情報を要求できるようにします。";
 "NSLocalNetworkUsageDescription" = "ローカルネットワーク上のWebサイトを開き、許可したWebサイトがネットワーク上のデバイスに接続できるようにします。";
+"NSBluetoothAlwaysUsageDescription" = "許可したWebサイトがBluetoothを使用できるようにします（電話のパスキーでのサインインなど）。";

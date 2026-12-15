@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "يسمح لموقع توافق عليه باستخدام الميكروفون.";
 "NSLocationUsageDescription" = "يسمح لموقع توافق عليه بطلب موقعك الجغرافي.";
 "NSLocalNetworkUsageDescription" = "يفتح المواقع على شبكتك المحلية ويسمح لموقع توافق عليه بالاتصال بالأجهزة الموجودة عليها.";
+"NSBluetoothAlwaysUsageDescription" = "السماح لموقع ويب توافق عليه باستخدام البلوتوث، مثل تسجيل الدخول بمفتاح مرور على هاتفك.";

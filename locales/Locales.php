@@ -1002,6 +1002,14 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Search();
     }
+
+    /**
+     * Says "Duplicate" in the language the app shows.
+     */
+    public static function Duplicate(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Duplicate();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -1991,6 +1999,14 @@ final class LocalesMessages
     public function Search(): string
     {
         return Locales::$catalog->format($this->locale, 'Search', []);
+    }
+
+    /**
+     * Says "Duplicate" in the language of these messages.
+     */
+    public function Duplicate(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Duplicate', []);
     }
 }
 

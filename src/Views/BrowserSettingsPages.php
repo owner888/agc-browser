@@ -19,16 +19,16 @@ use Weight;
 final class BrowserSettingsPages
 {
     /** A tab in the sidebar, as System Settings' rows: its symbol in white on a rounded square of its color, its name; the
-     * list draws the choice. A group after the first is set apart by space (Nook's sidebarGroups). */
-    public static function row(string $tab, bool $gap): View
+     * list draws the choice. */
+    public static function row(string $tab): View
     {
         [$name, $icon, $color] = BrowserSettings::TABS[$tab];
         return HStack(spacing: 8)(
-            Image(systemName: $icon)->font(Font::system(11))->foregroundStyle(Color::white)
+            Image(systemName: $icon)->font(Font::system(13))->foregroundStyle(Color::white)
                 ->frame(width: 20, height: 20)->background(RoundedRectangle(cornerRadius: 5)->fill($color)),
             Text($name)->lineLimit(1),
             Spacer(minLength: 0),
-        )->padding(Edge::top, $gap ? 10 : 0);
+        )->tag($tab);
     }
 
     /** The tab's page, as System Settings' panes: a card of the tab's symbol, name and what it is for at the top, then its
@@ -55,9 +55,9 @@ final class BrowserSettingsPages
     {
         [$name, $icon, $color, , $about] = BrowserSettings::TABS[$tab];
         return VStack(spacing: 8)(
-            Image(systemName: $icon)->font(Font::system(30))->foregroundStyle(Color::white)
-                ->frame(width: 56, height: 56)->background(RoundedRectangle(cornerRadius: 13)->fill($color)),
-            Text($name)->font(Font::system(22, Weight::bold)),
+            Image(systemName: $icon)->font(Font::system(28))->foregroundStyle(Color::white)
+                ->frame(width: 48, height: 48)->background(RoundedRectangle(cornerRadius: 11)->fill($color)),
+            Text($name)->font(Font::system(20, Weight::bold)),
             Text($about)->font(Font::system(13))->foregroundStyle(Color::secondary)->multilineTextAlignment(\TextAlignment::center),
         )->frame(maxWidth: INF)->padding(Edge::vertical, 16);
     }

@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Cho phép trang web bạn chấp thuận sử dụng micrô.";
 "NSLocationUsageDescription" = "Cho phép trang web bạn chấp thuận yêu cầu vị trí của bạn.";
 "NSLocalNetworkUsageDescription" = "Mở các trang web trên mạng cục bộ của bạn và cho phép trang web bạn chấp thuận kết nối với các thiết bị trên mạng đó.";
+"NSBluetoothAlwaysUsageDescription" = "Cho phép trang web bạn chấp thuận dùng Bluetooth, chẳng hạn để đăng nhập bằng mã khóa trên điện thoại.";

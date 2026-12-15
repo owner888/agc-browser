@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Låter en webbplats du godkänner använda mikrofonen.";
 "NSLocationUsageDescription" = "Låter en webbplats du godkänner begära din plats.";
 "NSLocalNetworkUsageDescription" = "Öppnar webbplatser på ditt lokala nätverk och låter en webbplats du godkänner ansluta till enheter på det.";
+"NSBluetoothAlwaysUsageDescription" = "Tillåt en webbplats som du godkänner att använda Bluetooth, till exempel för att logga in med en nyckel på telefonen.";

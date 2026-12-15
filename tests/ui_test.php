@@ -993,6 +993,9 @@ check($pSetUI->byText('General') !== null && $pSetUI->byText('Ad Blocker') !== n
 $pSettings->select('adBlocker'); $pSettings->select('links'); $pSettings->goBack(); $pSetUI->frame(3);
 same(['adBlocker', ['general'], ['links'], true], [$pSettings->tab, $pSettings->back, $pSettings->forward, $pSetUI->byText('Block ads and trackers') !== null], 'Settings: Back goes to the tab before, Forward is kept, as Nook\'s');
 $pSettings->select('privacy'); same([[], 'privacy'], [$pSettings->forward, $pSettings->tab], 'Settings: a new pick drops Forward');
+$sTabs = array_keys(\AgcBrowser\BrowserSettings::TABS); sort($sTabs); $sGrouped = array_merge(...\AgcBrowser\BrowserSettings::GROUPS); sort($sGrouped);
+same([[], $sTabs], [array_values(array_filter(\AgcBrowser\BrowserSettings::GROUPS, fn(array $g) => count($g) < 2)), $sGrouped], 'Settings: every tab in a group once, no group of a single tab, as System Settings\' sidebar');
+unset($sTabs, $sGrouped);
 $pSettings->query = 'sponsor'; $pSetUI->frame(3);
 check($pSetUI->byText('Tweaks') !== null && $pSetUI->byText('General') === null, 'Settings: a search finds a tab by its words, the others go');
 $pSettings->query = ''; $pSettings->tab = 'general'; $pSettings->back = []; $pSetUI->frame(3);
@@ -1009,7 +1012,9 @@ foreach (array_diff(array_keys(\AgcBrowser\BrowserPreferences::languages()), ['e
     $strings = \MyPHP\Native\Build\Strings::parse((string)file_get_contents(__DIR__ . "/../resources/darwin/$tag.lproj/InfoPlist.strings"));
     foreach ($usageKeys as $key) { if (trim($strings[$key] ?? '') === '') { $untranslated[] = "$tag: $key"; } }
 }
-same([4, []], [count($usageKeys), $untranslated], 'language: every usage description of Info.plist is translated for each language the browser is written in');
+same([5, []], [count($usageKeys), $untranslated], 'language: every usage description of Info.plist is translated for each language the browser is written in');
+// Chromium asks for Bluetooth as a site signs in with a passkey (Google's sign-in does): without the key macOS ended the browser (TCC).
+check(in_array('NSBluetoothAlwaysUsageDescription', $usageKeys, true), 'the bundle tells macOS why the browser uses Bluetooth, which passkey sign-in reaches');
 same('', $pState->language, 'language: the system\'s until one is chosen');
 check($pSetUI->byText('Language') !== null, 'language: Settings has the choice');
 $pState->setLanguage('zh-Hans');
@@ -1078,6 +1083,24 @@ foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php
     }
 }
 same([], $interpolated, 'languages: no text of a view is put together in PHP; it is a message with a placeholder');
+// Every named argument given to a MyPHP options class (OpenDialogOptions, WindowOptions…) is one of its parameters: an
+// unknown one throws as the dialog opens, inside a callback of the system's, which ends the app (Install Unpacked Extension…).
+$badArgs = [];
+foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php', __DIR__ . '/../settings.php', __DIR__ . '/../app.php'] as $file) {
+    $code = (string)file_get_contents($file);
+    preg_match_all('/new\s+\\?(?:MyPHP\\)?([A-Z]\w*Options)\(/', $code, $calls, PREG_OFFSET_CAPTURE);
+    foreach ($calls[1] as [$class, $at]) {
+        if (!class_exists("MyPHP\\$class")) { continue; }
+        $params = array_map(static fn(\ReflectionParameter $p) => $p->getName(), (new \ReflectionMethod("MyPHP\\$class", '__construct'))->getParameters());
+        $i = $at + strlen($class) + 1; $depth = 1; $args = '';
+        for (; $i < strlen($code) && $depth > 0; $i++) { $ch = $code[$i]; $depth += $ch === '(' || $ch === '[' ? 1 : ($ch === ')' || $ch === ']' ? -1 : 0); if ($depth === 1 || ($depth === 0 && $ch !== ')')) { $args .= $ch; } elseif ($depth > 1) { $args .= ' '; } }
+        preg_match_all('/(?:^|,)\s*([a-zA-Z_]\w*)\s*:(?!:)/', $args, $named);
+        foreach (array_diff($named[1], $params) as $bad) { $badArgs[] = basename($file) . ": $class($bad:)"; }
+    }
+}
+same([], $badArgs, 'every named argument of a MyPHP options class is one of its parameters');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/BrowserState.php'), "->on('audibleChanged', static function (bool \$audible) use (\$weak, \$id): void { \$weak->get()?->setTabAudible(\$id, \$audible); });"), 'a tab knows whether it plays sound: the page\'s audibleChanged');
+unset($badArgs, $code, $calls, $params, $named, $args);
 // An error the user is told is a message of the catalogs: report()'s, and an exception's ending with a period, which report() shows
 // as it is; one without is the program's, which report() logs and says as "The operation couldn’t be completed."
 $userErrors = [];
@@ -2086,8 +2109,8 @@ $libClock += 900_000_000; $libUI->frame(3);
 $libUI->clickLabel('Library'); $libUI->frame(2);
 check($lib->libraryVisible && $lib->libraryTab === 'downloads', 'home again, the sidebar takes its clicks: its Library button opens the page shown last');
 $lib->closeLibrary(); $lib->selectLibraryTab('history'); $libUI->frame(1); $libClock += 900_000_000; $libUI->frame(3);
-$libUI->clickLabel('Downloads'); $libUI->frame(2);
-same([true, 'downloads'], [$lib->libraryVisible, $lib->libraryTab], 'the sidebar\'s Downloads button opens the Library on its Downloads page, as Nook\'s showDownloads()');
+$lib->showDownloads(); $libUI->frame(2);
+same([true, 'downloads'], [$lib->libraryVisible, $lib->libraryTab], 'showDownloads() opens the Library on its Downloads page, as Nook\'s (the sidebar has no Downloads button: Nook\'s and Arc\'s have none)');
 $lib->closeLibrary();
 unset($libUI, $lib);
 // END of the Library's checks
@@ -2445,6 +2468,22 @@ unset($m38UI, $m38);
 same('github.com', \AgcBrowser\BrowserRouting::normalizeDomain('https://www.GitHub.com/owner888'), 'normalizeDomain strips scheme/www/path');
 check(\AgcBrowser\BrowserRouting::isLikelyOAuth('https://accounts.example/oauth/authorize?client_id=1'), 'isLikelyOAuth detects OAuth sign-in URLs');
 check(!\AgcBrowser\BrowserRouting::isLikelyOAuth('https://github.com/owner888/myphp'), 'isLikelyOAuth ignores normal pages');
+// Nook's OAuthDetectorCheck: ordinary links are no sign-in popups, sign-ins are.
+foreach (['https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.foxnews.com%2Fpolitics&h=AT0x', 'https://www.facebook.com/groups/123', 'https://github.com/nook-browser/Nook/pull/400',
+    'https://www.reddit.com/r/macapps/comments/abc', 'https://x.com/someone/status/1', 'https://www.notion.so/Team-Notes-abc123', 'https://www.figma.com/file/abc/Design', 'https://www.linkedin.com/in/someone'] as $link) {
+    check(!\AgcBrowser\BrowserRouting::isLikelyOAuthPopup($link), "an ordinary link is no sign-in popup (Nook's OAuthDetectorCheck): $link");
+}
+foreach (['https://accounts.google.com/o/oauth2/v2/auth?client_id=1&redirect_uri=x&response_type=code', 'https://www.facebook.com/v19.0/dialog/oauth?client_id=1&redirect_uri=https%3A%2F%2Fexample.com',
+    'https://github.com/login/oauth/authorize?client_id=1', 'https://slack.com/oauth/v2/authorize?client_id=1&scope=chat', 'https://www.reddit.com/api/v1/authorize?client_id=1&response_type=code',
+    'https://api.twitter.com/oauth/authenticate?oauth_token=abc', 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize?client_id=1', 'https://appleid.apple.com/auth/authorize?client_id=1'] as $link) {
+    check(\AgcBrowser\BrowserRouting::isLikelyOAuthPopup($link), "a sign-in is a sign-in popup (Nook's OAuthDetectorCheck): $link");
+}
+$popupState = new BrowserState(BrowserProfiles::memory());
+$popupTab = $modelTab($popupState, 'https://x.com/i/flow/login');
+$popupWin = $popupState->windowOpenRequested($popupTab, new \MyPHP\WindowOpenRequest('https://accounts.google.com/gsi/select?client_id=1', '', 520, 640, true));
+same([520, 640], [$popupWin?->width, $popupWin?->height], 'X\'s Google sign-in popup opens in its own window at the size the page asked, its opener kept (Nook\'s createWebViewWith)');
+same(null, $popupState->windowOpenRequested($popupTab, new \MyPHP\WindowOpenRequest('https://x.com/help', '', 0, 0, true)), 'a popup that is no sign-in opens as a tab instead');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/BrowserState.php'), '$view->page()->setWindowOpenHandler('), 'every tab\'s page hands its popups to the browser');
 $rRules = [
     ['id' => 'r1', 'domain' => 'example.com', 'spaceId' => 'sp-a', 'enabled' => true],
     ['id' => 'r2', 'domain' => 'docs.example.com', 'spaceId' => 'sp-b', 'enabled' => true],
@@ -2681,20 +2720,8 @@ same('Clear Download History', $m313App->menu()->itemById('clear-download-histor
 $m313->resetAllShortcuts();
 same('CmdOrCtrl+Shift+V', BrowserProfiles::open($m313File)->shortcutFor('toggle_pip'), 'resetAllShortcuts restores default accelerator');
 
-// PiP docked in sidebar & floating in corner + Link Preview Card.
-$pT1 = $m313->tabs->add('https://video.example/watch', true, null, $m313->spaces->selection);
-$m313->tabs->titleChanged($pT1, 'Demo Video');
-$m313->selectionChanged();
-$m313->pipTabId = $pT1; // docked as a tab switch docks it; ⇧⌘V is the system's picture in picture now
-$pT2 = $m313->tabs->add('https://docs.example/', true, null, $m313->spaces->selection);
-$m313->selectionChanged();
+// Link Preview Card.
 $m313UI = new Headless(Content::file(__DIR__ . '/../view.php', $m313)->view, 1120, 760);
-$m313UI->frame(3);
-check($m313UI->byLabel('Float PiP') !== null && $m313UI->byText('Demo Video') !== null, 'Docked PiP renders in sidebar when video tab is backgrounded');
-$m313->setPiPMode('floating');
-$m313UI->frame(3);
-check($m313UI->byLabel('Dock PiP to Sidebar') !== null && $m313UI->byLabel('Float PiP') === null, 'Floating PiP moves panel out of sidebar into floating overlay');
-$m313->closePiP();
 $m313->showLinkPreview('https://preview.example/doc', 'Preview Doc', 'Short summary line');
 $m313UI->frame(3);
 check($m313UI->byText('Preview Doc') !== null && $m313UI->byText('Open in Peek') !== null, 'Link Preview card renders title, summary and Open in Peek');
@@ -2838,6 +2865,55 @@ same('Architecture Review', \AgcBrowser\BrowserTidy::tidyTitle('(4) Architecture
 same('Q4-Budget-Report.pdf', \AgcBrowser\BrowserTidy::tidyDownloadFilename('387494876.pdf', 'Q4 Budget Report | Notion', 'https://notion.so/q4'), 'BrowserTidy renames cryptic numeric PDF from page title');
 same('myphp-1.213.0-arm64.dmg', \AgcBrowser\BrowserTidy::tidyDownloadFilename('myphp-1.213.0-arm64.dmg', 'Releases · GitHub'), 'BrowserTidy preserves already-meaningful filenames');
 check(!\AgcBrowser\BrowserTidy::allowsAutoPiP('https://www.youtube.com/shorts/abc'), 'Auto-PiP skips YouTube Shorts feed');
+same('gray', \AgcBrowser\BrowserTidy::unreadBadge('https://x.com/home', '(3) Home / X'), 'X with unread notifications gets Arc\'s gray dot');
+same(null, \AgcBrowser\BrowserTidy::unreadBadge('https://x.com/home', 'Home / X'), 'X with none gets no dot');
+same('red', \AgcBrowser\BrowserTidy::unreadBadge('https://web.whatsapp.com/', '(12) WhatsApp'), 'WhatsApp unread gets Arc\'s red dot');
+same('red', \AgcBrowser\BrowserTidy::unreadBadge('https://mail.google.com/mail/u/0/#inbox', 'Inbox (1,204) - me@example.com - Gmail'), 'Gmail counts after the mailbox name');
+same(null, \AgcBrowser\BrowserTidy::unreadBadge('https://mail.google.com/mail/u/0/#inbox', 'Inbox - me@example.com - Gmail'), 'Gmail with none gets no dot');
+same(null, \AgcBrowser\BrowserTidy::unreadBadge('https://www.notion.so/x', '(4) Architecture Review | Notion'), 'a site Arc does not badge gets no dot, whatever its title');
+$unreadState = new BrowserState(BrowserProfiles::memory());
+$unreadTab = $modelTab($unreadState, 'https://x.com/home'); $unreadState->tabs->titleChanged($unreadTab, 'Home / X');
+$unreadState->pinTab($unreadTab, \AgcBrowser\BrowserSavedItems::FAVORITE); $unreadFav = $unreadState->tabs->items[$unreadTab]['savedId'];
+same(null, $unreadState->savedUnreadBadge($unreadFav), 'a favorite whose page has nothing unread has no dot');
+$unreadState->tabs->titleChanged($unreadTab, '(2) Home / X');
+same('gray', $unreadState->savedUnreadBadge($unreadFav), 'the favorite\'s dot follows its open page\'s title');
+$unreadUI = new Headless(Content::file(__DIR__ . '/../view.php', $unreadState)->view, 1120, 760);
+$unreadUI->frame(3);
+check($unreadUI->byLabel('(2) Home / X') !== null, 'the favorite tile with its unread dot renders');
+
+// The sidebar's bottom bar as Nook's SidebarBottomBar: one Library button (archivebox) with Arc's hint, New Space, no Downloads button.
+check($unreadUI->byLabel('Library') !== null && $unreadUI->byLabel('New Space') !== null, 'the bottom bar has the Library and New Space buttons');
+check($unreadUI->byText('View Library') === null, 'the Library hint is hidden until the pointer is on the button');
+$unreadState->libraryHover = 'sidebar-library'; $unreadUI->frame(3);
+check($unreadUI->byText('View Library') !== null, 'the pointer on the Library button shows Arc\'s View Library hint');
+$unreadState->libraryHover = ''; $unreadUI->frame(3);
+$ringStore = new \AgcBrowser\DownloadStore();
+same(null, \AgcBrowser\BrowserSidebarLibraryButton::downloadProgress($ringStore), 'no download ring with nothing downloading');
+$ringStore->items = [
+    1 => ['id' => 1, 'tab' => 't', 'profile' => '', 'name' => 'a', 'path' => '', 'url' => '', 'started' => 10, 'status' => \MyPHP\DownloadStatus::Downloading, 'received' => 10, 'total' => 100, 'reason' => 0, 'quarantined' => false],
+    2 => ['id' => 2, 'tab' => 't', 'profile' => '', 'name' => 'b', 'path' => '', 'url' => '', 'started' => 20, 'status' => \MyPHP\DownloadStatus::Downloading, 'received' => 30, 'total' => 40, 'reason' => 0, 'quarantined' => false],
+];
+same(0.75, \AgcBrowser\BrowserSidebarLibraryButton::downloadProgress($ringStore), 'the ring shows the newest active download, as Nook\'s DownloadIndicator');
+
+// Arc's Favorite menu, item for item (Share and Change Icon… left for later); Close Tab only while it has a tab.
+$favTile = $unreadUI->byLabel('(2) Home / X');
+[$fx, $fy] = $unreadUI->middle($favTile);
+$unreadUI->rightClick($fx, $fy); $unreadUI->frame(2);
+same(['Copy Link', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit Pinned Page', '-', 'Add Split View', 'Duplicate', 'Move to', '-', 'Close Tab', 'Remove Favorite'],
+    $unreadUI->menuLabels(), 'a Favorite\'s menu is Arc\'s, and has no Unload');
+$muteItem = array_values(array_filter($unreadUI->menu['items'] ?? [], fn(\MyPHP\MenuItem $it) => $it->label === 'Mute'))[0] ?? null;
+check($muteItem !== null && $muteItem->disabled, 'Mute is greyed out for a page making no sound, as Arc\'s');
+$unreadUI->closeMenu();
+$unreadState->tabs->update($unreadTab, ['url' => 'https://x.com/notifications']);
+$unreadState->replaceSavedURLWithCurrent($unreadFav);
+same('https://x.com/notifications', $unreadState->saved->get($unreadFav)->url, 'Replace Pinned URL with Current makes the page the tab shows the one it opens first');
+$badURL = false;
+try { $unreadState->saved->setUrl($unreadFav, 'ftp://x.com/'); } catch (\Throwable) { $badURL = true; }
+check($badURL && $unreadState->saved->get($unreadFav)->url === 'https://x.com/notifications', 'Edit Pinned URL takes only an HTTP(S) address');
+// Duplicate is a copy of the Favorite's tab shown, as a drop on a split side makes one (a model state has no window to open it in).
+$dupSrc = (string)file_get_contents(__DIR__ . '/../src/State/BrowserStateDragDrop.php');
+check(str_contains($dupSrc, '$copy = $this->closed ? null : $this->favoriteCopy($id);') && str_contains($dupSrc, "\$this->tabs->selection = \$copy;\n        \$this->selectionChanged();"),
+    'Duplicate opens a copy of the Favorite\'s tab and shows it, the Favorite staying as it is');
 check(\AgcBrowser\BrowserTidy::allowsAutoPiP('https://www.youtube.com/watch?v=abc'), 'Auto-PiP allows normal YouTube videos');
 
 $m61 = new BrowserState(BrowserProfiles::memory());
@@ -2852,8 +2928,6 @@ $m61->setAutoPiP(true);
 $m61->setTabAudible($m61Vid, true);
 $m61Other = $m61->tabs->add('https://docs.example/', true, null, $m61Sp);
 $m61->selectionChanged();
-same($m61Vid, $m61->pipTabId, 'switching away from audible video tab auto-docks it into sidebar PiP when autoPiP is on');
-$m61->closePiP();
 $m61UI = new Headless(Content::file(__DIR__ . '/../view.php', $m61)->view, 1120, 760);
 $m61UI->frame(3);
 check($m61UI->byLabel('Play / Pause') !== null && $m61UI->byLabel('Next Track') !== null && $m61UI->byLabel('Previous Track') !== null, 'Media Mini-Player renders Play/Pause and Previous/Next track controls');

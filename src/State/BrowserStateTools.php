@@ -38,7 +38,7 @@ trait BrowserStateTools
         if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
         $this->showToast('keyboard', String(localized: 'Shortcuts reset to defaults'));
     }
-    /** ⇧⌘V: the tab's video into the system's picture in picture window, or back (Nook's PiPManager.requestPiP). The user's
+    /** ⇧⌘V: the tab's video into Chromium's picture in picture window, or back (Nook's PiPManager.requestPiP). The user's
      * own, so coming back to the tab leaves it there. */
     public function togglePiP(?string $tabId = null): void
     {
@@ -47,17 +47,6 @@ trait BrowserStateTools
         if ($view === null || $view->isDestroyed()) { return; }
         unset($this->automaticPiP[$id]);
         $view->page()->togglePictureInPicture();
-    }
-    public function setPiPMode(string $mode): void
-    {
-        $this->pipMode = $mode === 'floating' ? 'floating' : 'docked';
-    }
-    public function closePiP(): void { $this->pipTabId = null; }
-    /** Returns the PiP tab record when PiP is active for a background tab (not the active tab). */
-    public function activePiPTab(): ?array
-    {
-        if ($this->pipTabId === null || $this->pipTabId === $this->tabs->selection) { return null; }
-        return $this->tabs->items[$this->pipTabId] ?? null;
     }
     public function showLinkPreview(string $url, ?string $title = null, ?string $summary = null): void
     {

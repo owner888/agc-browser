@@ -94,6 +94,14 @@ trait BrowserStateDragDrop
         $live = $this->savedTab($id);
         return ($live !== null ? $this->tabs->items[$live]['favicon'] : null) ?? $this->savedIcon($id);
     }
+    /** The unread dot's color for favorite $id, from its open tab's page (BrowserTidy::unreadBadge). */
+    public function savedUnreadBadge(string $id): ?string
+    {
+        $live = $this->savedTab($id);
+        if ($live === null) { return null; }
+        $tab = $this->tabs->items[$live];
+        return BrowserTidy::unreadBadge($tab['pendingUrl'] ?? $tab['url'], $tab['title']);
+    }
     /** Nook ignores query/fragment and trailing slash for the reset affordance.
      * Keep origin identity stricter: a different scheme or port is not home. */
     public function savedHasLeftHome(string $id): bool
@@ -181,13 +189,14 @@ trait BrowserStateDragDrop
             $this->addTab($h === null ? $row->url : $h['entries'][$h['index']]['url'], false, $this->spaces->selection, $id, $h);
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
-    public function moveSaved(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true): void
+    /** $space: where a pinned one goes (Arc's Move to), the shown Space by default. */
+    public function moveSaved(string $id, string $kind, ?string $parentId = null, string|bool|null $afterId = true, ?string $space = null): void
     {
         if ($this->isPrivate() || $this->closed) { return; }
         try {
             $row = $this->saved->get($id);
             if ($this->isAccessibleSaved($row)) {
-                $destSpace = $kind === BrowserSavedItems::FAVORITE ? $row->spaceId : $this->spaces->selection;
+                $destSpace = $kind === BrowserSavedItems::FAVORITE ? $row->spaceId : ($space !== null && in_array($space, $this->profileSpaceIds(), true) ? $space : $this->spaces->selection);
                 $this->saved->move($id, $kind, $parentId, $afterId, $destSpace);
                 if ($kind === BrowserSavedItems::FAVORITE) { $this->resequenceFavorites($id, $afterId); }
                 else {
@@ -197,6 +206,64 @@ trait BrowserStateDragDrop
                 if ($parentId !== null) { $this->saved->toggleFolder($parentId, true); }
             }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** Arc's Favorite menu, Copy Link: the page its tab shows, or the Favorite's own address when it has none. */
+    public function copySavedLink(string $id): void
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if ($row === null || !$this->isAccessibleSaved($row)) { return; }
+        $live = $this->savedTab($id);
+        if ($live !== null) { $this->copyCurrentURL($live); return; }
+        $this->copiedURL($row->url);
+    }
+    /** Arc's Rename…: a dialog, the tile showing no title to edit in place. */
+    public function promptRenameSaved(string $id): void
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if ($this->isPrivate() || $this->closed || $row === null || !$this->isAccessibleSaved($row) || $this->window === null || $this->window->isDestroyed()) { return; }
+        $name = Dialog::prompt($this->window, String(localized: 'Rename'), $this->savedDisplayTitle($id));
+        if ($name === null || $this->closed) { return; }
+        $this->renamingId = $id; $this->renameDraft = $name;
+        $this->commitRename();
+    }
+    /** Arc's Customize Page…: the Boost editor of the Favorite's page, which it shows first. */
+    public function customizeSavedPage(string $id): void
+    {
+        $this->openSaved($id);
+        if (($this->tabs->active()['savedId'] ?? null) === $id) { $this->openBoostEditor(); }
+    }
+    /** Arc's Edit Pinned Page › Edit Pinned URL…: the page it opens first. */
+    public function promptEditSavedURL(string $id): void
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if ($this->isPrivate() || $this->closed || $row === null || !$this->isAccessibleSaved($row) || $this->window === null || $this->window->isDestroyed()) { return; }
+        $url = Dialog::prompt($this->window, String(localized: 'Edit Pinned URL'), $row->url, String(localized: 'This is what opens first when you click this tab or its favicon.'),
+            static fn(string $text): string => NavigationInput::isAddress($text) ? '' : String(localized: 'Enter a website address.'));
+        if ($url === null || $this->closed) { return; }
+        try { $this->saved->setUrl($id, $url); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** Arc's Edit Pinned Page › Replace Pinned URL with Current: the page its tab shows becomes the one it opens first. */
+    public function replaceSavedURLWithCurrent(string $id): void
+    {
+        $live = $this->savedTab($id);
+        if ($this->isPrivate() || $this->closed || $live === null || !$this->savedHasLeftHome($id)) { return; }
+        $tab = $this->tabs->items[$live];
+        try { $this->saved->setUrl($id, (string)($tab['pendingUrl'] ?? $tab['url'])); } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
+    /** Arc's Add Split View: a copy of the Favorite's tab beside the page shown, the Favorite staying as it is (as a drop on a split side). */
+    public function splitWithSaved(string $id): void
+    {
+        if ($this->closed || $this->tabs->selection === '' || $this->savedActive($id)) { return; }
+        $copy = $this->favoriteCopy($id);
+        if ($copy !== null) { $this->enterSplit($copy, 'right'); }
+    }
+    /** Arc's Duplicate: a copy of the Favorite's tab, at the page it shows with its back list, shown. */
+    public function duplicateSaved(string $id): void
+    {
+        $copy = $this->closed ? null : $this->favoriteCopy($id);
+        if ($copy === null) { return; }
+        $this->tabs->selection = $copy;
+        $this->selectionChanged();
     }
     public function removeSaved(string $id): void
     {

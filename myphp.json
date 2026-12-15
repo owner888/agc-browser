@@ -22,6 +22,7 @@
             "NSMicrophoneUsageDescription": "Allow a website you approve to use the microphone.",
             "NSLocationUsageDescription": "Allow a website you approve to request your location.",
             "NSLocalNetworkUsageDescription": "Open websites on your local network, and let a website you approve connect to devices on it.",
+            "NSBluetoothAlwaysUsageDescription": "Allow a website you approve to use Bluetooth, such as to sign in with a passkey on your phone.",
             "CFBundleURLTypes": [
                 {
                     "CFBundleURLName": "AGC Browser Launcher",

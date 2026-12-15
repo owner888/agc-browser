@@ -23,15 +23,42 @@ final class BrowserRouting
         return $d;
     }
 
-    /** Returns true for likely OAuth/SSO URLs so sign-ins remain in the initiating Space. */
+    /** Nook's OAuthDetector.knownProviderHosts: hosts that serve sign-in and nothing else, each with its subdomains. */
+    public const OAUTH_HOSTS = ['accounts.google.com', 'identitytoolkit.googleapis.com', 'securetoken.googleapis.com',
+        'login.microsoftonline.com', 'login.live.com', 'login.windows.net', 'b2clogin.com', 'appleid.apple.com', 'idmsa.apple.com',
+        'auth0.com', 'okta.com', 'oktapreview.com', 'onelogin.com', 'pingidentity.com', 'ping.one', 'pingone.com', 'pingone.eu',
+        'pingone.asia', 'pingone.ca', 'cloudflareaccess.com', 'signin.aws.amazon.com', 'auth.aws.amazon.com', 'amazoncognito.com',
+        'api.twitter.com', 'id.twitch.tv', 'accounts.spotify.com', 'login.yahoo.com', 'public-api.wordpress.com', 'login.salesforce.com',
+        'test.salesforce.com', 'account.box.com', 'id.atlassian.com', 'auth.atlassian.com', 'ims-na1.adobelogin.com', 'connect.stripe.com',
+        'accounts.shopify.com', 'login.twilio.com'];
+
+    /** Nook's OAuthDetector.isLikelyOAuthURL, its strict check: sign-ins stay in the initiating Space (Air Traffic Control). */
     public static function isLikelyOAuth(string $url): bool
     {
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
         $path = strtolower((string)parse_url($url, PHP_URL_PATH));
         $query = strtolower((string)parse_url($url, PHP_URL_QUERY));
-        if (str_contains($path, '/oauth') || str_contains($path, '/authorize') || str_contains($path, '/sso/')) {
-            return true;
+        foreach (self::OAUTH_HOSTS as $known) { if ($host === $known || str_ends_with($host, ".$known")) { return true; } }
+        foreach (['/oauth2/authorize', '/oauth/authorize', '/oauth2/token', '/oauth/token', '/oauth2/', '/oauth/', '/openid-connect/',
+            '/protocol/openid-connect/', '/realms/', '/connect/authorize', '/connect/token', '/saml/', '/saml2/', '/.well-known/openid-configuration'] as $p) {
+            if (str_contains($path, $p)) { return true; }
         }
-        return str_contains($query, 'client_id=') && (str_contains($query, 'redirect_uri=') || str_contains($query, 'response_type='));
+        foreach (['client_id=', 'redirect_uri=', 'response_type=', 'grant_type=', 'id_token=', 'access_token='] as $q) {
+            if (str_contains($query, $q)) { return true; }
+        }
+        return false;
+    }
+
+    /** Nook's OAuthDetector.isLikelyOAuthPopupURL, its broad check: a popup that goes to the sign-in window rather than a tab. */
+    public static function isLikelyOAuthPopup(string $url): bool
+    {
+        if (self::isLikelyOAuth($url)) { return true; }
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        $path = strtolower((string)parse_url($url, PHP_URL_PATH));
+        $query = strtolower((string)parse_url($url, PHP_URL_QUERY));
+        foreach (['login.', 'auth.', 'sso.', 'oauth.', 'signin.', 'identity.', 'id.', 'account.', 'accounts.'] as $prefix) { if (str_starts_with($host, $prefix)) { return true; } }
+        foreach (['/signin', '/login', '/callback', '/sso', '/logout'] as $p) { if (str_contains($path, $p)) { return true; } }
+        return str_contains($query, 'scope=');
     }
 
     /** Matches $url against enabled routing rules (exact host or subdomain), preferring the longest domain match.

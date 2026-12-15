@@ -12,6 +12,21 @@ final class BrowserTidy
         ' - Stack Overflow', ' | Notion', ' - Notion', ' | X', ' / X', ' - Reddit',
     ];
 
+    /** Arc's Top App badges: the sites whose unread count puts a dot on their favorite tile, with the dot's color (Arc's
+     * TwitterBadgeGray, WhatsAppBadgeRed, GMailBadgeRed). Arc has GitHub's too, read some other way, not done yet. */
+    public const UNREAD_SITES = ['x.com' => 'gray', 'twitter.com' => 'gray', 'web.whatsapp.com' => 'red', 'mail.google.com' => 'red'];
+
+    /** The dot's color when the page at $url says in $title it has unread items, as "(3) Home / X" or "Inbox (3) - …". */
+    public static function unreadBadge(string $url, string $title): ?string
+    {
+        $host = preg_replace('/^(?:www|mobile)\./', '', strtolower((string)parse_url($url, PHP_URL_HOST))) ?? '';
+        $color = self::UNREAD_SITES[$host] ?? null;
+        if ($color === null) { return null; }
+        // Gmail puts the count after the mailbox's name, the others before the title.
+        $count = $host === 'mail.google.com' ? '/^[^\(]*\S\s\((\d[\d,.]*)\+?\)/u' : '/^\((\d[\d,.]*)\+?\)\s/u';
+        return preg_match($count, $title, $m) === 1 && (int)preg_replace('/\D/', '', $m[1]) > 0 ? $color : null;
+    }
+
     /** Cleans verbose page titles into crisp sidebar titles (strips unread counters & common site suffixes). */
     public static function tidyTitle(string $title, int $maxChars = 44): string
     {

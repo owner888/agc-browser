@@ -3,3 +3,4 @@
 "NSMicrophoneUsageDescription" = "Laat een website die je toestaat de microfoon gebruiken.";
 "NSLocationUsageDescription" = "Laat een website die je toestaat naar je locatie vragen.";
 "NSLocalNetworkUsageDescription" = "Open websites op je lokale netwerk en laat een website die je toestaat verbinding maken met apparaten daarop.";
+"NSBluetoothAlwaysUsageDescription" = "Een website die je goedkeurt toestaan Bluetooth te gebruiken, bijvoorbeeld om in te loggen met een toegangssleutel op je telefoon.";

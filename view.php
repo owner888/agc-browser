@@ -67,7 +67,33 @@ return function () {
                 $folders),
         );
     };
-    $savedMenu = fn(BrowserSavedRecord $row) => [
+    // Arc's Favorite menu, item for item: Copy Link, Rename…, Mute, Customize Page…, Edit Pinned Page, Add Split View,
+    // Duplicate, Move to, Close Tab (its tab, when it has one: Arc's word, the Favorite stays), Remove Favorite. Arc's Share
+    // and Change Icon… are left out for now (MyPHP's ShareLink only copies; a Favorite has no icon of its own yet).
+    $favoriteMenu = function (BrowserSavedRecord $row) {
+        $id = $row->savedId; $live = $this->savedTab($id); $tab = $live === null ? null : $this->tabs->items[$live];
+        $muted = (bool)($tab['muted'] ?? false); $sounding = $tab !== null && ($muted || ($tab['audible'] ?? false));
+        $spaces = array_values(array_filter($this->spaces->items, fn(BrowserSpaceRecord $sp) => in_array($sp->spaceId, $this->profileSpaceIds(), true)));
+        return [
+            Button('Copy Link', action: fn() => App::later(fn() => $this->copySavedLink($id))),
+            Divider(),
+            Button('Rename…', action: fn() => App::later(fn() => App::go(fn() => $this->promptRenameSaved($id)))),
+            Button($muted ? 'Unmute' : 'Mute', action: fn() => $live === null ? null : App::later(fn() => $this->toggleTabMute($live)))->disabled(!$sounding),
+            Button('Customize Page…', action: fn() => App::later(fn() => $this->customizeSavedPage($id))),
+            Menu('Edit Pinned Page')(
+                Button('Edit Pinned URL…', action: fn() => App::later(fn() => App::go(fn() => $this->promptEditSavedURL($id)))),
+                Button('Replace Pinned URL with Current', action: fn() => App::later(fn() => $this->replaceSavedURLWithCurrent($id)))->disabled(!$this->savedHasLeftHome($id)),
+            ),
+            Divider(),
+            Button('Add Split View', action: fn() => App::later(fn() => $this->splitWithSaved($id)))->disabled($this->tabs->selection === '' || $this->savedActive($id)),
+            Button('Duplicate', action: fn() => App::later(fn() => $this->duplicateSaved($id))),
+            Menu('Move to')(...array_map(fn(BrowserSpaceRecord $sp) => Button($sp->name, action: fn() => App::later(fn() => $this->moveSaved($id, BrowserSavedItems::PINNED, null, true, $sp->spaceId))), $spaces)),
+            Divider(),
+            $live !== null ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
+            Button('Remove Favorite', action: fn() => App::later(fn() => $this->removeSaved($id))),
+        ];
+    };
+    $savedMenu = fn(BrowserSavedRecord $row) => $row->kind === BrowserSavedItems::FAVORITE ? $favoriteMenu($row) : [
         Button('Open', action: fn() => App::later(fn() => $this->openSaved($row->savedId))),
         Button($row->kind === BrowserSavedItems::FAVORITE ? 'Pin to Space' : 'Add to Favorites', action: fn() => App::later(fn() => $this->moveSaved($row->savedId,
             $row->kind === BrowserSavedItems::FAVORITE ? BrowserSavedItems::PINNED : BrowserSavedItems::FAVORITE))),
@@ -393,9 +419,13 @@ return function () {
                 $id = $row->savedId; $title = $this->savedDisplayTitle($id); $active = $this->savedActive($id); $hover = $this->hoveredFavorite === $id;
                 $icon = $this->savedDisplayIcon($id);
                 $isDragging = $this->draggingRowId === $id;
-                $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label:
-                    ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(17))->foregroundStyle(Color::secondary))
-                        ->frame(width: 20, height: 20)) // as Arc's: a tile looks the same loaded or not
+                $unread = $this->savedUnreadBadge($id);
+                $tileIcon = ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: 'globe')->font(Font::system(14))->foregroundStyle(Color::secondary))
+                    ->frame(width: 16, height: 16); // Arc's 16 pt, as measured on Arc; a tile looks the same loaded or not
+                if ($unread !== null) { // Arc's unread dot, as measured on Arc: 5 pt, its center 17 pt right of the icon's and 13 pt below
+                    $tileIcon->overlay(Circle()->fill($unread === 'red' ? Color::red : Color::primary)->frame(width: 5, height: 5)->offset(x: 17, y: 13)->allowsHitTesting(false)->id('fav-unread-' . $id), Alignment::center);
+                }
+                $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label: $tileIcon)
                     ->buttonStyle(ButtonStyle::plain)->frame(maxWidth: INF, height: 48)->background($active ? $selected : ($hover ? $hoverFill : $fill))->cornerRadius(12)->opacity($isDragging ? 0.3 : 1)
                     ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($active ? $edge : Color::clear, lineWidth: 2)->allowsHitTesting(false))
                     ->id('fav-tile-' . $id)->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())->animation($favSpring, value: $favOrderKey)
@@ -697,21 +727,7 @@ return function () {
         ->onChange(of: $this->commandPalette->isVisible, action: fn() => $this->commandPaletteVisibilityChanged())
         ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
-            ($pipTab = $this->activePiPTab()) !== null && $this->pipMode === 'docked'
-                ? VStack(spacing: 4)(
-                    HStack(spacing: 6)(
-                        Image(systemName: 'pip')->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor),
-                        Text(verbatim: $this->tabLabel($pipTab))->font(Font::system(11, Weight::semibold))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
-                        Button(action: fn() => $this->setPiPMode('floating'), label: Label('Float PiP', systemImage: 'pip.swap'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Float PiP'),
-                        Button(action: fn() => App::later(fn() => $this->returnToMediaTab($pipTab['id'])), label: Label('Return to PiP Tab', systemImage: 'arrow.uturn.backward'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Return to Tab'),
-                        Button(action: fn() => $this->closePiP(), label: Label('Close PiP', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close PiP'),
-                    ),
-                    (($pipWeb = $this->viewForTab($pipTab['id'])) !== null
-                        ? WebView($pipWeb)->frame(maxWidth: INF, height: 120)->cornerRadius(8)
-                        : RoundedRectangle(cornerRadius: 8)->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 64)),
-                )->padding(6)->background(Color::primary->opacity(0.08))->cornerRadius(10)->id('sidebar-pip-panel')
-                : null,
-            ($mediaTab = $this->audibleBackgroundTab()) !== null && ($this->pipTabId !== $mediaTab['id'])
+            ($mediaTab = $this->audibleBackgroundTab()) !== null
                 ? HStack(spacing: 4)(
                     Image(systemName: ($mediaTab['muted'] ?? false) ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
                         ->font(Font::system(11, Weight::semibold))->foregroundStyle(Color::accentColor)->frame(width: 14),
@@ -731,38 +747,38 @@ return function () {
             $this->updateVersion !== '' && !$this->isPrivate()
                 ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(fn() => $this->checkForUpdates()))
                 : null,
-            HStack(spacing: 4)(
-            Button(action: fn() => $this->toggleLibrary(), label: Label('Library', systemImage: 'books.vertical'))
-                ->labelStyle(LabelStyle::iconOnly)->help('Library (⇧⌘L)'),
-            Button(action: fn() => $this->showDownloads(), label: Label('Downloads', systemImage: $this->downloads->active() > 0 ? 'arrow.down.circle.fill' : 'arrow.down.circle'))
-                ->labelStyle(LabelStyle::iconOnly)
-                ->foregroundStyle($this->downloads->active() > 0 ? Color::accentColor : Color::primary)
-                ->help('Downloads' . ($this->downloads->active() > 0 ? ' (' . $this->downloads->active() . ')' : '')),
-            $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
-                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
-                    // Nook dock geometry: 4pt gaps, 8...24pt icons,
-                    // scroll horizontally once the floor no longer fits.
-                    $count = count($this->spaces->items); $width = max(0.0, $g->size[0]);
-                    $size = min(24.0, max(8.0, ($width - 4 * max(0, $count - 1)) / max(1, $count)));
-                    $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - $size * $count) / ($count - 1)));
-                    $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
-                        $selected = $this->spaces->selection === $space->spaceId;
-                        $p = $this->spaceDotProgress($space->spaceId);
-                        $theme = $selected ? $spaceTheme : $space->theme();
-                        $color = $theme !== null ? Color::rgb($theme->accent()) : ($selected ? Color::accentColor : Color::secondary);
-                        $dot = 6.0 + 2.0 * $p;
-                        $dotColor = $p > 0.5 ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary) : Color::secondary->opacity(0.55 + 0.35 * $p);
-                        return Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
-                            $size < 22 || $space->icon === 'circle.fill'
-                                ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
-                                : Image(systemName: $space->icon)->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))->frame(width: 13.0 + 2.0 * $p, height: 13.0 + 2.0 * $p))
-                            ->frame(width: $size, height: 28)->background(Color::clear)
-                            ->accessibilityLabel(Text(verbatim: $space->name))->help(Text(verbatim: $space->name));
-                    }))->buttonStyle(ButtonStyle::borderless);
-                    return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
-                })->frame(height: 28)->frame(maxWidth: INF),
-            $this->isPrivate() ? null : $newSpace(),
-        )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)));
+            // Nook's SidebarBottomBar: the Library button (its download ring on it) and New Space at the sides, the space
+            // dots on the bar's center line whatever the sides hold, the wider side (a 30 pt button) and a 2 pt gap kept clear.
+            ZStack()(
+                $this->isPrivate() ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
+                    : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
+                        // Nook dock geometry: 4pt gaps, 8...24pt icons,
+                        // scroll horizontally once the floor no longer fits.
+                        $count = count($this->spaces->items); $width = max(0.0, $g->size[0]);
+                        $size = min(24.0, max(8.0, ($width - 4 * max(0, $count - 1)) / max(1, $count)));
+                        $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - $size * $count) / ($count - 1)));
+                        $row = HStack(spacing: $gap)(Each(array_values($this->spaces->items), id: 'spaceId')(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
+                            $selected = $this->spaces->selection === $space->spaceId;
+                            $p = $this->spaceDotProgress($space->spaceId);
+                            $theme = $selected ? $spaceTheme : $space->theme();
+                            $color = $theme !== null ? Color::rgb($theme->accent()) : ($selected ? Color::accentColor : Color::secondary);
+                            $dot = 6.0 + 2.0 * $p;
+                            $dotColor = $p > 0.5 ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary) : Color::secondary->opacity(0.55 + 0.35 * $p);
+                            return Button(action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)), label:
+                                $size < 22 || $space->icon === 'circle.fill'
+                                    ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
+                                    : Image(systemName: $space->icon)->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))->frame(width: 13.0 + 2.0 * $p, height: 13.0 + 2.0 * $p))
+                                ->frame(width: $size, height: 28)->background(Color::clear)
+                                ->accessibilityLabel(Text(verbatim: $space->name))->help(Text(verbatim: $space->name));
+                        }))->buttonStyle(ButtonStyle::borderless);
+                        return $size * $count > $width ? ScrollView(Axis::horizontal)($row)->frame(height: 28) : $row->frame(maxWidth: INF, height: 28);
+                    })->frame(height: 28)->frame(maxWidth: INF)->padding(Edge::horizontal, 32),
+                HStack(spacing: 2)(
+                    \AgcBrowser\BrowserSidebarLibraryButton::view($this),
+                    Spacer(minLength: 0),
+                    $this->isPrivate() ? null : $newSpace(),
+                ),
+            )->frame(height: 32)->buttonStyle(ButtonStyle::borderless)));
     $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);
     // Unified window chrome across both sidebar and page gutter (like Nook/Arc): the split view draws none of its
     // own, which suppresses the 1pt split seam so the rounded page corner has no dark notch.
@@ -796,22 +812,6 @@ return function () {
         if (($modal = \AgcBrowser\BrowserOverlays::modalOverlay($this, $w, $h, $folderTint, $sidebarVisible, $sidebarWidth)) !== null) {
             return $modal;
         }
-        $floatingPiP = (($fPip = $this->activePiPTab()) !== null && $this->pipMode === 'floating')
-            ? VStack(spacing: 6)(
-                HStack(spacing: 6)(
-                    Image(systemName: 'pip')->font(Font::system(11, Weight::semibold))->foregroundStyle($folderTint),
-                    Text(verbatim: $this->tabLabel($fPip))->font(Font::system(11, Weight::semibold))->lineLimit(1)->frame(maxWidth: INF, alignment: Alignment::leading),
-                    Button(action: fn() => $this->setPiPMode('docked'), label: Label('Dock PiP to Sidebar', systemImage: 'sidebar.left'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Dock to Sidebar'),
-                    Button(action: fn() => App::later(fn() => $this->returnToMediaTab($fPip['id'])), label: Label('Return to PiP Tab', systemImage: 'arrow.uturn.backward'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Return to Tab'),
-                    Button(action: fn() => $this->closePiP(), label: Label('Close Floating PiP', systemImage: 'xmark'))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->help('Close PiP'),
-                ),
-                (($fpWeb = $this->viewForTab($fPip['id'])) !== null
-                    ? WebView($fpWeb)->frame(width: 340, height: 190)->cornerRadius(10)
-                    : RoundedRectangle(cornerRadius: 10)->fill(Color::primary->opacity(0.08))->frame(width: 340, height: 120)),
-            )->padding(8)->background(Color::secondarySystemBackground)->cornerRadius(14)
-                ->overlay(RoundedRectangle(cornerRadius: 14)->stroke(Color::primary->opacity(0.14), 1)->allowsHitTesting(false))
-                ->shadow(Color::black->opacity(0.35), radius: 18, y: 8)->id('floating-pip-panel')
-            : null;
         if ($this->siteSettingsVisible && !$this->addressPanelVisible() && $this->currentHost() !== '') { return \AgcBrowser\BrowserLibraryView::siteSettings($this); }
         if (!$this->addressPanelVisible()) {
             $toastView = $this->toast === null ? null : Toast($this->toast['text'], systemImage: $this->toast['icon'], subtitle: $this->toast['subtitle']);
@@ -927,8 +927,8 @@ return function () {
                 $dragCard = HStack(spacing: $isFavTile ? 0 : 8)(
                     ($this->dragCardIcon !== null
                         ? Image($this->dragCardIcon)->resizable()->scaledToFit()
-                        : Image(systemName: $this->dragCardSymbol)->font(Font::system($isFavTile ? 18 : 14, Weight::medium))->foregroundStyle($this->dragCardSymbol === 'folder.fill' ? $folderTint : Color::secondary))
-                        ->frame(width: $isFavTile ? 20 : 16, height: $isFavTile ? 20 : 16),
+                        : Image(systemName: $this->dragCardSymbol)->font(Font::system(14, Weight::medium))->foregroundStyle($this->dragCardSymbol === 'folder.fill' ? $folderTint : Color::secondary))
+                        ->frame(width: 16, height: 16), // a Favorite tile's icon is Arc's 16 pt too
                     $isFavTile ? null : Text(verbatim: $this->dragCardTitle)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
                     $isFavTile ? null : Spacer(),
                 )->padding(Edge::horizontal, $isFavTile ? 0 : 10)->frame(width: $cardW, height: $cardH, alignment: $isFavTile ? Alignment::center : Alignment::leading)
@@ -957,7 +957,6 @@ return function () {
                         ->id('sidebar-resize'), Spacer()),
                     Spacer()->frame(height: 10),
                 )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
-                $floatingPiP === null ? null : VStack()(Spacer(), HStack()(Spacer(), $floatingPiP))->padding(16),
                 $toastView === null ? null : HStack()(Spacer(), $toastView)->padding(Edge::top, 16)->padding(Edge::trailing, 16)->allowsHitTesting(false),
             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
         }
