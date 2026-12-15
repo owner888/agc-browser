@@ -751,5 +751,9 @@
     "A space still uses this profile.": "لا تزال مساحة تستخدم هذا الملف الشخصي.",
     "Profile action is not available while the browser is busy.": "إجراء الملف الشخصي غير متاح أثناء انشغال المتصفح.",
     "The operation couldn’t be completed.": "تعذر إكمال العملية.",
-    "Requests to the server have been blocked by an extension.": "حظر أحد الامتدادات الطلبات المرسلة إلى الخادم."
+    "Requests to the server have been blocked by an extension.": "حظر أحد الامتدادات الطلبات المرسلة إلى الخادم.",
+    "Pin Selected Tabs ({n})": "تثبيت علامات التبويب المحددة ({n})",
+    "Unload Selected Tabs ({n})": "إخراج علامات التبويب المحددة من الذاكرة ({n})",
+    "Close Selected Tabs ({n})": "إغلاق علامات التبويب المحددة ({n})",
+    "Close Tabs Above ({n})": "إغلاق علامات التبويب أعلاه ({n})"
 }

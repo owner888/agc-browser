@@ -318,9 +318,9 @@ return function () {
                     ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab($id, $v->translation->height, $v->startLocation->x, $v->startLocation->y))
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab($id, $v->translation->height)))
                 ->contextMenu(
-                    $batchActive && !$this->isPrivate() ? Button("Pin {$selCount} Selected Tabs", systemImage: 'pin', action: fn() => App::later(fn() => $this->pinSelectedTabs())) : null,
-                    $batchActive ? Button("Unload {$selCount} Selected Tabs", systemImage: 'moon.zzz', action: fn() => App::later(fn() => $this->unloadSelectedTabs())) : null,
-                    $batchActive ? Button("Close {$selCount} Selected Tabs", systemImage: 'xmark', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->closeSelectedTabs())) : null,
+                    $batchActive && !$this->isPrivate() ? Button(String(localized: 'Pin Selected Tabs ({n})', n: $selCount), systemImage: 'pin', action: fn() => App::later(fn() => $this->pinSelectedTabs())) : null,
+                    $batchActive ? Button(String(localized: 'Unload Selected Tabs ({n})', n: $selCount), systemImage: 'moon.zzz', action: fn() => App::later(fn() => $this->unloadSelectedTabs())) : null,
+                    $batchActive ? Button(String(localized: 'Close Selected Tabs ({n})', n: $selCount), systemImage: 'xmark', role: ButtonRole::destructive, action: fn() => App::later(fn() => $this->closeSelectedTabs())) : null,
                     $batchActive ? Button('Clear Selection', action: fn() => App::later(fn() => $this->clearTabSelection())) : null,
                     !$batchActive && !$this->isPrivate() ? Button('Add to Favorites', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::FAVORITE))) : null,
                     !$batchActive && !$this->isPrivate() ? Button('Pin to Space', action: fn() => App::later(fn() => $this->pinTab($row['id'], BrowserSavedItems::PINNED))) : null,
@@ -336,7 +336,7 @@ return function () {
                     !$batchActive && !$this->isPrivate() && $row['url'] !== 'about:blank' ? Button('Archive Tab', systemImage: 'archivebox', action: fn() => App::later(fn() => $this->archiveTab($row['id']))) : null,
                     !$batchActive && $row['showWeb'] ? Button(($row['muted'] ?? false) ? 'Unmute Tab' : 'Mute Tab', systemImage: ($row['muted'] ?? false) ? 'speaker.wave.2' : 'speaker.slash', action: fn() => App::later(fn() => $this->toggleTabMute($row['id']))) : null,
                     !$batchActive && $row['showWeb'] ? Button('Unload Tab', action: fn() => App::later(fn() => $this->unloadTab($row['id']))) : null,
-                    !$batchActive && $aboveCount > 0 ? Button("Close Tabs Above ({$aboveCount})", action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
+                    !$batchActive && $aboveCount > 0 ? Button(String(localized: 'Close Tabs Above ({n})', n: $aboveCount), action: fn() => App::later(fn() => $this->closeTabsAbove($row['id']))) : null,
                     !$batchActive ? Button('Close Tab', action: fn() => App::later(fn() => $this->closeTab($row['id']))) : null);
             if ($multiSelected) {
                 $rowView->overlay(RoundedRectangle(cornerRadius: 12)->stroke($folderTint, 1.5)->allowsHitTesting(false));

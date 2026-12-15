@@ -751,5 +751,9 @@
     "A space still uses this profile.": "एक स्पेस अभी भी इस प्रोफ़ाइल का उपयोग कर रहा है।",
     "Profile action is not available while the browser is busy.": "ब्राउज़र व्यस्त होने पर प्रोफ़ाइल कार्रवाई उपलब्ध नहीं है।",
     "The operation couldn’t be completed.": "कार्रवाई पूरी नहीं हो सकी।",
-    "Requests to the server have been blocked by an extension.": "सर्वर को भेजे गए अनुरोध एक एक्सटेंशन ने ब्लॉक कर दिए हैं।"
+    "Requests to the server have been blocked by an extension.": "सर्वर को भेजे गए अनुरोध एक एक्सटेंशन ने ब्लॉक कर दिए हैं।",
+    "Pin Selected Tabs ({n})": "चुने गए टैब पिन करें ({n})",
+    "Unload Selected Tabs ({n})": "चुने गए टैब को मेमोरी से हटाएँ ({n})",
+    "Close Selected Tabs ({n})": "चुने गए टैब बंद करें ({n})",
+    "Close Tabs Above ({n})": "ऊपर के टैब बंद करें ({n})"
 }

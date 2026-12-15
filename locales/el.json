@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Ένας χώρος χρησιμοποιεί ακόμα αυτό το προφίλ.",
     "Profile action is not available while the browser is busy.": "Η ενέργεια προφίλ δεν είναι διαθέσιμη ενώ το πρόγραμμα περιήγησης είναι απασχολημένο.",
     "The operation couldn’t be completed.": "Δεν ήταν δυνατή η ολοκλήρωση της λειτουργίας.",
-    "Requests to the server have been blocked by an extension.": "Τα αιτήματα προς τον διακομιστή αποκλείστηκαν από μια επέκταση."
+    "Requests to the server have been blocked by an extension.": "Τα αιτήματα προς τον διακομιστή αποκλείστηκαν από μια επέκταση.",
+    "Pin Selected Tabs ({n})": "Καρφίτσωμα επιλεγμένων καρτελών ({n})",
+    "Unload Selected Tabs ({n})": "Αποφόρτωση επιλεγμένων καρτελών από τη μνήμη ({n})",
+    "Close Selected Tabs ({n})": "Κλείσιμο επιλεγμένων καρτελών ({n})",
+    "Close Tabs Above ({n})": "Κλείσιμο καρτελών από πάνω ({n})"
 }

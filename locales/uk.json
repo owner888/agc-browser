@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Простір досі використовує цей профіль.",
     "Profile action is not available while the browser is busy.": "Дія з профілем недоступна, поки браузер зайнятий.",
     "The operation couldn’t be completed.": "Не вдалося завершити операцію.",
-    "Requests to the server have been blocked by an extension.": "Запити до сервера заблоковано розширенням."
+    "Requests to the server have been blocked by an extension.": "Запити до сервера заблоковано розширенням.",
+    "Pin Selected Tabs ({n})": "Закріпити вибрані вкладки ({n})",
+    "Unload Selected Tabs ({n})": "Вивантажити вибрані вкладки з пам’яті ({n})",
+    "Close Selected Tabs ({n})": "Закрити вибрані вкладки ({n})",
+    "Close Tabs Above ({n})": "Закрити вкладки вище ({n})"
 }

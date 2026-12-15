@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Prostor još uvijek koristi ovaj profil.",
     "Profile action is not available while the browser is busy.": "Radnja profila nije dostupna dok je preglednik zauzet.",
     "The operation couldn’t be completed.": "Operaciju nije moguće dovršiti.",
-    "Requests to the server have been blocked by an extension.": "Proširenje je blokiralo zahtjeve prema poslužitelju."
+    "Requests to the server have been blocked by an extension.": "Proširenje je blokiralo zahtjeve prema poslužitelju.",
+    "Pin Selected Tabs ({n})": "Prikvači odabrane kartice ({n})",
+    "Unload Selected Tabs ({n})": "Ukloni odabrane kartice iz memorije ({n})",
+    "Close Selected Tabs ({n})": "Zatvori odabrane kartice ({n})",
+    "Close Tabs Above ({n})": "Zatvori kartice iznad ({n})"
 }

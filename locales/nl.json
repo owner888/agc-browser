@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Een ruimte gebruikt dit profiel nog.",
     "Profile action is not available while the browser is busy.": "De profielactie is niet beschikbaar terwijl de browser bezig is.",
     "The operation couldn’t be completed.": "De bewerking kan niet worden voltooid.",
-    "Requests to the server have been blocked by an extension.": "Verzoeken aan de server zijn geblokkeerd door een extensie."
+    "Requests to the server have been blocked by an extension.": "Verzoeken aan de server zijn geblokkeerd door een extensie.",
+    "Pin Selected Tabs ({n})": "Zet geselecteerde tabbladen vast ({n})",
+    "Unload Selected Tabs ({n})": "Haal geselecteerde tabbladen uit geheugen ({n})",
+    "Close Selected Tabs ({n})": "Sluit geselecteerde tabbladen ({n})",
+    "Close Tabs Above ({n})": "Sluit tabbladen hierboven ({n})"
 }

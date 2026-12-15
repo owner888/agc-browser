@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Un espace utilise encore ce profil.",
     "Profile action is not available while the browser is busy.": "L’action sur le profil n’est pas disponible pendant que le navigateur est occupé.",
     "The operation couldn’t be completed.": "L’opération n’a pas pu s’achever.",
-    "Requests to the server have been blocked by an extension.": "Les requêtes envoyées au serveur ont été bloquées par une extension."
+    "Requests to the server have been blocked by an extension.": "Les requêtes envoyées au serveur ont été bloquées par une extension.",
+    "Pin Selected Tabs ({n})": "Épingler les onglets sélectionnés ({n})",
+    "Unload Selected Tabs ({n})": "Décharger les onglets sélectionnés ({n})",
+    "Close Selected Tabs ({n})": "Fermer les onglets sélectionnés ({n})",
+    "Close Tabs Above ({n})": "Fermer les onglets au-dessus ({n})"
 }

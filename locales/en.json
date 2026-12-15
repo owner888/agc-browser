@@ -751,5 +751,9 @@
     "A space still uses this profile.": "A space still uses this profile.",
     "Profile action is not available while the browser is busy.": "Profile action is not available while the browser is busy.",
     "The operation couldn’t be completed.": "The operation couldn’t be completed.",
-    "Requests to the server have been blocked by an extension.": "Requests to the server have been blocked by an extension."
+    "Requests to the server have been blocked by an extension.": "Requests to the server have been blocked by an extension.",
+    "Pin Selected Tabs ({n})": "Pin Selected Tabs ({n})",
+    "Unload Selected Tabs ({n})": "Unload Selected Tabs ({n})",
+    "Close Selected Tabs ({n})": "Close Selected Tabs ({n})",
+    "Close Tabs Above ({n})": "Close Tabs Above ({n})"
 }

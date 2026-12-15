@@ -1055,6 +1055,16 @@ $notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={
 check(count(array_unique($viewTexts)) > 300, 'languages: the literal texts of the views and of String(localized:) are found (' . count(array_unique($viewTexts)) . ')');
 same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords)), 'languages: every literal text of a view is a message of locales/en.json');
 same([], array_values(array_filter(array_unique($viewTexts), fn(string $text) => preg_match('/^[A-Z][a-z]+( [a-z]+)* $|: $/', $text) === 1)), 'languages: no text is the start of one put together in code; that is a message with a placeholder');
+// A text put together in PHP ("Close Tabs Above ({$n})") is no message of the catalogs and shows in English: it is one with a placeholder.
+$interpolated = [];
+$withVariable = '"((?:[^"\\\\]|\\\\.)*\\$(?:[^"\\\\]|\\\\.)*)"';
+foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php'] as $file) {
+    foreach ($textPatterns as $pattern) {
+        preg_match_all(str_replace($quoted, $withVariable, $pattern), (string)file_get_contents($file), $found);
+        foreach ($found[1] as $text) { $interpolated[] = basename($file) . ': ' . $text; }
+    }
+}
+same([], $interpolated, 'languages: no text of a view is put together in PHP; it is a message with a placeholder');
 // An error the user is told is a message of the catalogs: report()'s, and an exception's ending with a period, which report() shows
 // as it is; one without is the program's, which report() logs and says as "The operation couldn’t be completed."
 $userErrors = [];

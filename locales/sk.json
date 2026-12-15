@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Priestor stále používa tento profil.",
     "Profile action is not available while the browser is busy.": "Akcia profilu nie je dostupná, kým je prehliadač zaneprázdnený.",
     "The operation couldn’t be completed.": "Operáciu nemožno dokončiť.",
-    "Requests to the server have been blocked by an extension.": "Požiadavky na server zablokovalo rozšírenie."
+    "Requests to the server have been blocked by an extension.": "Požiadavky na server zablokovalo rozšírenie.",
+    "Pin Selected Tabs ({n})": "Pripnúť vybrané panely ({n})",
+    "Unload Selected Tabs ({n})": "Uvoľniť vybrané panely z pamäte ({n})",
+    "Close Selected Tabs ({n})": "Zavrieť vybrané panely ({n})",
+    "Close Tabs Above ({n})": "Zavrieť panely nad týmto ({n})"
 }

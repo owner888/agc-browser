@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Sebuah ruang masih menggunakan profil ini.",
     "Profile action is not available while the browser is busy.": "Tindakan profil tidak tersedia saat browser sedang sibuk.",
     "The operation couldn’t be completed.": "Operasi tidak dapat diselesaikan.",
-    "Requests to the server have been blocked by an extension.": "Permintaan ke server telah diblokir oleh ekstensi."
+    "Requests to the server have been blocked by an extension.": "Permintaan ke server telah diblokir oleh ekstensi.",
+    "Pin Selected Tabs ({n})": "Sematkan tab yang dipilih ({n})",
+    "Unload Selected Tabs ({n})": "Keluarkan tab yang dipilih dari memori ({n})",
+    "Close Selected Tabs ({n})": "Tutup tab yang dipilih ({n})",
+    "Close Tabs Above ({n})": "Tutup tab di atas ({n})"
 }

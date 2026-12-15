@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Egy tér még használja ezt a profilt.",
     "Profile action is not available while the browser is busy.": "A profilművelet nem érhető el, amíg a böngésző foglalt.",
     "The operation couldn’t be completed.": "A műveletet nem sikerült befejezni.",
-    "Requests to the server have been blocked by an extension.": "Egy bővítmény letiltotta a kiszolgálónak küldött kéréseket."
+    "Requests to the server have been blocked by an extension.": "Egy bővítmény letiltotta a kiszolgálónak küldött kéréseket.",
+    "Pin Selected Tabs ({n})": "Kijelölt lapok rögzítése ({n})",
+    "Unload Selected Tabs ({n})": "Kijelölt lapok kiürítése a memóriából ({n})",
+    "Close Selected Tabs ({n})": "Kijelölt lapok bezárása ({n})",
+    "Close Tabs Above ({n})": "A fenti lapok bezárása ({n})"
 }

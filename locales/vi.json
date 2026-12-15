@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Một không gian vẫn đang dùng hồ sơ này.",
     "Profile action is not available while the browser is busy.": "Không thể thực hiện thao tác với hồ sơ khi trình duyệt đang bận.",
     "The operation couldn’t be completed.": "Không thể hoàn tất thao tác.",
-    "Requests to the server have been blocked by an extension.": "Một tiện ích mở rộng đã chặn các yêu cầu tới máy chủ."
+    "Requests to the server have been blocked by an extension.": "Một tiện ích mở rộng đã chặn các yêu cầu tới máy chủ.",
+    "Pin Selected Tabs ({n})": "Ghim các tab đã chọn ({n})",
+    "Unload Selected Tabs ({n})": "Giải phóng các tab đã chọn khỏi bộ nhớ ({n})",
+    "Close Selected Tabs ({n})": "Đóng các tab đã chọn ({n})",
+    "Close Tabs Above ({n})": "Đóng các tab phía trên ({n})"
 }

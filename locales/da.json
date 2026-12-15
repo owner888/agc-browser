@@ -751,5 +751,9 @@
     "A space still uses this profile.": "Et område bruger stadig denne profil.",
     "Profile action is not available while the browser is busy.": "Profilhandlingen er ikke tilgængelig, mens browseren er optaget.",
     "The operation couldn’t be completed.": "Handlingen kunne ikke fuldføres.",
-    "Requests to the server have been blocked by an extension.": "Forespørgsler til serveren er blevet blokeret af en udvidelse."
+    "Requests to the server have been blocked by an extension.": "Forespørgsler til serveren er blevet blokeret af en udvidelse.",
+    "Pin Selected Tabs ({n})": "Fastgør valgte faner ({n})",
+    "Unload Selected Tabs ({n})": "Frigør valgte faner fra hukommelsen ({n})",
+    "Close Selected Tabs ({n})": "Luk valgte faner ({n})",
+    "Close Tabs Above ({n})": "Luk faner ovenfor ({n})"
 }

@@ -751,5 +751,9 @@
     "A space still uses this profile.": "이 프로필을 사용하는 스페이스가 아직 있습니다.",
     "Profile action is not available while the browser is busy.": "브라우저가 사용 중이어서 프로필 작업을 할 수 없습니다.",
     "The operation couldn’t be completed.": "작업을 완료할 수 없습니다.",
-    "Requests to the server have been blocked by an extension.": "서버에 대한 요청이 확장 프로그램에 의해 차단되었습니다."
+    "Requests to the server have been blocked by an extension.": "서버에 대한 요청이 확장 프로그램에 의해 차단되었습니다.",
+    "Pin Selected Tabs ({n})": "선택한 탭 고정({n})",
+    "Unload Selected Tabs ({n})": "선택한 탭 해제({n})",
+    "Close Selected Tabs ({n})": "선택한 탭 닫기({n})",
+    "Close Tabs Above ({n})": "위쪽 탭 닫기({n})"
 }

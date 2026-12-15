@@ -751,5 +751,9 @@
     "A space still uses this profile.": "仍有空间在使用此个人资料。",
     "Profile action is not available while the browser is busy.": "浏览器正忙，暂时无法执行个人资料操作。",
     "The operation couldn’t be completed.": "操作无法完成。",
-    "Requests to the server have been blocked by an extension.": "对该服务器的请求已被扩展屏蔽。"
+    "Requests to the server have been blocked by an extension.": "对该服务器的请求已被扩展屏蔽。",
+    "Pin Selected Tabs ({n})": "固定所选标签页（{n}）",
+    "Unload Selected Tabs ({n})": "卸载所选标签页（{n}）",
+    "Close Selected Tabs ({n})": "关闭所选标签页（{n}）",
+    "Close Tabs Above ({n})": "关闭上方的标签页（{n}）"
 }

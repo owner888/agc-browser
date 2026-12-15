@@ -751,5 +751,9 @@
     "A space still uses this profile.": "ยังมีพื้นที่ที่ใช้โปรไฟล์นี้อยู่",
     "Profile action is not available while the browser is busy.": "ไม่สามารถดำเนินการกับโปรไฟล์ได้ในขณะที่เบราว์เซอร์ไม่ว่าง",
     "The operation couldn’t be completed.": "ไม่สามารถดำเนินการให้เสร็จสิ้นได้",
-    "Requests to the server have been blocked by an extension.": "ส่วนขยายได้บล็อกคำขอที่ส่งไปยังเซิร์ฟเวอร์"
+    "Requests to the server have been blocked by an extension.": "ส่วนขยายได้บล็อกคำขอที่ส่งไปยังเซิร์ฟเวอร์",
+    "Pin Selected Tabs ({n})": "ปักหมุดแถบที่เลือก ({n})",
+    "Unload Selected Tabs ({n})": "ยกเลิกการโหลดแถบที่เลือกจากหน่วยความจำ ({n})",
+    "Close Selected Tabs ({n})": "ปิดแถบที่เลือก ({n})",
+    "Close Tabs Above ({n})": "ปิดแถบด้านบน ({n})"
 }
