@@ -763,5 +763,15 @@
     "Tweaks": "Finomhangolások",
     "Search": "Keresés",
     "No Browser Window": "Nincs böngészőablak",
-    "Open a browser window to change settings.": "A beállítások módosításához nyisson meg egy böngészőablakot."
+    "Open a browser window to change settings.": "A beállítások módosításához nyisson meg egy böngészőablakot.",
+    "Language, startup, quitting, tabs and the search engine.": "Nyelv, indítás, kilépés, lapok és keresőmotor.",
+    "The icon AGC Browser shows in the Dock.": "Az ikon, amelyet az AGC Browser a Dockban mutat.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Az MI-asszisztens, a szolgáltatója és az általa használt MCP-szerverek.",
+    "Your browsing history, archived tabs and download history.": "A böngészési előzmények, az archivált lapok és a letöltési előzmények.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Minden webhelyen letiltott hirdetések és nyomkövetők, valamint a használt szűrőlisták.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Hol nyílnak meg a hivatkozások: melyik térbe kerül egy webhely, és a más appokból érkező hivatkozások.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Az AGC Browser parancsainak billentyűparancsai.",
+    "Chrome extensions installed in this profile.": "Ebbe a profilba telepített Chrome-bővítmények.",
+    "Tools for developers, such as the local DevMCP server.": "Eszközök fejlesztőknek, például a helyi DevMCP-szerver.",
+    "Changes to how some sites look, and folders kept up to date.": "Egyes webhelyek megjelenésének módosításai és naprakészen tartott mappák."
 }

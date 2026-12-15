@@ -763,5 +763,15 @@
     "Tweaks": "Προσαρμογές",
     "Search": "Αναζήτηση",
     "No Browser Window": "Κανένα παράθυρο προγράμματος περιήγησης",
-    "Open a browser window to change settings.": "Ανοίξτε ένα παράθυρο του προγράμματος περιήγησης για να αλλάξετε τις ρυθμίσεις."
+    "Open a browser window to change settings.": "Ανοίξτε ένα παράθυρο του προγράμματος περιήγησης για να αλλάξετε τις ρυθμίσεις.",
+    "Language, startup, quitting, tabs and the search engine.": "Γλώσσα, εκκίνηση, έξοδος, καρτέλες και μηχανή αναζήτησης.",
+    "The icon AGC Browser shows in the Dock.": "Το εικονίδιο που δείχνει το AGC Browser στο Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Ο βοηθός ΤΝ, ο πάροχός του και οι διακομιστές MCP που χρησιμοποιεί.",
+    "Your browsing history, archived tabs and download history.": "Το ιστορικό περιήγησης, οι αρχειοθετημένες καρτέλες και το ιστορικό λήψεων.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Διαφημίσεις και ιχνηλάτες που αποκλείονται σε κάθε ιστότοπο, και οι λίστες φίλτρων που χρησιμοποιούνται.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Πού ανοίγουν οι σύνδεσμοι: ο χώρος κάθε ιστότοπου και οι σύνδεσμοι από άλλες εφαρμογές.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Οι συντομεύσεις πληκτρολογίου των εντολών του AGC Browser.",
+    "Chrome extensions installed in this profile.": "Επεκτάσεις Chrome εγκατεστημένες σε αυτό το προφίλ.",
+    "Tools for developers, such as the local DevMCP server.": "Εργαλεία για προγραμματιστές, όπως ο τοπικός διακομιστής DevMCP.",
+    "Changes to how some sites look, and folders kept up to date.": "Αλλαγές στην εμφάνιση ορισμένων ιστότοπων και φάκελοι που μένουν ενημερωμένοι."
 }

@@ -763,5 +763,15 @@
     "Tweaks": "Poprawki",
     "Search": "Szukaj",
     "No Browser Window": "Brak okna przeglądarki",
-    "Open a browser window to change settings.": "Otwórz okno przeglądarki, aby zmienić ustawienia."
+    "Open a browser window to change settings.": "Otwórz okno przeglądarki, aby zmienić ustawienia.",
+    "Language, startup, quitting, tabs and the search engine.": "Język, uruchamianie, zamykanie, karty i wyszukiwarka.",
+    "The icon AGC Browser shows in the Dock.": "Ikona, którą AGC Browser pokazuje w Docku.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Asystent AI, jego dostawca i serwery MCP, których używa.",
+    "Your browsing history, archived tabs and download history.": "Historia przeglądania, zarchiwizowane karty i historia pobierania.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Reklamy i elementy śledzące blokowane na wszystkich witrynach oraz używane listy filtrów.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Gdzie otwierają się łącza: przestrzeń danej witryny i łącza z innych aplikacji.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Skróty klawiszowe poleceń AGC Browser.",
+    "Chrome extensions installed in this profile.": "Rozszerzenia Chrome zainstalowane w tym profilu.",
+    "Tools for developers, such as the local DevMCP server.": "Narzędzia dla programistów, takie jak lokalny serwer DevMCP.",
+    "Changes to how some sites look, and folders kept up to date.": "Zmiany wyglądu niektórych witryn oraz foldery aktualizowane na bieżąco."
 }

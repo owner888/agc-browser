@@ -20,26 +20,27 @@ final class BrowserSettings
     public const SIDEBAR = 230;
     /**
      * Nook's SettingsTabs, those AGC has settings of: the name, the symbol, the chip's color and the words a search also finds
-     * it by. Spaces (accent colors) is Nook's too and comes with its settings.
-     * @var array<string, array{0: string, 1: string, 2: \Color, 3: list<string>}>
+     * it by, and System Settings' line on what the tab holds, under its name atop the page. Spaces (accent colors) is Nook's
+     * too and comes with its settings.
+     * @var array<string, array{0: string, 1: string, 2: \Color, 3: list<string>, 4: string}>
      */
     public const TABS = [
-        'general' => ['General', 'gearshape', \Color::gray, ['startup', 'search engine', 'tabs', 'quit', 'update', 'language']],
-        'appearance' => ['Appearance', 'paintbrush', \Color::pink, ['theme', 'dark', 'light', 'sidebar', 'icon']],
-        'ai' => ['AI', 'sparkles', \Color::purple, ['gemini', 'openrouter', 'ollama', 'mcp']],
-        'privacy' => ['Privacy', 'lock.shield', \Color::blue, ['cookies', 'cache', 'tracking', 'website data', 'history']],
-        'adBlocker' => ['Ad Blocker', 'shield.lefthalf.filled', \Color::green, ['ads', 'filters', 'blocking', 'allowlist', 'whitelist']],
-        'links' => ['Links', 'link', \Color::mint, ['air traffic control', 'routing', 'rules', 'domains', 'external', 'mini window']],
-        'shortcuts' => ['Shortcuts', 'keyboard', \Color::indigo, ['keyboard', 'keys', 'hotkeys']],
-        'extensions' => ['Extensions', 'puzzlepiece.extension', \Color::teal, ['web extensions', 'chrome', 'add-ons']],
-        'developer' => ['Developer', 'hammer', \Color::gray, ['devtools', 'inspector', 'console', 'network', 'mcp', 'browser control']],
-        'tweaks' => ['Tweaks', 'wand.and.stars', \Color::orange, ['youtube', 'shorts', 'thumbnails', 'sponsorblock', 'facebook', 'instagram', 'reels', 'download', 'social media']],
+        'general' => ['General', 'gearshape', \Color::gray, ['startup', 'search engine', 'tabs', 'quit', 'update', 'language'], 'Language, startup, quitting, tabs and the search engine.'],
+        'appearance' => ['Appearance', 'paintbrush', \Color::pink, ['theme', 'dark', 'light', 'sidebar', 'icon'], 'The icon AGC Browser shows in the Dock.'],
+        'ai' => ['AI', 'sparkles', \Color::purple, ['gemini', 'openrouter', 'ollama', 'mcp'], 'The AI assistant, its provider and the MCP servers it uses.'],
+        'privacy' => ['Privacy', 'lock.shield', \Color::blue, ['cookies', 'cache', 'tracking', 'website data', 'history'], 'Your browsing history, archived tabs and download history.'],
+        'adBlocker' => ['Ad Blocker', 'shield.lefthalf.filled', \Color::green, ['ads', 'filters', 'blocking', 'allowlist', 'whitelist'], 'Ads and trackers blocked on every site, and the filter lists used.'],
+        'links' => ['Links', 'link', \Color::mint, ['air traffic control', 'routing', 'rules', 'domains', 'external', 'mini window'], 'Where links open: the Space a site goes to, and links from other apps.'],
+        'shortcuts' => ['Shortcuts', 'keyboard', \Color::indigo, ['keyboard', 'keys', 'hotkeys'], 'The keyboard shortcuts of AGC Browser\'s commands.'],
+        'extensions' => ['Extensions', 'puzzlepiece.extension', \Color::teal, ['web extensions', 'chrome', 'add-ons'], 'Chrome extensions installed in this profile.'],
+        'developer' => ['Developer', 'hammer', \Color::gray, ['devtools', 'inspector', 'console', 'network', 'mcp', 'browser control'], 'Tools for developers, such as the local DevMCP server.'],
+        'tweaks' => ['Tweaks', 'wand.and.stars', \Color::orange, ['youtube', 'shorts', 'thumbnails', 'sponsorblock', 'facebook', 'instagram', 'reels', 'download', 'social media'], 'Changes to how some sites look, and folders kept up to date.'],
     ];
     /** Nook's sidebarGroups: groups set apart by space. @var list<list<string>> */
     public const GROUPS = [['general', 'appearance'], ['ai'], ['privacy', 'adBlocker', 'links'], ['shortcuts', 'extensions', 'developer'], ['tweaks']];
 
-    /** The tab shown, the search's text, the row under the pointer. */
-    public string $tab = 'general', $query = '', $hovered = '';
+    /** The tab shown, the search's text. */
+    public string $tab = 'general', $query = '';
     /** Every tab visited before and after this one (Nook's back and forward). @var list<string> */
     public array $back = [], $forward = [];
     public ?Window $window = null;
@@ -85,6 +86,22 @@ final class BrowserSettings
         if ($this->forward === []) { return; }
         $this->back[] = $this->tab;
         $this->tab = array_pop($this->forward);
+    }
+
+    /** The sidebar's rows: the tabs a search finds, in order, each marked when it starts a group after the first.
+     * @return list<array{id: string, gap: bool}> */
+    public function shown(): array
+    {
+        $rows = [];
+        foreach (self::GROUPS as $group) {
+            $first = true;
+            foreach ($group as $tab) {
+                if (!$this->matches($tab)) { continue; }
+                $rows[] = ['id' => $tab, 'gap' => $first && $rows !== []];
+                $first = false;
+            }
+        }
+        return $rows;
     }
 
     /** Nook's SettingsTabs.matches: the name, in the language shown or in English, or one of its words. */

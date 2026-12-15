@@ -763,5 +763,15 @@
     "Tweaks": "ट्वीक्स",
     "Search": "खोजें",
     "No Browser Window": "कोई ब्राउज़र विंडो नहीं",
-    "Open a browser window to change settings.": "सेटिंग्स बदलने के लिए एक ब्राउज़र विंडो खोलें।"
+    "Open a browser window to change settings.": "सेटिंग्स बदलने के लिए एक ब्राउज़र विंडो खोलें।",
+    "Language, startup, quitting, tabs and the search engine.": "भाषा, शुरुआत, बंद करना, टैब और सर्च इंजन।",
+    "The icon AGC Browser shows in the Dock.": "वह आइकन जो AGC Browser Dock में दिखाता है।",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI सहायक, उसका प्रदाता और उसके द्वारा उपयोग किए जाने वाले MCP सर्वर।",
+    "Your browsing history, archived tabs and download history.": "आपका ब्राउज़िंग इतिहास, संग्रहित टैब और डाउनलोड इतिहास।",
+    "Ads and trackers blocked on every site, and the filter lists used.": "हर साइट पर ब्लॉक किए गए विज्ञापन और ट्रैकर, और उपयोग की गई फ़िल्टर सूचियाँ।",
+    "Where links open: the Space a site goes to, and links from other apps.": "लिंक कहाँ खुलते हैं: कोई साइट किस स्पेस में जाती है, और दूसरी ऐप्स से आने वाले लिंक।",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser के कमांड के कीबोर्ड शॉर्टकट।",
+    "Chrome extensions installed in this profile.": "इस प्रोफ़ाइल में इंस्टॉल किए गए Chrome एक्सटेंशन।",
+    "Tools for developers, such as the local DevMCP server.": "डेवलपर के लिए टूल, जैसे स्थानीय DevMCP सर्वर।",
+    "Changes to how some sites look, and folders kept up to date.": "कुछ साइटों के दिखने के तरीके में बदलाव, और अपडेट रहने वाले फ़ोल्डर।"
 }

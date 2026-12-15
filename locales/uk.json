@@ -763,5 +763,15 @@
     "Tweaks": "Тонке налаштування",
     "Search": "Пошук",
     "No Browser Window": "Немає вікна браузера",
-    "Open a browser window to change settings.": "Відкрийте вікно браузера, щоб змінити параметри."
+    "Open a browser window to change settings.": "Відкрийте вікно браузера, щоб змінити параметри.",
+    "Language, startup, quitting, tabs and the search engine.": "Мова, запуск, вихід, вкладки та пошукова система.",
+    "The icon AGC Browser shows in the Dock.": "Іконка, яку AGC Browser показує в Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "ШІ-асистент, його постачальник і сервери MCP, які він використовує.",
+    "Your browsing history, archived tabs and download history.": "Історія перегляду, архівовані вкладки та історія завантажень.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Реклама та трекери, заблоковані на всіх сайтах, і списки фільтрів, що використовуються.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Де відкриваються посилання: простір кожного сайту та посилання з інших програм.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Скорочення клавіатури для команд AGC Browser.",
+    "Chrome extensions installed in this profile.": "Розширення Chrome, встановлені в цьому профілі.",
+    "Tools for developers, such as the local DevMCP server.": "Інструменти для розробників, як-от локальний сервер DevMCP.",
+    "Changes to how some sites look, and folders kept up to date.": "Зміни вигляду деяких сайтів і папки, що оновлюються самі."
 }

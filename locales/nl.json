@@ -763,5 +763,15 @@
     "Tweaks": "Aanpassingen",
     "Search": "Zoek",
     "No Browser Window": "Geen browservenster",
-    "Open a browser window to change settings.": "Open een browservenster om de instellingen te wijzigen."
+    "Open a browser window to change settings.": "Open een browservenster om de instellingen te wijzigen.",
+    "Language, startup, quitting, tabs and the search engine.": "Taal, opstarten, stoppen, tabbladen en zoekmachine.",
+    "The icon AGC Browser shows in the Dock.": "Het symbool dat AGC Browser in het Dock toont.",
+    "The AI assistant, its provider and the MCP servers it uses.": "De AI-assistent, zijn aanbieder en de MCP-servers die hij gebruikt.",
+    "Your browsing history, archived tabs and download history.": "Je browsergeschiedenis, gearchiveerde tabbladen en downloadgeschiedenis.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Advertenties en trackers die op alle sites worden geblokkeerd, en de gebruikte filterlijsten.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Waar links openen: de Space van elke site, en links uit andere apps.",
+    "The keyboard shortcuts of AGC Browser's commands.": "De toetscombinaties van de opdrachten van AGC Browser.",
+    "Chrome extensions installed in this profile.": "Chrome-extensies die in dit profiel zijn geïnstalleerd.",
+    "Tools for developers, such as the local DevMCP server.": "Hulpmiddelen voor ontwikkelaars, zoals de lokale DevMCP-server.",
+    "Changes to how some sites look, and folders kept up to date.": "Wijzigingen in het uiterlijk van sommige sites, en mappen die actueel blijven."
 }

@@ -763,5 +763,15 @@
     "Tweaks": "تعديلات",
     "Search": "بحث",
     "No Browser Window": "لا توجد نافذة متصفح",
-    "Open a browser window to change settings.": "افتح نافذة متصفح لتغيير الإعدادات."
+    "Open a browser window to change settings.": "افتح نافذة متصفح لتغيير الإعدادات.",
+    "Language, startup, quitting, tabs and the search engine.": "اللغة وبدء التشغيل والإنهاء وعلامات التبويب ومحرك البحث.",
+    "The icon AGC Browser shows in the Dock.": "الأيقونة التي يعرضها AGC Browser في Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "مساعد الذكاء الاصطناعي ومزوّده وخوادم MCP التي يستخدمها.",
+    "Your browsing history, archived tabs and download history.": "سجل التصفح وعلامات التبويب المؤرشفة وسجل التنزيلات.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "الإعلانات وأدوات التتبع المحظورة في كل المواقع، وقوائم التصفية المستخدمة.",
+    "Where links open: the Space a site goes to, and links from other apps.": "أين تُفتح الروابط: المساحة التي يذهب إليها كل موقع، والروابط من التطبيقات الأخرى.",
+    "The keyboard shortcuts of AGC Browser's commands.": "اختصارات لوحة المفاتيح لأوامر AGC Browser.",
+    "Chrome extensions installed in this profile.": "إضافات Chrome المثبتة في هذا الملف الشخصي.",
+    "Tools for developers, such as the local DevMCP server.": "أدوات للمطوّرين، مثل خادم DevMCP المحلي.",
+    "Changes to how some sites look, and folders kept up to date.": "تغييرات على مظهر بعض المواقع، ومجلدات تبقى محدّثة."
 }

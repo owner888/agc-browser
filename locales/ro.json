@@ -763,5 +763,15 @@
     "Tweaks": "Ajustări",
     "Search": "Caută",
     "No Browser Window": "Nicio fereastră de browser",
-    "Open a browser window to change settings.": "Deschideți o fereastră de browser pentru a modifica configurările."
+    "Open a browser window to change settings.": "Deschideți o fereastră de browser pentru a modifica configurările.",
+    "Language, startup, quitting, tabs and the search engine.": "Limbă, pornire, închidere, file și motor de căutare.",
+    "The icon AGC Browser shows in the Dock.": "Pictograma pe care AGC Browser o afișează în Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Asistentul IA, furnizorul său și serverele MCP pe care le folosește.",
+    "Your browsing history, archived tabs and download history.": "Istoricul de navigare, filele arhivate și istoricul descărcărilor.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Reclamele și instrumentele de urmărire blocate pe toate site-urile și listele de filtre folosite.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Unde se deschid linkurile: spațiul fiecărui site și linkurile din alte aplicații.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Scurtăturile de tastatură ale comenzilor AGC Browser.",
+    "Chrome extensions installed in this profile.": "Extensiile Chrome instalate în acest profil.",
+    "Tools for developers, such as the local DevMCP server.": "Instrumente pentru dezvoltatori, cum ar fi serverul DevMCP local.",
+    "Changes to how some sites look, and folders kept up to date.": "Modificări ale aspectului unor site-uri și dosare ținute la zi."
 }

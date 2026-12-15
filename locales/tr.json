@@ -763,5 +763,15 @@
     "Tweaks": "İnce Ayarlar",
     "Search": "Ara",
     "No Browser Window": "Tarayıcı Penceresi Yok",
-    "Open a browser window to change settings.": "Ayarları değiştirmek için bir tarayıcı penceresi açın."
+    "Open a browser window to change settings.": "Ayarları değiştirmek için bir tarayıcı penceresi açın.",
+    "Language, startup, quitting, tabs and the search engine.": "Dil, başlangıç, çıkış, sekmeler ve arama motoru.",
+    "The icon AGC Browser shows in the Dock.": "AGC Browser’ın Dock’ta gösterdiği simge.",
+    "The AI assistant, its provider and the MCP servers it uses.": "YZ asistanı, sağlayıcısı ve kullandığı MCP sunucuları.",
+    "Your browsing history, archived tabs and download history.": "Tarama geçmişiniz, arşivlenmiş sekmeler ve indirme geçmişi.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Tüm sitelerde engellenen reklamlar ve izleyiciler ile kullanılan filtre listeleri.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Bağlantıların açıldığı yer: bir sitenin gittiği alan ve diğer uygulamalardan gelen bağlantılar.",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser komutlarının klavye kestirmeleri.",
+    "Chrome extensions installed in this profile.": "Bu profilde yüklü Chrome uzantıları.",
+    "Tools for developers, such as the local DevMCP server.": "Yerel DevMCP sunucusu gibi geliştirici araçları.",
+    "Changes to how some sites look, and folders kept up to date.": "Bazı sitelerin görünümündeki değişiklikler ve güncel tutulan klasörler."
 }

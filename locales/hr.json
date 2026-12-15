@@ -763,5 +763,15 @@
     "Tweaks": "Prilagodbe",
     "Search": "Pretraži",
     "No Browser Window": "Nema prozora preglednika",
-    "Open a browser window to change settings.": "Otvorite prozor preglednika da biste promijenili postavke."
+    "Open a browser window to change settings.": "Otvorite prozor preglednika da biste promijenili postavke.",
+    "Language, startup, quitting, tabs and the search engine.": "Jezik, pokretanje, zatvaranje, kartice i tražilica.",
+    "The icon AGC Browser shows in the Dock.": "Ikona koju AGC Browser prikazuje u Docku.",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI asistent, njegov pružatelj i MCP poslužitelji koje koristi.",
+    "Your browsing history, archived tabs and download history.": "Povijest pregledavanja, arhivirane kartice i povijest preuzimanja.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Oglasi i alati za praćenje blokirani na svim stranicama te korišteni popisi filtara.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Gdje se otvaraju poveznice: prostor u koji ide stranica i poveznice iz drugih aplikacija.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Prečaci tipkovnice za naredbe AGC Browsera.",
+    "Chrome extensions installed in this profile.": "Chrome proširenja instalirana u ovom profilu.",
+    "Tools for developers, such as the local DevMCP server.": "Alati za razvojne programere, poput lokalnog DevMCP poslužitelja.",
+    "Changes to how some sites look, and folders kept up to date.": "Promjene izgleda nekih stranica i mape koje se drže ažurnima."
 }

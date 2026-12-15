@@ -763,5 +763,15 @@
     "Tweaks": "Tweak",
     "Search": "Cari",
     "No Browser Window": "Tiada Tetingkap Pelayar",
-    "Open a browser window to change settings.": "Buka tetingkap pelayar untuk menukar tetapan."
+    "Open a browser window to change settings.": "Buka tetingkap pelayar untuk menukar tetapan.",
+    "Language, startup, quitting, tabs and the search engine.": "Bahasa, permulaan, keluar, tab dan enjin carian.",
+    "The icon AGC Browser shows in the Dock.": "Ikon yang ditunjukkan AGC Browser dalam Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Pembantu AI, penyedianya dan pelayan MCP yang digunakannya.",
+    "Your browsing history, archived tabs and download history.": "Sejarah pelayaran, tab yang diarkibkan dan sejarah muat turun.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Iklan dan penjejak yang disekat di semua tapak, dan senarai penapis yang digunakan.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Tempat pautan dibuka: Space bagi setiap tapak, dan pautan daripada app lain.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Pintasan papan kekunci untuk arahan AGC Browser.",
+    "Chrome extensions installed in this profile.": "Sambungan Chrome yang dipasang dalam profil ini.",
+    "Tools for developers, such as the local DevMCP server.": "Alat untuk pembangun, seperti pelayan DevMCP setempat.",
+    "Changes to how some sites look, and folders kept up to date.": "Perubahan pada rupa sesetengah tapak, dan folder yang sentiasa dikemas kini."
 }

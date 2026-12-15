@@ -763,5 +763,15 @@
     "Tweaks": "조정",
     "Search": "검색",
     "No Browser Window": "브라우저 윈도우 없음",
-    "Open a browser window to change settings.": "설정을 변경하려면 브라우저 윈도우를 여십시오."
+    "Open a browser window to change settings.": "설정을 변경하려면 브라우저 윈도우를 여십시오.",
+    "Language, startup, quitting, tabs and the search engine.": "언어, 시작, 종료, 탭 및 검색 엔진.",
+    "The icon AGC Browser shows in the Dock.": "AGC Browser가 Dock에 표시하는 아이콘.",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI 어시스턴트, 제공자 및 사용하는 MCP 서버.",
+    "Your browsing history, archived tabs and download history.": "방문 기록, 보관된 탭 및 다운로드 기록.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "모든 사이트에서 차단되는 광고와 추적기, 그리고 사용되는 필터 목록.",
+    "Where links open: the Space a site goes to, and links from other apps.": "링크가 열리는 위치: 사이트별 스페이스와 다른 앱에서 온 링크.",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser 명령의 키보드 단축키.",
+    "Chrome extensions installed in this profile.": "이 프로필에 설치된 Chrome 확장 프로그램.",
+    "Tools for developers, such as the local DevMCP server.": "로컬 DevMCP 서버 같은 개발자용 도구.",
+    "Changes to how some sites look, and folders kept up to date.": "일부 사이트의 모양 변경 및 최신 상태로 유지되는 폴더."
 }

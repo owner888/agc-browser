@@ -18,46 +18,24 @@ use Weight;
 /** The Settings window's sidebar and pages (Nook's SettingsWindow: SettingsSidebar, SettingsSidebarRow, SettingsDetailPane). */
 final class BrowserSettingsPages
 {
-    /** Nook's SettingsSidebar: the search field over the tabs, each group set apart by space, the tabs a search does not find left out. */
-    public static function sidebar(BrowserSettings $w): View
-    {
-        $groups = [];
-        foreach (BrowserSettings::GROUPS as $group) {
-            $rows = array_values(array_filter($group, $w->matches(...)));
-            if ($rows === []) { continue; }
-            $groups[] = VStack(alignment: HorizontalAlignment::leading, spacing: 2)(...array_map(fn(string $tab) => self::row($w, $tab), $rows))
-                ->padding(Edge::top, $groups === [] ? 0 : 10);
-        }
-        return VStack(spacing: 8)(
-            TextField('Search', text: $w->query)->labelsHidden(),
-            ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 0)(...$groups)),
-        )->padding(8)->frame(width: BrowserSettings::SIDEBAR);
-    }
-
-    /** Nook's SettingsSidebarRow: the tab's symbol in white on a chip of its color, its name; raised when chosen, filled under the pointer. */
-    private static function row(BrowserSettings $w, string $tab): View
+    /** A tab in the sidebar, as System Settings' rows: its symbol in white on a rounded square of its color, its name; the
+     * list draws the choice. A group after the first is set apart by space (Nook's sidebarGroups). */
+    public static function row(string $tab, bool $gap): View
     {
         [$name, $icon, $color] = BrowserSettings::TABS[$tab];
-        $chosen = $w->tab === $tab;
-        $hovered = !$chosen && $w->hovered === $tab;
-        return Button(action: fn() => $w->select($tab), label: HStack(spacing: 8)(
+        return HStack(spacing: 8)(
             Image(systemName: $icon)->font(Font::system(11))->foregroundStyle(Color::white)
-                ->frame(width: 22, height: 22)->background(RoundedRectangle(cornerRadius: 6)->fill($color)),
-            Text($name)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
+                ->frame(width: 20, height: 20)->background(RoundedRectangle(cornerRadius: 5)->fill($color)),
+            Text($name)->lineLimit(1),
             Spacer(minLength: 0),
-        )->padding(Edge::horizontal, 8)->frame(height: 32)
-            ->background(RoundedRectangle(cornerRadius: 8)->fill($chosen ? Color::controlBackgroundColor : ($hovered ? Color::primary->opacity(0.045) : Color::clear)))
-            ->overlay(RoundedRectangle(cornerRadius: 8)->stroke(Color::primary->opacity($chosen ? 0.08 : 0), lineWidth: 1))
-            ->shadow(color: Color::black->opacity($chosen ? 0.05 : 0), radius: $chosen ? 2 : 0, y: $chosen ? 1 : 0),
-        )->buttonStyle(ButtonStyle::plain)->onHover(function (bool $on) use ($w, $tab): void {
-            if ($on) { $w->hovered = $tab; } elseif ($w->hovered === $tab) { $w->hovered = ''; }
-        });
+        )->padding(Edge::top, $gap ? 10 : 0);
     }
 
-    /** Nook's SettingsDetailPane: the tab's page, a grouped Form, its switches small as System Settings' (Nook's SettingsSwitch). */
+    /** The tab's page, as System Settings' panes: a card of the tab's symbol, name and what it is for at the top, then its
+     * settings in a grouped Form, the switches System Settings' small ones (Nook's SettingsSwitch). */
     public static function page(string $tab, BrowserState $s): View
     {
-        return match ($tab) {
+        $sections = match ($tab) {
             'general' => self::general($s),
             'appearance' => self::appearance($s),
             'ai' => self::ai($s),
@@ -69,6 +47,19 @@ final class BrowserSettingsPages
             'developer' => self::developer($s),
             'tweaks' => self::tweaks($s),
         };
+        return Form()(Section()(self::hero($tab)), ...$sections);
+    }
+
+    /** System Settings' card atop a pane: the symbol on its color, larger, the name, and a line on what the pane holds. */
+    private static function hero(string $tab): View
+    {
+        [$name, $icon, $color, , $about] = BrowserSettings::TABS[$tab];
+        return VStack(spacing: 8)(
+            Image(systemName: $icon)->font(Font::system(30))->foregroundStyle(Color::white)
+                ->frame(width: 56, height: 56)->background(RoundedRectangle(cornerRadius: 13)->fill($color)),
+            Text($name)->font(Font::system(22, Weight::bold)),
+            Text($about)->font(Font::system(13))->foregroundStyle(Color::secondary)->multilineTextAlignment(\TextAlignment::center),
+        )->frame(maxWidth: INF)->padding(Edge::vertical, 16);
     }
 
     /** A setting's switch, as Nook's SettingsSwitch makes the Form's: System Settings' small one. */
@@ -77,7 +68,8 @@ final class BrowserSettingsPages
         return Toggle($title, isOn: $on)->toggleStyle(ToggleStyle::switch)->controlSize(\ControlSize::small);
     }
 
-    private static function general(BrowserState $s): View
+    /** @return list<View> */
+    private static function general(BrowserState $s): array
     {
         $languageBinding = new Binding(fn() => $s->language, fn(string $v) => $s->setLanguage($v));
         $engineBinding = new Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
@@ -87,7 +79,7 @@ final class BrowserSettingsPages
         $autoPipBinding = new Binding(fn() => $s->autoPiP, fn(bool $v) => $s->setAutoPiP($v));
         $idleBinding = new Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
         $archiveBinding = new Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
-        return Form()(
+        return [
             Section()(
                 // A language is listed by the name it calls itself, whatever language the browser shows.
                 Picker('Language', selection: $languageBinding)(
@@ -143,14 +135,15 @@ final class BrowserSettingsPages
                 LabeledContent('Sidebar Width', (int)round($s->sidebarWidth) . ' pt'),
                 Button('Reset Sidebar Width to 260 pt', action: fn() => $s->resetSidebarWidth()),
             ),
-        );
+        ];
     }
 
     /** Arc's Settings › Icon: a row for each, its radio button, the icon at 52pt and its name, Current Icon under the one in use. */
-    private static function appearance(BrowserState $s): View
+    /** @return list<View> */
+    private static function appearance(BrowserState $s): array
     {
         $appIconBinding = new Binding(fn() => $s->appIcon, fn(string $v) => $s->setAppIcon($v));
-        return Form()(
+        return [
             Section('App Icon')(
                 Picker('App Icon', selection: $appIconBinding)(
                     Each(array_keys(BrowserAppIcons::CATALOG))(function (string $iconId) use ($s) {
@@ -168,14 +161,15 @@ final class BrowserSettingsPages
                     }),
                 )->pickerStyle(PickerStyle::radioGroup)->labelsHidden(),
             ),
-        );
+        ];
     }
 
-    private static function ai(BrowserState $s): View
+    /** @return list<View> */
+    private static function ai(BrowserState $s): array
     {
         $aiOnBinding = new Binding(fn() => $s->aiAssistantEnabled, fn(bool $v) => $s->setAiAssistantEnabled($v));
         $aiProvBinding = new Binding(fn() => $s->aiProvider, fn(string $v) => $s->setAiConfig($v, BrowserAIAssistant::PROVIDERS[$v]['endpoint'] ?? $s->aiEndpoint, BrowserAIAssistant::PROVIDERS[$v]['model'] ?? $s->aiModel));
-        return Form()(
+        return [
             Section()(
                 self::toggle('Enable AI Sidebar Assistant (⇧⌘A) & Ask on Page', $aiOnBinding),
                 Picker('AI Provider', selection: $aiProvBinding)(
@@ -200,27 +194,29 @@ final class BrowserSettingsPages
                     Button('Add MCP', action: fn() => $s->addMcpServer($s->newMcpName, $s->newMcpUrl))->buttonStyle(ButtonStyle::bordered),
                 ),
             ),
-        );
+        ];
     }
 
     /** The data a profile keeps; Privacy Cleanup opens in the browser window, which comes forward. */
-    private static function privacy(BrowserState $s): View
+    /** @return list<View> */
+    private static function privacy(BrowserState $s): array
     {
-        return Form()(
+        return [
             Section('Data')(
                 Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($s->confirmClearHistory(...)))),
                 Button('Clear Tab Archive', action: fn() => $s->clearArchive()),
                 Button('Clear Download History', action: fn() => $s->clearDownloadHistory()),
                 Button('Privacy Cleanup…', action: fn() => App::later(function () use ($s): void { $s->window?->focus(); $s->openPrivacyCleanup(); })),
             ),
-        );
+        ];
     }
 
-    private static function adBlocker(BrowserState $s): View
+    /** @return list<View> */
+    private static function adBlocker(BrowserState $s): array
     {
         $adBlockBinding = new Binding(fn() => $s->adBlockerEnabled, fn(bool $v) => $s->setAdBlockerEnabled($v));
         $stripBinding = new Binding(fn() => $s->stripTrackingParams, fn(bool $v) => $s->setStripTrackingParams($v));
-        return Form()(
+        return [
             Section('Ad & Tracker Blocker')(
                 self::toggle('Block ads and trackers', $adBlockBinding),
                 self::toggle('Strip tracking parameters & skip redirects', $stripBinding),
@@ -241,15 +237,16 @@ final class BrowserSettingsPages
                     Button('Remove', action: fn() => $s->removeAdBlockerAllowlist($dom))->buttonStyle(ButtonStyle::borderless),
                 )),
             ),
-        );
+        ];
     }
 
-    private static function links(BrowserState $s): View
+    /** @return list<View> */
+    private static function links(BrowserState $s): array
     {
         $launcherBinding = new Binding(fn() => $s->allowLauncherUrls, fn(bool $v) => $s->setAllowLauncherUrls($v));
         $miniLinkBinding = new Binding(fn() => $s->externalLinksInMiniWindow, fn(bool $v) => $s->setExternalLinksInMiniWindow($v));
         $ruleSpaceBinding = new Binding(fn() => $s->newRuleSpaceId !== '' && isset($s->spaces->items[$s->newRuleSpaceId]) ? $s->newRuleSpaceId : $s->spaces->selection, fn(string $v) => $s->newRuleSpaceId = $v);
-        return Form()(
+        return [
             Section('Links & Air Traffic Control')(
                 self::toggle('Allow agc-browser:// launcher links', $launcherBinding),
                 self::toggle('Open external links in Mini Window', $miniLinkBinding),
@@ -268,12 +265,13 @@ final class BrowserSettingsPages
                     Button('Add Rule', action: fn() => $s->addRoutingRule($s->newRuleDomain, $s->newRuleSpaceId !== '' ? $s->newRuleSpaceId : $s->spaces->selection))->buttonStyle(ButtonStyle::bordered),
                 ),
             ),
-        );
+        ];
     }
 
-    private static function shortcuts(BrowserState $s): View
+    /** @return list<View> */
+    private static function shortcuts(BrowserState $s): array
     {
-        return Form()(
+        return [
             Section('Keyboard Shortcuts')(
                 Each(array_keys(BrowserShortcuts::ACTIONS))(function (string $actId) use ($s) {
                     $meta = BrowserShortcuts::ACTIONS[$actId];
@@ -292,12 +290,13 @@ final class BrowserSettingsPages
                 $s->shortcutError !== '' ? Text(verbatim: $s->shortcutError)->font(Font::caption)->foregroundStyle(Color::red) : null,
                 Button('Reset All Shortcuts', action: fn() => $s->resetAllShortcuts())->buttonStyle(ButtonStyle::borderless),
             ),
-        );
+        ];
     }
 
-    private static function extensions(BrowserState $s): View
+    /** @return list<View> */
+    private static function extensions(BrowserState $s): array
     {
-        return Form()(
+        return [
             Section('Extensions')(
                 Each($s->extensionsForCurrentProfile(), id: 'id')(function (array $ext) use ($s) {
                     $enBind = new Binding(fn() => $ext['enabled'], fn(bool $v) => $s->setExtensionEnabled($ext['id'], $v));
@@ -318,24 +317,26 @@ final class BrowserSettingsPages
                 }),
                 Button('Install Unpacked Extension…', systemImage: 'plus.circle', action: fn() => App::later(fn() => App::go($s->pickUnpackedExtension(...))))->buttonStyle(ButtonStyle::bordered),
             ),
-        );
+        ];
     }
 
-    private static function developer(BrowserState $s): View
+    /** @return list<View> */
+    private static function developer(BrowserState $s): array
     {
         $mcpOnBinding = new Binding(fn() => $s->devMcpEnabled, fn(bool $v) => $s->setDevMcpEnabled($v));
-        return Form()(
+        return [
             Section()(
                 self::toggle('Enable local DevMCP Server (127.0.0.1:47823)', $mcpOnBinding),
             ),
-        );
+        ];
     }
 
-    private static function tweaks(BrowserState $s): View
+    /** @return list<View> */
+    private static function tweaks(BrowserState $s): array
     {
         $tidyTitleBinding = new Binding(fn() => $s->tidyTabTitles, fn(bool $v) => $s->setTidyTabTitles($v));
         $tidyDlBinding = new Binding(fn() => $s->tidyDownloads, fn(bool $v) => $s->setTidyDownloads($v));
-        return Form()(
+        return [
             Section('Site Tweaks, Boosts & Live Folders')(
                 HStack(spacing: 6)(
                     TextField('GitHub repo (owner/repo)', text: $s->liveGithubRepoDraft)->labelsHidden()->frame(maxWidth: INF),
@@ -350,6 +351,6 @@ final class BrowserSettingsPages
                 self::toggle('Tidy Tab Titles (auto-shorten verbose titles)', $tidyTitleBinding),
                 self::toggle('Tidy Downloads (rename cryptic downloads from page title)', $tidyDlBinding),
             ),
-        );
+        ];
     }
 }

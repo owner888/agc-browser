@@ -763,5 +763,15 @@
     "Tweaks": "網站調整",
     "Search": "搜尋",
     "No Browser Window": "沒有瀏覽器視窗",
-    "Open a browser window to change settings.": "打開一個瀏覽器視窗以更改設定。"
+    "Open a browser window to change settings.": "打開一個瀏覽器視窗以更改設定。",
+    "Language, startup, quitting, tabs and the search engine.": "語言、啟動、結束、標籤頁和搜尋引擎。",
+    "The icon AGC Browser shows in the Dock.": "AGC Browser 在 Dock 中顯示的圖像。",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI 助理、它的提供者和它使用的 MCP 伺服器。",
+    "Your browsing history, archived tabs and download history.": "你的瀏覽記錄、已封存的標籤頁和下載記錄。",
+    "Ads and trackers blocked on every site, and the filter lists used.": "在所有網站上阻擋的廣告和追蹤器，以及使用的過濾列表。",
+    "Where links open: the Space a site goes to, and links from other apps.": "連結在哪裡打開：各網站歸入的空間，以及來自其他 App 的連結。",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser 各個指令的鍵盤快速鍵。",
+    "Chrome extensions installed in this profile.": "安裝在此描述檔中的 Chrome 延伸功能。",
+    "Tools for developers, such as the local DevMCP server.": "給開發者的工具，例如本機 DevMCP 伺服器。",
+    "Changes to how some sites look, and folders kept up to date.": "調整部分網站的外觀，以及自動更新的檔案夾。"
 }

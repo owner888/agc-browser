@@ -763,5 +763,15 @@
     "Tweaks": "Tweaks",
     "Search": "Search",
     "No Browser Window": "No Browser Window",
-    "Open a browser window to change settings.": "Open a browser window to change settings."
+    "Open a browser window to change settings.": "Open a browser window to change settings.",
+    "Language, startup, quitting, tabs and the search engine.": "Language, startup, quitting, tabs and the search engine.",
+    "The icon AGC Browser shows in the Dock.": "The icon AGC Browser shows in the Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "The AI assistant, its provider and the MCP servers it uses.",
+    "Your browsing history, archived tabs and download history.": "Your browsing history, archived tabs and download history.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Ads and trackers blocked on every site, and the filter lists used.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Where links open: the Space a site goes to, and links from other apps.",
+    "The keyboard shortcuts of AGC Browser's commands.": "The keyboard shortcuts of AGC Browser's commands.",
+    "Chrome extensions installed in this profile.": "Chrome extensions installed in this profile.",
+    "Tools for developers, such as the local DevMCP server.": "Tools for developers, such as the local DevMCP server.",
+    "Changes to how some sites look, and folders kept up to date.": "Changes to how some sites look, and folders kept up to date."
 }

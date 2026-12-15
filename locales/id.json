@@ -763,5 +763,15 @@
     "Tweaks": "Penyesuaian",
     "Search": "Cari",
     "No Browser Window": "Tidak Ada Jendela Browser",
-    "Open a browser window to change settings.": "Buka jendela browser untuk mengubah pengaturan."
+    "Open a browser window to change settings.": "Buka jendela browser untuk mengubah pengaturan.",
+    "Language, startup, quitting, tabs and the search engine.": "Bahasa, saat mulai, keluar, tab, dan mesin pencari.",
+    "The icon AGC Browser shows in the Dock.": "Ikon yang ditampilkan AGC Browser di Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Asisten AI, penyedianya, dan server MCP yang digunakannya.",
+    "Your browsing history, archived tabs and download history.": "Riwayat penelusuran, tab yang diarsipkan, dan riwayat unduhan.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Iklan dan pelacak yang diblokir di semua situs, serta daftar filter yang digunakan.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Tempat tautan dibuka: Space untuk tiap situs, dan tautan dari app lain.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Pintasan papan ketik untuk perintah AGC Browser.",
+    "Chrome extensions installed in this profile.": "Ekstensi Chrome yang terinstal di profil ini.",
+    "Tools for developers, such as the local DevMCP server.": "Alat untuk pengembang, seperti server DevMCP lokal.",
+    "Changes to how some sites look, and folders kept up to date.": "Perubahan tampilan beberapa situs, dan folder yang selalu diperbarui."
 }

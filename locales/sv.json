@@ -763,5 +763,15 @@
     "Tweaks": "Justeringar",
     "Search": "Sök",
     "No Browser Window": "Inget webbläsarfönster",
-    "Open a browser window to change settings.": "Öppna ett webbläsarfönster för att ändra inställningarna."
+    "Open a browser window to change settings.": "Öppna ett webbläsarfönster för att ändra inställningarna.",
+    "Language, startup, quitting, tabs and the search engine.": "Språk, start, avslutning, flikar och sökmotor.",
+    "The icon AGC Browser shows in the Dock.": "Symbolen som AGC Browser visar i Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI-assistenten, dess leverantör och de MCP-servrar den använder.",
+    "Your browsing history, archived tabs and download history.": "Din webbhistorik, arkiverade flikar och nedladdningshistorik.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Annonser och spårare som blockeras på alla webbplatser, och filterlistorna som används.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Var länkar öppnas: det utrymme en webbplats hör till, och länkar från andra appar.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Kortkommandon för AGC Browsers kommandon.",
+    "Chrome extensions installed in this profile.": "Chrome-tillägg installerade i den här profilen.",
+    "Tools for developers, such as the local DevMCP server.": "Verktyg för utvecklare, som den lokala DevMCP-servern.",
+    "Changes to how some sites look, and folders kept up to date.": "Ändringar av hur vissa webbplatser ser ut, och mappar som hålls uppdaterade."
 }

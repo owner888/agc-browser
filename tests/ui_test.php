@@ -988,7 +988,8 @@ $settingsUI = function (BrowserState $s, string $tab = 'general'): array {
 };
 [$pSettings, $pSetUI] = $settingsUI($pState);
 $pSetUI->frame(3);
-check($pSetUI->byText('General') !== null && $pSetUI->byText('Ad Blocker') !== null && $pSetUI->byText('Search Engine') !== null && $pSetUI->byText('Restore tabs on startup') !== null, 'the Settings window lists its tabs and shows General\'s controls');
+check($pSetUI->byText('General') !== null && $pSetUI->byText('Ad Blocker') !== null && $pSetUI->byText('Search Engine') !== null && $pSetUI->byText('Restore tabs on startup') !== null
+    && $pSetUI->byText('Language, startup, quitting, tabs and the search engine.') !== null, 'the Settings window lists its tabs and shows General\'s card and controls, as System Settings\' panes');
 $pSettings->select('adBlocker'); $pSettings->select('links'); $pSettings->goBack(); $pSetUI->frame(3);
 same(['adBlocker', ['general'], ['links'], true], [$pSettings->tab, $pSettings->back, $pSettings->forward, $pSetUI->byText('Block ads and trackers') !== null], 'Settings: Back goes to the tab before, Forward is kept, as Nook\'s');
 $pSettings->select('privacy'); same([[], 'privacy'], [$pSettings->forward, $pSettings->tab], 'Settings: a new pick drops Forward');

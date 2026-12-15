@@ -763,5 +763,15 @@
     "Tweaks": "Tinh chỉnh",
     "Search": "Tìm kiếm",
     "No Browser Window": "Không có cửa sổ trình duyệt",
-    "Open a browser window to change settings.": "Mở một cửa sổ trình duyệt để thay đổi cài đặt."
+    "Open a browser window to change settings.": "Mở một cửa sổ trình duyệt để thay đổi cài đặt.",
+    "Language, startup, quitting, tabs and the search engine.": "Ngôn ngữ, khởi động, thoát, tab và công cụ tìm kiếm.",
+    "The icon AGC Browser shows in the Dock.": "Biểu tượng mà AGC Browser hiển thị trên Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Trợ lý AI, nhà cung cấp của trợ lý và các máy chủ MCP mà trợ lý sử dụng.",
+    "Your browsing history, archived tabs and download history.": "Lịch sử duyệt web, các tab đã lưu trữ và lịch sử tải về.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Quảng cáo và trình theo dõi bị chặn trên mọi trang, cùng các danh sách bộ lọc được dùng.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Nơi liên kết mở ra: không gian của từng trang và liên kết từ các ứng dụng khác.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Phím tắt bàn phím cho các lệnh của AGC Browser.",
+    "Chrome extensions installed in this profile.": "Các tiện ích mở rộng Chrome đã cài trong hồ sơ này.",
+    "Tools for developers, such as the local DevMCP server.": "Công cụ cho nhà phát triển, như máy chủ DevMCP cục bộ.",
+    "Changes to how some sites look, and folders kept up to date.": "Thay đổi giao diện của một số trang và các thư mục luôn được cập nhật."
 }

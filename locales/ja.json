@@ -763,5 +763,15 @@
     "Tweaks": "調整",
     "Search": "検索",
     "No Browser Window": "ブラウザウインドウがありません",
-    "Open a browser window to change settings.": "設定を変更するにはブラウザウインドウを開いてください。"
+    "Open a browser window to change settings.": "設定を変更するにはブラウザウインドウを開いてください。",
+    "Language, startup, quitting, tabs and the search engine.": "言語、起動、終了、タブ、検索エンジン。",
+    "The icon AGC Browser shows in the Dock.": "AGC Browser が Dock に表示するアイコン。",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI アシスタント、そのプロバイダ、使用する MCP サーバ。",
+    "Your browsing history, archived tabs and download history.": "閲覧履歴、アーカイブしたタブ、ダウンロード履歴。",
+    "Ads and trackers blocked on every site, and the filter lists used.": "すべてのサイトでブロックする広告とトラッカー、使用するフィルタリスト。",
+    "Where links open: the Space a site goes to, and links from other apps.": "リンクを開く場所：サイトごとのスペースと、ほかのアプリからのリンク。",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser のコマンドのキーボードショートカット。",
+    "Chrome extensions installed in this profile.": "このプロファイルにインストールされた Chrome 機能拡張。",
+    "Tools for developers, such as the local DevMCP server.": "ローカルの DevMCP サーバなど、デベロッパ向けのツール。",
+    "Changes to how some sites look, and folders kept up to date.": "一部のサイトの見た目の変更と、最新の状態に保たれるフォルダ。"
 }

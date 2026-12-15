@@ -763,5 +763,15 @@
     "Tweaks": "התאמות",
     "Search": "חיפוש",
     "No Browser Window": "אין חלון דפדפן",
-    "Open a browser window to change settings.": "יש לפתוח חלון דפדפן כדי לשנות את ההגדרות."
+    "Open a browser window to change settings.": "יש לפתוח חלון דפדפן כדי לשנות את ההגדרות.",
+    "Language, startup, quitting, tabs and the search engine.": "שפה, הפעלה, יציאה, כרטיסיות ומנוע חיפוש.",
+    "The icon AGC Browser shows in the Dock.": "הצלמית ש‑AGC Browser מציג ב‑Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "עוזר הבינה המלאכותית, הספק שלו ושרתי ה‑MCP שבהם הוא משתמש.",
+    "Your browsing history, archived tabs and download history.": "היסטוריית הגלישה, הכרטיסיות שבארכיון והיסטוריית ההורדות.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "פרסומות ורכיבי מעקב שנחסמים בכל האתרים, ורשימות הסינון שבשימוש.",
+    "Where links open: the Space a site goes to, and links from other apps.": "איפה קישורים נפתחים: המרחב של כל אתר, וקישורים מאפליקציות אחרות.",
+    "The keyboard shortcuts of AGC Browser's commands.": "קיצורי המקלדת של הפקודות של AGC Browser.",
+    "Chrome extensions installed in this profile.": "הרחבות Chrome שמותקנות בפרופיל הזה.",
+    "Tools for developers, such as the local DevMCP server.": "כלים למפתחים, כמו שרת DevMCP המקומי.",
+    "Changes to how some sites look, and folders kept up to date.": "שינויים במראה של אתרים מסוימים, ותיקיות שמתעדכנות."
 }

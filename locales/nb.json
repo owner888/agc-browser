@@ -763,5 +763,15 @@
     "Tweaks": "Justeringer",
     "Search": "Søk",
     "No Browser Window": "Ingen nettleservindu",
-    "Open a browser window to change settings.": "Åpne et nettleservindu for å endre innstillingene."
+    "Open a browser window to change settings.": "Åpne et nettleservindu for å endre innstillingene.",
+    "Language, startup, quitting, tabs and the search engine.": "Språk, oppstart, avslutning, faner og søkemotor.",
+    "The icon AGC Browser shows in the Dock.": "Symbolet AGC Browser viser i Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "KI-assistenten, leverandøren og MCP-tjenerne den bruker.",
+    "Your browsing history, archived tabs and download history.": "Nettleserloggen, arkiverte faner og nedlastingsloggen.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Reklame og sporere som blokkeres på alle nettsteder, og filterlistene som brukes.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Hvor lenker åpnes: området et nettsted hører til, og lenker fra andre apper.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Tastatursnarveier for kommandoene i AGC Browser.",
+    "Chrome extensions installed in this profile.": "Chrome-utvidelser installert i denne profilen.",
+    "Tools for developers, such as the local DevMCP server.": "Verktøy for utviklere, som den lokale DevMCP-tjeneren.",
+    "Changes to how some sites look, and folders kept up to date.": "Endringer i hvordan noen nettsteder ser ut, og mapper som holdes oppdatert."
 }

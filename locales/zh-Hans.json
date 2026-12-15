@@ -763,5 +763,15 @@
     "Tweaks": "网站调整",
     "Search": "搜索",
     "No Browser Window": "没有浏览器窗口",
-    "Open a browser window to change settings.": "打开一个浏览器窗口以更改设置。"
+    "Open a browser window to change settings.": "打开一个浏览器窗口以更改设置。",
+    "Language, startup, quitting, tabs and the search engine.": "语言、启动、退出、标签页和搜索引擎。",
+    "The icon AGC Browser shows in the Dock.": "AGC Browser 在程序坞中显示的图标。",
+    "The AI assistant, its provider and the MCP servers it uses.": "AI 助手、它的提供方和它使用的 MCP 服务器。",
+    "Your browsing history, archived tabs and download history.": "你的浏览历史、已归档的标签页和下载记录。",
+    "Ads and trackers blocked on every site, and the filter lists used.": "在所有网站上拦截的广告和跟踪器，以及使用的过滤列表。",
+    "Where links open: the Space a site goes to, and links from other apps.": "链接在哪里打开：各网站归入的空间，以及来自其他 App 的链接。",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browser 各个命令的键盘快捷键。",
+    "Chrome extensions installed in this profile.": "安装在此配置中的 Chrome 扩展。",
+    "Tools for developers, such as the local DevMCP server.": "面向开发者的工具，例如本地 DevMCP 服务器。",
+    "Changes to how some sites look, and folders kept up to date.": "调整部分网站的外观，以及自动更新的文件夹。"
 }

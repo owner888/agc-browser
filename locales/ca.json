@@ -763,5 +763,15 @@
     "Tweaks": "Ajustos",
     "Search": "Cerca",
     "No Browser Window": "Cap finestra del navegador",
-    "Open a browser window to change settings.": "Obre una finestra del navegador per canviar la configuració."
+    "Open a browser window to change settings.": "Obre una finestra del navegador per canviar la configuració.",
+    "Language, startup, quitting, tabs and the search engine.": "Idioma, inici, sortida, pestanyes i motor de cerca.",
+    "The icon AGC Browser shows in the Dock.": "La icona que l’AGC Browser mostra al Dock.",
+    "The AI assistant, its provider and the MCP servers it uses.": "L’assistent d’IA, el seu proveïdor i els servidors MCP que fa servir.",
+    "Your browsing history, archived tabs and download history.": "L’historial de navegació, les pestanyes arxivades i l’historial de baixades.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Anuncis i rastrejadors blocats a tots els llocs, i les llistes de filtres utilitzades.",
+    "Where links open: the Space a site goes to, and links from other apps.": "On s’obren els enllaços: l’espai on va cada lloc, i els enllaços d’altres apps.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Les dreceres de teclat de les ordres de l’AGC Browser.",
+    "Chrome extensions installed in this profile.": "Extensions de Chrome instal·lades en aquest perfil.",
+    "Tools for developers, such as the local DevMCP server.": "Eines per a desenvolupadors, com ara el servidor DevMCP local.",
+    "Changes to how some sites look, and folders kept up to date.": "Canvis en l’aspecte d’alguns llocs, i carpetes que es mantenen al dia."
 }

@@ -763,5 +763,15 @@
     "Tweaks": "Säädöt",
     "Search": "Hae",
     "No Browser Window": "Ei selainikkunaa",
-    "Open a browser window to change settings.": "Avaa selainikkuna muuttaaksesi asetuksia."
+    "Open a browser window to change settings.": "Avaa selainikkuna muuttaaksesi asetuksia.",
+    "Language, startup, quitting, tabs and the search engine.": "Kieli, käynnistys, lopetus, välilehdet ja hakukone.",
+    "The icon AGC Browser shows in the Dock.": "Symboli, jonka AGC Browser näyttää Dockissa.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Tekoälyavustaja, sen palveluntarjoaja ja sen käyttämät MCP-palvelimet.",
+    "Your browsing history, archived tabs and download history.": "Selaushistoria, arkistoidut välilehdet ja lataushistoria.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Kaikilla sivustoilla estetyt mainokset ja seurantaohjelmat sekä käytetyt suodatinluettelot.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Missä linkit avautuvat: tila, johon sivusto kuuluu, ja linkit muista apeista.",
+    "The keyboard shortcuts of AGC Browser's commands.": "AGC Browserin komentojen pikanäppäimet.",
+    "Chrome extensions installed in this profile.": "Tähän profiiliin asennetut Chrome-laajennukset.",
+    "Tools for developers, such as the local DevMCP server.": "Työkaluja kehittäjille, kuten paikallinen DevMCP-palvelin.",
+    "Changes to how some sites look, and folders kept up to date.": "Muutoksia joidenkin sivustojen ulkoasuun ja ajan tasalla pidettäviä kansioita."
 }

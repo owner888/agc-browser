@@ -763,5 +763,15 @@
     "Tweaks": "ปรับแต่ง",
     "Search": "ค้นหา",
     "No Browser Window": "ไม่มีหน้าต่างเบราว์เซอร์",
-    "Open a browser window to change settings.": "เปิดหน้าต่างเบราว์เซอร์เพื่อเปลี่ยนการตั้งค่า"
+    "Open a browser window to change settings.": "เปิดหน้าต่างเบราว์เซอร์เพื่อเปลี่ยนการตั้งค่า",
+    "Language, startup, quitting, tabs and the search engine.": "ภาษา การเริ่มต้น การออก แถบ และเครื่องมือค้นหา",
+    "The icon AGC Browser shows in the Dock.": "ไอคอนที่ AGC Browser แสดงใน Dock",
+    "The AI assistant, its provider and the MCP servers it uses.": "ผู้ช่วย AI ผู้ให้บริการ และเซิร์ฟเวอร์ MCP ที่ใช้",
+    "Your browsing history, archived tabs and download history.": "ประวัติการท่องเว็บ แถบที่เก็บถาวร และประวัติการดาวน์โหลด",
+    "Ads and trackers blocked on every site, and the filter lists used.": "โฆษณาและตัวติดตามที่ถูกบล็อกในทุกเว็บไซต์ และรายการตัวกรองที่ใช้",
+    "Where links open: the Space a site goes to, and links from other apps.": "ตำแหน่งที่ลิงก์จะเปิด: พื้นที่ของแต่ละเว็บไซต์ และลิงก์จากแอปอื่น",
+    "The keyboard shortcuts of AGC Browser's commands.": "ปุ่มลัดแป้นพิมพ์ของคำสั่ง AGC Browser",
+    "Chrome extensions installed in this profile.": "ส่วนขยาย Chrome ที่ติดตั้งในโปรไฟล์นี้",
+    "Tools for developers, such as the local DevMCP server.": "เครื่องมือสำหรับนักพัฒนา เช่น เซิร์ฟเวอร์ DevMCP ภายในเครื่อง",
+    "Changes to how some sites look, and folders kept up to date.": "การเปลี่ยนรูปลักษณ์ของบางเว็บไซต์ และโฟลเดอร์ที่อัปเดตอยู่เสมอ"
 }

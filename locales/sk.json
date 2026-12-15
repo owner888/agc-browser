@@ -763,5 +763,15 @@
     "Tweaks": "Úpravy",
     "Search": "Hľadať",
     "No Browser Window": "Žiadne okno prehliadača",
-    "Open a browser window to change settings.": "Otvorte okno prehliadača, aby ste mohli zmeniť nastavenia."
+    "Open a browser window to change settings.": "Otvorte okno prehliadača, aby ste mohli zmeniť nastavenia.",
+    "Language, startup, quitting, tabs and the search engine.": "Jazyk, spúšťanie, ukončenie, panely a vyhľadávač.",
+    "The icon AGC Browser shows in the Dock.": "Ikona, ktorú AGC Browser zobrazuje v Docku.",
+    "The AI assistant, its provider and the MCP servers it uses.": "Asistent AI, jeho poskytovateľ a servery MCP, ktoré používa.",
+    "Your browsing history, archived tabs and download history.": "História prehliadania, archivované panely a história sťahovania.",
+    "Ads and trackers blocked on every site, and the filter lists used.": "Reklamy a sledovače blokované na všetkých weboch a použité zoznamy filtrov.",
+    "Where links open: the Space a site goes to, and links from other apps.": "Kde sa otvárajú odkazy: priestor, do ktorého web patrí, a odkazy z iných aplikácií.",
+    "The keyboard shortcuts of AGC Browser's commands.": "Klávesové skratky príkazov AGC Browsera.",
+    "Chrome extensions installed in this profile.": "Rozšírenia Chrome nainštalované v tomto profile.",
+    "Tools for developers, such as the local DevMCP server.": "Nástroje pre vývojárov, napríklad lokálny server DevMCP.",
+    "Changes to how some sites look, and folders kept up to date.": "Zmeny vzhľadu niektorých webov a priečinky udržiavané aktuálne."
 }
