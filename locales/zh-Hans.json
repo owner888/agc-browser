@@ -675,7 +675,6 @@
     "Intensity": "强度",
     "Search or enter URL...": "搜索或输入网址…",
     "Search or Enter URL...": "搜索或输入网址…",
-    "Remove from Favorites": "从收藏中移除",
     "Unpin from Space": "从空间取消固定",
     "Reset to Pinned URL: {title}": "恢复为固定的网址：{title}",
     "Unload: {title}": "卸载：{title}",
@@ -777,5 +776,6 @@
     "Duplicate": "复制",
     "Move to": "移到",
     "Remove Favorite": "移除收藏",
-    "This is what opens first when you click this tab or its favicon.": "点按这个标签页或它的图标时，最先打开的就是这里。"
+    "This is what opens first when you click this tab or its favicon.": "点按这个标签页或它的图标时，最先打开的就是这里。",
+    "Share": "共享"
 }

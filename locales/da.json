@@ -675,7 +675,6 @@
     "Intensity": "Intensitet",
     "Search or enter URL...": "Søg, eller skriv en URL …",
     "Search or Enter URL...": "Søg, eller skriv en URL …",
-    "Remove from Favorites": "Fjern fra favoritter",
     "Unpin from Space": "Frigør fra område",
     "Reset to Pinned URL: {title}": "Gå tilbage til fastgjort URL: {title}",
     "Unload: {title}": "Frigør fra hukommelsen: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Dupliker",
     "Move to": "Flyt til",
     "Remove Favorite": "Fjern favorit",
-    "This is what opens first when you click this tab or its favicon.": "Det er det, der åbnes først, når du klikker på denne fane eller dens ikon."
+    "This is what opens first when you click this tab or its favicon.": "Det er det, der åbnes først, når du klikker på denne fane eller dens ikon.",
+    "Share": "Del"
 }

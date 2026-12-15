@@ -675,7 +675,6 @@
     "Intensity": "Ένταση",
     "Search or enter URL...": "Αναζητήστε ή εισαγάγετε URL…",
     "Search or Enter URL...": "Αναζητήστε ή εισαγάγετε URL…",
-    "Remove from Favorites": "Αφαίρεση από τα Αγαπημένα",
     "Unpin from Space": "Ξεκαρφίτσωμα από τον χώρο",
     "Reset to Pinned URL: {title}": "Επαναφορά στο καρφιτσωμένο URL: {title}",
     "Unload: {title}": "Αποφόρτωση από τη μνήμη: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Αντίγραφο",
     "Move to": "Μετακίνηση σε",
     "Remove Favorite": "Αφαίρεση αγαπημένου",
-    "This is what opens first when you click this tab or its favicon.": "Αυτό ανοίγει πρώτο όταν κάνετε κλικ σε αυτή την καρτέλα ή στο εικονίδιό της."
+    "This is what opens first when you click this tab or its favicon.": "Αυτό ανοίγει πρώτο όταν κάνετε κλικ σε αυτή την καρτέλα ή στο εικονίδιό της.",
+    "Share": "Κοινοποίηση"
 }

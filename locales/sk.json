@@ -675,7 +675,6 @@
     "Intensity": "Intenzita",
     "Search or enter URL...": "Hľadajte alebo zadajte URL…",
     "Search or Enter URL...": "Hľadajte alebo zadajte URL…",
-    "Remove from Favorites": "Odstrániť z obľúbených",
     "Unpin from Space": "Odopnúť z priestoru",
     "Reset to Pinned URL: {title}": "Vrátiť na pripnutú URL: {title}",
     "Unload: {title}": "Uvoľniť z pamäte: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplikovať",
     "Move to": "Presunúť do",
     "Remove Favorite": "Odstrániť obľúbenú položku",
-    "This is what opens first when you click this tab or its favicon.": "Toto sa otvorí ako prvé, keď kliknete na túto kartu alebo jej ikonu."
+    "This is what opens first when you click this tab or its favicon.": "Toto sa otvorí ako prvé, keď kliknete na túto kartu alebo jej ikonu.",
+    "Share": "Zdieľať"
 }

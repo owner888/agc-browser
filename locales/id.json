@@ -675,7 +675,6 @@
     "Intensity": "Intensitas",
     "Search or enter URL...": "Cari atau masukkan URL…",
     "Search or Enter URL...": "Cari atau masukkan URL…",
-    "Remove from Favorites": "Hapus dari Favorit",
     "Unpin from Space": "Lepas sematan dari ruang",
     "Reset to Pinned URL: {title}": "Atur ulang ke URL yang disematkan: {title}",
     "Unload: {title}": "Keluarkan dari memori: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplikat",
     "Move to": "Pindahkan ke",
     "Remove Favorite": "Hapus Favorit",
-    "This is what opens first when you click this tab or its favicon.": "Inilah yang terbuka pertama kali saat Anda mengeklik tab ini atau ikonnya."
+    "This is what opens first when you click this tab or its favicon.": "Inilah yang terbuka pertama kali saat Anda mengeklik tab ini atau ikonnya.",
+    "Share": "Bagikan"
 }

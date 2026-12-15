@@ -675,7 +675,6 @@
     "Intensity": "Yoğunluk",
     "Search or enter URL...": "Arayın veya URL girin…",
     "Search or Enter URL...": "Arayın veya URL girin…",
-    "Remove from Favorites": "Favorilerden kaldır",
     "Unpin from Space": "Alandaki iğnesini kaldır",
     "Reset to Pinned URL: {title}": "İğnelenmiş URL’ye sıfırla: {title}",
     "Unload: {title}": "Bellekten boşalt: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Çoğalt",
     "Move to": "Şuraya taşı",
     "Remove Favorite": "Favoriyi Kaldır",
-    "This is what opens first when you click this tab or its favicon.": "Bu sekmeye veya simgesine tıkladığınızda ilk açılan budur."
+    "This is what opens first when you click this tab or its favicon.": "Bu sekmeye veya simgesine tıkladığınızda ilk açılan budur.",
+    "Share": "Paylaş"
 }

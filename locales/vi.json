@@ -675,7 +675,6 @@
     "Intensity": "Cường độ",
     "Search or enter URL...": "Tìm kiếm hoặc nhập URL…",
     "Search or Enter URL...": "Tìm kiếm hoặc nhập URL…",
-    "Remove from Favorites": "Xóa khỏi Mục ưa thích",
     "Unpin from Space": "Bỏ ghim khỏi không gian",
     "Reset to Pinned URL: {title}": "Đặt lại về URL đã ghim: {title}",
     "Unload: {title}": "Giải phóng khỏi bộ nhớ: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Nhân bản",
     "Move to": "Di chuyển đến",
     "Remove Favorite": "Xóa mục ưa thích",
-    "This is what opens first when you click this tab or its favicon.": "Đây là trang mở đầu tiên khi bạn bấm vào tab này hoặc biểu tượng của nó."
+    "This is what opens first when you click this tab or its favicon.": "Đây là trang mở đầu tiên khi bạn bấm vào tab này hoặc biểu tượng của nó.",
+    "Share": "Chia sẻ"
 }

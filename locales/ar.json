@@ -675,7 +675,6 @@
     "Intensity": "الشدة",
     "Search or enter URL...": "ابحث أو أدخل عنوان URL…",
     "Search or Enter URL...": "ابحث أو أدخل عنوان URL…",
-    "Remove from Favorites": "إزالة من المفضلة",
     "Unpin from Space": "إلغاء التثبيت من المساحة",
     "Reset to Pinned URL: {title}": "إعادة التعيين إلى عنوان URL المثبت: {title}",
     "Unload: {title}": "إخراج من الذاكرة: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "تكرار",
     "Move to": "نقل إلى",
     "Remove Favorite": "إزالة المفضلة",
-    "This is what opens first when you click this tab or its favicon.": "هذا ما يُفتح أولًا عند النقر على علامة التبويب هذه أو أيقونتها."
+    "This is what opens first when you click this tab or its favicon.": "هذا ما يُفتح أولًا عند النقر على علامة التبويب هذه أو أيقونتها.",
+    "Share": "مشاركة"
 }

@@ -675,7 +675,6 @@
     "Intensity": "עוצמה",
     "Search or enter URL...": "חיפוש או הזנת URL…",
     "Search or Enter URL...": "חיפוש או הזנת URL…",
-    "Remove from Favorites": "הסרה מהמועדפים",
     "Unpin from Space": "ביטול ההצמדה למרחב",
     "Reset to Pinned URL: {title}": "איפוס ל-URL המוצמד: {title}",
     "Unload: {title}": "פריקה מהזיכרון: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "שכפול",
     "Move to": "העברה אל",
     "Remove Favorite": "הסרת המועדף",
-    "This is what opens first when you click this tab or its favicon.": "זה מה שנפתח ראשון כשלוחצים על הכרטיסייה הזו או על הסמל שלה."
+    "This is what opens first when you click this tab or its favicon.": "זה מה שנפתח ראשון כשלוחצים על הכרטיסייה הזו או על הסמל שלה.",
+    "Share": "שיתוף"
 }

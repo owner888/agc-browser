@@ -675,7 +675,6 @@
     "Intensity": "Intenzita",
     "Search or enter URL...": "Hledejte nebo zadejte URL…",
     "Search or Enter URL...": "Hledejte nebo zadejte URL…",
-    "Remove from Favorites": "Odstranit z oblíbených",
     "Unpin from Space": "Odepnout z prostoru",
     "Reset to Pinned URL: {title}": "Vrátit na připnutou URL: {title}",
     "Unload: {title}": "Uvolnit z paměti: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplikovat",
     "Move to": "Přesunout do",
     "Remove Favorite": "Odstranit oblíbenou položku",
-    "This is what opens first when you click this tab or its favicon.": "Toto se otevře jako první, když kliknete na tento panel nebo jeho ikonu."
+    "This is what opens first when you click this tab or its favicon.": "Toto se otevře jako první, když kliknete na tento panel nebo jeho ikonu.",
+    "Share": "Sdílet"
 }

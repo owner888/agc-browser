@@ -675,7 +675,6 @@
     "Intensity": "Intensitat",
     "Search or enter URL...": "Cerca o introdueix un URL…",
     "Search or Enter URL...": "Cerca o introdueix un URL…",
-    "Remove from Favorites": "Eliminar dels preferits",
     "Unpin from Space": "Deixar de fixar a l’espai",
     "Reset to Pinned URL: {title}": "Restablir l’URL fixat: {title}",
     "Unload: {title}": "Descarregar de la memòria: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplica",
     "Move to": "Mou a",
     "Remove Favorite": "Elimina el preferit",
-    "This is what opens first when you click this tab or its favicon.": "És el que s'obre primer quan fas clic en aquesta pestanya o en la seva icona."
+    "This is what opens first when you click this tab or its favicon.": "És el que s'obre primer quan fas clic en aquesta pestanya o en la seva icona.",
+    "Share": "Comparteix"
 }

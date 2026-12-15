@@ -675,7 +675,6 @@
     "Intensity": "तीव्रता",
     "Search or enter URL...": "खोजें या URL दर्ज करें…",
     "Search or Enter URL...": "खोजें या URL दर्ज करें…",
-    "Remove from Favorites": "पसंदीदा से हटाएँ",
     "Unpin from Space": "स्पेस से अनपिन करें",
     "Reset to Pinned URL: {title}": "पिन किए गए URL पर रीसेट करें: {title}",
     "Unload: {title}": "मेमोरी से हटाएँ: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "डुप्लिकेट करें",
     "Move to": "इसमें ले जाएँ",
     "Remove Favorite": "पसंदीदा हटाएँ",
-    "This is what opens first when you click this tab or its favicon.": "इस टैब या इसके आइकन पर क्लिक करने पर सबसे पहले यही खुलता है।"
+    "This is what opens first when you click this tab or its favicon.": "इस टैब या इसके आइकन पर क्लिक करने पर सबसे पहले यही खुलता है।",
+    "Share": "शेयर करें"
 }

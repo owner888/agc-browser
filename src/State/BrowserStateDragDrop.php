@@ -290,16 +290,6 @@ trait BrowserStateDragDrop
         try { return $this->saved->createFolder($this->spaces->selection, $title, $parentId, $afterId); }
         catch (Throwable $e) { $this->report($e->getMessage()); return null; }
     }
-    public function promptRenameFolder(string $id): void
-    {
-        if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) { return; }
-        $row = $this->saved->items[$id] ?? null;
-        if ($row === null || !BrowserSavedItems::isFolder($row->kind) || $row->spaceId !== $this->spaces->selection) { return; }
-        $name = Dialog::prompt($this->window, 'Rename Folder', $row->title);
-        if ($name === null || $this->window === null || $this->window->isDestroyed()) { return; }
-        try { $this->saved->renameFolder($id, $name); }
-        catch (Throwable $e) { $this->report($e->getMessage()); }
-    }
     public function toggleFolder(string $id, ?bool $open = null): void
     {
         if ($this->isPrivate() || $this->closed) { return; }

@@ -675,7 +675,6 @@
     "Intensity": "強度",
     "Search or enter URL...": "搜尋或輸入網址…",
     "Search or Enter URL...": "搜尋或輸入網址…",
-    "Remove from Favorites": "從我的最愛中移除",
     "Unpin from Space": "從空間取消固定",
     "Reset to Pinned URL: {title}": "回到固定的網址：{title}",
     "Unload: {title}": "卸載：{title}",
@@ -777,5 +776,6 @@
     "Duplicate": "複製",
     "Move to": "移至",
     "Remove Favorite": "移除我的最愛",
-    "This is what opens first when you click this tab or its favicon.": "點按這個分頁或它的圖示時，最先打開的就是這裡。"
+    "This is what opens first when you click this tab or its favicon.": "點按這個分頁或它的圖示時，最先打開的就是這裡。",
+    "Share": "分享"
 }

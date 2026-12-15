@@ -675,7 +675,6 @@
     "Intensity": "Voimakkuus",
     "Search or enter URL...": "Hae tai kirjoita URL…",
     "Search or Enter URL...": "Hae tai kirjoita URL…",
-    "Remove from Favorites": "Poista suosikeista",
     "Unpin from Space": "Irrota tilasta",
     "Reset to Pinned URL: {title}": "Palaa kiinnitettyyn URL-osoitteeseen: {title}",
     "Unload: {title}": "Vapauta muistista: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Monista",
     "Move to": "Siirrä kohteeseen",
     "Remove Favorite": "Poista suosikki",
-    "This is what opens first when you click this tab or its favicon.": "Tämä avautuu ensin, kun klikkaat tätä välilehteä tai sen kuvaketta."
+    "This is what opens first when you click this tab or its favicon.": "Tämä avautuu ensin, kun klikkaat tätä välilehteä tai sen kuvaketta.",
+    "Share": "Jaa"
 }

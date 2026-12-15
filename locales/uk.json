@@ -675,7 +675,6 @@
     "Intensity": "Інтенсивність",
     "Search or enter URL...": "Введіть запит або URL…",
     "Search or Enter URL...": "Введіть запит або URL…",
-    "Remove from Favorites": "Вилучити з Вибраного",
     "Unpin from Space": "Відкріпити від простору",
     "Reset to Pinned URL: {title}": "Повернути закріплений URL: {title}",
     "Unload: {title}": "Вивантажити з пам’яті: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Дублювати",
     "Move to": "Перемістити до",
     "Remove Favorite": "Вилучити з Вибраного",
-    "This is what opens first when you click this tab or its favicon.": "Це відкривається першим, коли ви натискаєте цю вкладку або її значок."
+    "This is what opens first when you click this tab or its favicon.": "Це відкривається першим, коли ви натискаєте цю вкладку або її значок.",
+    "Share": "Поширити"
 }

@@ -675,7 +675,6 @@
     "Intensity": "Intenzitás",
     "Search or enter URL...": "Keresés vagy URL megadása…",
     "Search or Enter URL...": "Keresés vagy URL megadása…",
-    "Remove from Favorites": "Eltávolítás a kedvencek közül",
     "Unpin from Space": "Rögzítés feloldása a térben",
     "Reset to Pinned URL: {title}": "Visszaállítás a rögzített URL-re: {title}",
     "Unload: {title}": "Kiürítés a memóriából: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Kettőzés",
     "Move to": "Áthelyezés ide",
     "Remove Favorite": "Kedvenc eltávolítása",
-    "This is what opens first when you click this tab or its favicon.": "Ez nyílik meg először, ha erre a lapra vagy az ikonjára kattint."
+    "This is what opens first when you click this tab or its favicon.": "Ez nyílik meg először, ha erre a lapra vagy az ikonjára kattint.",
+    "Share": "Megosztás"
 }

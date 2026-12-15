@@ -675,7 +675,6 @@
     "Intensity": "強さ",
     "Search or enter URL...": "検索またはURLを入力…",
     "Search or Enter URL...": "検索またはURLを入力…",
-    "Remove from Favorites": "お気に入りから削除",
     "Unpin from Space": "スペースのピン留めを外す",
     "Reset to Pinned URL: {title}": "ピン留めしたURLに戻す: {title}",
     "Unload: {title}": "アンロード: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "複製",
     "Move to": "移動",
     "Remove Favorite": "お気に入りを削除",
-    "This is what opens first when you click this tab or its favicon.": "このタブやそのアイコンをクリックしたときに最初に開くページです。"
+    "This is what opens first when you click this tab or its favicon.": "このタブやそのアイコンをクリックしたときに最初に開くページです。",
+    "Share": "共有"
 }

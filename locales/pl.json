@@ -675,7 +675,6 @@
     "Intensity": "Intensywność",
     "Search or enter URL...": "Szukaj lub wpisz URL…",
     "Search or Enter URL...": "Szukaj lub wpisz URL…",
-    "Remove from Favorites": "Usuń z ulubionych",
     "Unpin from Space": "Odepnij od przestrzeni",
     "Reset to Pinned URL: {title}": "Wróć do przypiętego URL: {title}",
     "Unload: {title}": "Zwolnij z pamięci: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplikuj",
     "Move to": "Przenieś do",
     "Remove Favorite": "Usuń ulubione",
-    "This is what opens first when you click this tab or its favicon.": "To otwiera się jako pierwsze po kliknięciu tej karty lub jej ikony."
+    "This is what opens first when you click this tab or its favicon.": "To otwiera się jako pierwsze po kliknięciu tej karty lub jej ikony.",
+    "Share": "Udostępnij"
 }

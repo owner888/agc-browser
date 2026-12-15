@@ -675,7 +675,6 @@
     "Intensity": "Intenzitet",
     "Search or enter URL...": "Pretražite ili unesite URL…",
     "Search or Enter URL...": "Pretražite ili unesite URL…",
-    "Remove from Favorites": "Ukloni iz Omiljenog",
     "Unpin from Space": "Otkvači iz prostora",
     "Reset to Pinned URL: {title}": "Vrati na prikvačeni URL: {title}",
     "Unload: {title}": "Ukloni iz memorije: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Dupliciraj",
     "Move to": "Premjesti u",
     "Remove Favorite": "Ukloni omiljeno",
-    "This is what opens first when you click this tab or its favicon.": "Ovo se prvo otvara kad kliknete ovu karticu ili njezinu ikonu."
+    "This is what opens first when you click this tab or its favicon.": "Ovo se prvo otvara kad kliknete ovu karticu ili njezinu ikonu.",
+    "Share": "Podijeli"
 }

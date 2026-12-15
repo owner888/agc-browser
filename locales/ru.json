@@ -675,7 +675,6 @@
     "Intensity": "Интенсивность",
     "Search or enter URL...": "Введите запрос или URL…",
     "Search or Enter URL...": "Введите запрос или URL…",
-    "Remove from Favorites": "Удалить из Избранного",
     "Unpin from Space": "Открепить от пространства",
     "Reset to Pinned URL: {title}": "Вернуть закрепленный URL: {title}",
     "Unload: {title}": "Выгрузить из памяти: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Дублировать",
     "Move to": "Переместить в",
     "Remove Favorite": "Удалить из Избранного",
-    "This is what opens first when you click this tab or its favicon.": "Это открывается первым, когда вы нажимаете на эту вкладку или её значок."
+    "This is what opens first when you click this tab or its favicon.": "Это открывается первым, когда вы нажимаете на эту вкладку или её значок.",
+    "Share": "Поделиться"
 }

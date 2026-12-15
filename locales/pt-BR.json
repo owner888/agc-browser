@@ -675,7 +675,6 @@
     "Intensity": "Intensidade",
     "Search or enter URL...": "Busque ou digite uma URL…",
     "Search or Enter URL...": "Busque ou digite uma URL…",
-    "Remove from Favorites": "Remover dos favoritos",
     "Unpin from Space": "Desafixar do espaço",
     "Reset to Pinned URL: {title}": "Voltar para a URL fixada: {title}",
     "Unload: {title}": "Descarregar: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplicar",
     "Move to": "Mover para",
     "Remove Favorite": "Remover favorito",
-    "This is what opens first when you click this tab or its favicon.": "É o que abre primeiro quando você clica nesta aba ou no ícone dela."
+    "This is what opens first when you click this tab or its favicon.": "É o que abre primeiro quando você clica nesta aba ou no ícone dela.",
+    "Share": "Compartilhar"
 }

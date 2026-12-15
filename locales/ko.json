@@ -675,7 +675,6 @@
     "Intensity": "강도",
     "Search or enter URL...": "검색 또는 URL 입력…",
     "Search or Enter URL...": "검색 또는 URL 입력…",
-    "Remove from Favorites": "즐겨찾기에서 제거",
     "Unpin from Space": "스페이스에서 고정 해제",
     "Reset to Pinned URL: {title}": "고정된 URL로 되돌리기: {title}",
     "Unload: {title}": "해제: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "복제",
     "Move to": "이동",
     "Remove Favorite": "즐겨찾기 제거",
-    "This is what opens first when you click this tab or its favicon.": "이 탭이나 아이콘을 클릭하면 가장 먼저 열리는 페이지입니다."
+    "This is what opens first when you click this tab or its favicon.": "이 탭이나 아이콘을 클릭하면 가장 먼저 열리는 페이지입니다.",
+    "Share": "공유"
 }

@@ -675,7 +675,6 @@
     "Intensity": "Intensity",
     "Search or enter URL...": "Search or enter URL...",
     "Search or Enter URL...": "Search or Enter URL...",
-    "Remove from Favorites": "Remove from Favorites",
     "Unpin from Space": "Unpin from Space",
     "Reset to Pinned URL: {title}": "Reset to Pinned URL: {title}",
     "Unload: {title}": "Unload: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplicate",
     "Move to": "Move to",
     "Remove Favorite": "Remove Favorite",
-    "This is what opens first when you click this tab or its favicon.": "This is what opens first when you click this tab or its favicon."
+    "This is what opens first when you click this tab or its favicon.": "This is what opens first when you click this tab or its favicon.",
+    "Share": "Share"
 }

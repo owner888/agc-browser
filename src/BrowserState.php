@@ -1331,6 +1331,9 @@ final class BrowserState
         $view->page()->on('renderProcessGone', static function (string $reason) use ($weak, $id): void { $weak->get()?->rendererGone($id, $reason); });
         // Whether the tab plays sound, as Nook's hasPlayingAudio: the speaker in its row, the media controls and automatic picture in picture.
         $view->page()->on('audibleChanged', static function (bool $audible) use ($weak, $id): void { $weak->get()?->setTabAudible($id, $audible); });
+        $view->page()->on('pictureInPictureChanged', static function (bool $active, bool $playing) use ($weak, $id): void {
+            App::later(static fn() => $weak->get()?->pictureInPictureChanged($id, $active, $playing));
+        });
         if (!self::$watchingWake) {
             self::$watchingWake = true;
             Power::onResume(static function (): void { self::$wokeAt = hrtime(true) / 1e9; });
@@ -1470,6 +1473,24 @@ final class BrowserState
         }
         Logger::debug("Browser $source sign-in popup opened in its own window", 'browser');
         return new WindowOptions(title: $to, width: $r->width > 0 ? $r->width : 500, height: $r->height > 0 ? $r->height : 600);
+    }
+
+    /**
+     * Arc's "Back to tab": a video leaving picture in picture still playing was brought back by its window's button, so its
+     * tab shows, in its Space, the window in front; the video plays on in it. The window's close pauses the video (Chromium),
+     * and leaves the tab where it is.
+     */
+    private function pictureInPictureChanged(string $id, bool $active, bool $playing): void
+    {
+        if ($active) { return; }
+        unset($this->automaticPiP[$id]);
+        $tab = $this->tabs->items[$id] ?? null;
+        if (!$playing || $this->closed || $tab === null || $this->tabs->selection === $id) { return; }
+        if (!$this->tabVisibleInSpace($tab, $this->spaces->selection)) { $this->switchSpace($tab['spaceId']); }
+        $this->tabs->selection = $id;
+        $this->selectionChanged();
+        $this->window?->focus();
+        Logger::debug("Browser $id back from picture in picture", 'browser');
     }
 
     private function newTabRequested(string $source, string $url, bool $background): void

@@ -1010,6 +1010,14 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Duplicate();
     }
+
+    /**
+     * Says "Share" in the language the app shows.
+     */
+    public static function Share(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Share();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -2007,6 +2015,14 @@ final class LocalesMessages
     public function Duplicate(): string
     {
         return Locales::$catalog->format($this->locale, 'Duplicate', []);
+    }
+
+    /**
+     * Says "Share" in the language of these messages.
+     */
+    public function Share(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Share', []);
     }
 }
 

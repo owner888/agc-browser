@@ -675,7 +675,6 @@
     "Intensity": "ความเข้ม",
     "Search or enter URL...": "ค้นหาหรือป้อน URL…",
     "Search or Enter URL...": "ค้นหาหรือป้อน URL…",
-    "Remove from Favorites": "เอาออกจากรายการโปรด",
     "Unpin from Space": "เลิกปักหมุดจากพื้นที่",
     "Reset to Pinned URL: {title}": "รีเซ็ตเป็น URL ที่ปักหมุด: {title}",
     "Unload: {title}": "ยกเลิกการโหลดจากหน่วยความจำ: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "ทำสำเนา",
     "Move to": "ย้ายไปที่",
     "Remove Favorite": "เอารายการโปรดออก",
-    "This is what opens first when you click this tab or its favicon.": "นี่คือหน้าที่เปิดเป็นอย่างแรกเมื่อคุณคลิกแท็บนี้หรือไอคอนของแท็บ"
+    "This is what opens first when you click this tab or its favicon.": "นี่คือหน้าที่เปิดเป็นอย่างแรกเมื่อคุณคลิกแท็บนี้หรือไอคอนของแท็บ",
+    "Share": "แชร์"
 }

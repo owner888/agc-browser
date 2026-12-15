@@ -675,7 +675,6 @@
     "Intensity": "Intensiteit",
     "Search or enter URL...": "Zoek of voer URL in…",
     "Search or Enter URL...": "Zoek of voer URL in…",
-    "Remove from Favorites": "Verwijder uit favorieten",
     "Unpin from Space": "Maak los van ruimte",
     "Reset to Pinned URL: {title}": "Zet terug naar vastgezette URL: {title}",
     "Unload: {title}": "Haal uit geheugen: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Dupliceer",
     "Move to": "Verplaats naar",
     "Remove Favorite": "Verwijder favoriet",
-    "This is what opens first when you click this tab or its favicon.": "Dit wordt als eerste geopend als je op dit tabblad of het pictogram ervan klikt."
+    "This is what opens first when you click this tab or its favicon.": "Dit wordt als eerste geopend als je op dit tabblad of het pictogram ervan klikt.",
+    "Share": "Deel"
 }

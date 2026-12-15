@@ -675,7 +675,6 @@
     "Intensity": "Intensitate",
     "Search or enter URL...": "Căutați sau introduceți un URL…",
     "Search or Enter URL...": "Căutați sau introduceți un URL…",
-    "Remove from Favorites": "Elimină din favorite",
     "Unpin from Space": "Anulează fixarea din spațiu",
     "Reset to Pinned URL: {title}": "Resetează la URL-ul fixat: {title}",
     "Unload: {title}": "Eliberează din memorie: {title}",
@@ -777,5 +776,6 @@
     "Duplicate": "Duplică",
     "Move to": "Mută în",
     "Remove Favorite": "Elimină favoritul",
-    "This is what opens first when you click this tab or its favicon.": "Aceasta se deschide prima când faci clic pe această filă sau pe pictograma ei."
+    "This is what opens first when you click this tab or its favicon.": "Aceasta se deschide prima când faci clic pe această filă sau pe pictograma ei.",
+    "Share": "Partajează"
 }

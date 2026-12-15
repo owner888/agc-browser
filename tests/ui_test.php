@@ -2484,6 +2484,17 @@ $popupWin = $popupState->windowOpenRequested($popupTab, new \MyPHP\WindowOpenReq
 same([520, 640], [$popupWin?->width, $popupWin?->height], 'X\'s Google sign-in popup opens in its own window at the size the page asked, its opener kept (Nook\'s createWebViewWith)');
 same(null, $popupState->windowOpenRequested($popupTab, new \MyPHP\WindowOpenRequest('https://x.com/help', '', 0, 0, true)), 'a popup that is no sign-in opens as a tab instead');
 check(str_contains((string)file_get_contents(__DIR__ . '/../src/BrowserState.php'), '$view->page()->setWindowOpenHandler('), 'every tab\'s page hands its popups to the browser');
+// Arc's "Back to tab": a video out of picture in picture still playing shows its tab; the window's close (it pauses) does not.
+$backState = new BrowserState(BrowserProfiles::memory());
+$backVideo = $modelTab($backState, 'https://www.youtube.com/watch?v=abc');
+$backOther = $modelTab($backState, 'https://docs.example/');
+$backState->tabs->selection = $backOther; $backState->selectionChanged();
+$backPip = new ReflectionMethod(BrowserState::class, 'pictureInPictureChanged');
+$backPip->invoke($backState, $backVideo, false, false);
+same($backOther, $backState->tabs->selection, 'closing the picture in picture window (the video paused) leaves the tab shown as it is');
+$backPip->invoke($backState, $backVideo, false, true);
+same($backVideo, $backState->tabs->selection, '"Back to tab" (the video playing on) shows the video\'s tab, as Arc\'s');
+check(str_contains((string)file_get_contents(__DIR__ . '/../src/BrowserState.php'), "\$view->page()->on('pictureInPictureChanged',"), 'every tab\'s page tells its picture in picture');
 $rRules = [
     ['id' => 'r1', 'domain' => 'example.com', 'spaceId' => 'sp-a', 'enabled' => true],
     ['id' => 'r2', 'domain' => 'docs.example.com', 'spaceId' => 'sp-b', 'enabled' => true],
@@ -2895,11 +2906,11 @@ $ringStore->items = [
 ];
 same(0.75, \AgcBrowser\BrowserSidebarLibraryButton::downloadProgress($ringStore), 'the ring shows the newest active download, as Nook\'s DownloadIndicator');
 
-// Arc's Favorite menu, item for item (Share and Change Icon… left for later); Close Tab only while it has a tab.
+// Arc's Favorite menu, item for item (Change Icon… left for later; Share a submenu of macOS's services on a Mac); Close Tab only while it has a tab.
 $favTile = $unreadUI->byLabel('(2) Home / X');
 [$fx, $fy] = $unreadUI->middle($favTile);
 $unreadUI->rightClick($fx, $fy); $unreadUI->frame(2);
-same(['Copy Link', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit Pinned Page', '-', 'Add Split View', 'Duplicate', 'Move to', '-', 'Close Tab', 'Remove Favorite'],
+same(['Copy Link', 'Share', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit Pinned Page', '-', 'Add Split View', 'Duplicate', 'Move to', '-', 'Close Tab', 'Remove Favorite'],
     $unreadUI->menuLabels(), 'a Favorite\'s menu is Arc\'s, and has no Unload');
 $muteItem = array_values(array_filter($unreadUI->menu['items'] ?? [], fn(\MyPHP\MenuItem $it) => $it->label === 'Mute'))[0] ?? null;
 check($muteItem !== null && $muteItem->disabled, 'Mute is greyed out for a page making no sound, as Arc\'s');

@@ -68,14 +68,15 @@ return function () {
         );
     };
     // Arc's Favorite menu, item for item: Copy Link, Rename…, Mute, Customize Page…, Edit Pinned Page, Add Split View,
-    // Duplicate, Move to, Close Tab (its tab, when it has one: Arc's word, the Favorite stays), Remove Favorite. Arc's Share
-    // and Change Icon… are left out for now (MyPHP's ShareLink only copies; a Favorite has no icon of its own yet).
+    // Duplicate, Move to, Close Tab (its tab, when it has one: Arc's word, the Favorite stays), Remove Favorite, with Share
+    // (macOS's sharing services). Arc's Change Icon… is left out for now: a Favorite has no icon of its own yet.
     $favoriteMenu = function (BrowserSavedRecord $row) {
         $id = $row->savedId; $live = $this->savedTab($id); $tab = $live === null ? null : $this->tabs->items[$live];
         $muted = (bool)($tab['muted'] ?? false); $sounding = $tab !== null && ($muted || ($tab['audible'] ?? false));
         $spaces = array_values(array_filter($this->spaces->items, fn(BrowserSpaceRecord $sp) => in_array($sp->spaceId, $this->profileSpaceIds(), true)));
         return [
             Button('Copy Link', action: fn() => App::later(fn() => $this->copySavedLink($id))),
+            ShareLink($tab !== null ? (string)($tab['pendingUrl'] ?? $tab['url']) : $row->url),
             Divider(),
             Button('Rename…', action: fn() => App::later(fn() => App::go(fn() => $this->promptRenameSaved($id)))),
             Button($muted ? 'Unmute' : 'Mute', action: fn() => $live === null ? null : App::later(fn() => $this->toggleTabMute($live)))->disabled(!$sounding),
@@ -95,12 +96,11 @@ return function () {
     };
     $savedMenu = fn(BrowserSavedRecord $row) => $row->kind === BrowserSavedItems::FAVORITE ? $favoriteMenu($row) : [
         Button('Open', action: fn() => App::later(fn() => $this->openSaved($row->savedId))),
-        Button($row->kind === BrowserSavedItems::FAVORITE ? 'Pin to Space' : 'Add to Favorites', action: fn() => App::later(fn() => $this->moveSaved($row->savedId,
-            $row->kind === BrowserSavedItems::FAVORITE ? BrowserSavedItems::PINNED : BrowserSavedItems::FAVORITE))),
-        $row->kind === BrowserSavedItems::FAVORITE ? null : $addToFolderMenu(fn(string $fid) => $this->moveSaved($row->savedId, BrowserSavedItems::PINNED, $fid), $row->parentId, $row->savedId),
-        $row->kind === BrowserSavedItems::FAVORITE ? null : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($row->parentId, $row->savedId))),
-        $row->kind === BrowserSavedItems::FAVORITE ? null : Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row->savedId, $this->savedDisplayTitle($row->savedId)))),
-        Button($row->kind === BrowserSavedItems::FAVORITE ? 'Remove from Favorites' : 'Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
+        Button('Add to Favorites', action: fn() => App::later(fn() => $this->moveSaved($row->savedId, BrowserSavedItems::FAVORITE))),
+        $addToFolderMenu(fn(string $fid) => $this->moveSaved($row->savedId, BrowserSavedItems::PINNED, $fid), $row->parentId, $row->savedId),
+        Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(fn() => $this->createFolder($row->parentId, $row->savedId))),
+        Button('Rename', systemImage: 'pencil', action: fn() => App::later(fn() => $this->startRename($row->savedId, $this->savedDisplayTitle($row->savedId)))),
+        Button('Unpin from Space', action: fn() => App::later(fn() => $this->removeSaved($row->savedId))),
         $this->savedHasLeftHome($row->savedId) ? Button('Reset to Pinned URL', action: fn() => App::later(fn() => $this->resetSavedHome($row->savedId))) : null,
         ($live = $this->savedTab($row->savedId)) !== null ? Button('Unload', action: fn() => App::later(fn() => $this->closeTab($live))) : null,
     ];
