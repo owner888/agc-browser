@@ -1659,6 +1659,8 @@ check(str_contains($goneSource, "->on('renderProcessGone', static function (stri
     && str_contains($goneSource, "Power::onResume(static function (): void { self::\$wokeAt = hrtime(true) / 1e9; });")
     && str_contains($goneSource, "'autoReloadToken', 'rendererCrashes',") && str_contains($goneSource, "\$this->autoReloads[\$id], \$this->rendererCrashes[\$id],"),
     'page process gone: every page listens, a hidden tab is unloaded, the wake is watched, the counts are the tabs\' shared and dropped with the tab');
+// Chromium's parallel downloading stays off: on CEF M158 it crashed the network thread on a real server's download (AGC-169).
+check(!str_contains((string)file_get_contents(__DIR__ . '/../app.php'), 'ParallelDownloading'), 'downloads: no Chromium parallel downloading');
 $privacySource = file_get_contents(__DIR__ . '/../src/State/BrowserStateProfilesPrivacy.php');
 check(substr_count($privacySource, 'return PermissionDecision::Dismiss;') === 2 && str_contains($privacySource, "waits to be asked: \$busy") && !str_contains($privacySource, 'will be shared with'),
     'permission prompt: a hidden or unfocused tab\'s request waits instead of being dismissed, and the file panel names no site');

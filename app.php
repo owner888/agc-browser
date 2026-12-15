@@ -36,9 +36,8 @@ App::setLocale($profiles->language()); // the language chosen in Settings; '' fo
 if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
     putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
 }
-// Chromium's own parallel downloading, off by default on the desktop: a large download goes over several connections
-// when the server allows byte ranges.
-putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading');
+// No Chromium parallel downloading (AGC-169): on CEF M158 a download from a server that allows byte ranges and names the
+// file's version crashed the browser's network thread, a null pointer, every time; one connection does not.
 // The browser's own PDF controls stand in for the toolbar of Chromium's PDF viewer, as Nook's replace WebKit's.
 putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');
 $browser = new BrowserApplication($profiles, $profileFixture);

@@ -2024,7 +2024,7 @@ final class BrowserState
         $failedUrl = $e->url !== '' ? $e->url : ($this->tabs->items[$id]['pendingUrl'] ?? $this->tabs->items[$id]['url'] ?? '');
         $classified = BrowserTabs::classifyLoadError($e->getCode(), $failedUrl, $e->description);
         $this->tabs->update($id, ['loadError' => $classified]);
-        Logger::warn('Browser page load failed', 'browser');
+        Logger::warn("Browser $id page load failed: {$classified['name']} ({$e->getCode()})", 'browser'); // the error, not the address
         $this->scheduleAutoReload($id, $e->getCode(), $failedUrl);
     }
 
@@ -2058,6 +2058,7 @@ final class BrowserState
         if ($error === null) { unset($this->autoReloads[$id]); return; }
         // Chrome's timer waits while the page is hidden: this one looks again after the same delay.
         if ($this->tabs->selection !== $id || $this->window === null || !$this->window->isVisible()) { $this->armAutoReload($id, $entry); return; }
+        Logger::debug("Browser $id error page loads again (#" . ($entry['count'] + 1) . ", {$entry['code']})", 'browser');
         try {
             $this->navigateTab($id, $entry['url']);
         } catch (Throwable $e) { $this->report($e->getMessage()); return; }
