@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Zet geselecteerde tabbladen vast ({n})",
     "Unload Selected Tabs ({n})": "Haal geselecteerde tabbladen uit geheugen ({n})",
     "Close Selected Tabs ({n})": "Sluit geselecteerde tabbladen ({n})",
-    "Close Tabs Above ({n})": "Sluit tabbladen hierboven ({n})"
+    "Close Tabs Above ({n})": "Sluit tabbladen hierboven ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Advertentieblokkering",
+    "Links": "Links",
+    "Shortcuts": "Toetscombinaties",
+    "Developer": "Ontwikkelaar",
+    "Tweaks": "Aanpassingen",
+    "Search": "Zoek",
+    "No Browser Window": "Geen browservenster",
+    "Open a browser window to change settings.": "Open een browservenster om de instellingen te wijzigen."
 }

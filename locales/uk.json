@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Закріпити вибрані вкладки ({n})",
     "Unload Selected Tabs ({n})": "Вивантажити вибрані вкладки з пам’яті ({n})",
     "Close Selected Tabs ({n})": "Закрити вибрані вкладки ({n})",
-    "Close Tabs Above ({n})": "Закрити вкладки вище ({n})"
+    "Close Tabs Above ({n})": "Закрити вкладки вище ({n})",
+    "AI": "ШІ",
+    "Ad Blocker": "Блокувальник реклами",
+    "Links": "Посилання",
+    "Shortcuts": "Скорочення",
+    "Developer": "Розробник",
+    "Tweaks": "Тонке налаштування",
+    "Search": "Пошук",
+    "No Browser Window": "Немає вікна браузера",
+    "Open a browser window to change settings.": "Відкрийте вікно браузера, щоб змінити параметри."
 }

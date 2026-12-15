@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fixează filele selectate ({n})",
     "Unload Selected Tabs ({n})": "Eliberează filele selectate din memorie ({n})",
     "Close Selected Tabs ({n})": "Închide filele selectate ({n})",
-    "Close Tabs Above ({n})": "Închide filele de deasupra ({n})"
+    "Close Tabs Above ({n})": "Închide filele de deasupra ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Blocare reclame",
+    "Links": "Linkuri",
+    "Shortcuts": "Scurtături",
+    "Developer": "Dezvoltator",
+    "Tweaks": "Ajustări",
+    "Search": "Caută",
+    "No Browser Window": "Nicio fereastră de browser",
+    "Open a browser window to change settings.": "Deschideți o fereastră de browser pentru a modifica configurările."
 }

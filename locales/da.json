@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fastgør valgte faner ({n})",
     "Unload Selected Tabs ({n})": "Frigør valgte faner fra hukommelsen ({n})",
     "Close Selected Tabs ({n})": "Luk valgte faner ({n})",
-    "Close Tabs Above ({n})": "Luk faner ovenfor ({n})"
+    "Close Tabs Above ({n})": "Luk faner ovenfor ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Annonceblokering",
+    "Links": "Links",
+    "Shortcuts": "Genveje",
+    "Developer": "Udvikler",
+    "Tweaks": "Justeringer",
+    "Search": "Søg",
+    "No Browser Window": "Intet browservindue",
+    "Open a browser window to change settings.": "Åbn et browservindue for at ændre indstillingerne."
 }

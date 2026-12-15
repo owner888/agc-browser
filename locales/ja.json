@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "選択したタブをピン留め（{n}）",
     "Unload Selected Tabs ({n})": "選択したタブをアンロード（{n}）",
     "Close Selected Tabs ({n})": "選択したタブを閉じる（{n}）",
-    "Close Tabs Above ({n})": "上のタブを閉じる（{n}）"
+    "Close Tabs Above ({n})": "上のタブを閉じる（{n}）",
+    "AI": "AI",
+    "Ad Blocker": "広告ブロッカー",
+    "Links": "リンク",
+    "Shortcuts": "ショートカット",
+    "Developer": "デベロッパ",
+    "Tweaks": "調整",
+    "Search": "検索",
+    "No Browser Window": "ブラウザウインドウがありません",
+    "Open a browser window to change settings.": "設定を変更するにはブラウザウインドウを開いてください。"
 }

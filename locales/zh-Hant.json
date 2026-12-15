@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "固定所選標籤頁（{n}）",
     "Unload Selected Tabs ({n})": "卸載所選標籤頁（{n}）",
     "Close Selected Tabs ({n})": "關閉所選標籤頁（{n}）",
-    "Close Tabs Above ({n})": "關閉上方的標籤頁（{n}）"
+    "Close Tabs Above ({n})": "關閉上方的標籤頁（{n}）",
+    "AI": "AI",
+    "Ad Blocker": "廣告阻擋",
+    "Links": "連結",
+    "Shortcuts": "快速鍵",
+    "Developer": "開發者",
+    "Tweaks": "網站調整",
+    "Search": "搜尋",
+    "No Browser Window": "沒有瀏覽器視窗",
+    "Open a browser window to change settings.": "打開一個瀏覽器視窗以更改設定。"
 }

@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "선택한 탭 고정({n})",
     "Unload Selected Tabs ({n})": "선택한 탭 해제({n})",
     "Close Selected Tabs ({n})": "선택한 탭 닫기({n})",
-    "Close Tabs Above ({n})": "위쪽 탭 닫기({n})"
+    "Close Tabs Above ({n})": "위쪽 탭 닫기({n})",
+    "AI": "AI",
+    "Ad Blocker": "광고 차단기",
+    "Links": "링크",
+    "Shortcuts": "단축키",
+    "Developer": "개발자",
+    "Tweaks": "조정",
+    "Search": "검색",
+    "No Browser Window": "브라우저 윈도우 없음",
+    "Open a browser window to change settings.": "설정을 변경하려면 브라우저 윈도우를 여십시오."
 }

@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Kiinnitä valitut välilehdet ({n})",
     "Unload Selected Tabs ({n})": "Vapauta valitut välilehdet muistista ({n})",
     "Close Selected Tabs ({n})": "Sulje valitut välilehdet ({n})",
-    "Close Tabs Above ({n})": "Sulje yläpuolella olevat välilehdet ({n})"
+    "Close Tabs Above ({n})": "Sulje yläpuolella olevat välilehdet ({n})",
+    "AI": "Tekoäly",
+    "Ad Blocker": "Mainosten esto",
+    "Links": "Linkit",
+    "Shortcuts": "Pikanäppäimet",
+    "Developer": "Kehittäjä",
+    "Tweaks": "Säädöt",
+    "Search": "Hae",
+    "No Browser Window": "Ei selainikkunaa",
+    "Open a browser window to change settings.": "Avaa selainikkuna muuttaaksesi asetuksia."
 }

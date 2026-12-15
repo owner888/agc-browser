@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Pin tab yang dipilih ({n})",
     "Unload Selected Tabs ({n})": "Keluarkan tab yang dipilih dari memori ({n})",
     "Close Selected Tabs ({n})": "Tutup tab yang dipilih ({n})",
-    "Close Tabs Above ({n})": "Tutup tab di atas ({n})"
+    "Close Tabs Above ({n})": "Tutup tab di atas ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Penyekat Iklan",
+    "Links": "Pautan",
+    "Shortcuts": "Pintasan",
+    "Developer": "Pembangun",
+    "Tweaks": "Tweak",
+    "Search": "Cari",
+    "No Browser Window": "Tiada Tetingkap Pelayar",
+    "Open a browser window to change settings.": "Buka tetingkap pelayar untuk menukar tetapan."
 }

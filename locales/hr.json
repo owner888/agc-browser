@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Prikvači odabrane kartice ({n})",
     "Unload Selected Tabs ({n})": "Ukloni odabrane kartice iz memorije ({n})",
     "Close Selected Tabs ({n})": "Zatvori odabrane kartice ({n})",
-    "Close Tabs Above ({n})": "Zatvori kartice iznad ({n})"
+    "Close Tabs Above ({n})": "Zatvori kartice iznad ({n})",
+    "AI": "UI",
+    "Ad Blocker": "Blokator oglasa",
+    "Links": "Poveznice",
+    "Shortcuts": "Prečaci",
+    "Developer": "Razvojni programer",
+    "Tweaks": "Prilagodbe",
+    "Search": "Pretraži",
+    "No Browser Window": "Nema prozora preglednika",
+    "Open a browser window to change settings.": "Otvorite prozor preglednika da biste promijenili postavke."
 }

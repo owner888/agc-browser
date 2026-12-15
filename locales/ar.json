@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "تثبيت علامات التبويب المحددة ({n})",
     "Unload Selected Tabs ({n})": "إخراج علامات التبويب المحددة من الذاكرة ({n})",
     "Close Selected Tabs ({n})": "إغلاق علامات التبويب المحددة ({n})",
-    "Close Tabs Above ({n})": "إغلاق علامات التبويب أعلاه ({n})"
+    "Close Tabs Above ({n})": "إغلاق علامات التبويب أعلاه ({n})",
+    "AI": "الذكاء الاصطناعي",
+    "Ad Blocker": "مانع الإعلانات",
+    "Links": "الروابط",
+    "Shortcuts": "الاختصارات",
+    "Developer": "المطوّر",
+    "Tweaks": "تعديلات",
+    "Search": "بحث",
+    "No Browser Window": "لا توجد نافذة متصفح",
+    "Open a browser window to change settings.": "افتح نافذة متصفح لتغيير الإعدادات."
 }

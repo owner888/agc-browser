@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fissa i pannelli selezionati ({n})",
     "Unload Selected Tabs ({n})": "Scarica dalla memoria i pannelli selezionati ({n})",
     "Close Selected Tabs ({n})": "Chiudi i pannelli selezionati ({n})",
-    "Close Tabs Above ({n})": "Chiudi i pannelli sopra ({n})"
+    "Close Tabs Above ({n})": "Chiudi i pannelli sopra ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Blocco pubblicità",
+    "Links": "Link",
+    "Shortcuts": "Abbreviazioni",
+    "Developer": "Sviluppatore",
+    "Tweaks": "Ritocchi",
+    "Search": "Cerca",
+    "No Browser Window": "Nessuna finestra del browser",
+    "Open a browser window to change settings.": "Apri una finestra del browser per modificare le impostazioni."
 }

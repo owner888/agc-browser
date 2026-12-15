@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "ปักหมุดแถบที่เลือก ({n})",
     "Unload Selected Tabs ({n})": "ยกเลิกการโหลดแถบที่เลือกจากหน่วยความจำ ({n})",
     "Close Selected Tabs ({n})": "ปิดแถบที่เลือก ({n})",
-    "Close Tabs Above ({n})": "ปิดแถบด้านบน ({n})"
+    "Close Tabs Above ({n})": "ปิดแถบด้านบน ({n})",
+    "AI": "AI",
+    "Ad Blocker": "ตัวบล็อกโฆษณา",
+    "Links": "ลิงก์",
+    "Shortcuts": "ปุ่มลัด",
+    "Developer": "นักพัฒนา",
+    "Tweaks": "ปรับแต่ง",
+    "Search": "ค้นหา",
+    "No Browser Window": "ไม่มีหน้าต่างเบราว์เซอร์",
+    "Open a browser window to change settings.": "เปิดหน้าต่างเบราว์เซอร์เพื่อเปลี่ยนการตั้งค่า"
 }

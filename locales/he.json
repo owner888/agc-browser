@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "הצמדת הכרטיסיות שנבחרו ({n})",
     "Unload Selected Tabs ({n})": "פריקת הכרטיסיות שנבחרו מהזיכרון ({n})",
     "Close Selected Tabs ({n})": "סגירת הכרטיסיות שנבחרו ({n})",
-    "Close Tabs Above ({n})": "סגירת הכרטיסיות שמעל ({n})"
+    "Close Tabs Above ({n})": "סגירת הכרטיסיות שמעל ({n})",
+    "AI": "בינה מלאכותית",
+    "Ad Blocker": "חוסם פרסומות",
+    "Links": "קישורים",
+    "Shortcuts": "קיצורי מקלדת",
+    "Developer": "מפתח",
+    "Tweaks": "התאמות",
+    "Search": "חיפוש",
+    "No Browser Window": "אין חלון דפדפן",
+    "Open a browser window to change settings.": "יש לפתוח חלון דפדפן כדי לשנות את ההגדרות."
 }

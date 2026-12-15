@@ -70,7 +70,7 @@ trait BrowserStateOnboardingHistory
         if ($this->isPrivate() || $this->closed) { return; }
         $this->dismissAddress();
         if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
-        $this->historyVisible = false; $this->settingsVisible = false;
+        $this->historyVisible = false;
         $this->onboardingStage = max(0, min(3, $stage));
         $this->importSummary = '';
         $this->onboardingVisible = true;
@@ -221,14 +221,6 @@ trait BrowserStateOnboardingHistory
     {
         if ($this->closed || !\MyPHP\Plugins\Updater\Updater::isActive()) { return; }
         \MyPHP\Plugins\Updater\Updater::checkForUpdates();
-    }
-    public function showSettings(): void
-    {
-        if ($this->closed || $this->window?->isDestroyed()) { return; }
-        $this->dismissAddress();
-        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
-        $this->historyVisible = false;
-        $this->settingsVisible = true;
     }
     public function setSearchEngine(string $engine): void
     {

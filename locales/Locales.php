@@ -954,6 +954,54 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Mute();
     }
+
+    /**
+     * Says "AI" in the language the app shows.
+     */
+    public static function AI(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->AI();
+    }
+
+    /**
+     * Says "Links" in the language the app shows.
+     */
+    public static function Links(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Links();
+    }
+
+    /**
+     * Says "Shortcuts" in the language the app shows.
+     */
+    public static function Shortcuts(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Shortcuts();
+    }
+
+    /**
+     * Says "Developer" in the language the app shows.
+     */
+    public static function Developer(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Developer();
+    }
+
+    /**
+     * Says "Tweaks" in the language the app shows.
+     */
+    public static function Tweaks(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Tweaks();
+    }
+
+    /**
+     * Says "Search" in the language the app shows.
+     */
+    public static function Search(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Search();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -1895,6 +1943,54 @@ final class LocalesMessages
     public function Mute(): string
     {
         return Locales::$catalog->format($this->locale, 'Mute', []);
+    }
+
+    /**
+     * Says "AI" in the language of these messages.
+     */
+    public function AI(): string
+    {
+        return Locales::$catalog->format($this->locale, 'AI', []);
+    }
+
+    /**
+     * Says "Links" in the language of these messages.
+     */
+    public function Links(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Links', []);
+    }
+
+    /**
+     * Says "Shortcuts" in the language of these messages.
+     */
+    public function Shortcuts(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Shortcuts', []);
+    }
+
+    /**
+     * Says "Developer" in the language of these messages.
+     */
+    public function Developer(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Developer', []);
+    }
+
+    /**
+     * Says "Tweaks" in the language of these messages.
+     */
+    public function Tweaks(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Tweaks', []);
+    }
+
+    /**
+     * Says "Search" in the language of these messages.
+     */
+    public function Search(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Search', []);
     }
 }
 

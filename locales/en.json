@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Pin Selected Tabs ({n})",
     "Unload Selected Tabs ({n})": "Unload Selected Tabs ({n})",
     "Close Selected Tabs ({n})": "Close Selected Tabs ({n})",
-    "Close Tabs Above ({n})": "Close Tabs Above ({n})"
+    "Close Tabs Above ({n})": "Close Tabs Above ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Ad Blocker",
+    "Links": "Links",
+    "Shortcuts": "Shortcuts",
+    "Developer": "Developer",
+    "Tweaks": "Tweaks",
+    "Search": "Search",
+    "No Browser Window": "No Browser Window",
+    "Open a browser window to change settings.": "Open a browser window to change settings."
 }

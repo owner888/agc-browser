@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Seçili sekmeleri iğnele ({n})",
     "Unload Selected Tabs ({n})": "Seçili sekmeleri bellekten boşalt ({n})",
     "Close Selected Tabs ({n})": "Seçili sekmeleri kapat ({n})",
-    "Close Tabs Above ({n})": "Üstteki sekmeleri kapat ({n})"
+    "Close Tabs Above ({n})": "Üstteki sekmeleri kapat ({n})",
+    "AI": "YZ",
+    "Ad Blocker": "Reklam Engelleyici",
+    "Links": "Bağlantılar",
+    "Shortcuts": "Kestirmeler",
+    "Developer": "Geliştirici",
+    "Tweaks": "İnce Ayarlar",
+    "Search": "Ara",
+    "No Browser Window": "Tarayıcı Penceresi Yok",
+    "Open a browser window to change settings.": "Ayarları değiştirmek için bir tarayıcı penceresi açın."
 }

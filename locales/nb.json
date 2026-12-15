@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fest valgte faner ({n})",
     "Unload Selected Tabs ({n})": "Frigjør valgte faner fra minnet ({n})",
     "Close Selected Tabs ({n})": "Lukk valgte faner ({n})",
-    "Close Tabs Above ({n})": "Lukk faner over ({n})"
+    "Close Tabs Above ({n})": "Lukk faner over ({n})",
+    "AI": "KI",
+    "Ad Blocker": "Reklameblokkering",
+    "Links": "Lenker",
+    "Shortcuts": "Snarveier",
+    "Developer": "Utvikler",
+    "Tweaks": "Justeringer",
+    "Search": "Søk",
+    "No Browser Window": "Ingen nettleservindu",
+    "Open a browser window to change settings.": "Åpne et nettleservindu for å endre innstillingene."
 }

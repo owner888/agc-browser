@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Připnout vybrané panely ({n})",
     "Unload Selected Tabs ({n})": "Uvolnit vybrané panely z paměti ({n})",
     "Close Selected Tabs ({n})": "Zavřít vybrané panely ({n})",
-    "Close Tabs Above ({n})": "Zavřít panely nad tímto ({n})"
+    "Close Tabs Above ({n})": "Zavřít panely nad tímto ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Blokování reklam",
+    "Links": "Odkazy",
+    "Shortcuts": "Zkratky",
+    "Developer": "Vývojář",
+    "Tweaks": "Úpravy",
+    "Search": "Hledat",
+    "No Browser Window": "Žádné okno prohlížeče",
+    "Open a browser window to change settings.": "Otevřete okno prohlížeče, abyste mohli změnit nastavení."
 }

@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "चुने गए टैब पिन करें ({n})",
     "Unload Selected Tabs ({n})": "चुने गए टैब को मेमोरी से हटाएँ ({n})",
     "Close Selected Tabs ({n})": "चुने गए टैब बंद करें ({n})",
-    "Close Tabs Above ({n})": "ऊपर के टैब बंद करें ({n})"
+    "Close Tabs Above ({n})": "ऊपर के टैब बंद करें ({n})",
+    "AI": "AI",
+    "Ad Blocker": "विज्ञापन अवरोधक",
+    "Links": "लिंक",
+    "Shortcuts": "शॉर्टकट",
+    "Developer": "डेवलपर",
+    "Tweaks": "ट्वीक्स",
+    "Search": "खोजें",
+    "No Browser Window": "कोई ब्राउज़र विंडो नहीं",
+    "Open a browser window to change settings.": "सेटिंग्स बदलने के लिए एक ब्राउज़र विंडो खोलें।"
 }

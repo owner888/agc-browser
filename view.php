@@ -777,7 +777,6 @@ return function () {
         \AgcBrowser\BrowserLibraryOverlay::pushContainer($this, $shell, $sidebar, $sidebarVisible ? $sidebarWidth : 0.0),
     )
         ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
-        ->sheet(isPresented: $this->settingsVisible, content: fn() => \AgcBrowser\BrowserSheets::settings($this))
         ->overlay(GeometryReader(function (GeometryProxy $g) use ($palette, $address, $suggestions, $chosen, $sidebarVisible, $sidebarWidth, $themePanel, $spaceTheme, $folderTint) {
         [$w, $h] = $g->size;
         $this->recordDropRect('sidebar', [0.0, 0.0, $sidebarWidth, $h]);

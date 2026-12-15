@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Kijelölt lapok rögzítése ({n})",
     "Unload Selected Tabs ({n})": "Kijelölt lapok kiürítése a memóriából ({n})",
     "Close Selected Tabs ({n})": "Kijelölt lapok bezárása ({n})",
-    "Close Tabs Above ({n})": "A fenti lapok bezárása ({n})"
+    "Close Tabs Above ({n})": "A fenti lapok bezárása ({n})",
+    "AI": "MI",
+    "Ad Blocker": "Reklámblokkoló",
+    "Links": "Hivatkozások",
+    "Shortcuts": "Billentyűparancsok",
+    "Developer": "Fejlesztő",
+    "Tweaks": "Finomhangolások",
+    "Search": "Keresés",
+    "No Browser Window": "Nincs böngészőablak",
+    "Open a browser window to change settings.": "A beállítások módosításához nyisson meg egy böngészőablakot."
 }

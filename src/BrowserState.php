@@ -35,7 +35,7 @@ final class BrowserState
     public readonly BrowserDownloadHistory $downloadHistory;
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
-    public bool $historyVisible = false, $settingsVisible = false, $libraryVisible = false;
+    public bool $historyVisible = false, $libraryVisible = false;
     public string $historyQuery = '', $libraryTab = 'history', $libraryQuery = '', $searchEngine = 'google', $updateVersion = '', $appIcon = BrowserAppIcons::DEFAULT;
     public bool $restoreSession = true, $warnBeforeQuitting = true, $zoomBubbleVisible = false;
     /** Settings › On Startup, Nook's StartupLoadMode (STARTUP_LOAD_MODES). */
@@ -2158,7 +2158,7 @@ final class BrowserState
         if ($others === []) { $this->favicons->clear(); $this->downloads->items = []; } // the other windows' still
         $this->savedImages = []; $this->downloadIcons = []; $this->previewingDownload = null; ++$this->downloadPreviewGen;
         $this->recordedDownloads = [];
-        $this->historyVisible = false; $this->historyQuery = ''; $this->settingsVisible = false; $this->libraryVisible = false; $this->libraryDrag = null; $this->libraryPageGone(); $this->cancelRename(); $this->clearDragIndicators();
+        $this->historyVisible = false; $this->historyQuery = ''; $this->libraryVisible = false; $this->libraryDrag = null; $this->libraryPageGone(); $this->cancelRename(); $this->clearDragIndicators();
         if ($this->unsubscribeUpdater !== null) { ($this->unsubscribeUpdater)(); $this->unsubscribeUpdater = null; }
         $this->address = ''; $this->error = ''; $this->showError = false; $this->spaceHeaderHovered = false; $this->addressHovered = false; $this->newTabHovered = false; $this->draftNewTab = false; $this->commandPalette->close(); $this->paletteSearchFocused = false;
         $this->find->query = ''; $this->find->visible = false;

@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Afixar separadores selecionados ({n})",
     "Unload Selected Tabs ({n})": "Libertar os separadores selecionados da memória ({n})",
     "Close Selected Tabs ({n})": "Fechar separadores selecionados ({n})",
-    "Close Tabs Above ({n})": "Fechar separadores acima ({n})"
+    "Close Tabs Above ({n})": "Fechar separadores acima ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Bloqueador de anúncios",
+    "Links": "Ligações",
+    "Shortcuts": "Atalhos",
+    "Developer": "Programador",
+    "Tweaks": "Ajustes de sites",
+    "Search": "Pesquisar",
+    "No Browser Window": "Nenhuma janela do navegador",
+    "Open a browser window to change settings.": "Abra uma janela do navegador para alterar as definições."
 }

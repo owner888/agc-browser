@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "固定所选标签页（{n}）",
     "Unload Selected Tabs ({n})": "卸载所选标签页（{n}）",
     "Close Selected Tabs ({n})": "关闭所选标签页（{n}）",
-    "Close Tabs Above ({n})": "关闭上方的标签页（{n}）"
+    "Close Tabs Above ({n})": "关闭上方的标签页（{n}）",
+    "AI": "AI",
+    "Ad Blocker": "广告拦截",
+    "Links": "链接",
+    "Shortcuts": "快捷键",
+    "Developer": "开发者",
+    "Tweaks": "网站调整",
+    "Search": "搜索",
+    "No Browser Window": "没有浏览器窗口",
+    "Open a browser window to change settings.": "打开一个浏览器窗口以更改设置。"
 }

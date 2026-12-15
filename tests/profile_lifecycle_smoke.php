@@ -36,7 +36,7 @@ try {
         if (!is_dir(dirname($dst))) { mkdir(dirname($dst), 0700, true); }
         copy($item->getPathname(), $dst);
     }
-    foreach (['boot.php', 'view.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
+    foreach (['boot.php', 'view.php', 'settings.php'] as $source) { copy(__DIR__ . '/../' . $source, $project . '/' . $source); }
     copy(__DIR__ . match ($scenario) { 'private' => '/private_lifecycle_app.php', 'permissions' => '/permission_lifecycle_app.php', 'auth' => '/auth_lifecycle_app.php', 'spaces' => '/spaces_lifecycle_app.php', 'saved' => '/saved_lifecycle_app.php', default => '/profile_lifecycle_app.php' }, $project . '/app.php');
     file_put_contents($project . '/myphp.json', json_encode(['name' => $title, 'identifier' => 'com.agc.browser.' . ($scenario === 'named' ? 'profile' : $scenario) . '-lifecycle-probe',
         'version' => '0.0.1', 'entry' => 'app.php', 'chromium' => true, 'chromiumLocales' => ['en', 'en_GB', 'zh_CN', 'zh_TW']], JSON_THROW_ON_ERROR));

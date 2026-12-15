@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Закрепить выбранные вкладки ({n})",
     "Unload Selected Tabs ({n})": "Выгрузить выбранные вкладки из памяти ({n})",
     "Close Selected Tabs ({n})": "Закрыть выбранные вкладки ({n})",
-    "Close Tabs Above ({n})": "Закрыть вкладки выше ({n})"
+    "Close Tabs Above ({n})": "Закрыть вкладки выше ({n})",
+    "AI": "ИИ",
+    "Ad Blocker": "Блокировщик рекламы",
+    "Links": "Ссылки",
+    "Shortcuts": "Сочетания клавиш",
+    "Developer": "Разработчик",
+    "Tweaks": "Тонкая настройка",
+    "Search": "Поиск",
+    "No Browser Window": "Нет окна браузера",
+    "Open a browser window to change settings.": "Откройте окно браузера, чтобы изменить настройки."
 }

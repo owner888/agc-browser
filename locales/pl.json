@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Przypnij zaznaczone karty ({n})",
     "Unload Selected Tabs ({n})": "Zwolnij zaznaczone karty z pamięci ({n})",
     "Close Selected Tabs ({n})": "Zamknij zaznaczone karty ({n})",
-    "Close Tabs Above ({n})": "Zamknij karty powyżej ({n})"
+    "Close Tabs Above ({n})": "Zamknij karty powyżej ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Blokowanie reklam",
+    "Links": "Łącza",
+    "Shortcuts": "Skróty",
+    "Developer": "Programista",
+    "Tweaks": "Poprawki",
+    "Search": "Szukaj",
+    "No Browser Window": "Brak okna przeglądarki",
+    "Open a browser window to change settings.": "Otwórz okno przeglądarki, aby zmienić ustawienia."
 }

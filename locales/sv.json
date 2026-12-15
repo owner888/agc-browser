@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fäst markerade flikar ({n})",
     "Unload Selected Tabs ({n})": "Frigör markerade flikar från minnet ({n})",
     "Close Selected Tabs ({n})": "Stäng markerade flikar ({n})",
-    "Close Tabs Above ({n})": "Stäng flikar ovanför ({n})"
+    "Close Tabs Above ({n})": "Stäng flikar ovanför ({n})",
+    "AI": "AI",
+    "Ad Blocker": "Annonsblockerare",
+    "Links": "Länkar",
+    "Shortcuts": "Kortkommandon",
+    "Developer": "Utvecklare",
+    "Tweaks": "Justeringar",
+    "Search": "Sök",
+    "No Browser Window": "Inget webbläsarfönster",
+    "Open a browser window to change settings.": "Öppna ett webbläsarfönster för att ändra inställningarna."
 }

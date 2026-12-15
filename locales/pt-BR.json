@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fixar abas selecionadas ({n})",
     "Unload Selected Tabs ({n})": "Descarregar abas selecionadas ({n})",
     "Close Selected Tabs ({n})": "Fechar abas selecionadas ({n})",
-    "Close Tabs Above ({n})": "Fechar abas acima ({n})"
+    "Close Tabs Above ({n})": "Fechar abas acima ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Bloqueador de Anúncios",
+    "Links": "Links",
+    "Shortcuts": "Atalhos",
+    "Developer": "Desenvolvedor",
+    "Tweaks": "Ajustes de Sites",
+    "Search": "Buscar",
+    "No Browser Window": "Nenhuma Janela do Navegador",
+    "Open a browser window to change settings.": "Abra uma janela do navegador para alterar os ajustes."
 }

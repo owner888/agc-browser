@@ -17,6 +17,7 @@ final class BrowserApplication
     private ?BrowserState $regular = null;
     private ?int $lastActive = null;
     private bool $hibernationScheduled = false;
+    private ?BrowserSettings $settings = null;
 
     public function __construct(private readonly BrowserProfiles $profiles, private readonly bool $fixture = false) {}
 
@@ -265,11 +266,17 @@ final class BrowserApplication
         $this->refreshMenus($this->active());
     }
 
+    /** The Settings window (Nook's Settings scene), one for the app; its pages change the regular window last used. */
+    public function settings(): BrowserSettings
+    {
+        return $this->settings ??= new BrowserSettings(fn(): ?BrowserState => $this->regular ?? (array_values(array_filter($this->windows, static fn(BrowserState $s) => !$s->isPrivate()))[0] ?? null));
+    }
+
     /** The actual product menu, also exercised by the isolated lifecycle test. */
     public function menu(): Menu
     {
         $k = fn(string $id): string => $this->profiles->shortcutFor($id);
-        $settings = new MenuItem(String(localized: 'Settings…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+,', id: 'browser-settings');
+        $settings = new MenuItem(String(localized: 'Settings…'), fn() => App::later(fn() => $this->settings()->show()), 'CmdOrCtrl+,', id: 'browser-settings');
         // Apple HIG: Settings… sits in the app menu under About, as a SwiftUI Settings scene puts it; the app menu is macOS's alone, so elsewhere it stays in View.
         $mac = PHP_OS_FAMILY === 'Darwin';
         return new Menu([
@@ -367,7 +374,7 @@ final class BrowserApplication
             ]),
             new MenuItem(String(localized: 'Extensions'), submenu: [
                 new MenuItem(String(localized: 'Install Unpacked Extension…'), $this->action(fn(BrowserState $s) => $s->pickUnpackedExtension(), true), id: 'browser-ext-install'),
-                new MenuItem(String(localized: 'Manage Extensions…'), $this->action(fn(BrowserState $s) => $s->showSettings()), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
+                new MenuItem(String(localized: 'Manage Extensions…'), fn() => App::later(fn() => $this->settings()->show('extensions')), 'CmdOrCtrl+Shift+E', id: 'browser-ext-manage'),
                 MenuItem::separator(),
                 new MenuItem(String(localized: 'Chrome Web Store'), $this->action(fn(BrowserState $s) => $s->loadInSelectedTab('https://chromewebstore.google.com')), id: 'browser-ext-store'),
             ], id: 'browser-extensions'),

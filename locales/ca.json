@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fixar les pestanyes seleccionades ({n})",
     "Unload Selected Tabs ({n})": "Descarregar de la memòria les pestanyes seleccionades ({n})",
     "Close Selected Tabs ({n})": "Tancar les pestanyes seleccionades ({n})",
-    "Close Tabs Above ({n})": "Tancar les pestanyes de sobre ({n})"
+    "Close Tabs Above ({n})": "Tancar les pestanyes de sobre ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Bloquejador d’anuncis",
+    "Links": "Enllaços",
+    "Shortcuts": "Dreceres",
+    "Developer": "Desenvolupador",
+    "Tweaks": "Ajustos",
+    "Search": "Cerca",
+    "No Browser Window": "Cap finestra del navegador",
+    "Open a browser window to change settings.": "Obre una finestra del navegador per canviar la configuració."
 }

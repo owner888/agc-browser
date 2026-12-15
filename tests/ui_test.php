@@ -979,10 +979,22 @@ $pState->downloadProgressed($pTab, new DownloadProgress(7, DownloadStatus::Compl
 // Duplicate terminal event must not create duplicate history row.
 $pState->downloadProgressed($pTab, new DownloadProgress(7, DownloadStatus::Completed, 'https://example.com/report.pdf', '/tmp/report.pdf', 'report.pdf', 1024, 1024, 0, true));
 same(1, count($pState->pastDownloads()), 'completed download persisted once');
-$pState->showSettings();
 $pUI = new Headless(function (\MyPHP\UI\Context $c) use ($pState): void { $c->disableAnimations(); (Content::file(__DIR__ . '/../view.php', $pState)->view)($c); }, 1120, 760);
 $pUI->frame(3);
-check($pUI->byText('Settings') !== null && $pUI->byText('Search Engine') !== null && $pUI->byText('Restore tabs on startup') !== null, 'Settings sheet renders General form controls');
+// The Settings window (Nook's): its sidebar of tabs, the tab's page beside it, kept through the regular window's state.
+$settingsUI = function (BrowserState $s, string $tab = 'general'): array {
+    $w = new \AgcBrowser\BrowserSettings(fn() => $s); $w->tab = $tab;
+    return [$w, new Headless(function (\MyPHP\UI\Context $c) use ($w): void { $c->disableAnimations(); (Content::file(__DIR__ . '/../settings.php', $w)->view)($c); }, \AgcBrowser\BrowserSettings::WIDTH, 700)];
+};
+[$pSettings, $pSetUI] = $settingsUI($pState);
+$pSetUI->frame(3);
+check($pSetUI->byText('General') !== null && $pSetUI->byText('Ad Blocker') !== null && $pSetUI->byText('Search Engine') !== null && $pSetUI->byText('Restore tabs on startup') !== null, 'the Settings window lists its tabs and shows General\'s controls');
+$pSettings->select('adBlocker'); $pSettings->select('links'); $pSettings->goBack(); $pSetUI->frame(3);
+same(['adBlocker', ['general'], ['links'], true], [$pSettings->tab, $pSettings->back, $pSettings->forward, $pSetUI->byText('Block ads and trackers') !== null], 'Settings: Back goes to the tab before, Forward is kept, as Nook\'s');
+$pSettings->select('privacy'); same([[], 'privacy'], [$pSettings->forward, $pSettings->tab], 'Settings: a new pick drops Forward');
+$pSettings->query = 'sponsor'; $pSetUI->frame(3);
+check($pSetUI->byText('Tweaks') !== null && $pSetUI->byText('General') === null, 'Settings: a search finds a tab by its words, the others go');
+$pSettings->query = ''; $pSettings->tab = 'general'; $pSettings->back = []; $pSetUI->frame(3);
 // The language of Settings: the browser's catalogs (locales/), the system's language unless one is chosen, and the choice kept.
 $catalogKeys = fn(string $tag): array => array_values(array_filter(array_keys(json_decode((string)file_get_contents(__DIR__ . "/../locales/$tag.json"), true)), fn(string $k) => $k[0] !== '@'));
 $untranslatedKeys = [];
@@ -998,11 +1010,11 @@ foreach (array_diff(array_keys(\AgcBrowser\BrowserPreferences::languages()), ['e
 }
 same([4, []], [count($usageKeys), $untranslated], 'language: every usage description of Info.plist is translated for each language the browser is written in');
 same('', $pState->language, 'language: the system\'s until one is chosen');
-check($pUI->byText('Language') !== null, 'language: Settings has the choice');
+check($pSetUI->byText('Language') !== null, 'language: Settings has the choice');
 $pState->setLanguage('zh-Hans');
-$pUI->frame(3);
-same(['zh-Hans', 'zh-Hans', true, true], [\MyPHP\App::locale(), (new ReflectionProperty(BrowserState::class, 'profiles'))->getValue($pState)->language(), $pUI->byText('设置') !== null && $pUI->byText('搜索引擎') !== null && $pUI->byText('语言') !== null, $pUI->byText('Settings') === null],
-    'language: Chinese chosen, the open sheet says its words in Chinese at once and the choice is kept');
+$pSetUI->frame(3);
+same(['zh-Hans', 'zh-Hans', true, true], [\MyPHP\App::locale(), (new ReflectionProperty(BrowserState::class, 'profiles'))->getValue($pState)->language(), $pSetUI->byText('通用') !== null && $pSetUI->byText('搜索引擎') !== null && $pSetUI->byText('语言') !== null, $pSetUI->byText('General') === null],
+    'language: Chinese chosen, the open Settings window says its words in Chinese at once and the choice is kept');
 $zhMenu = (new BrowserApplication(BrowserProfiles::memory()))->menu();
 same(['新建笔记', '设置…', '清除浏览历史…'], [$zhMenu->itemById('browser-new-note')?->label, $zhMenu->itemById('browser-settings')?->label, $zhMenu->itemById('clear-browsing-history')?->label],
     'language: the menu bar built in Chinese says its items in Chinese');
@@ -1021,14 +1033,14 @@ same(['12月4日星期五', '2026年12月4日', '与“关闭标签页”冲突�
     'language: the Library\'s dates, a table\'s word inside a sentence and a joined list are said in Chinese');
 // What the user's pages and spaces are called is no word of the browser's: a tab titled "Use Git" keeps its title, though the catalog has "Use {name}".
 $pTitleWas = $pState->tabs->items[$pTab]['title'];
-$pState->settingsVisible = false; $pState->tabs->titleChanged($pTab, 'Use Git'); $pUI->frame(3);
+$pState->tabs->titleChanged($pTab, 'Use Git'); $pUI->frame(3);
 same(['使用“Git”', true, false, 'Use Git', '新标签页', '[无痕] Use Git'], [String(localized: 'Use Git'), in_array('Use Git', $pUI->texts(), true), in_array('使用“Git”', $pUI->texts(), true),
     $pState->tabLabel($pState->tabs->items[$pTab]), $pState->tabLabel(['title' => BrowserTabs::NEW_TAB_TITLE, 'titleIsFallback' => true]), String(localized: '[Private] {title}', title: 'Use Git')],
     'language: a page\'s title is shown as it is, a tab with no title yet is called New Tab in the language, and a private window\'s mark is the browser\'s word');
-$pState->tabs->titleChanged($pTab, $pTitleWas); $pState->showSettings(); $pUI->frame(3);
+$pState->tabs->titleChanged($pTab, $pTitleWas); $pUI->frame(3);
 $pState->setLanguage('en');
-$pUI->frame(3);
-check(\MyPHP\App::locale() === 'en' && $pUI->byText('Settings') !== null && $pUI->byText('设置') === null, 'language: and English again');
+$pSetUI->frame(3);
+check(\MyPHP\App::locale() === 'en' && $pSetUI->byText('General') !== null && $pSetUI->byText('通用') === null, 'language: and English again');
 $refused = null;
 try { $pState->setLanguage('xx'); } catch (\InvalidArgumentException $e) { $refused = $e->getMessage(); }
 same(['The browser is not written in xx.', 'en'], [$refused, $pState->language], 'language: one the browser is not written in is refused');
@@ -1108,7 +1120,7 @@ if (PHP_OS_FAMILY === 'Darwin') {
 }
 check($appMenu->itemById('browser-check-updates') !== null, 'Check for Updates menu item registered');
 check($pUI->byLabel('New Version Available') === null, 'UpdateCapsule hidden when no update is available');
-$pState->settingsVisible = false; $pState->updateVersion = '0.2.0'; $pUI->frame(3);
+$pState->updateVersion = '0.2.0'; $pUI->frame(3);
 check($pUI->byLabel('New Version Available') !== null, 'UpdateCapsule renders in sidebar bottom accessory when an update version is available');
 $pState->updateVersion = ''; $pUI->frame(2);
 $pReloaded = new BrowserState(BrowserProfiles::open($prefFile));
@@ -2466,11 +2478,12 @@ check($m39App->handleLauncherUrl('agc-browser://open?url=https%3A%2F%2Fdocs.gith
 same($m39Sp2, $m39->spaces->selection, 'launcher open routed github.com into Work Space');
 check(!$m39App->handleLauncherUrl('agc-browser://open?url=javascript%3Aalert(1)', $m39), 'launcher open rejects non-http(s) URLs');
 // Settings UI mounts Links & Air Traffic Control and Site Search sections.
-$m39->settingsVisible = true;
-$m39UI = new Headless(Content::file(__DIR__ . '/../view.php', $m39)->view, 1120, 760);
+[$m39Set, $m39UI] = $settingsUI($m39, 'links');
 $m39UI->frame(3);
-check($m39UI->byText('Links & Air Traffic Control') !== null && $m39UI->byText('Site Search') !== null, 'Settings renders Links & Air Traffic Control and Site Search sections');
-unset($m39UI, $m39, $m39App, $m39Profiles); @unlink($m39File);
+$m39Links = $m39UI->byText('Links & Air Traffic Control') !== null;
+$m39Set->select('general'); $m39UI->frame(3);
+check($m39Links && $m39UI->byText('Site Search') !== null, 'Settings renders Links & Air Traffic Control (Links) and Site Search (General)');
+unset($m39UI, $m39Set, $m39Links, $m39, $m39App, $m39Profiles); @unlink($m39File);
 
 // M3.10: Built-in Ad & Tracker Blocker, tracking param stripper, redirect skipper, allowlist, and native BlockedPageView.
 check(\AgcBrowser\BrowserContentBlocker::shouldBlockNavigation('https://ad.doubleclick.net/track', true, []), 'ad & tracker blocker blocks known tracker subdomain');
@@ -2499,10 +2512,9 @@ check($m310UI->byText('AGC Browser blocked this page') !== null && $m310UI->byTe
 $m310->continueBlockedPage($m310Tab);
 $m310UI->frame(3);
 check($m310->tabs->items[$m310Tab]['blockedUrl'] === null && $m310UI->byText('AGC Browser blocked this page') === null, 'continueBlockedPage dismisses BlockedPageView and records session bypass');
-$m310->settingsVisible = true;
-$m310UI->frame(3);
-check($m310UI->byText('Ad & Tracker Blocker') !== null, 'Settings renders Ad & Tracker Blocker section');
-unset($m310UI, $m310, $m310Profiles); @unlink($m310File);
+[, $m310Set] = $settingsUI($m310, 'adBlocker'); $m310Set->frame(3);
+check($m310Set->byText('Ad & Tracker Blocker') !== null, 'Settings renders Ad & Tracker Blocker section');
+unset($m310UI, $m310Set, $m310, $m310Profiles); @unlink($m310File);
 
 // M3.11: Boosts (per-site CSS/font/scale) & Site Tweaks (YouTube/Reddit cleanup).
 $bCss = \AgcBrowser\BrowserBoosts::compileCss(
@@ -2530,12 +2542,11 @@ $bId = $m311->saveBoostDraft();
 check($bId !== null && !$m311->boostEditorVisible && count(BrowserProfiles::open($m311File)->boosts()) === 1, 'saveBoostDraft persists Boost across reload and closes editor');
 $m311->setSiteTweak('youtubeHideShorts', true);
 same(['youtubeHideShorts' => true], BrowserProfiles::open($m311File)->siteTweaks(), 'Site Tweaks persist across reload');
-$m311->settingsVisible = true;
-$m311UI->frame(3);
-check($m311UI->byText('Site Tweaks, Boosts & Live Folders') !== null && $m311UI->byText('Hide YouTube Shorts') !== null, 'Settings renders Site Tweaks, Boosts & Live Folders section');
+[, $m311Set] = $settingsUI($m311, 'tweaks'); $m311Set->frame(3);
+check($m311Set->byText('Site Tweaks, Boosts & Live Folders') !== null && $m311Set->byText('Hide YouTube Shorts') !== null, 'Settings renders Site Tweaks, Boosts & Live Folders section');
 $m311->deleteBoost($bId);
 same(0, count(BrowserProfiles::open($m311File)->boosts()), 'deleteBoost removes saved Boost');
-unset($m311UI, $m311, $m311Profiles); @unlink($m311File);
+unset($m311UI, $m311Set, $m311, $m311Profiles); @unlink($m311File);
 
 // M5.2 & M5.3: AI Sidebar Assistant & local DevMCPServer.
 check(\AgcBrowser\BrowserAIAssistant::validEndpoint('https://api.openai.com/v1/chat/completions'), 'AI allows HTTPS endpoint');
@@ -2917,22 +2928,21 @@ same('assets/icons/' . \AgcBrowser\BrowserAppIcons::DEFAULT . '.png', json_decod
 same(\AgcBrowser\BrowserAppIcons::DEFAULT, (new \AgcBrowser\BrowserPreferences())->appIcon, 'a new profile has the default App Icon');
 $winA->setAppIcon('neon-outline');
 same('neon-outline', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon persists across store reload');
-$winA->settingsVisible = true;
-$m63UI->frame(3);
-$iconRadios = []; $todo = [$m63UI->root];
+[, $m63Set] = $settingsUI($winA, 'appearance'); $m63Set->frame(3);
+$iconRadios = []; $todo = [$m63Set->root];
 while ($todo !== []) { $nd = array_pop($todo); if ($nd->kind === \MyPHP\UI\Node::RADIO) { $iconRadios[] = $nd; } foreach ($nd->kids as $k) { $todo[] = $k; } }
 same([count(\AgcBrowser\BrowserAppIcons::CATALOG), 1], [count($iconRadios), count(array_filter($iconRadios, fn($r) => $r->on))], 'Settings lists every App Icon with a radio button, the one in use on');
-check($m63UI->byText('NEON OUTLINE') === null && $m63UI->byText('Neon Outline') !== null && $m63UI->byText('CURRENT ICON') !== null, 'the one in use says Current Icon under its name');
-for ($scrolls = 0; $scrolls < 20 && ($glassRow = $m63UI->byText('Glass')) !== null && $m63UI->rect($glassRow)[1] > $m63UI->h - 80; $scrolls++) { // the list is far down Settings
-    [$gx] = $m63UI->middle($glassRow); $m63UI->wheel($gx, $m63UI->h / 2, 0, -200); $m63UI->frame(2);
+check($m63Set->byText('NEON OUTLINE') === null && $m63Set->byText('Neon Outline') !== null && $m63Set->byText('CURRENT ICON') !== null, 'the one in use says Current Icon under its name');
+for ($scrolls = 0; $scrolls < 20 && ($glassRow = $m63Set->byText('Glass')) !== null && $m63Set->rect($glassRow)[1] > $m63Set->h - 80; $scrolls++) { // the list is far down the Appearance page
+    [$gx] = $m63Set->middle($glassRow); $m63Set->wheel($gx, $m63Set->h / 2, 0, -200); $m63Set->frame(2);
 }
-$m63UI->clickText('Glass'); $m63UI->frame(3);
+$m63Set->clickText('Glass'); $m63Set->frame(3);
 same('glass', $winA->appIcon, 'a click on an App Icon row chooses it');
-unset($iconRadios, $todo, $iconSize, $glassRow, $scrolls, $gx);
+unset($iconRadios, $todo, $iconSize, $glassRow, $scrolls, $gx, $m63Set);
 // Nook's Quit dialog (BrowserManager.showQuitDialog, DialogManager.showQuitDialog, DialogView).
 $qWins = new \ReflectionProperty($m63App, 'windows');
 $qWins->setValue($m63App, [1 => $winA]);
-$winA->settingsVisible = false; $winA->setWarnBeforeQuitting(true);
+$winA->setWarnBeforeQuitting(true);
 $quits = 0; $quit = function () use (&$quits): void { ++$quits; };
 $qItem = $m63App->menu()->itemById('browser-quit');
 check(PHP_OS_FAMILY !== 'Darwin' || ($qItem !== null && $qItem->accelerator === 'CmdOrCtrl+Q' && $qItem->role === '' && !$qItem->repeats), 'Cmd+Q is an item of its own, routed to the Quit dialog, not AppKit\'s terminate: (Nook replaces .appTermination); held, it does not repeat, as Chrome\'s');

@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Épingler les onglets sélectionnés ({n})",
     "Unload Selected Tabs ({n})": "Décharger les onglets sélectionnés ({n})",
     "Close Selected Tabs ({n})": "Fermer les onglets sélectionnés ({n})",
-    "Close Tabs Above ({n})": "Fermer les onglets au-dessus ({n})"
+    "Close Tabs Above ({n})": "Fermer les onglets au-dessus ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Bloqueur de publicités",
+    "Links": "Liens",
+    "Shortcuts": "Raccourcis",
+    "Developer": "Développeur",
+    "Tweaks": "Ajustements",
+    "Search": "Rechercher",
+    "No Browser Window": "Aucune fenêtre de navigateur",
+    "Open a browser window to change settings.": "Ouvrez une fenêtre du navigateur pour modifier les réglages."
 }

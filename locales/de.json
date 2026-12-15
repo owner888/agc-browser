@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Ausgewählte Tabs anheften ({n})",
     "Unload Selected Tabs ({n})": "Ausgewählte Tabs entladen ({n})",
     "Close Selected Tabs ({n})": "Ausgewählte Tabs schließen ({n})",
-    "Close Tabs Above ({n})": "Tabs darüber schließen ({n})"
+    "Close Tabs Above ({n})": "Tabs darüber schließen ({n})",
+    "AI": "KI",
+    "Ad Blocker": "Werbeblocker",
+    "Links": "Links",
+    "Shortcuts": "Kurzbefehle",
+    "Developer": "Entwickler",
+    "Tweaks": "Anpassungen",
+    "Search": "Suchen",
+    "No Browser Window": "Kein Browserfenster",
+    "Open a browser window to change settings.": "Öffne ein Browserfenster, um die Einstellungen zu ändern."
 }

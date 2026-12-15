@@ -754,5 +754,14 @@
     "Pin Selected Tabs ({n})": "Fijar pestañas seleccionadas ({n})",
     "Unload Selected Tabs ({n})": "Descargar pestañas seleccionadas de memoria ({n})",
     "Close Selected Tabs ({n})": "Cerrar pestañas seleccionadas ({n})",
-    "Close Tabs Above ({n})": "Cerrar pestañas de arriba ({n})"
+    "Close Tabs Above ({n})": "Cerrar pestañas de arriba ({n})",
+    "AI": "IA",
+    "Ad Blocker": "Bloqueador de anuncios",
+    "Links": "Enlaces",
+    "Shortcuts": "Atajos",
+    "Developer": "Desarrollador",
+    "Tweaks": "Ajustes de sitios",
+    "Search": "Buscar",
+    "No Browser Window": "Ninguna ventana del navegador",
+    "Open a browser window to change settings.": "Abre una ventana del navegador para cambiar los ajustes."
 }
