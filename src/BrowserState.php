@@ -286,7 +286,7 @@ final class BrowserState
     /** $sibling: a regular window this one opens beside (File › New Window), whose tabs it shares. */
     public function __construct(BrowserProfiles $profiles, private readonly ?PrivateProfile $private = null, bool $skipOnboarding = true, ?self $sibling = null)
     {
-        if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) { throw new \LogicException('Only regular windows of one store share their tabs.'); }
+        if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) { throw new \LogicException('Only regular windows of one store share their tabs'); }
         $this->tabs = new BrowserTabs($sibling?->tabs); $this->find = new FindState(); $this->commandPalette = new CommandPaletteState(); $this->dialog = new DialogState();
         $this->downloads = $sibling?->downloads ?? new DownloadStore(); $this->favicons = $sibling?->favicons ?? new FaviconCache(); $this->filterLists = $sibling?->filterLists ?? new BrowserFilterLists();
         if ($sibling !== null) { foreach (self::SHARED as $name) { $this->$name = &$sibling->$name; } }
@@ -1176,7 +1176,7 @@ final class BrowserState
         if ($this->closed || $this->window?->isDestroyed()) { return null; }
         try {
             $url = NavigationInput::url($url);
-            if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
+            if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready'); }
             $profileId = $this->spaces->get($spaceId)->profileId;
             if ($this->isPrivate() && $profileId !== null) { throw new \LogicException('Private tabs cannot use a persistent profile'); }
             $this->profiles->name($profileId); // unknown named identities never fall back to Default
@@ -1296,7 +1296,7 @@ final class BrowserState
 
     private function createView(string $id): WebView
     {
-        $window = $this->window ?? throw new \LogicException('Browser window is not ready.');
+        $window = $this->window ?? throw new \LogicException('Browser window is not ready');
         // CEF creates its own blank page. Attach listeners before requesting
         // the first real URL; there is no extra about:blank navigation.
         $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
@@ -1352,7 +1352,7 @@ final class BrowserState
                 return null;
             }
         }
-        if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready.'); }
+        if ($url !== 'about:blank' && $this->window === null) { throw new \LogicException('Browser window is not ready'); }
         $token = $this->navigationRequests[$id] = ($this->navigationRequests[$id] ?? 0) + 1;
         $view = $this->views[$id] ?? null;
         if ($url === 'about:blank' && $this->find->visible && $this->find->tab === $id) { $this->closeFind(false); }
@@ -2151,10 +2151,20 @@ final class BrowserState
         $this->private?->close();
     }
 
+    /**
+     * Tells the user an action failed, in an alert titled $message: a message of the catalogs, said in the app's language. Any
+     * other text, an error not written for the user (a period ends those that are), is logged and said as the system says an
+     * error it has no words for.
+     */
     private function report(string $message): void
     {
+        if (in_array($message, \Locales::$catalog->keys(), true)) {
+            Logger::warn('Browser action failed', 'browser'); // the message names no address and nothing typed
+        } else {
+            Logger::warn("Browser action failed: $message", 'browser');
+            $message = 'The operation couldn’t be completed.';
+        }
         $this->error = $message;
         $this->showError = true;
-        Logger::warn('Browser action failed', 'browser'); // do not log browsing URLs or user-entered text
     }
 }

@@ -111,7 +111,7 @@ trait BrowserStateTools
                 $this->showToast('camera.viewfinder', String(localized: 'Screenshot saved'));
                 return $path;
             }
-            $this->report(String(localized: 'Could not capture page screenshot.'));
+            $this->report('Could not capture page screenshot.');
         } catch (Throwable $e) { $this->report($e->getMessage()); }
         return null;
     }

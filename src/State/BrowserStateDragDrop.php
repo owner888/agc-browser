@@ -150,7 +150,7 @@ trait BrowserStateDragDrop
     {
         if ($this->isPrivate() || $this->closed) { return; }
         try {
-            $row = $this->tabs->items[$tab] ?? throw new \RuntimeException('Tab is closed.');
+            $row = $this->tabs->items[$tab] ?? throw new \RuntimeException('Tab is closed');
             if ($row['spaceId'] !== $this->spaces->selection || $row['url'] === 'about:blank') { throw new \RuntimeException('Open a website before pinning it.'); }
             if ($row['savedId'] !== null) {
                 $this->saved->move($row['savedId'], $kind, $parentId, $afterId, $this->spaces->selection);
@@ -171,7 +171,7 @@ trait BrowserStateDragDrop
         if ($this->isPrivate() || $this->closed) { return; }
         try {
             $row = $this->saved->get($id);
-            if (!$this->isAccessibleSaved($row)) { throw new \RuntimeException('Saved destination belongs to another space.'); }
+            if (!$this->isAccessibleSaved($row)) { throw new \RuntimeException('Saved destination belongs to another space'); }
             if (BrowserSavedItems::isFolder($row->kind)) { $this->saved->toggleFolder($id); return; }
             $this->dismissAddress();
             $live = $this->savedTab($id);

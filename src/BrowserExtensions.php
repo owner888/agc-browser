@@ -44,7 +44,7 @@ final class BrowserExtensions
             $hdrLen = unpack('V', substr($raw, 8, 4))[1] ?? 0;
             $offset = 12 + $hdrLen;
         } else {
-            throw new InvalidArgumentException('Unsupported CRX version: ' . $ver);
+            throw new InvalidArgumentException('This CRX package version is not supported.');
         }
         if ($offset >= strlen($raw) || substr($raw, $offset, 2) !== 'PK') {
             throw new InvalidArgumentException('CRX archive does not contain a valid ZIP payload.');
@@ -65,7 +65,7 @@ final class BrowserExtensions
         }
         if (is_file($path) && str_ends_with(strtolower($path), '.zip')) {
             if (!class_exists(\ZipArchive::class)) {
-                throw new RuntimeException('ZIP extension support is unavailable in this PHP build.');
+                throw new RuntimeException('ZIP extension support is unavailable in this PHP build');
             }
             $zip = new \ZipArchive();
             if ($zip->open($path) !== true) {
@@ -185,10 +185,10 @@ final class BrowserExtensions
     {
         $realSrc = realpath($sourceDir);
         if ($realSrc === false || !is_dir($realSrc)) {
-            throw new RuntimeException('Extension source directory unavailable.');
+            throw new RuntimeException('Extension source directory unavailable');
         }
         if (!is_dir($destDir) && !@mkdir($destDir, 0700, true)) {
-            throw new RuntimeException('Could not create extension directory.');
+            throw new RuntimeException('Could not create extension directory');
         }
         $it = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($realSrc, \FilesystemIterator::SKIP_DOTS),

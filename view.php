@@ -685,7 +685,7 @@ return function () {
         // among it, as by a title bar; the page and the controls keep their presses.
         ->gesture(WindowDragGesture())
         ->toolbarVisibility($sidebarVisible ? Visibility::hidden : Visibility::visible, for: ToolbarPlacement::navigationBar)
-        ->alert('Navigation unavailable', isPresented: $this->showError, message: $this->error);
+        ->alert($this->error, isPresented: $this->showError);
     if (!$sidebarVisible) {
         $miniAdopt = $this->miniMode ? [Button('Open in Space', systemImage: 'arrow.up.forward.square', action: fn() => App::later(fn() => $this->adoptMiniIntoSpace()))->help('Open in Space')] : [];
         $detail->navigationTitle(Text(verbatim: $tab['title'] ?? 'AGC Browser'))->toolbar(...[...$navigation(), ...$miniAdopt, Button(action: fn() => $this->openCommandBar(), label: Label('Address', systemImage: 'magnifyingglass'))->help('Search or Enter URL'),

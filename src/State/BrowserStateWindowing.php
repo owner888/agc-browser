@@ -617,7 +617,7 @@ trait BrowserStateWindowing
     public function importBoostJson(string $json): bool
     {
         $parsed = BrowserBoosts::importJson($json);
-        if ($parsed === null) { $this->report(String(localized: 'Invalid Boost JSON format.')); return false; }
+        if ($parsed === null) { $this->report('Invalid Boost JSON format.'); return false; }
         $this->boostDraftHost = $parsed['host'];
         $this->boostDraftName = $parsed['name'];
         $this->boostDraftFont = $parsed['fontFamily'];

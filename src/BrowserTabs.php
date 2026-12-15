@@ -124,6 +124,7 @@ final class BrowserTabs
         -172 => ['ERR_SSL_OBSOLETE_CIPHER', 'This site can’t provide a secure connection', '{host} uses an unsupported protocol.'],
         -167 => ['ERR_SSL_SERVER_CERT_BAD_FORMAT', 'This site can’t provide a secure connection', '{host} doesn\'t adhere to security standards.'],
         -27 => ['ERR_BLOCKED_BY_RESPONSE', '{host} is blocked', '{host} refused to connect.'],
+        -20 => ['ERR_BLOCKED_BY_CLIENT', '{host} is blocked', 'Requests to the server have been blocked by an extension.'],
         // Chromium's page lists things to try here, in place of a summary: these are this browser's own words.
         -106 => ['ERR_INTERNET_DISCONNECTED', 'No internet', 'Check your internet connection and try again.'],
     ];

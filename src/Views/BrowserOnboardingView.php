@@ -86,6 +86,6 @@ final class BrowserOnboardingView
                 ),
             )->padding(24)->frame(maxWidth: INF, maxHeight: INF),
         )->frame(maxWidth: INF, maxHeight: INF)->onKeyPress(KeyEquivalent::return, function () use ($s){ App::later(fn() => App::go($s->advanceOnboarding(...))); return KeyPressResult::handled; })
-            ->alert('Navigation unavailable', isPresented: $s->showError, message: $s->error);
+            ->alert($s->error, isPresented: $s->showError);
     }
 }

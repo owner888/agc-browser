@@ -163,7 +163,7 @@ trait BrowserStateProfilesPrivacy
         $ids = array_keys(array_filter($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id));
         foreach ($ids as $tab) { if (!$this->mayCloseDownloads($tab)) { throw new \RuntimeException('Finish or cancel the space downloads first.'); } }
         foreach ($ids as $tab) { $this->closeTab($tab); }
-        if (array_any($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id)) { throw new \RuntimeException('Space tabs have not closed.'); }
+        if (array_any($this->tabs->items, static fn(array $tab) => $tab['spaceId'] === $id)) { throw new \RuntimeException('Space tabs have not closed'); }
         foreach ($this->saved->items as $savedId => $saved) { if ($saved->spaceId === $id) { unset($this->savedImages[$savedId]); } }
         $this->spaces->remove($id); $this->saved->reload(); unset($this->selectedBySpace[$id]);
         if ($wasActive) { $this->switchSpace($this->spaces->selection); }
@@ -336,7 +336,7 @@ trait BrowserStateProfilesPrivacy
         $id = $this->tabs->selection; $view = $this->views[$id] ?? null;
         $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
         $origin = FaviconCache::origin($url);
-        if ($origin === null || $view->page()->isLoading()) { $this->report(String(localized: 'Open a loaded website to inspect its permissions.')); return; }
+        if ($origin === null || $view->page()->isLoading()) { $this->report('Open a loaded website to inspect its permissions.'); return; }
         try {
             $lines = [];
             foreach ($view->page()->sitePermissions($url) as $kind => $state) { $lines[] = String(localized: self::PERMISSION_LABELS[$kind]) . ': ' . String(localized: ucfirst($state->value)); }
@@ -369,7 +369,7 @@ trait BrowserStateProfilesPrivacy
         $url = $view === null || $view->isDestroyed() ? '' : $view->page()->url();
         $origin = FaviconCache::origin($url);
         if ($origin === null || $view->page()->isLoading()) {
-            $this->report(String(localized: 'Open a loaded HTTP(S) website before clearing its data.')); return;
+            $this->report('Open a loaded HTTP(S) website before clearing its data.'); return;
         }
         if (!$this->mayCloseDownloads($id)) { return; }
         $this->clearingSiteData = true;
@@ -387,7 +387,7 @@ trait BrowserStateProfilesPrivacy
                 $self = $weak->get();
                 if ($self === null) { return; }
                 $self->clearingSiteData = false;
-                if (!$ok) { $self->report(String(localized: 'Site data clearing was not confirmed.')); return; }
+                if (!$ok) { $self->report('Site data clearing was not confirmed.'); return; }
                 Logger::info('Browser site data clear acknowledged', 'browser');
                 App::go(static function () use ($weak, $origin): void {
                     $state = $weak->get();
@@ -473,7 +473,7 @@ trait BrowserStateProfilesPrivacy
             $name = $named === null ? '' : ($this->profiles->items[$named->id]->name ?? String(localized: 'Profile'));
             $named = $this->consumeNamedProfileResetResult();
             $result = Profile::takeResetResult();
-        } catch (Throwable $e) { $this->report(String(localized: 'Could not apply the previous profile reset result; reopen to retry.')); return; }
+        } catch (Throwable $e) { $this->report('Could not apply the previous profile reset result; reopen to retry.'); return; }
         if ($named !== null) {
             Dialog::message(new MessageOptions(parent: $this->window, type: $named->completed ? 'info' : 'warning',
                 title: $named->completed ? ($named->deleteIdentity ? String(localized: 'Profile Deleted') : String(localized: 'Profile Data Reset')) : String(localized: 'Profile Cleanup Incomplete'),

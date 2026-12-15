@@ -140,12 +140,12 @@ final class BrowserSavedItems
                 predicate: fn(BrowserSpaceRecord $row) => $row->spaceId === $space)) !== 1) { throw new RuntimeException('Invalid saved destination owner'); }
         if ($parentId === null) { return; }
         $host = $this->items[$parentId] ?? null;
-        if ($host === null || !self::isFolder($host->kind) || $host->spaceId !== $space) { throw new RuntimeException('Invalid parent folder.'); }
-        $chain = $this->folderChain($parentId) ?? throw new RuntimeException('Invalid folder hierarchy.');
+        if ($host === null || !self::isFolder($host->kind) || $host->spaceId !== $space) { throw new RuntimeException('Invalid parent folder'); }
+        $chain = $this->folderChain($parentId) ?? throw new RuntimeException('Invalid folder hierarchy');
         if ($movingId !== null && ($movingId === $parentId || in_array($movingId, $chain, true))) { throw new RuntimeException('Cannot move a folder inside itself.'); }
         $depth = count($chain) + 1;
         $height = $movingId !== null ? $this->folderHeight($movingId) : ($isFolder ? 1 : 0);
-        if ($depth + $height > self::MAX_FOLDER_DEPTH) { throw new RuntimeException('Folder nesting cannot exceed ' . self::MAX_FOLDER_DEPTH . ' levels.'); }
+        if ($depth + $height > self::MAX_FOLDER_DEPTH) { throw new RuntimeException('Folders cannot be nested any deeper.'); }
     }
     private function save(): void { try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; } }
     private function nextPosition(string $space, string $kind, ?string $parentId = null): int
@@ -213,7 +213,7 @@ final class BrowserSavedItems
     public function renameFolder(string $id, string $title): void
     {
         $row = $this->get($id);
-        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder'); }
         $row->title = self::validatedFolderTitle($title);
         $this->save();
     }
@@ -234,7 +234,7 @@ final class BrowserSavedItems
     public function toggleFolder(string $id, ?bool $open = null): bool
     {
         $row = $this->get($id);
-        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($row->kind)) { throw new RuntimeException('Not a folder'); }
         $row->open = $open ?? !$row->open;
         $this->save();
         return $row->open;
@@ -252,7 +252,7 @@ final class BrowserSavedItems
     public function alphabetizeFolder(string $folderId): void
     {
         $folder = $this->get($folderId);
-        if (!self::isFolder($folder->kind)) { throw new RuntimeException('Not a folder.'); }
+        if (!self::isFolder($folder->kind)) { throw new RuntimeException('Not a folder'); }
         $kids = $this->children($folder->spaceId, $folderId);
         usort($kids, static function (BrowserSavedRecord $a, BrowserSavedRecord $b): int {
             if (self::isFolder($a->kind) !== self::isFolder($b->kind)) {

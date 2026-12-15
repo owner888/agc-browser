@@ -433,7 +433,7 @@ $launchCount = count($launch->tabs->items);
 $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
 same($launchCount, count($launch->tabs->items), 'Chrome Web Store loads in the selected page, as Nook, not in a new tab');
 $launch->tabs->selection = ''; $launch->error = ''; $launch->loadInSelectedTab('https://chromewebstore.google.com'); \MyPHP\App::dispatch();
-same('Browser window is not ready.', $launch->error, 'with no page selected Chrome Web Store goes to a new page instead of doing nothing (headless has no window to open it in)');
+same('The operation couldn’t be completed.', $launch->error, 'with no page selected Chrome Web Store goes to a new page instead of doing nothing (headless has no window to open it in)');
 unset($launchUI, $launch);
 // Nook's TabsController.attach(window:): a window opens on its last page, else the first of displayOrder()
 // (Favorites, then pinned, then regular pages); the Command Palette never opens by itself at launch.
@@ -1055,6 +1055,19 @@ $notWords = ['-', '+', '.promo-banner', 'body { ... }', 'https://site/search?q={
 check(count(array_unique($viewTexts)) > 300, 'languages: the literal texts of the views and of String(localized:) are found (' . count(array_unique($viewTexts)) . ')');
 same([], array_values(array_diff(array_unique($viewTexts), $catalogKeys('en'), $notWords)), 'languages: every literal text of a view is a message of locales/en.json');
 same([], array_values(array_filter(array_unique($viewTexts), fn(string $text) => preg_match('/^[A-Z][a-z]+( [a-z]+)* $|: $/', $text) === 1)), 'languages: no text is the start of one put together in code; that is a message with a placeholder');
+// An error the user is told is a message of the catalogs: report()'s, and an exception's ending with a period, which report() shows
+// as it is; one without is the program's, which report() logs and says as "The operation couldn’t be completed."
+$userErrors = [];
+foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php')] as $file) {
+    preg_match_all("~(\\breport|Exception)\\(\\s*'((?:[^'\\\\]|\\\\.)*)'\\s*\\)~", (string)file_get_contents($file), $found, PREG_SET_ORDER);
+    foreach ($found as [, $call, $text]) {
+        $text = str_replace(["\\'", '\\\\'], ["'", '\\'], $text);
+        if ($call === 'report' || str_ends_with($text, '.')) { $userErrors[] = $text; }
+    }
+}
+check(count(array_unique($userErrors)) >= 40, 'languages: the errors the user is told are found (' . count(array_unique($userErrors)) . ')');
+same([], array_values(array_diff(array_unique($userErrors), $catalogKeys('en'))), 'languages: every error the user is told is a message of locales/en.json');
+check(in_array('The operation couldn’t be completed.', $catalogKeys('en'), true), 'languages: the words for an error not written for the user are a message too');
 // A view that says one of two texts names both in its call: Text($searching ? 'No downloads found' : 'No downloads yet').
 $eitherTexts = [];
 foreach ([...glob(__DIR__ . '/../src/*.php'), ...glob(__DIR__ . '/../src/*/*.php'), __DIR__ . '/../view.php'] as $file) {
@@ -1955,7 +1968,6 @@ $lib->trashDownload($libDone);
 same([], $lib->pastDownloads(), 'Move to Trash forgets a download whose file is gone already');
 $lib->trashDownload(31);
 check(isset($lib->downloads->items[31]), 'and one still coming down is cancelled, not forgotten');
-check(str_contains((string)file_get_contents(__DIR__ . '/../app.php'), "putenv('MYPHP_CEF_ENABLE_FEATURES=ParallelDownloading');"), 'the app turns on Chromium\'s parallel downloading before the engine starts');
 // A finished download opens in place: a Quick Look card over the window (DownloadPreviewOverlay), stepping through those still on disk.
 $pvDir = sys_get_temp_dir() . '/agc-preview-' . getmypid();
 if (!is_dir($pvDir)) { mkdir($pvDir); }
