@@ -38,13 +38,15 @@ trait BrowserStateTools
         if ($this->onShortcutsChanged !== null) { ($this->onShortcutsChanged)(); }
         $this->showToast('keyboard', String(localized: 'Shortcuts reset to defaults'));
     }
+    /** ⇧⌘V: the tab's video into the system's picture in picture window, or back (Nook's PiPManager.requestPiP). The user's
+     * own, so coming back to the tab leaves it there. */
     public function togglePiP(?string $tabId = null): void
     {
         $id = $tabId ?? $this->tabs->selection;
-        if ($id === '' || !isset($this->tabs->items[$id])) { return; }
-        if ($this->pipTabId === $id) { $this->closePiP(); return; }
-        $this->pipTabId = $id;
-        $this->showToast('pip.enter', String(localized: 'Picture-in-Picture active'));
+        $view = $id === '' ? null : ($this->views[$id] ?? null);
+        if ($view === null || $view->isDestroyed()) { return; }
+        unset($this->automaticPiP[$id]);
+        $view->page()->togglePictureInPicture();
     }
     public function setPiPMode(string $mode): void
     {

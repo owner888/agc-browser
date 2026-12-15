@@ -2673,7 +2673,7 @@ same('CmdOrCtrl+Shift+V', BrowserProfiles::open($m313File)->shortcutFor('toggle_
 $pT1 = $m313->tabs->add('https://video.example/watch', true, null, $m313->spaces->selection);
 $m313->tabs->titleChanged($pT1, 'Demo Video');
 $m313->selectionChanged();
-$m313->togglePiP($pT1);
+$m313->pipTabId = $pT1; // docked as a tab switch docks it; ⇧⌘V is the system's picture in picture now
 $pT2 = $m313->tabs->add('https://docs.example/', true, null, $m313->spaces->selection);
 $m313->selectionChanged();
 $m313UI = new Headless(Content::file(__DIR__ . '/../view.php', $m313)->view, 1120, 760);

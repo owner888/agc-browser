@@ -172,6 +172,8 @@ final class BrowserState
     public string $shortcutEditId = '', $shortcutDraft = '', $shortcutError = '';
     public ?string $pipTabId = null;
     public string $pipMode = 'docked';
+    /** @var array<string, true> tabs whose video the browser put in the system's picture in picture on a tab switch, so coming back takes it back (Nook's PiPManager.automaticItems) */
+    public array $automaticPiP = [];
     /** @var ?array{url:string,host:string,title:string,summary:string,loading:bool} */
     public ?array $linkPreview = null;
     // Fine-grained Privacy Cleanup sheet + Cookie Inspector + Organize Preview + Translate state.
@@ -1299,7 +1301,7 @@ final class BrowserState
         $window = $this->window ?? throw new \LogicException('Browser window is not ready');
         // CEF creates its own blank page. Attach listeners before requesting
         // the first real URL; there is no extra about:blank navigation.
-        $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true), engine: WebEngine::Chromium,
+        $view = $window->newWebView(new WebViewOptions(page: new PageOptions(untrusted: true, pictureInPicture: true), engine: WebEngine::Chromium,
             chromiumProfile: $this->tabs->items[$id]['profileId'], chromiumPrivate: $this->private));
         $this->views[$id] = $view;
         $this->touchTab($id);
@@ -1471,11 +1473,23 @@ final class BrowserState
         if ($tab !== null) {
             if ($this->tabVisibleInSpace($tab, $this->spaces->selection)) {
                 $prevActive = $this->recentTabIds[0] ?? null;
+                // Coming back to a tab brings its video home from the system window the browser put it in (Nook's leaveAutomatic).
+                if (isset($this->automaticPiP[$tab['id']])) {
+                    unset($this->automaticPiP[$tab['id']]);
+                    $back = $this->views[$tab['id']] ?? null;
+                    if ($back !== null && !$back->isDestroyed()) { $back->page()->togglePictureInPicture(false); }
+                }
                 if ($this->autoPiP && $prevActive !== null && $prevActive !== $tab['id'] && $this->pipTabId === null) {
                     $prevRow = $this->tabs->items[$prevActive] ?? null;
                     if ($prevRow !== null && ($prevRow['audible'] ?? false) && BrowserTidy::allowsAutoPiP((string)($prevRow['pendingUrl'] ?? $prevRow['url']))) {
-                        $this->pipTabId = $prevActive;
-                        $this->pipMode = 'docked';
+                        if ($this->visibility !== \NavigationSplitViewVisibility::detailOnly) {
+                            $this->pipTabId = $prevActive;
+                            $this->pipMode = 'docked';
+                        } elseif (($prevView = $this->views[$prevActive] ?? null) !== null && !$prevView->isDestroyed()) {
+                            // No sidebar to dock to: the system's picture in picture window, as Nook falls back to it.
+                            $this->automaticPiP[$prevActive] = true;
+                            $prevView->page()->togglePictureInPicture(true, automatic: true);
+                        }
                     }
                 }
                 $this->selectedBySpace[$this->spaces->selection] = $tab['id'];
@@ -1869,7 +1883,7 @@ final class BrowserState
                 }
             }
             if ($this->pipTabId === $id) { $this->pipTabId = null; }
-            unset($this->translatedOriginals[$id]);
+            unset($this->automaticPiP[$id], $this->translatedOriginals[$id]);
             $this->tabs->remove($id);
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
