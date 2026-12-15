@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\{App, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{App, Power, AuthRequest, AuthResponse, Clipboard, CrashReporter, Dialog, DownloadEvent, DownloadProgress, DownloadStatus, FileFilter, FileSelectionRequest, FindOptions, FindResult, LoadError, Logger, MenuItem, MessageOptions, OpenDialogOptions, PathName, PermissionDecision, PermissionRequest, SaveDialogOptions, Shell, PageOptions, TitleEvent, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
 use MyPHP\UI\Image;
 use Throwable;
@@ -206,6 +206,11 @@ final class BrowserState
     /** @var array<string, array{url:string,code:int,count:int,token:int,reloading:bool}> a tab's error page that will load itself again, as Chrome's does */
     private array $autoReloads = [];
     private int $autoReloadToken = 0;
+    /** @var array<string, array{count:int,at:float}> a tab's page processes that ended, in the last burst (Nook's webProcessCrashCount) */
+    private array $rendererCrashes = [];
+    /** When the system last woke: a crash before it belongs to an earlier burst (Nook's AppDelegate.handleSystemWake). */
+    private static float $wokeAt = 0.0;
+    private static bool $watchingWake = false;
     /** @var array<string,string> last selected live tab per space */
     private array $selectedBySpace = [];
     /** @var array<string,int> navigation generation while a named context initializes */
@@ -266,7 +271,7 @@ final class BrowserState
     /** What the regular windows share, as Nook's windows share TabsController: the tabs' pages and what is kept of each tab. A window
      * opened beside another binds these to the other's; the selection, the space shown, the split and the palette stay its own. */
     private const SHARED = ['views', 'tabHistory', 'pendingHistory', 'tabLastActive', 'recordedDownloads', 'closedTabs', 'savedImages', 'iconRequests',
-        'navigationRequests', 'autoReloads', 'autoReloadToken', 'translatedOriginals', 'sessionBlockedBypass', 'downloadIcons', 'pdfOpening', 'siblings', 'pageOwners'];
+        'navigationRequests', 'autoReloads', 'autoReloadToken', 'rendererCrashes', 'translatedOriginals', 'sessionBlockedBypass', 'downloadIcons', 'pdfOpening', 'siblings', 'pageOwners'];
     /** @var list<WeakReference<self>> the windows sharing these tabs, this one among them */
     private array $siblings = [];
     /** Whether it opened beside another window, sharing its tabs (File › New Window, a saved window restored). */
@@ -1317,6 +1322,11 @@ final class BrowserState
         }
         $view->page()->on('didFinishLoad', static function () use ($weak, $id): void { $weak->get()?->finished($id); });
         $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void { $weak->get()?->failed($id, $e); });
+        $view->page()->on('renderProcessGone', static function (string $reason) use ($weak, $id): void { $weak->get()?->rendererGone($id, $reason); });
+        if (!self::$watchingWake) {
+            self::$watchingWake = true;
+            Power::onResume(static function (): void { self::$wokeAt = hrtime(true) / 1e9; });
+        }
         $view->page()->setPermissionHandler(static fn(PermissionRequest $request) => $weak->get()?->permissionRequested($id, $request) ?? PermissionDecision::Dismiss);
         $view->page()->setAuthHandler(static fn(AuthRequest $request) => $weak->get()?->authRequested($id, $request) ?? new AuthResponse());
         $view->page()->setFileSelectionHandler(static fn(FileSelectionRequest $request) => $weak->get()?->fileSelectionRequested($id, $request) ?? []);
@@ -1849,7 +1859,7 @@ final class BrowserState
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
             ($this->views[$id] ?? null)?->destroy();
-            unset($this->views[$id], $this->topColorStops[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id], $this->tabHistory[$id], $this->pendingHistory[$id]);
+            unset($this->views[$id], $this->topColorStops[$id], $this->iconRequests[$id], $this->navigationRequests[$id], $this->tabLastActive[$id], $this->selectedTabIds[$id], $this->autoReloads[$id], $this->rendererCrashes[$id], $this->tabHistory[$id], $this->pendingHistory[$id]);
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             if ($this->splitLeftId === $id || $this->splitRightId === $id) {
                 $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
@@ -2054,6 +2064,45 @@ final class BrowserState
         // The error stays on screen until the reload commits a page, as Chrome keeps its error page.
         $this->tabs->update($id, ['loadError' => $error]);
         $this->autoReloads[$id] = ['count' => $entry['count'] + 1, 'reloading' => true] + $entry;
+    }
+
+    /**
+     * A tab's page process ended (Nook's PageSession.webViewWebContentProcessDidTerminate): a tab no window shows is unloaded, to
+     * load again when chosen, instead of starting a process in the background, often the system taking memory back; a shown one
+     * loads again after 2, 4, 6, then 8 seconds, as an immediate reload starts the new process into the state that ended the last
+     * one; after 4 in 30 seconds it is left so, Reload trying again. Crashes 30 seconds apart, or with the system's wake between
+     * them, begin a new burst.
+     */
+    private function rendererGone(string $id, string $reason): void
+    {
+        $view = $this->views[$id] ?? null;
+        if ($this->closed || $view === null || !isset($this->tabs->items[$id])) { return; }
+        $now = hrtime(true) / 1e9;
+        $last = $this->rendererCrashes[$id] ?? null;
+        $count = BrowserTabs::crashCount($last['at'] ?? null, $last['count'] ?? 0, $now, self::$wokeAt);
+        $this->rendererCrashes[$id] = ['count' => $count, 'at' => $now];
+        Logger::error("Browser $id page process ended ($reason), crash #$count in its burst", 'browser');
+        $this->tabs->update($id, ['loading' => false]);
+        if (!$this->shows($id) && !$this->shownElsewhere($id) && $this->unloadTab($id)) { return; }
+        if ($count > BrowserTabs::CRASH_RELOADS) {
+            Logger::error("Browser $id: giving up after $count crashes", 'browser');
+            return;
+        }
+        $weak = WeakReference::create($this);
+        App::after(BrowserTabs::crashReloadDelay($count), static function () use ($weak, $id, $view): void { $weak->get()?->reloadGone($id, $view); });
+    }
+
+    /** Loads a page whose process ended again, unless its view went meanwhile (closed, unloaded). */
+    private function reloadGone(string $id, WebView $view): void
+    {
+        if ($this->closed || ($this->views[$id] ?? null) !== $view || $view->isDestroyed()) { return; }
+        $url = $view->page()->url();
+        // Reload does nothing when the process ended before any page committed.
+        if ($url === '' || $url === 'about:blank') {
+            $this->navigateTab($id, (string)($this->tabs->items[$id]['url'] ?? 'about:blank'));
+            return;
+        }
+        $view->page()->reload();
     }
 
     /** Native Window::closed follows CEF page acknowledgements. Discard

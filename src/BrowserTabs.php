@@ -58,6 +58,23 @@ final class BrowserTabs
     /** Seconds before an error page that already reloaded itself $count times does so again. */
     public static function autoReloadDelay(int $count): float { return self::AUTO_RELOAD_DELAYS[min($count, count(self::AUTO_RELOAD_DELAYS) - 1)]; }
 
+    /** A page process's crashes that make one burst: those this many seconds apart (Nook's PageSession). */
+    public const CRASH_BURST = 30.0;
+    /** The crashes of a burst after which the page is left without a process, Reload trying again. */
+    public const CRASH_RELOADS = 4;
+
+    /**
+     * Which crash of its burst a page's process ending at $now is: its last crash at $lastAt, the $lastCount of that burst, or none;
+     * the system woke at $wokeAt, which begins a new burst, as the services new processes need start again then.
+     */
+    public static function crashCount(?float $lastAt, int $lastCount, float $now, float $wokeAt): int
+    {
+        return $lastAt !== null && $now - $lastAt <= self::CRASH_BURST && $lastAt >= $wokeAt ? $lastCount + 1 : 1;
+    }
+
+    /** Seconds before a page whose process ended for the $count-th time of its burst loads again: 2, 4, 6, 8. */
+    public static function crashReloadDelay(int $count): float { return $count * 2.0; }
+
     /** What Chromium's error page says of a failed load it has no other words for (localized_error.cc, the default of GetErrorMapEntry). */
     private const NET_ERROR_HEADING = 'This site can’t be reached', NET_ERROR_SUMMARY = 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.';
     /**

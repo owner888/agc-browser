@@ -552,5 +552,14 @@ Only the split's panes listen to it (`syncTopColor`, run by the setters of
 keeps Chromium drawing the page, which with every tab listening cost 42% of
 a core idle with five tabs (AGC-164).
 
+A page whose process ended (MyPHP's `renderProcessGone`, Chromium's
+crashed, killed or out-of-memory renderer) recovers as Nook's
+`webViewWebContentProcessDidTerminate` does (AGC-167): a tab no window shows
+is unloaded, to load again when chosen, rather than starting a process in
+the background; a shown one loads again 2, 4, 6, then 8 seconds on, the
+delay keeping a new process from starting into the state that ended the
+last; after 4 crashes within 30 seconds of each other it is left so, and
+Reload tries again. The system's wake begins a new burst.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

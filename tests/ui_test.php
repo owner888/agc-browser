@@ -1646,6 +1646,19 @@ $failLoad->invoke($reloadState, $reloadTab, new \MyPHP\LoadError('http://192.168
 same([[0, false, 'http://192.168.1.1/'], [2, false], [0, -105], null, null],
     [[$first['count'], $first['reloading'], $first['url']], [$again['count'], $again['reloading']], [$other['count'], $other['code']], $never, $reloads->getValue($reloadState)[$reloadTab] ?? null],
     'error page reload: armed by a failed load, its count kept when a reload fails the same way and begun again for another error, none for a certificate error, ended by a page that loads');
+// A page whose process ended loads again as Nook's does: 2, 4, 6, 8 seconds on, the count kept while crashes come within 30 seconds
+// and begun again after a pause or the system's wake; left so after 4. A tab no window shows is unloaded instead.
+same([[1, 2, 1, 1, 5], [2.0, 4.0, 6.0, 8.0], 4],
+    [[BrowserTabs::crashCount(null, 0, 100.0, 0.0), BrowserTabs::crashCount(90.0, 1, 100.0, 0.0), BrowserTabs::crashCount(60.0, 3, 100.0, 0.0),
+        BrowserTabs::crashCount(90.0, 3, 100.0, 95.0), BrowserTabs::crashCount(99.0, 4, 100.0, 50.0)],
+        array_map(BrowserTabs::crashReloadDelay(...), [1, 2, 3, 4]), BrowserTabs::CRASH_RELOADS],
+    'page process gone: crash bursts of 30 seconds, begun again on wake; reloads 2, 4, 6, 8 seconds on; 4 tries');
+$goneSource = (string)file_get_contents(__DIR__ . '/../src/BrowserState.php');
+check(str_contains($goneSource, "->on('renderProcessGone', static function (string \$reason) use (\$weak, \$id): void { \$weak->get()?->rendererGone(\$id, \$reason); });")
+    && str_contains($goneSource, "if (!\$this->shows(\$id) && !\$this->shownElsewhere(\$id) && \$this->unloadTab(\$id)) { return; }")
+    && str_contains($goneSource, "Power::onResume(static function (): void { self::\$wokeAt = hrtime(true) / 1e9; });")
+    && str_contains($goneSource, "'autoReloadToken', 'rendererCrashes',") && str_contains($goneSource, "\$this->autoReloads[\$id], \$this->rendererCrashes[\$id],"),
+    'page process gone: every page listens, a hidden tab is unloaded, the wake is watched, the counts are the tabs\' shared and dropped with the tab');
 $privacySource = file_get_contents(__DIR__ . '/../src/State/BrowserStateProfilesPrivacy.php');
 check(substr_count($privacySource, 'return PermissionDecision::Dismiss;') === 2 && str_contains($privacySource, "waits to be asked: \$busy") && !str_contains($privacySource, 'will be shared with'),
     'permission prompt: a hidden or unfocused tab\'s request waits instead of being dismissed, and the file panel names no site');

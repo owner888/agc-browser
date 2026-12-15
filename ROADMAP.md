@@ -77,7 +77,7 @@ Gate: measured native feasibility passed on interactive macOS arm64; sandbox ini
 - [x] M1.21a HTTP Basic/Digest and strict certificates automated gate: IO challenge slot, exact origin+epoch, system login, no app saved credentials, no exceptions/client-cert selection. Initial uncontrolled Chrome prompt close SIGSEGV resolved by documented routing switch; auth real loopback and packaged product, invalid TLS -202 and valid HTTPS pass 0/0. Physical secure login/client cert and enterprise schemes separate.
 - [x] M1.21b explicit file upload automated gate: opt-in secure main-only regular file chooser, single/multiple native multipart bytes verified, cancel/invalid/folder/stale/close and production no test click symbol. 804/131 signed build; physical system picker and folder mode separate.
 - [ ] Full site permission management list, actual location/notification delivery, popup and download completion/control.
-- [ ] Multi-page placement, hidden views, renderer failure handling, packaged demo and defensive bridge-isolation tests.
+- [ ] Multi-page placement, hidden views, renderer failure handling (a page whose process ended loads again or is unloaded, as Nook's: AGC-167, pending a macOS crash test), packaged demo and defensive bridge-isolation tests.
 
 Gate: verified reusable MyPHP API, existing system WebViews unchanged, Chromium package works without a development SDK. Lock the product dependency to a verified MyPHP build.
 
