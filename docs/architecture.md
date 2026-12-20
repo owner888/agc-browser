@@ -579,8 +579,12 @@ pin: a disposable CLI-built app used the verified local framework payload
 with its notices, then was re-signed and verified. No production cache or
 profile was reused. The same payload passed a loopback progressive MP4
 test (decoded H.264 video, AAC-LC audio signal and seek), a real Close Tab
-menu dispatch, and a clean CEF shutdown. Actual X playback and release
-licensing or an OS-only alternative remain separate gates.
+menu dispatch, and a clean CEF shutdown. On 2026-12-20, per developer
+confirmation, MyPHP pinned this build via GitHub Release
+`cef-158.0.7-codecs-1` (CEF-46) so developer builds pick up H.264/AAC MP4
+support and `0001-find-scroll-to-match.patch` automatically. Actual X
+playback and release licensing or an OS-only alternative remain separate
+gates.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
