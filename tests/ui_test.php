@@ -880,9 +880,13 @@ $sNavigated = new \ReflectionMethod(BrowserState::class, 'navigated');
 (new \ReflectionProperty(BrowserState::class, 'views'))->setValue($restored, []); // no page: the back list is the one Chromium gave before
 $sNavigated->invoke($restored, $sFavTab, 'https://home.example/page');
 same($sFavHist, BrowserProfiles::open($sessionFile)->savedItems()->items[$sFav]->history ?? null, 'a Favorite keeps the page it showed and its back list across a restart');
-// Open at quit, it is open again; at startup the last tab, the Favorites and the Space's tabs warm, as Nook's On Startup asks.
+// Open at quit, it is open again; at startup only the last tab and (in favoritesAndSpace) the current Space's ordinary tabs warm — favorites and pinned tabs load when selected (Nook BrowserManager.applyStartupLoadMode, rev ccee7362).
+$sPinned = $restored->saved->create($restored->spaces->selection, \AgcBrowser\BrowserSavedItems::PINNED, 'https://pinned.example/', 'Pinned');
+$restored->tabs->add('https://pinned.example/', false, $restored->activeProfile(), $restored->spaces->selection, $sPinned);
+$restored->persistSession();
 $sAgain = new BrowserState(BrowserProfiles::open($sessionFile));
 $sAgainFav = array_key_first(array_filter($sAgain->tabs->items, static fn(array $t) => $t['savedId'] === $sFav));
+$sAgainPinned = array_key_first(array_filter($sAgain->tabs->items, static fn(array $t) => $t['savedId'] === $sPinned));
 check($sAgainFav !== null && !$sAgain->tabs->items[$sAgainFav]['showWeb'], 'a Favorite open at quit is open again after a restart, unloaded');
 same('https://home.example/page', (new \ReflectionProperty(BrowserState::class, 'pendingHistory'))->getValue($sAgain)[$sAgainFav]['entries'][1]['url'] ?? null, 'its back list waits to be put back as it loads');
 $sLoads = new \ReflectionProperty(BrowserState::class, 'backgroundLoads');
@@ -890,8 +894,11 @@ $sRecent = (new \ReflectionProperty(BrowserState::class, 'recentTabIds'))->getVa
 same('favoritesAndSpace', $sAgain->startupLoadMode, 'On Startup is Last Tab, Favorites & Space unless set, as Nook');
 $sAgain->tabs->selection = ''; $sAgain->startBackgroundLoads(); // headless: the queue made, the first waits its 0.35 s
 $sQueue = $sLoads->getValue($sAgain);
-same([$sRecent[0] ?? null, $sAgainFav], array_slice($sQueue, 0, 2), 'the last tab warms first, then the Favorites');
-same(array_values(array_diff(array_column($sAgain->visibleTabs(), 'id'), [$sRecent[0] ?? '', $sAgainFav])), array_values(array_diff($sQueue, [$sRecent[0] ?? '', $sAgainFav])), 'then the current Space\'s tabs');
+same($sRecent[0] ?? null, $sQueue[0] ?? null, 'the last tab warms first');
+check(!in_array($sAgainFav, $sQueue, true) && !in_array($sAgainPinned, $sQueue, true), 'unselected Favorites and pinned tabs do not warm on startup, matching Nook applyStartupLoadMode');
+same(array_values(array_unique(array_filter([$sRecent[0] ?? null, ...array_column($sAgain->visibleTabs(), 'id')]))), $sQueue, 'favoritesAndSpace warms only the last tab and the current Space\'s ordinary tabs');
+$sFavMode = new BrowserState(BrowserProfiles::open($sessionFile)); $sFavMode->setStartupLoadMode('favorites'); $sFavMode->tabs->selection = ''; $sFavMode->startBackgroundLoads();
+same(array_slice($sRecent, 0, 1), $sLoads->getValue($sFavMode), 'Last Tab & Favorites skips unselected Favorites and Space tabs, matching Nook');
 $sNothing = new BrowserState(BrowserProfiles::open($sessionFile)); $sNothing->setStartupLoadMode('nothing'); $sNothing->tabs->selection = ''; $sNothing->startBackgroundLoads();
 same('nothing', BrowserProfiles::open($sessionFile)->startupLoadMode(), 'On Startup persists');
 same(array_slice($sRecent, 0, 1), $sLoads->getValue($sNothing), 'Last Tab Only warms the last tab alone');

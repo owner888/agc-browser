@@ -65,8 +65,6 @@ final class BrowserState
     private array $pendingHistory = [];
     /** @var list<string> the tabs left to warm at startup, one after another (Nook's BrowserManager.applyStartupLoadMode) */
     private array $backgroundLoads = [];
-    /** @var list<string> the Favorite and pinned pages open at quit, open again */
-    private array $restoredFavorites = [];
     /** The tab warming now, and the warming's generation (its timeout's). */
     private ?string $backgroundLoading = null;
     private int $backgroundGeneration = 0;
@@ -333,7 +331,7 @@ final class BrowserState
             });
         }
         if ($sibling === null && !$this->isPrivate() && $this->restoreSession) { // a window beside another finds the tabs restored
-            $savedFirst = $ordinary = $recent = [];
+            $recent = [];
             foreach ($this->sessionTabs->ordered() as $row) {
                 if (!isset($this->spaces->items[$row->spaceId])) { continue; }
                 $saved = $row->savedId === '' ? null : ($this->saved->items[$row->savedId] ?? null);
@@ -344,11 +342,9 @@ final class BrowserState
                 if ($row->selected) { $this->selectedBySpace[$row->spaceId] = $id; }
                 $history = $saved?->history ?? $row->history;
                 if (($h = self::sessionHistory($history)) !== null) { $this->pendingHistory[$id] = $h; $this->tabHistory[$id] = $history; }
-                if ($saved !== null) { $savedFirst[] = $id; } else { $ordinary[] = $id; }
                 if ($row->recent >= 0) { $recent[$row->recent] = $id; }
             }
             ksort($recent); $this->recentTabIds = array_values($recent);
-            $this->restoredFavorites = $savedFirst;
             $active = $this->selectedBySpace[$this->spaces->selection] ?? '';
             if (($this->tabs->items[$active]['spaceId'] ?? null) === $this->spaces->selection) {
                 $this->tabs->selection = $active;
@@ -483,10 +479,11 @@ final class BrowserState
     }
 
     /**
-     * Nook's BrowserManager.applyStartupLoadMode, as the setting On Startup asks: the last tab, then the Favorite and
-     * pinned pages open at quit, then the current Space's tabs, warmed one after another in the background, 0.35 s
-     * apart, each once the one before loaded; a page that takes 10 s stops it, and so does memory pressure in the last
-     * minute: the tabs left load as they are chosen. Arc's launch selects no page, so the last tab warms first.
+     * Nook's BrowserManager.applyStartupLoadMode (rev ccee7362): the last tab, and with "Last Tab, Favorites & Space"
+     * the current Space's ordinary tabs, warmed one after another in the background, 0.35 s apart, each once the one
+     * before loaded; pinned tabs and favorites load when selected. A page that takes 10 s stops it, and so does memory
+     * pressure in the last minute: the tabs left load as they are chosen. Arc's launch selects no page, so the last tab
+     * warms first.
      */
     public function startBackgroundLoads(): void
     {
@@ -495,7 +492,6 @@ final class BrowserState
         $this->backgroundStarted = true;
         $queue = [];
         if (($last = $this->recentTabIds[0] ?? null) !== null) { $queue[] = $last; }
-        if ($this->startupLoadMode !== 'nothing') { array_push($queue, ...$this->restoredFavorites); }
         if ($this->startupLoadMode === 'favoritesAndSpace') { array_push($queue, ...array_column($this->visibleTabs(), 'id')); }
         $this->backgroundLoads = array_values(array_unique($queue));
         if ($this->backgroundLoads === []) { return; }
