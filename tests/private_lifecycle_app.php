@@ -3,16 +3,9 @@
 // Only the explicit isolated lifecycle runner packages this test entry.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\PathName;
-use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\Plugins\Chromium\Runtime;
-use MyPHP\QuitEvent;
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
+use MyPHP\Plugins\Chromium\{Profile, Runtime};
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';

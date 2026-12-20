@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\Index;
-use MyPHP\Data\Model;
-use MyPHP\Data\PersistentModel;
-use MyPHP\Data\Unique;
+use MyPHP\Data\{Index, Model, PersistentModel, Unique};
 
 /** Arc-style per-Space Note or Easel canvas persisted in MyPHP Data (never in Private windows). */
 #[Model, Unique(['noteId']), Index(['spaceId', 'updatedAt'])]

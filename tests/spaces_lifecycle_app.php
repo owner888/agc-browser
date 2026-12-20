@@ -3,15 +3,9 @@
 // Explicit signed scratch-app Spaces scenario. Only synthetic loopback pages.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\PathName;
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
 use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\QuitEvent;
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';

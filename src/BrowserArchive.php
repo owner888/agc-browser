@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\FetchDescriptor;
-use MyPHP\Data\ModelContext;
-use MyPHP\Data\SortDescriptor;
-use MyPHP\Data\SortOrder;
+use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
 use MyPHP\Plugins\Chromium\Profile;
 
 /** Per-profile tab archive backed by MyPHP Data (ref: Nook ArchiveStore, 30-day retention). */

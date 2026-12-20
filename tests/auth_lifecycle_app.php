@@ -3,16 +3,8 @@
 // Explicit signed scratch-app auth scenario, never real credentials.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\AuthRequest;
-use MyPHP\AuthResponse;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\PathName;
-use MyPHP\QuitEvent;
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
+use MyPHP\{App, AuthRequest, AuthResponse, Logger, Menu, PathName, QuitEvent};
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';

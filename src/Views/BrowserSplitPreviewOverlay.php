@@ -8,10 +8,7 @@ use Alignment;
 use Color;
 use Font;
 use MyPHP\UI\Animation;
-use MyPHP\UI\Declarative\AnyTransition;
-use MyPHP\UI\Declarative\ColorValue;
-use MyPHP\UI\Declarative\StrokeStyle;
-use MyPHP\UI\Declarative\View;
+use MyPHP\UI\Declarative\{AnyTransition, ColorValue, StrokeStyle, View};
 use Weight;
 
 /**

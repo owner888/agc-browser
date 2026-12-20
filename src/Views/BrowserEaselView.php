@@ -14,10 +14,8 @@ use GraphicsContext;
 use HorizontalAlignment;
 use LabelStyle;
 use MyPHP\App;
-use MyPHP\UI\Declarative\DragGestureValue;
-use MyPHP\UI\Declarative\View;
-use MyPHP\UI\Image;
-use MyPHP\UI\Path;
+use MyPHP\UI\Declarative\{DragGestureValue, View};
+use MyPHP\UI\{Image, Path};
 use Weight;
 
 /** Arc-style Note editor & full GPU-drawn Easel canvas (freehand strokes, arrows, boxes, draggable cards & live webpage snapshots). */

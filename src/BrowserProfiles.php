@@ -4,13 +4,8 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\FetchDescriptor;
-use MyPHP\Data\ModelConfiguration;
-use MyPHP\Data\ModelContainer;
-use MyPHP\Data\ModelContext;
-use MyPHP\Data\SortDescriptor;
-use MyPHP\Plugins\Chromium\NamedProfileResetResult;
-use MyPHP\Plugins\Chromium\Profile;
+use MyPHP\Data\{FetchDescriptor, ModelConfiguration, ModelContainer, ModelContext, SortDescriptor};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
 use RuntimeException;
 
 /** Persistent stable identities; default null is the original CEF context. */

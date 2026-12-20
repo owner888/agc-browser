@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\App;
-use MyPHP\UI\Animation;
-use MyPHP\UI\Image;
-use MyPHP\UI\InputEvent;
+use MyPHP\UI\{Animation, Image, InputEvent};
 use WeakReference;
 
 /**

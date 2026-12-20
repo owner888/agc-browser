@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\Index;
-use MyPHP\Data\Model;
-use MyPHP\Data\PersistentModel;
-use MyPHP\Data\Unique;
+use MyPHP\Data\{Index, Model, PersistentModel, Unique};
 
 /** Archived ordinary tab entry stored per profile (retained up to 30 days, never in private windows). */
 #[Model, Unique(['archiveId']), Index(['profileId', 'archivedAt'])]

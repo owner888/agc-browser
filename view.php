@@ -2,14 +2,15 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\BrowserSavedItems;
-use AgcBrowser\BrowserSavedRecord;
-use AgcBrowser\BrowserSpaceRecord;
-use AgcBrowser\BrowserSpaces;
-use AgcBrowser\DownloadStore;
-use AgcBrowser\NavigationInput;
-use MyPHP\App;
-use MyPHP\DownloadStatus;
+use AgcBrowser\{
+    BrowserSavedItems,
+    BrowserSavedRecord,
+    BrowserSpaceRecord,
+    BrowserSpaces,
+    DownloadStore,
+    NavigationInput
+};
+use MyPHP\{App, DownloadStatus};
 
 return function () {
     if (

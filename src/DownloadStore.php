@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\DownloadProgress;
-use MyPHP\DownloadStatus;
+use MyPHP\{DownloadProgress, DownloadStatus};
 
 /** Session-only download rows, separate from tab navigation state. */
 final class DownloadStore

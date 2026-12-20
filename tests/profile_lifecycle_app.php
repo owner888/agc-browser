@@ -3,19 +3,10 @@
 // Packaged only by profile_lifecycle_smoke.php in an isolated scratch project.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\CloseEvent;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\PathName;
+use AgcBrowser\{BrowserProfiles, BrowserState};
+use MyPHP\{App, CloseEvent, Logger, Menu, MenuItem, PathName, QuitEvent, Window, WindowOptions};
 use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\QuitEvent;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';

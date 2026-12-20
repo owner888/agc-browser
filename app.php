@@ -2,18 +2,9 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use MyPHP\App;
-use MyPHP\CrashReporter;
-use MyPHP\CrashReporterOptions;
-use MyPHP\Logger;
-use MyPHP\Page;
-use MyPHP\PathName;
-use MyPHP\Plugins\Chromium\PrivateProfile;
-use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\QuitEvent;
-use MyPHP\WebEngine;
+use AgcBrowser\{BrowserApplication, BrowserProfiles};
+use MyPHP\{App, CrashReporter, CrashReporterOptions, Logger, Page, PathName, QuitEvent, WebEngine};
+use MyPHP\Plugins\Chromium\{PrivateProfile, Profile};
 
 require __DIR__ . '/boot.php';
 if (

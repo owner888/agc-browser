@@ -9,10 +9,8 @@ use Color;
 use GeometryProxy;
 use KeyEquivalent;
 use KeyPressResult;
-use MyPHP\UI\Animation;
-use MyPHP\UI\Context;
+use MyPHP\UI\{Animation, Context, Node};
 use MyPHP\UI\Declarative\View;
-use MyPHP\UI\Node;
 
 /**
  * Layout of the Library and the browser above it. The Library is drawn on the window background, starting at the

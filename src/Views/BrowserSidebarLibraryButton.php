@@ -9,10 +9,7 @@ use Color;
 use Edge;
 use Font;
 use MyPHP\UI\Animation;
-use MyPHP\UI\Declarative\AnyTransition;
-use MyPHP\UI\Declarative\CGSize;
-use MyPHP\UI\Declarative\GraphicsContext;
-use MyPHP\UI\Declarative\View;
+use MyPHP\UI\Declarative\{AnyTransition, CGSize, GraphicsContext, View};
 use MyPHP\UI\Path;
 use Weight;
 

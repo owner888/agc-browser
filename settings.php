@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\BrowserSettings;
-use AgcBrowser\BrowserSettingsPages;
+use AgcBrowser\{BrowserSettings, BrowserSettingsPages};
 use MyPHP\UI\Declarative\Binding;
 
 // System Settings' window, as SwiftUI's NavigationSplitView draws it on the Mac: the sidebar of glass the full height,

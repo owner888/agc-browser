@@ -5,17 +5,9 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use Closure;
-use MyPHP\App;
-use MyPHP\CloseEvent;
-use MyPHP\Dialog;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\MenuItem;
-use MyPHP\MessageOptions;
+use MyPHP\{App, CloseEvent, Dialog, Logger, Menu, MenuItem, MessageOptions, Window, WindowOptions};
 use MyPHP\Plugins\Chromium\PrivateProfile;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
 
 /** Regular browser windows sharing one tree of tabs (Nook's TabsController), and independent ephemeral private windows.
  * Menu commands are bound to the window that owned the click, not a global tab. */

@@ -18,8 +18,7 @@ require __DIR__ . '/../boot.php';
 require "$myphp/tests/Headless.php";
 require __DIR__ . '/../src/bootstrap.php';
 
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
+use AgcBrowser\{BrowserProfiles, BrowserState};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 

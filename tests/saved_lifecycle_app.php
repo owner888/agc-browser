@@ -3,15 +3,8 @@
 // Explicit sealed scratch-app favorites/pinned fixture, no real browsing data.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserSavedItems;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\PathName;
-use MyPHP\QuitEvent;
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserSavedItems, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, QuitEvent};
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';

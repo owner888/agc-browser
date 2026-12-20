@@ -8,22 +8,21 @@ require (getenv('MYPHP_HOME') ?: throw new RuntimeException('run with myphp test
 require __DIR__ . '/../src/bootstrap.php';
 \MyPHP\App::setLocale('en'); // the checks read the browser's English, whatever language the machine speaks
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use AgcBrowser\BrowserTabs;
-use AgcBrowser\DownloadStore;
-use AgcBrowser\FaviconCache;
-use AgcBrowser\FindState;
-use AgcBrowser\NavigationInput;
-use MyPHP\DownloadProgress;
-use MyPHP\DownloadStatus;
-use MyPHP\FindResult;
+use AgcBrowser\{
+    BrowserApplication,
+    BrowserProfiles,
+    BrowserState,
+    BrowserTabs,
+    DownloadStore,
+    FaviconCache,
+    FindState,
+    NavigationInput
+};
+use MyPHP\{DownloadProgress, DownloadStatus, FindResult};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 
-use function MyPHP\Tests\check;
-use function MyPHP\Tests\same;
+use function MyPHP\Tests\{check, same};
 
 $flatSource = static fn(string $path): string => (string) preg_replace(
     ['/\s+/', '/\(\s+/', '/\s+\)/', '/\)\s*->/', '/,\s*\)/'],

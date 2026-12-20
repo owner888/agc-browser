@@ -4,31 +4,31 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\App;
-use MyPHP\AuthRequest;
-use MyPHP\AuthResponse;
-use MyPHP\Clipboard;
-use MyPHP\CrashReporter;
-use MyPHP\Dialog;
-use MyPHP\DownloadEvent;
-use MyPHP\DownloadProgress;
-use MyPHP\DownloadStatus;
-use MyPHP\FileFilter;
-use MyPHP\FileSelectionRequest;
-use MyPHP\Logger;
-use MyPHP\MenuItem;
-use MyPHP\MessageOptions;
-use MyPHP\OpenDialogOptions;
-use MyPHP\PathName;
-use MyPHP\PermissionDecision;
-use MyPHP\PermissionRequest;
-use MyPHP\Plugins\Chromium\NamedProfileResetResult;
-use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Shell;
-use MyPHP\UI\Image;
-use MyPHP\UI\InputEvent;
-use MyPHP\Window;
+use MyPHP\{
+    App,
+    AuthRequest,
+    AuthResponse,
+    Clipboard,
+    CrashReporter,
+    Dialog,
+    DownloadEvent,
+    DownloadProgress,
+    DownloadStatus,
+    FileFilter,
+    FileSelectionRequest,
+    Logger,
+    MenuItem,
+    MessageOptions,
+    OpenDialogOptions,
+    PathName,
+    PermissionDecision,
+    PermissionRequest,
+    SaveDialogOptions,
+    Shell,
+    Window
+};
+use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
+use MyPHP\UI\{Image, InputEvent};
 use Throwable;
 use WeakReference;
 

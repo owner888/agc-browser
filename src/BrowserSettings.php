@@ -6,8 +6,7 @@ namespace AgcBrowser;
 
 use Closure;
 use MyPHP\UI\Content;
-use MyPHP\Window;
-use MyPHP\WindowOptions;
+use MyPHP\{Window, WindowOptions};
 
 /**
  * The Settings window, as Nook's (SettingsWindow, SettingsUtils, SettingsNavigation): one for the app, as SwiftUI's Settings

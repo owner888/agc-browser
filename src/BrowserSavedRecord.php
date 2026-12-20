@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\Model;
-use MyPHP\Data\PersistentModel;
-use MyPHP\Data\Unique;
+use MyPHP\Data\{Model, PersistentModel, Unique};
 use MyPHP\Plugins\Sqlite\Blob;
 
 /** A durable favorite or pinned destination. Live renderer IDs are never saved. */

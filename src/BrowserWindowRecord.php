@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\Model;
-use MyPHP\Data\PersistentModel;
-use MyPHP\Data\Unique;
+use MyPHP\Data\{Model, PersistentModel, Unique};
 
 /** A regular window as it was, Nook's DeviceState.WindowRecord: what it showed of the shared tabs and where it was.
  * Tabs are named by their session keys (BrowserSessionRecord::$tabKey). Never a private window's. */

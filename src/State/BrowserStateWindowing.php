@@ -4,22 +4,24 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Dialog;
-use MyPHP\DownloadEvent;
-use MyPHP\DownloadProgress;
-use MyPHP\DownloadStatus;
-use MyPHP\FileFilter;
-use MyPHP\OpenDialogOptions;
-use MyPHP\PathName;
+use MyPHP\{
+    App,
+    Clipboard,
+    Dialog,
+    DownloadEvent,
+    DownloadProgress,
+    DownloadStatus,
+    FileFilter,
+    OpenDialogOptions,
+    PathName,
+    SaveDialogOptions,
+    Shell,
+    TitleEvent,
+    WebEngine,
+    WebView,
+    WebViewOptions
+};
 use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\SaveDialogOptions;
-use MyPHP\Shell;
-use MyPHP\TitleEvent;
-use MyPHP\WebEngine;
-use MyPHP\WebView;
-use MyPHP\WebViewOptions;
 use Throwable;
 use WeakReference;
 

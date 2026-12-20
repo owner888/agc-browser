@@ -4,18 +4,20 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\App;
-use MyPHP\Clipboard;
-use MyPHP\Dialog;
-use MyPHP\FileFilter;
-use MyPHP\OpenDialogOptions;
-use MyPHP\PathName;
+use MyPHP\{
+    App,
+    Clipboard,
+    Dialog,
+    FileFilter,
+    OpenDialogOptions,
+    PathName,
+    SaveDialogOptions,
+    TitleEvent,
+    WebEngine,
+    WebView,
+    WebViewOptions
+};
 use MyPHP\Plugins\Chromium\Profile;
-use MyPHP\SaveDialogOptions;
-use MyPHP\TitleEvent;
-use MyPHP\WebEngine;
-use MyPHP\WebView;
-use MyPHP\WebViewOptions;
 use Throwable;
 use WeakReference;
 

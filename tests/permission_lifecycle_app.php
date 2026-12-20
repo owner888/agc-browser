@@ -4,17 +4,8 @@
 // confirmation dialogs. No device, position or notification delivery.
 declare(strict_types=1);
 
-use AgcBrowser\BrowserApplication;
-use AgcBrowser\BrowserProfiles;
-use AgcBrowser\BrowserState;
-use MyPHP\App;
-use MyPHP\Logger;
-use MyPHP\Menu;
-use MyPHP\PathName;
-use MyPHP\PermissionDecision;
-use MyPHP\PermissionRequest;
-use MyPHP\QuitEvent;
-use MyPHP\SitePermissionState;
+use AgcBrowser\{BrowserApplication, BrowserProfiles, BrowserState};
+use MyPHP\{App, Logger, Menu, PathName, PermissionDecision, PermissionRequest, QuitEvent, SitePermissionState};
 
 require __DIR__ . '/boot.php';
 require __DIR__ . '/src/bootstrap.php';
