@@ -780,5 +780,8 @@
     "Share": "แชร์",
     "Actions": "การทำงาน",
     "New Boost": "Boost ใหม่",
-    "New Split": "แบ่งหน้าจอใหม่"
+    "New Split": "แบ่งหน้าจอใหม่",
+    "AGC Browser quit unexpectedly": "AGC Browser ปิดโดยไม่คาดคิด",
+    "Restored tabs load when you choose them.": "แท็บที่กู้คืนจะโหลดเมื่อคุณเลือก",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "แท็บที่กู้คืนจะโหลดเมื่อคุณเลือก เว็บไซต์ที่เปิดล่าสุด: {sites}"
 }

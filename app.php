@@ -33,6 +33,7 @@ foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
 }
 $profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
 App::setLocale($profiles->language()); // the language chosen in Settings; '' follows the system's
+\AgcBrowser\BrowserCrashGuard::start(App::path(PathName::UserData)); // a crash at the last run: the restored tabs wait to be chosen
 if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
     putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
 }

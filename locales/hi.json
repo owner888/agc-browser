@@ -780,5 +780,8 @@
     "Share": "शेयर करें",
     "Actions": "कार्रवाइयाँ",
     "New Boost": "नया Boost",
-    "New Split": "नया स्प्लिट"
+    "New Split": "नया स्प्लिट",
+    "AGC Browser quit unexpectedly": "AGC Browser अप्रत्याशित रूप से बंद हो गया",
+    "Restored tabs load when you choose them.": "पुनर्स्थापित टैब चुनने पर लोड होंगे।",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "पुनर्स्थापित टैब चुनने पर लोड होंगे। अंतिम खोली गई साइटें: {sites}"
 }

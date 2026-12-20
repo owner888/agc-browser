@@ -780,5 +780,8 @@
     "Share": "Paylaş",
     "Actions": "Eylemler",
     "New Boost": "Yeni Boost",
-    "New Split": "Yeni Bölme"
+    "New Split": "Yeni Bölme",
+    "AGC Browser quit unexpectedly": "AGC Browser beklenmedik şekilde kapandı",
+    "Restored tabs load when you choose them.": "Geri yüklenen sekmeler seçtiğinizde yüklenir.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Geri yüklenen sekmeler seçtiğinizde yüklenir. Son açılan siteler: {sites}"
 }

@@ -780,5 +780,8 @@
     "Share": "Condividi",
     "Actions": "Azioni",
     "New Boost": "Nuovo Boost",
-    "New Split": "Nuova divisione"
+    "New Split": "Nuova divisione",
+    "AGC Browser quit unexpectedly": "AGC Browser è stato chiuso inaspettatamente",
+    "Restored tabs load when you choose them.": "Le schede ripristinate si caricano quando le scegli.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Le schede ripristinate si caricano quando le scegli. Ultimi siti aperti: {sites}"
 }

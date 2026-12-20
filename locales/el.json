@@ -780,5 +780,8 @@
     "Share": "Κοινοποίηση",
     "Actions": "Ενέργειες",
     "New Boost": "Νέο Boost",
-    "New Split": "Νέος διαχωρισμός"
+    "New Split": "Νέος διαχωρισμός",
+    "AGC Browser quit unexpectedly": "Το AGC Browser τερματίστηκε απροσδόκητα",
+    "Restored tabs load when you choose them.": "Οι καρτέλες που ανακτήθηκαν φορτώνουν όταν τις επιλέξετε.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Οι καρτέλες που ανακτήθηκαν φορτώνουν όταν τις επιλέξετε. Τελευταίοι ιστότοποι: {sites}"
 }

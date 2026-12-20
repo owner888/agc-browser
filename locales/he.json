@@ -780,5 +780,8 @@
     "Share": "שיתוף",
     "Actions": "פעולות",
     "New Boost": "Boost חדש",
-    "New Split": "פיצול חדש"
+    "New Split": "פיצול חדש",
+    "AGC Browser quit unexpectedly": "AGC Browser נסגר באופן לא צפוי",
+    "Restored tabs load when you choose them.": "לשוניות ששוחזרו ייטענו כשתבחר בהן.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "לשוניות ששוחזרו ייטענו כשתבחר בהן. האתרים האחרונים שנפתחו: {sites}"
 }

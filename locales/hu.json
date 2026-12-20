@@ -780,5 +780,8 @@
     "Share": "Megosztás",
     "Actions": "Műveletek",
     "New Boost": "Új Boost",
-    "New Split": "Új felosztás"
+    "New Split": "Új felosztás",
+    "AGC Browser quit unexpectedly": "Az AGC Browser váratlanul kilépett",
+    "Restored tabs load when you choose them.": "A visszaállított lapok kiválasztáskor töltődnek be.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "A visszaállított lapok kiválasztáskor töltődnek be. Utoljára megnyitott webhelyek: {sites}"
 }

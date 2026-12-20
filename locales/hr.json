@@ -780,5 +780,8 @@
     "Share": "Podijeli",
     "Actions": "Radnje",
     "New Boost": "Novi Boost",
-    "New Split": "Novo dijeljenje"
+    "New Split": "Novo dijeljenje",
+    "AGC Browser quit unexpectedly": "AGC Browser se neočekivano zatvorio",
+    "Restored tabs load when you choose them.": "Vraćene kartice učitavaju se kad ih odaberete.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Vraćene kartice učitavaju se kad ih odaberete. Zadnje otvorene stranice: {sites}"
 }

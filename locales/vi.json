@@ -780,5 +780,8 @@
     "Share": "Chia sẻ",
     "Actions": "Tác vụ",
     "New Boost": "Boost mới",
-    "New Split": "Chia đôi mới"
+    "New Split": "Chia đôi mới",
+    "AGC Browser quit unexpectedly": "AGC Browser đã thoát đột ngột",
+    "Restored tabs load when you choose them.": "Các tab được khôi phục sẽ tải khi bạn chọn.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Các tab được khôi phục sẽ tải khi bạn chọn. Trang web mở gần nhất: {sites}"
 }

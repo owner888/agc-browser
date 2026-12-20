@@ -2250,6 +2250,17 @@ $m37->tabs->selection = ''; $m37->selectionChanged();
 $m37->pageMouseDown($sT2);
 same('', $m37->tabs->selection, 'with nothing chosen, a press in a page of the pair chooses nothing');
 check(str_contains((string) file_get_contents(__DIR__ . '/../src/BrowserState.php'), 'if ($this->isInSplit($this->tabs->selection)) { // the pair loads only when it is on screen'), 'the window loads the pair\'s pages only with a half of it chosen');
+// Crash-loop guard: a run that never quit leaves its marker; the next launch reads the last sites from it and loads no tab.
+$guardDir = sys_get_temp_dir() . '/agc-crash-guard-' . getmypid(); @mkdir($guardDir);
+file_put_contents("$guardDir/running.json", json_encode(['hosts' => ['chatgpt.com', 'mail.google.com']]));
+\AgcBrowser\BrowserCrashGuard::start($guardDir);
+check(\AgcBrowser\BrowserCrashGuard::takeUncleanExit() === ['chatgpt.com', 'mail.google.com'] && \AgcBrowser\BrowserCrashGuard::takeUncleanExit() === null, 'a launch after a crash learns the last sites once, for the first window only');
+\AgcBrowser\BrowserCrashGuard::committed('https://chatgpt.com/c/1'); \AgcBrowser\BrowserCrashGuard::committed('https://news.example/a'); \AgcBrowser\BrowserCrashGuard::committed('https://chatgpt.com/c/2');
+check(json_decode((string)file_get_contents("$guardDir/running.json"), true) === ['hosts' => ['chatgpt.com', 'news.example']], 'the marker keeps only hosts, the newest first, each once');
+$guardSrc = (string)file_get_contents(__DIR__ . '/../src/BrowserApplication.php');
+check(str_contains($guardSrc, 'if (!$state->restoreAfterCrash()) { $state->ensureActiveLoaded(); $state->startBackgroundLoads(); }'), 'after a crash the window neither loads the shown tab nor warms the restored ones');
+$guardSrc = (string)file_get_contents(__DIR__ . '/../src/BrowserState.php');
+check(str_contains($guardSrc, 'CrashReporter::canShare() ? $this->confirmCrashShare($title,') && str_contains((string)file_get_contents(__DIR__ . '/../src/State/BrowserStateProfilesPrivacy.php'), "if (\$choice->button !== 0) { return; }\n        \$link = CrashReporter::shareLatest();"), 'the notice after a crash offers its report through the one sharing consent; nothing is sent without Share Report');
 $m37->tabs->selection = $sT2; $m37->selectionChanged();
 unset($m37Look);
 // A tab dragged from the sidebar over the page shows Nook's two split cards (SplitPreviewOverlay): 20pt in from each side,

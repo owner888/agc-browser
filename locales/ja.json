@@ -780,5 +780,8 @@
     "Share": "共有",
     "Actions": "アクション",
     "New Boost": "新規Boost",
-    "New Split": "新規分割"
+    "New Split": "新規分割",
+    "AGC Browser quit unexpectedly": "AGC Browser が予期せず終了しました",
+    "Restored tabs load when you choose them.": "復元したタブは選択したときに読み込まれます。",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "復元したタブは選択したときに読み込まれます。最後に開いたサイト：{sites}"
 }

@@ -780,5 +780,8 @@
     "Share": "Udostępnij",
     "Actions": "Działania",
     "New Boost": "Nowy Boost",
-    "New Split": "Nowy podział"
+    "New Split": "Nowy podział",
+    "AGC Browser quit unexpectedly": "AGC Browser nieoczekiwanie zakończył działanie",
+    "Restored tabs load when you choose them.": "Przywrócone karty wczytają się po ich wybraniu.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Przywrócone karty wczytają się po ich wybraniu. Ostatnio otwarte witryny: {sites}"
 }

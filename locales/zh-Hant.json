@@ -780,5 +780,8 @@
     "Share": "分享",
     "Actions": "動作",
     "New Boost": "新增 Boost",
-    "New Split": "新增分割畫面"
+    "New Split": "新增分割畫面",
+    "AGC Browser quit unexpectedly": "AGC Browser 意外結束",
+    "Restored tabs load when you choose them.": "回復的分頁會在你選擇時再載入。",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "回復的分頁會在你選擇時再載入。最後開啟的網站：{sites}"
 }

@@ -780,5 +780,8 @@
     "Share": "Zdieľať",
     "Actions": "Akcie",
     "New Boost": "Nový Boost",
-    "New Split": "Nové rozdelenie"
+    "New Split": "Nové rozdelenie",
+    "AGC Browser quit unexpectedly": "AGC Browser sa neočakávane ukončil",
+    "Restored tabs load when you choose them.": "Obnovené karty sa načítajú, keď ich vyberiete.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Obnovené karty sa načítajú, keď ich vyberiete. Naposledy otvorené stránky: {sites}"
 }

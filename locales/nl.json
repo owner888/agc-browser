@@ -780,5 +780,8 @@
     "Share": "Deel",
     "Actions": "Acties",
     "New Boost": "Nieuwe Boost",
-    "New Split": "Nieuwe splitsing"
+    "New Split": "Nieuwe splitsing",
+    "AGC Browser quit unexpectedly": "AGC Browser is onverwacht gestopt",
+    "Restored tabs load when you choose them.": "Herstelde tabbladen laden wanneer je ze kiest.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Herstelde tabbladen laden wanneer je ze kiest. Laatst geopende sites: {sites}"
 }

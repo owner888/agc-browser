@@ -584,6 +584,25 @@ final class BrowserState
         });
     }
 
+    /**
+     * After a run that did not quit (BrowserCrashGuard): the restored tabs are not loaded, neither the one shown nor those
+     * warmed in the background, and a notice says which sites the last run opened last, so a page that crashes the
+     * browser does not crash it again at each launch. A tab loads as it is chosen. True when it was so.
+     */
+    public function restoreAfterCrash(): bool
+    {
+        $hosts = BrowserCrashGuard::takeUncleanExit();
+        if ($hosts === null) { return false; }
+        if ($this->tabs->selection !== '') { $this->tabs->selection = ''; $this->selectionChanged(); }
+        $title = String(localized: 'AGC Browser quit unexpectedly');
+        $what = $hosts === [] ? String(localized: 'Restored tabs load when you choose them.')
+            : String(localized: 'Restored tabs load when you choose them. Last sites opened: {sites}', sites: implode(', ', array_slice($hosts, 0, 3)));
+        // With a report of the crash on this Mac the notice asks to share it, through the same consent as Help › Share Crash Report…
+        CrashReporter::canShare() ? $this->confirmCrashShare($title, $what . "\n\n" . String(localized: 'Upload one sanitized crash report to the developer server?'))
+            : $this->showToast('exclamationmark.triangle', $title, $what, 12.0);
+        return true;
+    }
+
     /** Lazily loads the currently selected restored ordinary tab once the window is ready. */
     public function ensureActiveLoaded(): void
     {
@@ -1960,6 +1979,7 @@ final class BrowserState
     private function navigated(string $id, string $url): void
     {
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
+        if (!$this->isPrivate()) { BrowserCrashGuard::committed($url); }
         unset($this->permissionWaits[$id], $this->autoReloads[$id]); // the engine withdrew what the old document asked; a page that loaded is no error page
         $this->tabs->commit($id, $url);
         $this->recordTabHistory($id);

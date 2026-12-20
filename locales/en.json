@@ -780,5 +780,8 @@
     "Share": "Share",
     "Actions": "Actions",
     "New Boost": "New Boost",
-    "New Split": "New Split"
+    "New Split": "New Split",
+    "AGC Browser quit unexpectedly": "AGC Browser quit unexpectedly",
+    "Restored tabs load when you choose them.": "Restored tabs load when you choose them.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Restored tabs load when you choose them. Last sites opened: {sites}"
 }

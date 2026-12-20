@@ -205,7 +205,7 @@ final class BrowserApplication
             // What PHP holds, at the first frame and a minute on (the tabs loaded): its heap, OPcache's compiled code and the JIT (M3.12's memory).
             Logger::debug(self::phpMemory(), 'browser');
             App::after(60.0, static function (): void { Logger::debug(self::phpMemory(), 'browser'); });
-            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); $state->ensureActiveLoaded(); $state->startBackgroundLoads(); $state->showProfileResetResult(); })); }
+            if (!$state->isPrivate()) { App::later(static fn() => App::go(function () use ($state): void { $state->prepareSavedIcons(); if (!$state->restoreAfterCrash()) { $state->ensureActiveLoaded(); $state->startBackgroundLoads(); } $state->showProfileResetResult(); })); }
         });
         $window->on('closed', function () use ($id, $state): void {
             unset($this->windows[$id]);

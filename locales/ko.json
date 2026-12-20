@@ -780,5 +780,8 @@
     "Share": "공유",
     "Actions": "동작",
     "New Boost": "새 Boost",
-    "New Split": "새 분할"
+    "New Split": "새 분할",
+    "AGC Browser quit unexpectedly": "AGC Browser가 예기치 않게 종료됨",
+    "Restored tabs load when you choose them.": "복원된 탭은 선택할 때 로드됩니다.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "복원된 탭은 선택할 때 로드됩니다. 마지막으로 연 사이트: {sites}"
 }

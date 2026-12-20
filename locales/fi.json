@@ -780,5 +780,8 @@
     "Share": "Jaa",
     "Actions": "Toiminnot",
     "New Boost": "Uusi Boost",
-    "New Split": "Uusi jako"
+    "New Split": "Uusi jako",
+    "AGC Browser quit unexpectedly": "AGC Browser sulkeutui odottamatta",
+    "Restored tabs load when you choose them.": "Palautetut välilehdet latautuvat, kun valitset ne.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Palautetut välilehdet latautuvat, kun valitset ne. Viimeksi avatut sivustot: {sites}"
 }

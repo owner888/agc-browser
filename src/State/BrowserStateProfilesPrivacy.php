@@ -493,8 +493,14 @@ trait BrowserStateProfilesPrivacy
             Dialog::message(new MessageOptions(parent: $this->window, title: String(localized: 'Crash Report'), message: String(localized: 'No local crash report is available to share.')));
             return;
         }
-        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: String(localized: 'Share Crash Report?'),
-            message: String(localized: 'Upload one sanitized crash report to the developer server?'),
+        $this->confirmCrashShare(String(localized: 'Share Crash Report?'), String(localized: 'Upload one sanitized crash report to the developer server?'));
+    }
+
+    /** The one consent for sharing a crash report, from the menu or from the notice after a crash: nothing leaves this Mac before Share Report. */
+    private function confirmCrashShare(string $title, string $message): void
+    {
+        $choice = Dialog::message(new MessageOptions(parent: $this->window, type: 'question', title: $title,
+            message: $message,
             detail: String(localized: 'The report contains app and engine versions, OS architecture and code stack symbols. No browsing history, cookies, passwords, logs or file paths. Anyone with the generated link can view the report until it expires.'),
             buttons: [String(localized: 'Share Report'), String(localized: 'Cancel')], defaultButton: 1, cancelButton: 1));
         if ($choice->button !== 0) { return; }

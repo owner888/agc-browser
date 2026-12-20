@@ -780,5 +780,8 @@
     "Share": "Поширити",
     "Actions": "Дії",
     "New Boost": "Новий Boost",
-    "New Split": "Новий поділ"
+    "New Split": "Новий поділ",
+    "AGC Browser quit unexpectedly": "AGC Browser несподівано завершив роботу",
+    "Restored tabs load when you choose them.": "Відновлені вкладки завантажаться, коли ви їх виберете.",
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Відновлені вкладки завантажаться, коли ви їх виберете. Останні відкриті сайти: {sites}"
 }
