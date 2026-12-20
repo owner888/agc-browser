@@ -109,9 +109,7 @@ trait BrowserStateDragDrop
         $live = $this->savedTab($id); $saved = $this->saved->items[$id] ?? null;
         if ($live === null || $saved === null) { return false; }
         $tab = $this->tabs->items[$live]; $current = $tab['pendingUrl'] ?? $tab['url'];
-        if ($current === 'about:blank') { return false; }
-        $path = static fn(string $url) => rtrim((string)parse_url($url, PHP_URL_PATH), '/');
-        return FaviconCache::origin($current) !== FaviconCache::origin($saved->url) || $path($current) !== $path($saved->url);
+        return $current !== 'about:blank' && !self::isSavedHome($saved->url, $current);
     }
     public function resetSavedHome(string $id): void
     {

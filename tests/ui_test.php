@@ -1317,6 +1317,40 @@ $fkSaved = $favKeep->saved->create($favKeep->spaces->selection, \AgcBrowser\Brow
 $fkLive = $favKeep->tabs->add('about:blank', true, null, $favKeep->spaces->selection, $fkSaved);
 same($fkIcon, $favKeep->savedDisplayIcon($fkSaved), 'savedDisplayIcon keeps persisted favicon while live tab has not loaded a new icon yet');
 
+// Regression (AGC-189): saved favorite/pinned icons persist even when Gmail opens at #inbox/<thread> with unread count,
+// keep clean cached icons across unread marks and subpath navigation, ignore foreign origins, and backfill restored tabs.
+$iconStore = BrowserProfiles::memory();
+$iconState = new BrowserState($iconStore);
+$updateIcon = new \ReflectionMethod($iconState, 'updateSavedIcon');
+$png1 = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGO4o6HxHwAFPAIsDsQvxQAAAABJRU5ErkJggg==', true);
+$png2 = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGPQqLjzHwAExAJ80sraTAAAAABJRU5ErkJggg==', true);
+$img1 = \MyPHP\UI\Image::fromBytes($png1, 128);
+$img2 = \MyPHP\UI\Image::fromBytes($png2, 128);
+$gmailSaved = $iconState->saved->create($iconState->spaces->selection, \AgcBrowser\BrowserSavedItems::FAVORITE, 'https://mail.google.com/mail/u/0/#inbox', 'Gmail');
+$gmailTab = $iconState->tabs->add('https://mail.google.com/mail/u/0/#inbox/thread1', true, null, $iconState->spaces->selection, $gmailSaved);
+$iconState->tabs->titleChanged($gmailTab, 'Inbox (1,204) - me@example.com - Gmail');
+$updateIcon->invoke($iconState, $gmailTab, 'https://accounts.google.com/signin', $png2, $img2);
+same(null, $iconState->saved->get($gmailSaved)->favicon, 'foreign-origin favicon never seeds a saved favorite');
+$updateIcon->invoke($iconState, $gmailTab, 'https://mail.google.com/mail/u/0/#inbox/thread1', $png1, $img1);
+same($png1, $iconState->saved->get($gmailSaved)->favicon?->bytes, 'missing saved icon seeds on same-origin fragment URL even with unread count in title');
+same($img1, $iconState->savedIcon($gmailSaved), 'seeded saved icon is immediately cached in memory');
+$updateIcon->invoke($iconState, $gmailTab, 'https://mail.google.com/mail/u/0/#inbox', $png2, $img2);
+same($png1, $iconState->saved->get($gmailSaved)->favicon?->bytes, 'already-cached saved icon is not overwritten while unread badge is present');
+$iconState->tabs->titleChanged($gmailTab, 'Inbox - me@example.com - Gmail');
+$updateIcon->invoke($iconState, $gmailTab, 'https://mail.google.com/mail/u/0/#inbox/thread2', $png2, $img2);
+same($png2, $iconState->saved->get($gmailSaved)->favicon?->bytes, 'clean home page (ignoring fragment) refreshes already-cached saved icon');
+$pinnedHome = $iconState->saved->create($iconState->spaces->selection, \AgcBrowser\BrowserSavedItems::PINNED, 'https://example.test/favicon-second', 'Second', $png1);
+$pinnedTab = $iconState->tabs->add('https://example.test/', true, null, $iconState->spaces->selection, $pinnedHome);
+$updateIcon->invoke($iconState, $pinnedTab, 'https://example.test/', $png2, $img2);
+same($png1, $iconState->saved->get($pinnedHome)->favicon?->bytes, 'navigating an already-cached pinned page to another path on the same origin keeps its original icon');
+$iconState->persistSession();
+$restartedIcons = new BrowserState($iconStore);
+$restoredGmailTab = $restartedIcons->savedTab($gmailSaved);
+same(null, $restartedIcons->tabs->items[$restoredGmailTab]['favicon'], 'restored tab has no decoded icon before prepareSavedIcons');
+$restartedIcons->prepareSavedIcons();
+check($restartedIcons->savedIcon($gmailSaved) !== null, 'prepareSavedIcons decodes persisted Gmail favorite icon after restart');
+same($restartedIcons->savedIcon($gmailSaved), $restartedIcons->tabs->items[$restoredGmailTab]['favicon'], 'prepareSavedIcons backfills already-restored unloaded saved tab icon');
+
 // Nook TabTree .tabs interleaving: dragging a Pinned folder between two ordinary tabs below New Tab preserves exact mixed order, and dragging back up restores FOLDER.
 $ndOrdA = $nookDrag->tabs->add('https://alpha.example/', true, null, $nookDrag->spaces->selection);
 $ndOrdB = $nookDrag->tabs->add('https://beta.example/', true, null, $nookDrag->spaces->selection);

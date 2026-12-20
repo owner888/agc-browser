@@ -1454,13 +1454,29 @@ final class BrowserState
         });
     }
 
+    /** Nook ignores query/fragment and trailing slash for a saved destination's home page; scheme/host/port stay strict. */
+    private static function isSavedHome(string $savedUrl, string $url): bool
+    {
+        $origin = FaviconCache::origin($savedUrl);
+        if ($origin === null || $origin !== FaviconCache::origin($url)) { return false; }
+        $path = static fn(string $u) => rtrim((string)parse_url($u, PHP_URL_PATH), '/');
+        return $path($url) === $path($savedUrl);
+    }
+
     private function updateSavedIcon(string $tab, string $url, string $png, Image $image): void
     {
         $id = $this->tabs->items[$tab]['savedId'] ?? null;
         $row = $id === null ? null : ($this->saved->items[$id] ?? null);
-        if ($row === null || $row->url !== $url) { return; }
-        // A site's icon with its unread mark (X's red dot) is the page's state, not the favorite's icon: kept, it stayed on the tile after the tab closed.
-        if (BrowserTidy::unreadBadge($url, $this->tabs->items[$tab]['title']) !== null) { return; }
+        if ($row === null) { return; }
+        $origin = FaviconCache::origin($row->url);
+        if ($origin === null || $origin !== FaviconCache::origin($url)) { return; }
+        $hasIcon = $row->favicon !== null;
+        // Once cached, navigating to another path on the same origin keeps the pinned page's original icon;
+        // when missing, any page on the saved origin (e.g. Gmail #inbox/<thread> or X /home) seeds it.
+        if ($hasIcon && !self::isSavedHome($row->url, $url)) { return; }
+        // A site's icon with its unread mark (X's red dot) is the page's state, not the favorite's icon:
+        // keep an already-cached icon clean, but still seed when none is saved yet (e.g. Gmail with unread mail).
+        if ($hasIcon && BrowserTidy::unreadBadge($url, $this->tabs->items[$tab]['title']) !== null) { return; }
         $this->savedImages[$id] = $image;
         try { $this->saved->setFavicon($id, $png); } catch (Throwable) { Logger::warn('Could not save destination icon', 'browser'); }
     }
@@ -1469,11 +1485,17 @@ final class BrowserState
         if ($this->isPrivate() || $this->closed) { return; }
         foreach ($this->saved->items as $id => $row) {
             $bytes = $row->favicon?->bytes;
-            if ($bytes === null || isset($this->savedImages[$id])) { continue; }
-            try {
-                if (strlen($bytes) > 131072 || !str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) { throw new \RuntimeException('Invalid icon'); }
-                $this->savedImages[$id] = Image::fromBytes($bytes, 128);
-            } catch (Throwable) { Logger::warn('Could not decode saved destination icon', 'browser'); }
+            if ($bytes === null) { continue; }
+            if (!isset($this->savedImages[$id])) {
+                try {
+                    if (strlen($bytes) > 131072 || !str_starts_with($bytes, "\x89PNG\r\n\x1a\n")) { throw new \RuntimeException('Invalid icon'); }
+                    $this->savedImages[$id] = Image::fromBytes($bytes, 128);
+                } catch (Throwable) { Logger::warn('Could not decode saved destination icon', 'browser'); continue; }
+            }
+            if (($live = $this->savedTab($id)) !== null && ($this->tabs->items[$live]['favicon'] ?? null) === null
+                && FaviconCache::origin($this->tabs->items[$live]['url']) === FaviconCache::origin($row->url)) {
+                $this->tabs->update($live, ['favicon' => $this->savedImages[$id], 'faviconPng' => $bytes]);
+            }
         }
         $this->window?->invalidate();
     }
