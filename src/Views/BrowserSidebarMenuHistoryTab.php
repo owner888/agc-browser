@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -47,12 +48,25 @@ final class BrowserSidebarMenuHistoryTab
         return VStack(spacing: 8)(
             HStack(spacing: 4)(
                 BrowserSidebarMenu::searchField($s, 'Search history...'),
-                Button(action: fn() => $s->libraryFiltersShown = !$shown, label: HStack(spacing: 4)(
-                    Image(systemName: $shown ? 'line.horizontal.3.decrease.circle.fill' : 'line.horizontal.3.decrease.circle')->font(Font::system(15, Weight::semibold)),
-                    Text('Filters')->font(Font::system(13, Weight::medium)),
-                )->foregroundStyle($lit ? Color::primary : Color::secondary)->padding(Edge::horizontal, 12)->frame(height: 36)
-                    ->background(BrowserSidebarMenu::fill($lit, 8, Animation::easeOut(0.12))))
-                    ->buttonStyle(ButtonStyle::plain)->onHover(BrowserSidebarMenu::hovers($s, 'library-filters'))->id('library-filters'),
+                Button(
+                    action: fn() => $s->libraryFiltersShown = !$shown,
+                    label: HStack(spacing: 4)(
+                        Image(
+                            systemName: $shown
+                                ? 'line.horizontal.3.decrease.circle.fill'
+                                : 'line.horizontal.3.decrease.circle',
+                        )
+                            ->font(Font::system(15, Weight::semibold)),
+                        Text('Filters')->font(Font::system(13, Weight::medium)),
+                    )
+                        ->foregroundStyle($lit ? Color::primary : Color::secondary)
+                        ->padding(Edge::horizontal, 12)
+                        ->frame(height: 36)
+                        ->background(BrowserSidebarMenu::fill($lit, 8, Animation::easeOut(0.12))),
+                )
+                    ->buttonStyle(ButtonStyle::plain)
+                    ->onHover(BrowserSidebarMenu::hovers($s, 'library-filters'))
+                    ->id('library-filters'),
             ),
             $shown ? self::filters($s) : null,
         );
@@ -76,12 +90,23 @@ final class BrowserSidebarMenuHistoryTab
         $isActive = $s->libraryRange === $range;
         $id = 'library-range-' . $range;
         $isHovering = $s->libraryHover === $id;
-        return Button(action: function () use ($s, $range): void { $s->libraryRange = $range; $s->libraryHistoryShown = self::PAGE; }, label: Text($text)->font(Font::system(13, Weight::medium))
-            ->foregroundStyle($isActive || $isHovering ? Color::primary : Color::secondary)->lineLimit(1)
-            ->padding(Edge::horizontal, 12)->frame(height: 28)
-            ->background(BrowserSidebarMenu::hoverFill(!$isActive && $isHovering, 8))
-            ->background(BrowserSidebarMenu::rowSelection($isActive)))
-            ->buttonStyle(ButtonStyle::plain)->onHover(BrowserSidebarMenu::hovers($s, $id))->id($id);
+        return Button(
+            action: function () use ($s, $range): void {
+                $s->libraryRange = $range;
+                $s->libraryHistoryShown = self::PAGE;
+            },
+            label: Text($text)
+                ->font(Font::system(13, Weight::medium))
+                ->foregroundStyle($isActive || $isHovering ? Color::primary : Color::secondary)
+                ->lineLimit(1)
+                ->padding(Edge::horizontal, 12)
+                ->frame(height: 28)
+                ->background(BrowserSidebarMenu::hoverFill(!$isActive && $isHovering, 8))
+                ->background(BrowserSidebarMenu::rowSelection($isActive)),
+        )
+            ->buttonStyle(ButtonStyle::plain)
+            ->onHover(BrowserSidebarMenu::hovers($s, $id))
+            ->id($id);
     }
 
     /**
@@ -90,16 +115,23 @@ final class BrowserSidebarMenuHistoryTab
      */
     public static function entries(BrowserState $s): array
     {
-        if ($s->isPrivate()) { return [[], false]; }
+        if ($s->isPrivate()) {
+            return [[], false];
+        }
         $query = trim($s->libraryQuery);
         $days = self::RANGES[$s->libraryRange];
-        $since = $query !== '' || $days === null ? 0 : (time() - $days * 86400) * 1000;
+        $since = $query !== '' || $days === null ? 0 : (time() - ($days * 86400)) * 1000;
         // Ask for one extra record: getting it back means another page exists.
         $records = $s->history->search($s->activeProfile(), $query, $s->libraryHistoryShown + 1, $since);
         $entries = [];
         foreach (array_slice($records, 0, $s->libraryHistoryShown) as $record) {
-            $entries[] = ['id' => $record->entryId, 'title' => $record->title, 'host' => (string)(parse_url($record->url, PHP_URL_HOST) ?? ''),
-                'visited' => intdiv($record->lastVisited, 1000), 'icon' => $s->libraryFavicon($record->url)];
+            $entries[] = [
+                'id' => $record->entryId,
+                'title' => $record->title,
+                'host' => (string) (parse_url($record->url, PHP_URL_HOST) ?? ''),
+                'visited' => intdiv($record->lastVisited, 1000),
+                'icon' => $s->libraryFavicon($record->url),
+            ];
         }
         return [$entries, count($records) > $s->libraryHistoryShown];
     }
@@ -117,16 +149,29 @@ final class BrowserSidebarMenuHistoryTab
                 default => ['No history yet', 'Visit some websites to see your history here'],
             };
             return [VStack(spacing: 8)(
-                Image(systemName: 'clock')->font(Font::system(20, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.5)),
+                Image(systemName: 'clock')
+                    ->font(Font::system(20, Weight::semibold))
+                    ->foregroundStyle(Color::secondary->opacity(0.5)),
                 Text($title)->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary),
-                $detail === null ? null : Text($detail)->font(Font::system(12, Weight::medium))
-                    ->foregroundStyle(Color::secondary->opacity(0.5))->multilineTextAlignment(TextAlignment::center),
-            )->frame(maxWidth: INF)->padding()->id('library-history-empty')];
+                $detail === null
+                    ? null
+                    : Text($detail)
+                        ->font(Font::system(12, Weight::medium))
+                        ->foregroundStyle(Color::secondary->opacity(0.5))
+                        ->multilineTextAlignment(TextAlignment::center),
+            )
+                ->frame(maxWidth: INF)
+                ->padding()
+                ->id('library-history-empty')];
         }
         $rows = [];
         foreach (self::sections($entries, time(), App::region()->firstWeekday) as $section) {
-            $rows[] = BrowserSidebarMenu::sectionTitle($section['title'])->id('library-history-section-' . $section['title']);
-            foreach ($section['entries'] as $entry) { $rows[] = self::row($s, $entry); }
+            $rows[] = BrowserSidebarMenu::sectionTitle($section['title'])->id(
+                'library-history-section-' . $section['title'],
+            );
+            foreach ($section['entries'] as $entry) {
+                $rows[] = self::row($s, $entry);
+            }
         }
         // onAppear on this row triggers the next load. Its id contains the entry count, so after each load it is a
         // new row and fires again if it is still visible.
@@ -134,7 +179,11 @@ final class BrowserSidebarMenuHistoryTab
             $rows[] = HStack(spacing: 8)(
                 ProgressView(),
                 Text('Loading more...')->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary),
-            )->frame(maxWidth: INF)->padding(Edge::vertical, 8)->onAppear(fn() => $s->libraryHistoryShown += self::PAGE)->id('library-history-more-' . count($entries));
+            )
+                ->frame(maxWidth: INF)
+                ->padding(Edge::vertical, 8)
+                ->onAppear(fn() => $s->libraryHistoryShown += self::PAGE)
+                ->id('library-history-more-' . count($entries));
         }
         return $rows;
     }
@@ -154,16 +203,41 @@ final class BrowserSidebarMenuHistoryTab
         return HStack(spacing: 8)(
             BrowserSidebarMenu::favicon($entry['icon']),
             VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
-                Text(verbatim: $entry['title'])->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
-                Text(verbatim: $entry['host'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
+                Text(verbatim: $entry['title'])
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::primary)
+                    ->lineLimit(1),
+                Text(verbatim: $entry['host'])
+                    ->font(Font::system(12, Weight::medium))
+                    ->foregroundStyle(Color::secondary)
+                    ->lineLimit(1),
             )->frame(maxWidth: INF, alignment: Alignment::leading),
-            $isHovered ? HStack(spacing: 0)(
-                BrowserSidebarMenu::iconButton($s, $id . '-remove', 'Remove from history', 'trash', $remove,
-                    symbol: Image(systemName: 'trash')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::primary)),
-                BrowserSidebarMenu::iconButton($s, $id . '-new-tab', 'Open in a new tab', 'arrow.uturn.backward', $openInNewTab,
-                    symbol: Image(systemName: 'arrow.uturn.backward')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::primary)),
-            ) : null,
-        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)
+            $isHovered
+                ? HStack(spacing: 0)(
+                    BrowserSidebarMenu::iconButton(
+                        $s,
+                        $id . '-remove',
+                        'Remove from history',
+                        'trash',
+                        $remove,
+                        symbol: Image(systemName: 'trash')
+                            ->font(Font::system(11, Weight::medium))
+                            ->foregroundStyle(Color::primary),
+                    ),
+                    BrowserSidebarMenu::iconButton(
+                        $s,
+                        $id . '-new-tab',
+                        'Open in a new tab',
+                        'arrow.uturn.backward',
+                        $openInNewTab,
+                        symbol: Image(systemName: 'arrow.uturn.backward')
+                            ->font(Font::system(11, Weight::medium))
+                            ->foregroundStyle(Color::primary),
+                    ),
+                ) : null,
+        )
+            ->padding(Edge::horizontal, 8)
+            ->padding(Edge::vertical, 6)
             ->background(BrowserSidebarMenu::hoverFill($isHovered, 8))
             ->onTapGesture($open)
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
@@ -172,7 +246,8 @@ final class BrowserSidebarMenuHistoryTab
                 Button('Open in New Tab', action: $openInNewTab),
                 Divider(),
                 Button('Remove from History', action: $remove),
-            )->id($id);
+            )
+            ->id($id);
     }
 
     /**
@@ -184,13 +259,18 @@ final class BrowserSidebarMenuHistoryTab
     public static function sections(array $entries, int $now, int $firstWeekday): array
     {
         $grouped = [];
-        foreach ($entries as $entry) { $grouped[self::sectionTitle($entry['visited'], $now, $firstWeekday)][] = $entry; }
+        foreach ($entries as $entry) {
+            $grouped[self::sectionTitle($entry['visited'], $now, $firstWeekday)][] = $entry;
+        }
         $sections = [];
         foreach ($grouped as $title => $list) {
             usort($list, static fn(array $a, array $b): int => $b['visited'] <=> $a['visited']);
             $sections[] = ['title' => $title, 'entries' => $list];
         }
-        usort($sections, static fn(array $a, array $b): int => $b['entries'][0]['visited'] <=> $a['entries'][0]['visited']);
+        usort(
+            $sections,
+            static fn(array $a, array $b): int => $b['entries'][0]['visited'] <=> $a['entries'][0]['visited'],
+        );
         return $sections;
     }
 
@@ -200,21 +280,41 @@ final class BrowserSidebarMenuHistoryTab
      */
     public static function sectionTitle(int $visited, int $now, int $firstWeekday): string
     {
-        $at = (new DateTimeImmutable('@' . $visited))->setTimezone(new \DateTimeZone(date_default_timezone_get()));
-        $today = (new DateTimeImmutable('@' . $now))->setTimezone($at->getTimezone());
-        if ($at->format('Y-m-d') === $today->format('Y-m-d')) { return String(localized: 'Today'); }
-        if ($at->format('Y-m-d') === $today->modify('-1 day')->format('Y-m-d')) { return String(localized: 'Yesterday'); }
-        $weekOf = static fn(DateTimeImmutable $d): string => $d->modify('-' . (((int)$d->format('w') - $firstWeekday + 7) % 7) . ' days')->format('Y-m-d');
-        if ($at->format('Y') === $today->format('Y') && $weekOf($at) === $weekOf($today)) { return String(localized: 'This Week'); }
+        $at = new DateTimeImmutable('@' . $visited)->setTimezone(new \DateTimeZone(date_default_timezone_get()));
+        $today = new DateTimeImmutable('@' . $now)->setTimezone($at->getTimezone());
+        if ($at->format('Y-m-d') === $today->format('Y-m-d')) {
+            return String(localized: 'Today');
+        }
+        if ($at->format('Y-m-d') === $today->modify('-1 day')->format('Y-m-d')) {
+            return String(localized: 'Yesterday');
+        }
+        $weekOf = static fn(DateTimeImmutable $d): string => $d->modify(
+            '-' . (((int) $d->format('w') - $firstWeekday + 7) % 7) . ' days',
+        )->format('Y-m-d');
+        if ($at->format('Y') === $today->format('Y') && $weekOf($at) === $weekOf($today)) {
+            return String(localized: 'This Week');
+        }
         $gone = $at->diff($today);
         // 0 or 1 whole weeks both give "Last Week": 0 happens for a day in the previous calendar week less than 7 days back.
-        $weeks = intdiv((int)$gone->days, 7);
-        if ($weeks <= 1) { return String(localized: 'Last Week'); }
-        if ($weeks <= 4) { return String(localized: '{n, plural, one {# week ago} other {# weeks ago}}', n: $weeks); }
-        if ($at->format('Y-m') === $today->format('Y-m')) { return String(localized: 'This Month'); }
-        $months = $gone->y * 12 + $gone->m;
-        if ($months === 1) { return String(localized: 'Last Month'); }
-        if ($months <= 12) { return String(localized: '{n, plural, one {# month ago} other {# months ago}}', n: $months); }
-        return $gone->y === 1 ? String(localized: 'Last Year') : String(localized: '{n, plural, one {# year ago} other {# years ago}}', n: $gone->y);
+        $weeks = intdiv((int) $gone->days, 7);
+        if ($weeks <= 1) {
+            return String(localized: 'Last Week');
+        }
+        if ($weeks <= 4) {
+            return String(localized: '{n, plural, one {# week ago} other {# weeks ago}}', n: $weeks);
+        }
+        if ($at->format('Y-m') === $today->format('Y-m')) {
+            return String(localized: 'This Month');
+        }
+        $months = ($gone->y * 12) + $gone->m;
+        if ($months === 1) {
+            return String(localized: 'Last Month');
+        }
+        if ($months <= 12) {
+            return String(localized: '{n, plural, one {# month ago} other {# months ago}}', n: $months);
+        }
+        return $gone->y === 1
+            ? String(localized: 'Last Year')
+            : String(localized: '{n, plural, one {# year ago} other {# years ago}}', n: $gone->y);
     }
 }

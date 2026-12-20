@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -11,22 +12,51 @@ final class BrowserLookItUp
     public static function parseDuckDuckGoHtml(string $html, int $limit = 4): array
     {
         $out = [];
-        if (preg_match_all('#<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>(.*?)</a>#is', $html, $matches, PREG_SET_ORDER)) {
-            preg_match_all('#<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>|<div[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</div>#is', $html, $snips);
+        if (preg_match_all(
+            '#<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>(.*?)</a>#is',
+            $html,
+            $matches,
+            PREG_SET_ORDER,
+        )) {
+            preg_match_all(
+                '#<a[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</a>|<div[^>]+class="[^"]*result__snippet[^"]*"[^>]*>(.*?)</div>#is',
+                $html,
+                $snips,
+            );
             foreach ($matches as $i => $m) {
                 $href = html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 if (str_contains($href, 'uddg=')) {
-                    parse_str((string)parse_url($href, PHP_URL_QUERY), $q);
-                    if (is_string($q['uddg'] ?? null)) { $href = $q['uddg']; }
+                    parse_str((string) parse_url($href, PHP_URL_QUERY), $q);
+                    if (is_string($q['uddg'] ?? null)) {
+                        $href = $q['uddg'];
+                    }
                 }
-                $scheme = strtolower((string)parse_url($href, PHP_URL_SCHEME));
-                if ($scheme !== 'http' && $scheme !== 'https') { continue; }
-                $host = strtolower((string)(parse_url($href, PHP_URL_HOST) ?? ''));
-                $title = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
-                $rawSnip = ($snips[1][$i] ?? '') !== '' ? $snips[1][$i] : ($snips[2][$i] ?? '');
-                $snippet = trim(preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string)$rawSnip), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
-                $out[] = ['title' => $title !== '' ? $title : $host, 'host' => $host, 'url' => $href, 'snippet' => $snippet];
-                if (count($out) >= $limit) { break; }
+                $scheme = strtolower((string) parse_url($href, PHP_URL_SCHEME));
+                if ($scheme !== 'http' && $scheme !== 'https') {
+                    continue;
+                }
+                $host = strtolower((string) (parse_url($href, PHP_URL_HOST) ?? ''));
+                $title = trim(
+                    preg_replace('/\s+/', ' ', html_entity_decode(strip_tags($m[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8'))
+                    ?? '',
+                );
+                $rawSnip = ($snips[1][$i] ?? '') !== '' ? $snips[1][$i] : $snips[2][$i] ?? '';
+                $snippet = trim(
+                    preg_replace(
+                        '/\s+/',
+                        ' ',
+                        html_entity_decode(strip_tags((string) $rawSnip), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    ) ?? '',
+                );
+                $out[] = [
+                    'title' => $title !== '' ? $title : $host,
+                    'host' => $host,
+                    'url' => $href,
+                    'snippet' => $snippet,
+                ];
+                if (count($out) >= $limit) {
+                    break;
+                }
             }
         }
         return $out;
@@ -58,16 +88,22 @@ final class BrowserLookItUp
     {
         $url = 'https://html.duckduckgo.com/html/?q=' . rawurlencode(trim($query));
         $ctx = stream_context_create(['http' => [
-            'method' => 'GET', 'timeout' => 8, 'ignore_errors' => true,
+            'method' => 'GET',
+            'timeout' => 8,
+            'ignore_errors' => true,
             'header' => "User-Agent: AGC-Browser/0.0.1\r\nAccept: text/html\r\n",
         ]]);
         $html = @file_get_contents($url, false, $ctx, 0, 262144);
-        if (!is_string($html) || $html === '') { return []; }
+        if (!is_string($html) || $html === '') {
+            return [];
+        }
         $sources = self::parseDuckDuckGoHtml($html, $limit);
         foreach ($sources as &$s) {
             if ($s['snippet'] === '') {
                 $meta = BrowserLinkPreview::fetch($s['url']);
-                if ($meta['summary'] !== '') { $s['snippet'] = $meta['summary']; }
+                if ($meta['summary'] !== '') {
+                    $s['snippet'] = $meta['summary'];
+                }
             }
         }
         unset($s);

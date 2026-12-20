@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -33,7 +34,9 @@ final class DialogState
         $this->isVisible = false;
         // A dialog shown during the fade (a second extension prompt) must not be cleared with it.
         App::after(0.25, function (): void {
-            if (!$this->isVisible) { $this->activeDialog = null; }
+            if (!$this->isVisible) {
+                $this->activeDialog = null;
+            }
         });
     }
 }

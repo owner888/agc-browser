@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{Model, PersistentModel, Unique};
+use MyPHP\Data\Model;
+use MyPHP\Data\PersistentModel;
+use MyPHP\Data\Unique;
 
 /** Space identity is independent from its login context and display name. */
 #[Model, Unique(['spaceId'])]
@@ -29,11 +32,26 @@ final class BrowserSpaceRecord
     public function theme(): ?BrowserTheme
     {
         $app = isset(BrowserTheme::APPEARANCES[$this->themeAppearance]) ? $this->themeAppearance : 'system';
-        return $this->themeX === null ? null : new BrowserTheme($this->themeX, $this->themeY, $this->themeIntensity, $this->themeColors, $this->themeComplementary, $this->themeTone, $this->themeGrain, $this->themeTexture, $app);
+        return $this->themeX === null
+            ? null
+            : new BrowserTheme(
+                $this->themeX,
+                $this->themeY,
+                $this->themeIntensity,
+                $this->themeColors,
+                $this->themeComplementary,
+                $this->themeTone,
+                $this->themeGrain,
+                $this->themeTexture,
+                $app,
+            );
     }
 
     public function __construct(string $spaceId, string $name, ?string $profileId, int $position)
     {
-        $this->spaceId = $spaceId; $this->name = $name; $this->profileId = $profileId; $this->position = $position;
+        $this->spaceId = $spaceId;
+        $this->name = $name;
+        $this->profileId = $profileId;
+        $this->position = $position;
     }
 }

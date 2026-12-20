@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 // M3.12 reproducible benchmark: 1/10/50/100 tab UI/state latency, PHP memory,
@@ -17,21 +18,32 @@ require __DIR__ . '/../boot.php';
 require "$myphp/tests/Headless.php";
 require __DIR__ . '/../src/bootstrap.php';
 
-use AgcBrowser\{BrowserProfiles, BrowserState};
+use AgcBrowser\BrowserProfiles;
+use AgcBrowser\BrowserState;
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
 
 function percentile(array $samples, float $p): float
 {
     sort($samples);
-    if ($samples === []) { return 0.0; }
-    $idx = min(count($samples) - 1, max(0, (int)floor((count($samples) - 1) * $p)));
+    if ($samples === []) {
+        return 0.0;
+    }
+    $idx = min(count($samples) - 1, max(0, (int) floor((count($samples) - 1) * $p)));
     return $samples[$idx];
 }
 
 echo "=== M3.12 UI & State Scaling Benchmark (1 / 10 / 50 / 100 tabs) ===\n";
-printf("%-6s | %-10s | %-10s | %-10s | %-10s | %-10s | %-10s\n",
-    'Tabs', 'Seed ms', 'Frame p50', 'Frame p95', 'Switch p50', 'Search ms', 'PHP Mem MB');
+printf(
+    "%-6s | %-10s | %-10s | %-10s | %-10s | %-10s | %-10s\n",
+    'Tabs',
+    'Seed ms',
+    'Frame p50',
+    'Frame p95',
+    'Switch p50',
+    'Search ms',
+    'PHP Mem MB',
+);
 echo str_repeat('-', 84) . "\n";
 
 $results = [];
@@ -45,10 +57,21 @@ foreach ([1, 10, 50, 100] as $count) {
     $sp2 = $state->spaces->create('Work', null);
     $tabIds = [];
     for ($i = 1; $i <= $count; ++$i) {
-        $sp = ($i % 5 === 0) ? $sp2 : $sp1;
-        $id = $state->tabs->add("https://site{$i}.example/article/{$i}", $i === 1, null, $sp, null, null, $i > 1, "Article {$i} — Engineering Notes");
+        $sp = ($i % 5) === 0 ? $sp2 : $sp1;
+        $id = $state->tabs->add(
+            "https://site{$i}.example/article/{$i}",
+            $i === 1,
+            null,
+            $sp,
+            null,
+            null,
+            $i > 1,
+            "Article {$i} — Engineering Notes",
+        );
         $tabIds[] = $id;
-        if ($i <= 50) { $state->history->recordVisit(null, "https://hist{$i}.example/doc/{$i}", "History Doc {$i}"); }
+        if ($i <= 50) {
+            $state->history->recordVisit(null, "https://hist{$i}.example/doc/{$i}", "History Doc {$i}");
+        }
     }
     $state->selectionChanged();
     $seedMs = (hrtime(true) - $t0) / 1e6;
@@ -71,7 +94,9 @@ foreach ([1, 10, 50, 100] as $count) {
         $target = $tabIds[($s * 7) % count($tabIds)];
         $st0 = hrtime(true);
         $sp = $state->tabs->items[$target]['spaceId'];
-        if ($sp !== null && $sp !== $state->spaces->selection) { $state->switchSpace($sp); }
+        if ($sp !== null && $sp !== $state->spaces->selection) {
+            $state->switchSpace($sp);
+        }
         $state->tabs->selection = $target;
         $state->selectionChanged();
         $ui->frame(1);
@@ -82,7 +107,9 @@ foreach ([1, 10, 50, 100] as $count) {
     $state->openCommandBar();
     $state->address = 'Article';
     $qt0 = hrtime(true);
-    for ($q = 0; $q < 20; ++$q) { $state->addressSuggestions(); }
+    for ($q = 0; $q < 20; ++$q) {
+        $state->addressSuggestions();
+    }
     $searchMs = ((hrtime(true) - $qt0) / 1e6) / 20.0;
     $state->dismissAddress();
 
@@ -90,9 +117,24 @@ foreach ([1, 10, 50, 100] as $count) {
     $p50 = percentile($frameSamples, 0.50);
     $p95 = percentile($frameSamples, 0.95);
     $sw50 = percentile($switchSamples, 0.50);
-    $results[$count] = ['seed' => $seedMs, 'p50' => $p50, 'p95' => $p95, 'switch' => $sw50, 'search' => $searchMs, 'mem' => $memMb];
-    printf("%-6d | %7.2f ms | %7.2f ms | %7.2f ms | %7.2f ms | %7.3f ms | %7.2f MB\n",
-        $count, $seedMs, $p50, $p95, $sw50, $searchMs, $memMb);
+    $results[$count] = [
+        'seed' => $seedMs,
+        'p50' => $p50,
+        'p95' => $p95,
+        'switch' => $sw50,
+        'search' => $searchMs,
+        'mem' => $memMb,
+    ];
+    printf(
+        "%-6d | %7.2f ms | %7.2f ms | %7.2f ms | %7.2f ms | %7.3f ms | %7.2f MB\n",
+        $count,
+        $seedMs,
+        $p50,
+        $p95,
+        $sw50,
+        $searchMs,
+        $memMb,
+    );
     unset($ui, $state, $profiles);
 }
 echo "\n";

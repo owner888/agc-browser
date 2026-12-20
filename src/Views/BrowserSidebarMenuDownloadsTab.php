@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -10,7 +11,8 @@ use Edge;
 use Font;
 use HorizontalAlignment;
 use LabelStyle;
-use MyPHP\{App, DownloadStatus};
+use MyPHP\App;
+use MyPHP\DownloadStatus;
 use MyPHP\UI\Declarative\View;
 use TruncationMode;
 use Weight;
@@ -30,19 +32,39 @@ final class BrowserSidebarMenuDownloadsTab
     {
         $downloads = self::downloads($s);
         $searching = trim($s->libraryQuery) !== '' || $s->libraryDownloadsProfile !== '';
-        $rows = $downloads === [] ? [VStack(spacing: 8)(
-            Image(systemName: $searching ? 'magnifyingglass' : 'arrow.down.circle')->font(Font::system(20, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.5)),
-            Text($searching ? 'No downloads found' : 'No downloads yet')->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary),
-        )->frame(maxWidth: INF)->padding(Edge::vertical, 24)->id('library-downloads-empty')] : [];
+        $rows = $downloads === []
+            ? [VStack(spacing: 8)(
+                Image(systemName: $searching ? 'magnifyingglass' : 'arrow.down.circle')
+                    ->font(Font::system(20, Weight::semibold))
+                    ->foregroundStyle(Color::secondary->opacity(0.5)),
+                Text($searching ? 'No downloads found' : 'No downloads yet')
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::secondary),
+            )
+                ->frame(maxWidth: INF)
+                ->padding(Edge::vertical, 24)
+                ->id('library-downloads-empty')] : [];
         foreach (self::days($downloads, time()) as $day) {
-            $rows[] = Text(verbatim: $day['title'])->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::secondary)
+            $rows[] = Text(verbatim: $day['title'])
+                ->font(Font::system(13, Weight::semibold))
+                ->foregroundStyle(Color::secondary)
                 ->frame(maxWidth: INF, alignment: Alignment::leading)
-                ->padding(Edge::horizontal, 8)->padding(Edge::top, 12)->padding(Edge::bottom, 4)->id('library-downloads-day-' . $day['title']);
-            foreach ($day['downloads'] as $download) { $rows[] = self::item($s, $download); }
+                ->padding(Edge::horizontal, 8)
+                ->padding(Edge::top, 12)
+                ->padding(Edge::bottom, 4)
+                ->id('library-downloads-day-' . $day['title']);
+            foreach ($day['downloads'] as $download) {
+                $rows[] = self::item($s, $download);
+            }
         }
         return VStack(spacing: 0)(
-            HStack(spacing: 6)(BrowserSidebarMenu::searchField($s, 'Search downloads...'), self::filterMenu($s))->padding(8),
-            ScrollView()(LazyVStack(alignment: HorizontalAlignment::leading, spacing: 2)(BrowserSidebarMenu::inset($rows))),
+            HStack(spacing: 6)(
+                BrowserSidebarMenu::searchField($s, 'Search downloads...'),
+                self::filterMenu($s),
+            )->padding(8),
+            ScrollView()(LazyVStack(alignment: HorizontalAlignment::leading, spacing: 2)(BrowserSidebarMenu::inset(
+                $rows,
+            ))),
         );
     }
 
@@ -52,19 +74,39 @@ final class BrowserSidebarMenuDownloadsTab
      */
     private static function filterMenu(BrowserState $s): ?View
     {
-        if ($s->isPrivate() || $s->profiles->items === []) { return null; }
+        if ($s->isPrivate() || $s->profiles->items === []) {
+            return null;
+        }
         $names = ['default' => String(localized: 'Default')];
-        foreach ($s->profiles->items as $id => $profile) { $names[$id] = $profile->name; }
+        foreach ($s->profiles->items as $id => $profile) {
+            $names[$id] = $profile->name;
+        }
         $lit = $s->libraryHover === 'library-downloads-filter';
-        return Menu('Filter', label: HStack(spacing: 4)(
-            Image(systemName: 'line.3.horizontal.decrease.circle')->font(Font::system(15, Weight::semibold)),
-            Text(verbatim: $names[$s->libraryDownloadsProfile] ?? String(localized: 'Filter'))->font(Font::system(13, Weight::medium))->lineLimit(1),
-        )->foregroundStyle($lit ? Color::primary : Color::secondary)->padding(Edge::horizontal, 12)->frame(height: 36)
-            ->background(BrowserSidebarMenu::fill($lit, 8, \MyPHP\UI\Animation::easeOut(0.12))))(
+        return Menu(
+            'Filter',
+            label: HStack(spacing: 4)(
+                Image(systemName: 'line.3.horizontal.decrease.circle')->font(Font::system(15, Weight::semibold)),
+                Text(verbatim: $names[$s->libraryDownloadsProfile] ?? String(localized: 'Filter'))
+                    ->font(Font::system(13, Weight::medium))
+                    ->lineLimit(1),
+            )
+                ->foregroundStyle($lit ? Color::primary : Color::secondary)
+                ->padding(Edge::horizontal, 12)
+                ->frame(height: 36)
+                ->background(BrowserSidebarMenu::fill($lit, 8, \MyPHP\UI\Animation::easeOut(0.12))),
+        )(
             Picker('Show', selection: $s->libraryDownloadsProfile)(Text('All Downloads')->tag('')),
             Divider(),
-            Picker('Show', selection: $s->libraryDownloadsProfile)(...array_map(static fn(string $id, string $name): View => Text(verbatim: $name)->tag($id), array_keys($names), $names)),
-        )->buttonStyle(ButtonStyle::plain)->fixedSize()->onHover(BrowserSidebarMenu::hovers($s, 'library-downloads-filter'))->id('library-downloads-filter');
+            Picker('Show', selection: $s->libraryDownloadsProfile)(...array_map(
+                static fn(string $id, string $name): View => Text(verbatim: $name)->tag($id),
+                array_keys($names),
+                $names,
+            )),
+        )
+            ->buttonStyle(ButtonStyle::plain)
+            ->fixedSize()
+            ->onHover(BrowserSidebarMenu::hovers($s, 'library-downloads-filter'))
+            ->id('library-downloads-filter');
     }
 
     /**
@@ -81,28 +123,68 @@ final class BrowserSidebarMenuDownloadsTab
     {
         $query = $filtered ? mb_strtolower(trim($s->libraryQuery)) : '';
         $profile = $filtered ? $s->libraryDownloadsProfile : '';
-        $shows = static fn(string $name, string $path, string $url, string $of): bool => ($profile === '' || $of === $profile)
-            && ($query === '' || str_contains(mb_strtolower($name), $query) || str_contains(mb_strtolower($url), $query) || str_contains(mb_strtolower($path), $query));
+        $shows = static fn(string $name, string $path, string $url, string $of): bool => (
+            ($profile === '' || $of === $profile)
+            && (
+                $query === ''
+                || str_contains(mb_strtolower($name), $query)
+                || str_contains(mb_strtolower($url), $query)
+                || str_contains(mb_strtolower($path), $query)
+            )
+        );
         $downloads = [];
         foreach (array_reverse($s->downloads->items, true) as $row) {
-            if ((!$row['status']->active() && !$s->isPrivate()) || !$shows($row['name'], $row['path'], $row['url'], $row['profile'])) { continue; }
+            if (
+                !$row['status']->active() && !$s->isPrivate()
+                || !$shows($row['name'], $row['path'], $row['url'], $row['profile'])
+            ) {
+                continue;
+            }
             $state = match ($row['status']) {
-                DownloadStatus::AwaitingDestination => 'waiting', DownloadStatus::Downloading => 'downloading', DownloadStatus::Paused => 'paused',
-                DownloadStatus::Completed => 'completed', DownloadStatus::Canceled => 'canceled', DownloadStatus::Interrupted => 'interrupted',
+                DownloadStatus::AwaitingDestination => 'waiting',
+                DownloadStatus::Downloading => 'downloading',
+                DownloadStatus::Paused => 'paused',
+                DownloadStatus::Completed => 'completed',
+                DownloadStatus::Canceled => 'canceled',
+                DownloadStatus::Interrupted => 'interrupted',
             };
-            $downloads[] = ['id' => 'live-' . $row['id'], 'key' => $row['id'], 'name' => $row['name'], 'path' => $row['path'], 'url' => $row['url'], 'profile' => $row['profile'], 'started' => $row['started'], 'state' => $state,
+            $downloads[] = [
+                'id' => 'live-' . $row['id'],
+                'key' => $row['id'],
+                'name' => $row['name'],
+                'path' => $row['path'],
+                'url' => $row['url'],
+                'profile' => $row['profile'],
+                'started' => $row['started'],
+                'state' => $state,
                 'detail' => match ($state) {
                     'waiting' => String(localized: 'Choose destination'),
-                    'downloading', 'paused' => String(localized: ucfirst($state)) . ' · ' . DownloadStore::bytes($row['received']) . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
+                    'downloading', 'paused' => String(localized: ucfirst($state))
+                        . ' · '
+                        . DownloadStore::bytes($row['received'])
+                        . ($row['total'] > 0 ? ' / ' . DownloadStore::bytes($row['total']) : ''),
                     'completed' => self::subtitle($row['name'], $row['url']),
                     default => String(localized: ucfirst($state)),
-                }];
+                },
+            ];
         }
         foreach ($s->pastDownloads() as $record) {
-            if (!$shows($record->name, $record->path, $record->url, $record->profileId)) { continue; }
-            $downloads[] = ['id' => $record->recordId, 'key' => $record->recordId, 'name' => $record->name, 'path' => $record->path, 'url' => $record->url, 'profile' => $record->profileId,
+            if (!$shows($record->name, $record->path, $record->url, $record->profileId)) {
+                continue;
+            }
+            $downloads[] = [
+                'id' => $record->recordId,
+                'key' => $record->recordId,
+                'name' => $record->name,
+                'path' => $record->path,
+                'url' => $record->url,
+                'profile' => $record->profileId,
                 'started' => $record->startedAt > 0 ? $record->startedAt : $record->finishedAt,
-                'state' => $record->status, 'detail' => $record->status === 'completed' ? self::subtitle($record->name, $record->url) : String(localized: ucfirst($record->status))];
+                'state' => $record->status,
+                'detail' => $record->status === 'completed'
+                    ? self::subtitle($record->name, $record->url)
+                    : String(localized: ucfirst($record->status)),
+            ];
         }
         usort($downloads, static fn(array $a, array $b): int => $b['started'] <=> $a['started']); // DownloadManager.allDownloads: the one started last first
         return $downloads;
@@ -111,8 +193,10 @@ final class BrowserSidebarMenuDownloadsTab
     /** DownloadItem.subtitle: what the file is and the host it came from, "Disk Image from github.com"; what it is alone when no host is known. */
     public static function subtitle(string $name, string $url): string
     {
-        $host = (string)(parse_url($url, PHP_URL_HOST) ?? '');
-        return $host === '' ? String(localized: self::kind($name)) : String(localized: '{kind} from {host}', kind: String(localized: self::kind($name)), host: $host);
+        $host = (string) (parse_url($url, PHP_URL_HOST) ?? '');
+        return $host === ''
+            ? String(localized: self::kind($name))
+            : String(localized: '{kind} from {host}', kind: String(localized: self::kind($name)), host: $host);
     }
 
     /**
@@ -132,26 +216,65 @@ final class BrowserSidebarMenuDownloadsTab
         $under = in_array($download['state'], ['waiting', 'downloading', 'paused'], true);
         $file = $download['state'] === 'completed' ? $s->downloadDragData($key) : null;
         $row = HStack(spacing: 8)(
-            ($icon !== null ? Image($icon)->resizable()->scaledToFit() : Image(systemName: self::symbol(self::kind($download['name'])))->font(Font::system(24))->foregroundStyle(Color::secondary))
+            ($icon !== null
+                ? Image($icon)->resizable()->scaledToFit()
+                : Image(systemName: self::symbol(self::kind($download['name'])))
+                    ->font(Font::system(24))
+                    ->foregroundStyle(Color::secondary))
                 ->frame(width: self::ICON_SIZE, height: self::ICON_SIZE),
             VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
-                Text(verbatim: $download['name'])->font(Font::system(15, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1)->truncationMode(TruncationMode::middle),
-                Text(verbatim: $download['detail'])->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
+                Text(verbatim: $download['name'])
+                    ->font(Font::system(15, Weight::medium))
+                    ->foregroundStyle(Color::primary)
+                    ->lineLimit(1)
+                    ->truncationMode(TruncationMode::middle),
+                Text(verbatim: $download['detail'])
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::secondary)
+                    ->lineLimit(1),
             ),
             Spacer(minLength: 0),
-            $isHovering ? Menu('More', systemImage: 'ellipsis')(...($under ? [
-                // Not in Nook: an active download offers pause, resume and cancel instead of the file actions.
-                $download['state'] === 'downloading' ? Button('Pause', systemImage: 'pause', action: fn() => App::later(fn() => $s->downloadControl($key, 'pause'))) : null,
-                $download['state'] === 'paused' ? Button('Resume', systemImage: 'play', action: fn() => App::later(fn() => $s->downloadControl($key, 'resume'))) : null,
-                Button('Cancel', systemImage: 'xmark', action: fn() => App::later(fn() => $s->downloadControl($key, 'cancel'))),
-            ] : [
-                Button('Open', systemImage: 'doc', action: fn() => App::later(fn() => $s->openDownloadedFile($key))),
-                Button('Copy', systemImage: 'doc.on.doc', action: fn() => App::later(fn() => $s->copyDownloadedFile($key))),
-                Button('Show in Finder', systemImage: 'folder', action: fn() => App::later(fn() => $s->revealDownloadedFile($key))),
-                Divider(),
-                Button('Move to Trash', systemImage: 'trash', action: fn() => App::later(fn() => $s->trashDownload($key))),
-            ]))->labelStyle(LabelStyle::iconOnly)->buttonStyle(ButtonStyle::borderless)->id($id . '-more') : null,
-        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)
+            $isHovering
+                ? Menu('More', systemImage: 'ellipsis')(
+                    ...$under
+                        ? [
+                            // Not in Nook: an active download offers pause, resume and cancel instead of the file actions.
+                            $download['state'] === 'downloading'
+                                ? Button('Pause', systemImage: 'pause', action: fn() => App::later(
+                                    fn() => $s->downloadControl($key, 'pause'),
+                                ))
+                                : null,
+                            $download['state'] === 'paused'
+                                ? Button('Resume', systemImage: 'play', action: fn() => App::later(
+                                    fn() => $s->downloadControl($key, 'resume'),
+                                ))
+                                : null,
+                            Button('Cancel', systemImage: 'xmark', action: fn() => App::later(
+                                fn() => $s->downloadControl($key, 'cancel'),
+                            )),
+                        ] : [
+                            Button('Open', systemImage: 'doc', action: fn() => App::later(
+                                fn() => $s->openDownloadedFile($key),
+                            )),
+                            Button('Copy', systemImage: 'doc.on.doc', action: fn() => App::later(
+                                fn() => $s->copyDownloadedFile($key),
+                            )),
+                            Button('Show in Finder', systemImage: 'folder', action: fn() => App::later(
+                                fn() => $s->revealDownloadedFile($key),
+                            )),
+                            Divider(),
+                            Button('Move to Trash', systemImage: 'trash', action: fn() => App::later(
+                                fn() => $s->trashDownload($key),
+                            )),
+                        ],
+                )
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->id($id . '-more')
+                : null,
+        )
+            ->padding(Edge::horizontal, 8)
+            ->padding(Edge::vertical, 6)
             ->background(BrowserSidebarMenu::hoverFill($isHovering, 8))
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
             ->onTapGesture(fn() => $s->previewDownload($key)) // a finished download whose file is there opens in place
@@ -170,17 +293,31 @@ final class BrowserSidebarMenuDownloadsTab
     public static function days(array $downloads, int $now): array
     {
         $byDay = [];
-        foreach ($downloads as $download) { $byDay[date('Y-m-d', intdiv($download['started'], 1000))][] = $download; }
+        foreach ($downloads as $download) {
+            $byDay[date('Y-m-d', intdiv($download['started'], 1000))][] = $download;
+        }
         $today = new \DateTimeImmutable(date('Y-m-d', $now));
         $days = [];
         foreach ($byDay as $day => $list) {
-            $ago = (int)(new \DateTimeImmutable($day))->diff($today)->format('%r%a');
-            $days[] = ['title' => match (true) {
-                $ago === 0 => String(localized: 'Today'),
-                $ago === 1 => String(localized: 'Yesterday'),
-                $ago >= 2 && $ago < 7 => String(localized: '{n, plural, one {# day ago} other {# days ago}}', n: $ago),
-                default => \MyPHP\I18n::formatDate(App::locale(), new \DateTimeImmutable($day), new \MyPHP\DateOptions(date: \MyPHP\Style::Long)), // December 4, 2026; 2026年12月4日
-            }, 'downloads' => $list];
+            $ago = (int) new \DateTimeImmutable($day)
+                ->diff($today)
+                ->format('%r%a');
+            $days[] = [
+                'title' => match (true) {
+                    $ago === 0 => String(localized: 'Today'),
+                    $ago === 1 => String(localized: 'Yesterday'),
+                    $ago >= 2 && $ago < 7 => String(
+                        localized: '{n, plural, one {# day ago} other {# days ago}}',
+                        n: $ago,
+                    ),
+                    default => \MyPHP\I18n::formatDate(
+                        App::locale(),
+                        new \DateTimeImmutable($day),
+                        new \MyPHP\DateOptions(date: \MyPHP\Style::Long),
+                    ), // December 4, 2026; 2026年12月4日
+                },
+                'downloads' => $list,
+            ];
         }
         return $days;
     }
@@ -190,13 +327,41 @@ final class BrowserSidebarMenuDownloadsTab
     {
         $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         return match (true) {
-            in_array($extension, ['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'heif', 'tif', 'tiff', 'bmp', 'svg', 'ico', 'avif'], true) => 'Image',
+            in_array(
+                $extension,
+                ['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic', 'heif', 'tif', 'tiff', 'bmp', 'svg', 'ico', 'avif'],
+                true,
+            )
+                => 'Image',
             in_array($extension, ['mp4', 'mov', 'm4v', 'mkv', 'webm', 'avi', 'mpg', 'mpeg'], true) => 'Video',
             in_array($extension, ['mp3', 'm4a', 'aac', 'wav', 'aiff', 'aif', 'flac', 'ogg', 'opus'], true) => 'Audio',
             $extension === 'pdf' => 'PDF',
             in_array($extension, ['dmg', 'iso', 'img', 'sparseimage', 'sparsebundle'], true) => 'Disk Image',
             in_array($extension, ['zip', 'tar', 'gz', 'tgz', 'bz2', 'xz', '7z', 'rar', 'zst'], true) => 'Archive',
-            in_array($extension, ['txt', 'md', 'rtf', 'html', 'htm', 'csv', 'json', 'xml', 'doc', 'docx', 'pages', 'xls', 'xlsx', 'numbers', 'ppt', 'pptx', 'key'], true) => 'Document',
+            in_array(
+                $extension,
+                [
+                    'txt',
+                    'md',
+                    'rtf',
+                    'html',
+                    'htm',
+                    'csv',
+                    'json',
+                    'xml',
+                    'doc',
+                    'docx',
+                    'pages',
+                    'xls',
+                    'xlsx',
+                    'numbers',
+                    'ppt',
+                    'pptx',
+                    'key',
+                ],
+                true,
+            )
+                => 'Document',
             default => 'Download',
         };
     }
@@ -204,8 +369,14 @@ final class BrowserSidebarMenuDownloadsTab
     private static function symbol(string $kind): string
     {
         return match ($kind) {
-            'Image' => 'photo', 'Video' => 'film', 'Audio' => 'waveform', 'PDF' => 'doc.richtext', 'Disk Image' => 'externaldrive',
-            'Archive' => 'doc.zipper', 'Document' => 'doc.text', default => 'doc',
+            'Image' => 'photo',
+            'Video' => 'film',
+            'Audio' => 'waveform',
+            'PDF' => 'doc.richtext',
+            'Disk Image' => 'externaldrive',
+            'Archive' => 'doc.zipper',
+            'Document' => 'doc.text',
+            default => 'doc',
         };
     }
 }

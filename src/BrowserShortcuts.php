@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -30,7 +31,10 @@ final class BrowserShortcuts
         'ai_assistant' => ['label' => 'Toggle AI Assistant', 'default' => 'CmdOrCtrl+Shift+A'],
     ];
 
-    public static function normalize(string $input): ?string { return ShortcutRegistry::normalize($input); }
+    public static function normalize(string $input): ?string
+    {
+        return ShortcutRegistry::normalize($input);
+    }
 
     /** @param array<string,string> $overrides */
     public static function conflict(string $actionId, string $accel, array $overrides): ?string

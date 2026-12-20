@@ -1,9 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
+use MyPHP\Data\FetchDescriptor;
+use MyPHP\Data\ModelContext;
+use MyPHP\Data\SortDescriptor;
+use MyPHP\Data\SortOrder;
 use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
@@ -12,15 +16,23 @@ final class BrowserDownloadHistory
 {
     public const MAX_ENTRIES = 200;
     public const STATUSES = ['completed', 'canceled', 'interrupted'];
+
     /** @var array<string,BrowserDownloadRecord> keyed by recordId */
     public array $items = [];
 
-    public function __construct(private readonly ModelContext $context) { $this->reload(); }
+    public function __construct(
+        private readonly ModelContext $context,
+    ) {
+        $this->reload();
+    }
 
     public function reload(): void
     {
         $items = [];
-        foreach ($this->context->fetch(new FetchDescriptor(BrowserDownloadRecord::class, sortBy: [new SortDescriptor('finishedAt', SortOrder::reverse)])) as $row) {
+        foreach ($this->context->fetch(new FetchDescriptor(BrowserDownloadRecord::class, sortBy: [new SortDescriptor(
+            'finishedAt',
+            SortOrder::reverse,
+        )])) as $row) {
             if (!Profile::validId($row->recordId) || !in_array($row->status, self::STATUSES, true) || $row->size < 0) {
                 throw new RuntimeException('Invalid saved download history entry');
             }
@@ -29,12 +41,30 @@ final class BrowserDownloadHistory
         $this->items = $items;
     }
 
-    private function save(): void { try { $this->context->save(); } catch (\Throwable $e) { $this->context->rollback(); throw $e; } }
+    private function save(): void
+    {
+        try {
+            $this->context->save();
+        } catch (\Throwable $e) {
+            $this->context->rollback();
+            throw $e;
+        }
+    }
 
     /** $url is where the file came from; $startedAt when the download started, in milliseconds since the epoch; $profile the profile it belongs to. */
-    public function record(string $name, string $path, int $size, string $status, bool $quarantined, string $url, int $startedAt, string $profile): string
-    {
-        if (!in_array($status, self::STATUSES, true)) { throw new \InvalidArgumentException('Invalid download status'); }
+    public function record(
+        string $name,
+        string $path,
+        int $size,
+        string $status,
+        bool $quarantined,
+        string $url,
+        int $startedAt,
+        string $profile,
+    ): string {
+        if (!in_array($status, self::STATUSES, true)) {
+            throw new \InvalidArgumentException('Invalid download status');
+        }
         $row = new BrowserDownloadRecord(
             Profile::newId(),
             trim($name) === '' ? 'Download' : mb_substr($name, 0, 256),
@@ -42,7 +72,7 @@ final class BrowserDownloadHistory
             max(0, $size),
             $status,
             $quarantined,
-            (int)(microtime(true) * 1000),
+            (int) (microtime(true) * 1000),
         );
         $row->url = mb_substr(self::strippingQuery($url), 0, 2048);
         $row->startedAt = max(0, $startedAt);
@@ -66,22 +96,37 @@ final class BrowserDownloadHistory
     public static function strippingQuery(string $url): string
     {
         $parts = parse_url($url);
-        if ($parts === false || !isset($parts['scheme'], $parts['host'])) { return $url; }
-        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . ($parts['path'] ?? '');
+        if ($parts === false || !isset($parts['scheme'], $parts['host'])) {
+            return $url;
+        }
+        return (
+            $parts['scheme']
+            . '://'
+            . $parts['host']
+            . (isset($parts['port']) ? ':' . $parts['port'] : '')
+            . ($parts['path'] ?? '')
+        );
     }
 
     /** @return list<BrowserDownloadRecord> */
     public function ordered(): array
     {
         $rows = array_values($this->items);
-        usort($rows, static fn(BrowserDownloadRecord $a, BrowserDownloadRecord $b) => $b->finishedAt <=> $a->finishedAt ?: ($a->recordId <=> $b->recordId));
+        usort(
+            $rows,
+            static fn(BrowserDownloadRecord $a, BrowserDownloadRecord $b) => (
+                $b->finishedAt <=> $a->finishedAt ?: $a->recordId <=> $b->recordId
+            ),
+        );
         return $rows;
     }
 
     public function remove(string $recordId): void
     {
         $row = $this->items[$recordId] ?? null;
-        if ($row === null) { return; }
+        if ($row === null) {
+            return;
+        }
         $this->context->delete($row);
         $this->save();
         unset($this->items[$recordId]);
@@ -89,7 +134,9 @@ final class BrowserDownloadHistory
 
     public function clear(int $sinceTs = 0): void
     {
-        if ($this->items === []) { return; }
+        if ($this->items === []) {
+            return;
+        }
         $changed = false;
         foreach ($this->items as $id => $row) {
             if ($sinceTs <= 0 || $row->finishedAt >= $sinceTs) {
@@ -98,6 +145,8 @@ final class BrowserDownloadHistory
                 $changed = true;
             }
         }
-        if ($changed) { $this->save(); }
+        if ($changed) {
+            $this->save();
+        }
     }
 }

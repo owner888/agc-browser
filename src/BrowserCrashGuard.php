@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -14,6 +15,7 @@ use MyPHP\Logger;
 final class BrowserCrashGuard
 {
     private const KEEP = 5;
+
     private static ?string $file = null;
     /** @var list<string> this run's hosts, the newest first */
     private static array $hosts = [];
@@ -26,20 +28,26 @@ final class BrowserCrashGuard
     {
         self::$file = "$dir/running.json";
         if (is_file(self::$file)) {
-            $data = json_decode((string)file_get_contents(self::$file), true);
-            self::$previous = is_array($data['hosts'] ?? null) ? array_values(array_filter($data['hosts'], 'is_string')) : [];
+            $data = json_decode((string) file_get_contents(self::$file), true);
+            self::$previous = is_array($data['hosts'] ?? null)
+                ? array_values(array_filter($data['hosts'], 'is_string'))
+                : [];
             Logger::warn('Browser did not quit cleanly last time; the restored tabs wait to be chosen', 'browser');
         }
         self::write();
         register_shutdown_function(static function (): void {
-            if (self::$file !== null && is_file(self::$file) && !unlink(self::$file)) { Logger::warn('Browser crash guard marker could not be removed', 'browser'); }
+            if (self::$file !== null && is_file(self::$file) && !unlink(self::$file)) {
+                Logger::warn('Browser crash guard marker could not be removed', 'browser');
+            }
         });
     }
 
     /** Whether the last run ended without quitting, for the first window of this one only: it asks once. */
     public static function takeUncleanExit(): ?array
     {
-        if (self::$handled || self::$previous === null) { return null; }
+        if (self::$handled || self::$previous === null) {
+            return null;
+        }
         self::$handled = true;
         return self::$previous;
     }
@@ -47,14 +55,18 @@ final class BrowserCrashGuard
     /** A regular window's page committed $url: its host leads the marker's. */
     public static function committed(string $url): void
     {
-        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
-        if (self::$file === null || $host === '') { return; }
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if (self::$file === null || $host === '') {
+            return;
+        }
         self::$hosts = array_slice(array_values(array_unique([$host, ...self::$hosts])), 0, self::KEEP);
         self::write();
     }
 
     private static function write(): void
     {
-        if (file_put_contents(self::$file, json_encode(['hosts' => self::$hosts])) === false) { Logger::warn('Browser crash guard marker could not be written', 'browser'); }
+        if (file_put_contents(self::$file, json_encode(['hosts' => self::$hosts])) === false) {
+            Logger::warn('Browser crash guard marker could not be written', 'browser');
+        }
     }
 }

@@ -1,9 +1,12 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{Model, PersistentModel, Unique};
+use MyPHP\Data\Model;
+use MyPHP\Data\PersistentModel;
+use MyPHP\Data\Unique;
 
 /** App metadata only; Chromium owns all website data. */
 #[Model, Unique(['storeId'])]

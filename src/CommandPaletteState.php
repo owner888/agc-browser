@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -22,7 +23,9 @@ final class CommandPaletteState
     {
         $this->prefilledText = $prefill;
         $this->shouldNavigateCurrentTab = $navigateCurrentTab;
-        App::later(function (): void { $this->isVisible = true; });
+        App::later(function (): void {
+            $this->isVisible = true;
+        });
     }
 
     /** Opens the command palette with the current tab's URL. */

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -13,8 +14,10 @@ final class BrowserPageOwner
     private array $windows;
 
     /** @param list<WeakReference<BrowserState>> $windows */
-    public function __construct(array &$windows, private readonly string $id)
-    {
+    public function __construct(
+        array &$windows,
+        private readonly string $id,
+    ) {
         $this->windows = &$windows;
     }
 
@@ -22,7 +25,9 @@ final class BrowserPageOwner
     {
         foreach ($this->windows as $ref) {
             $s = $ref->get();
-            if ($s !== null && $s->holdsPage($this->id)) { return $s; }
+            if ($s !== null && $s->holdsPage($this->id)) {
+                return $s;
+            }
         }
         return null;
     }

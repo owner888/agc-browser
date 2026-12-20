@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -8,7 +9,10 @@ use Color;
 use Edge;
 use Font;
 use MyPHP\UI\Animation;
-use MyPHP\UI\Declarative\{AnyTransition, CGSize, GraphicsContext, View};
+use MyPHP\UI\Declarative\AnyTransition;
+use MyPHP\UI\Declarative\CGSize;
+use MyPHP\UI\Declarative\GraphicsContext;
+use MyPHP\UI\Declarative\View;
 use MyPHP\UI\Path;
 use Weight;
 
@@ -24,17 +28,45 @@ final class BrowserSidebarLibraryButton
     public static function view(BrowserState $s): View
     {
         $hovered = $s->libraryHover === 'sidebar-library';
-        $button = BrowserSidebarMenu::iconButton($s, 'sidebar-library', 'Library', 'archivebox', fn() => $s->toggleLibrary(), self::BUTTON, 8.0,
-            Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary));
+        $button = BrowserSidebarMenu::iconButton(
+            $s,
+            'sidebar-library',
+            'Library',
+            'archivebox',
+            fn() => $s->toggleLibrary(),
+            self::BUTTON,
+            8.0,
+            Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary),
+        );
         // Arc's hint beside the button: where it leads.
-        $button->overlay(ZStack(alignment: Alignment::leading)($hovered
-            ? Text('View Library')->font(Font::system(13, Weight::semibold))->foregroundStyle(Color::white)
-                ->padding(Edge::horizontal, 8)->frame(height: 28)->background(Color::black->opacity(0.85))->cornerRadius(8)
-                ->fixedSize()->offset(x: self::BUTTON + self::HINT_GAP)->allowsHitTesting(false)->transition(AnyTransition::opacity())->id('sidebar-library-hint')
-            : null)->frame(width: self::BUTTON, height: self::BUTTON, alignment: Alignment::leading), Alignment::leading)->animation(Animation::easeOut(0.12), value: $hovered);
+        $button->overlay(
+            ZStack(alignment: Alignment::leading)(
+                $hovered
+                    ? Text('View Library')
+                        ->font(Font::system(13, Weight::semibold))
+                        ->foregroundStyle(Color::white)
+                        ->padding(Edge::horizontal, 8)
+                        ->frame(height: 28)
+                        ->background(Color::black->opacity(0.85))
+                        ->cornerRadius(8)
+                        ->fixedSize()
+                        ->offset(x: self::BUTTON + self::HINT_GAP)
+                        ->allowsHitTesting(false)
+                        ->transition(AnyTransition::opacity())
+                        ->id('sidebar-library-hint')
+                    : null,
+            )
+                ->frame(width: self::BUTTON, height: self::BUTTON, alignment: Alignment::leading),
+            Alignment::leading,
+        )->animation(Animation::easeOut(0.12), value: $hovered);
         $progress = self::downloadProgress($s->downloads);
         if ($progress !== null) {
-            $button->overlay(self::ring($progress)->offset(x: self::RING_OFFSET, y: -self::RING_OFFSET)->allowsHitTesting(false)->id('sidebar-download-ring'));
+            $button->overlay(
+                self::ring($progress)
+                    ->offset(x: self::RING_OFFSET, y: -self::RING_OFFSET)
+                    ->allowsHitTesting(false)
+                    ->id('sidebar-download-ring'),
+            );
         }
         return $button;
     }
@@ -44,9 +76,13 @@ final class BrowserSidebarLibraryButton
     {
         $newest = null;
         foreach ($downloads->items as $row) {
-            if ($row['status']->active() && ($newest === null || $row['started'] > $newest['started'])) { $newest = $row; }
+            if ($row['status']->active() && ($newest === null || $row['started'] > $newest['started'])) {
+                $newest = $row;
+            }
         }
-        if ($newest === null) { return null; }
+        if ($newest === null) {
+            return null;
+        }
         return $newest['total'] > 0 ? max(0.0, min(1.0, $newest['received'] / $newest['total'])) : 0.0;
     }
 
@@ -54,12 +90,24 @@ final class BrowserSidebarLibraryButton
     private static function ring(float $progress): View
     {
         return ZStack()(
-            Image(systemName: 'arrow.down')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::primary)->frame(width: 20, height: 20),
+            Image(systemName: 'arrow.down')
+                ->font(Font::system(11, Weight::medium))
+                ->foregroundStyle(Color::primary)
+                ->frame(width: 20, height: 20),
             Circle()->stroke(Color::secondary->opacity(0.4), lineWidth: 4)->frame(width: 20, height: 20),
             Canvas(static function (GraphicsContext $c, CGSize $size) use ($progress): void {
                 $r = min($size->width, $size->height) / 2;
-                $c->stroke((new Path())->circle($r, $r, $r)->trim(0, $progress), Color::primary, lineWidth: 3);
-            })->rotationEffect(-90)->frame(width: 20, height: 20)->animation(Animation::spring(duration: 0.22), value: $progress),
+                $c->stroke(
+                    new Path()
+                        ->circle($r, $r, $r)
+                        ->trim(0, $progress),
+                    Color::primary,
+                    lineWidth: 3,
+                );
+            })
+                ->rotationEffect(-90)
+                ->frame(width: 20, height: 20)
+                ->animation(Animation::spring(duration: 0.22), value: $progress),
         );
     }
 }

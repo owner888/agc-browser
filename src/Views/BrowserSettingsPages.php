@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -9,10 +10,11 @@ use Color;
 use Edge;
 use Font;
 use HorizontalAlignment;
+use MyPHP\App;
+use MyPHP\UI\Declarative\Binding;
+use MyPHP\UI\Declarative\View;
 use PickerStyle;
 use ToggleStyle;
-use MyPHP\App;
-use MyPHP\UI\Declarative\{Binding, View};
 use Weight;
 
 /** The Settings window's sidebar and pages (Nook's SettingsWindow: SettingsSidebar, SettingsSidebarRow, SettingsDetailPane). */
@@ -24,8 +26,11 @@ final class BrowserSettingsPages
     {
         [$name, $icon, $color] = BrowserSettings::TABS[$tab];
         return HStack(spacing: 8)(
-            Image(systemName: $icon)->font(Font::system(13))->foregroundStyle(Color::white)
-                ->frame(width: 20, height: 20)->background(RoundedRectangle(cornerRadius: 5)->fill($color)),
+            Image(systemName: $icon)
+                ->font(Font::system(13))
+                ->foregroundStyle(Color::white)
+                ->frame(width: 20, height: 20)
+                ->background(RoundedRectangle(cornerRadius: 5)->fill($color)),
             Text($name)->lineLimit(1),
             Spacer(minLength: 0),
         )->tag($tab);
@@ -55,11 +60,19 @@ final class BrowserSettingsPages
     {
         [$name, $icon, $color, , $about] = BrowserSettings::TABS[$tab];
         return VStack(spacing: 8)(
-            Image(systemName: $icon)->font(Font::system(28))->foregroundStyle(Color::white)
-                ->frame(width: 48, height: 48)->background(RoundedRectangle(cornerRadius: 11)->fill($color)),
+            Image(systemName: $icon)
+                ->font(Font::system(28))
+                ->foregroundStyle(Color::white)
+                ->frame(width: 48, height: 48)
+                ->background(RoundedRectangle(cornerRadius: 11)->fill($color)),
             Text($name)->font(Font::system(20, Weight::bold)),
-            Text($about)->font(Font::system(13))->foregroundStyle(Color::secondary)->multilineTextAlignment(\TextAlignment::center),
-        )->frame(maxWidth: INF)->padding(Edge::vertical, 16);
+            Text($about)
+                ->font(Font::system(13))
+                ->foregroundStyle(Color::secondary)
+                ->multilineTextAlignment(\TextAlignment::center),
+        )
+            ->frame(maxWidth: INF)
+            ->padding(Edge::vertical, 16);
     }
 
     /** A setting's switch, as Nook's SettingsSwitch makes the Form's: System Settings' small one. */
@@ -84,14 +97,20 @@ final class BrowserSettingsPages
                 // A language is listed by the name it calls itself, whatever language the browser shows.
                 Picker('Language', selection: $languageBinding)(
                     Text('System Default')->tag(''),
-                    ...array_map(static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag), array_keys(BrowserPreferences::languages()), BrowserPreferences::languages()),
+                    ...array_map(
+                        static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag),
+                        array_keys(BrowserPreferences::languages()),
+                        BrowserPreferences::languages(),
+                    ),
                 ),
             ),
             // Nook's first group: quitting and updates.
             Section()(
                 self::toggle('Warn before quitting AGC Browser', $warnQuitBinding),
                 Button('Check for Updates…', action: fn() => App::later(fn() => $s->checkForUpdates())),
-                Button('Make AGC Browser Default Browser', action: fn() => App::later(fn() => $s->makeDefaultBrowser())),
+                Button('Make AGC Browser Default Browser', action: fn() => App::later(
+                    fn() => $s->makeDefaultBrowser(),
+                )),
             ),
             Section()(
                 self::toggle('Auto Picture-in-Picture when leaving playing video', $autoPipBinding),
@@ -100,21 +119,39 @@ final class BrowserSettingsPages
                 self::toggle('Restore tabs on startup', $restoreBinding),
                 // Nook's Settings › General › On Startup, its description under it.
                 Picker('On Startup', selection: $startupBinding)(
-                    ...array_map(static fn(string $id, array $mode) => Text($mode[0])->tag($id), array_keys(BrowserState::STARTUP_LOAD_MODES), BrowserState::STARTUP_LOAD_MODES),
+                    ...array_map(
+                        static fn(string $id, array $mode) => Text($mode[0])->tag($id),
+                        array_keys(BrowserState::STARTUP_LOAD_MODES),
+                        BrowserState::STARTUP_LOAD_MODES,
+                    ),
                 ),
-                Text(BrowserState::STARTUP_LOAD_MODES[$s->startupLoadMode][1])->font(Font::caption)->foregroundStyle(Color::secondary),
+                Text(BrowserState::STARTUP_LOAD_MODES[$s->startupLoadMode][1])
+                    ->font(Font::caption)
+                    ->foregroundStyle(Color::secondary),
                 Picker('Unload inactive tabs after', selection: $idleBinding)(
-                    ...array_map(static fn(int $mins, string $label) => Text($label)->tag($mins), array_keys(BrowserPreferences::IDLE_UNLOAD_OPTIONS), BrowserPreferences::IDLE_UNLOAD_OPTIONS),
+                    ...array_map(
+                        static fn(int $mins, string $label) => Text($label)->tag($mins),
+                        array_keys(BrowserPreferences::IDLE_UNLOAD_OPTIONS),
+                        BrowserPreferences::IDLE_UNLOAD_OPTIONS,
+                    ),
                 ),
             ),
             Section()(
                 Picker('Auto-archive tabs after', selection: $archiveBinding)(
-                    ...array_map(static fn(int $hrs, string $label) => Text($label)->tag($hrs), array_keys(BrowserPreferences::AUTO_ARCHIVE_OPTIONS), BrowserPreferences::AUTO_ARCHIVE_OPTIONS),
+                    ...array_map(
+                        static fn(int $hrs, string $label) => Text($label)->tag($hrs),
+                        array_keys(BrowserPreferences::AUTO_ARCHIVE_OPTIONS),
+                        BrowserPreferences::AUTO_ARCHIVE_OPTIONS,
+                    ),
                 ),
             ),
             Section()(
                 Picker('Search Engine', selection: $engineBinding)(
-                    ...array_map(static fn(string $id, array $info) => Text($info['label'])->tag($id), array_keys(BrowserPreferences::SEARCH_ENGINES), BrowserPreferences::SEARCH_ENGINES),
+                    ...array_map(
+                        static fn(string $id, array $info) => Text($info['label'])->tag($id),
+                        array_keys(BrowserPreferences::SEARCH_ENGINES),
+                        BrowserPreferences::SEARCH_ENGINES,
+                    ),
                 ),
             ),
             Section('Site Search')(
@@ -122,17 +159,25 @@ final class BrowserSettingsPages
                     Text(verbatim: $e['keyword'])->font(Font::system(12, Weight::semibold)),
                     Text(verbatim: $e['name'])->font(Font::system(12))->foregroundStyle(Color::secondary),
                     Spacer(),
-                    Button(action: fn() => $s->deleteSiteSearch($e['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                    Button(action: fn() => $s->deleteSiteSearch(
+                        $e['id'],
+                    ), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
                 )),
                 HStack(spacing: 6)(
                     TextField('Key', text: $s->newSearchKeyword)->labelsHidden()->frame(width: 56),
                     TextField('Name', text: $s->newSearchName)->labelsHidden()->frame(width: 90),
-                    TextField('https://site/search?q={q}', text: $s->newSearchTemplate)->labelsHidden()->frame(maxWidth: INF),
-                    Button('Add', action: fn() => $s->addSiteSearch($s->newSearchKeyword, $s->newSearchName, $s->newSearchTemplate))->buttonStyle(ButtonStyle::bordered),
+                    TextField('https://site/search?q={q}', text: $s->newSearchTemplate)
+                        ->labelsHidden()
+                        ->frame(maxWidth: INF),
+                    Button('Add', action: fn() => $s->addSiteSearch(
+                        $s->newSearchKeyword,
+                        $s->newSearchName,
+                        $s->newSearchTemplate,
+                    ))->buttonStyle(ButtonStyle::bordered),
                 ),
             ),
             Section()(
-                LabeledContent('Sidebar Width', (int)round($s->sidebarWidth) . ' pt'),
+                LabeledContent('Sidebar Width', (int) round($s->sidebarWidth) . ' pt'),
                 Button('Reset Sidebar Width to 260 pt', action: fn() => $s->resetSidebarWidth()),
             ),
         ];
@@ -150,16 +195,32 @@ final class BrowserSettingsPages
                         $img = BrowserAppIcons::previewImage($iconId);
                         return HStack(spacing: 16)(
                             // The PNG is a macOS app icon: its square is 824 of the 1024 points, so 64pt shows it at Arc's 52.
-                            $img !== null ? Image($img)->resizable()->scaledToFit()->frame(width: 64, height: 64)
-                                : RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.1))->frame(width: 52, height: 52)->padding(6),
+                            $img !== null
+                                ? Image($img)->resizable()->scaledToFit()->frame(width: 64, height: 64)
+                                : RoundedRectangle(cornerRadius: 12)
+                                    ->fill(Color::primary->opacity(0.1))
+                                    ->frame(width: 52, height: 52)
+                                    ->padding(6),
                             VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
                                 Text(BrowserAppIcons::CATALOG[$iconId])->font(Font::system(15, Weight::semibold)),
-                                $s->appIcon === $iconId ? Text(verbatim: mb_strtoupper(String(localized: 'Current Icon')))->font(Font::system(11, Weight::bold))->foregroundStyle(Color::accentColor) : null,
+                                $s->appIcon === $iconId
+                                    ? Text(verbatim: mb_strtoupper(String(localized: 'Current Icon')))
+                                        ->font(Font::system(11, Weight::bold))
+                                        ->foregroundStyle(Color::accentColor)
+                                    : null,
                             ),
                             Spacer(),
-                        )->padding(Edge::vertical, 4)->tag($iconId)->accessibilityLabel(String(localized: 'App Icon: {name}', name: BrowserAppIcons::CATALOG[$iconId]));
+                        )
+                            ->padding(Edge::vertical, 4)
+                            ->tag($iconId)
+                            ->accessibilityLabel(String(
+                                localized: 'App Icon: {name}',
+                                name: BrowserAppIcons::CATALOG[$iconId],
+                            ));
                     }),
-                )->pickerStyle(PickerStyle::radioGroup)->labelsHidden(),
+                )
+                    ->pickerStyle(PickerStyle::radioGroup)
+                    ->labelsHidden(),
             ),
         ];
     }
@@ -168,17 +229,32 @@ final class BrowserSettingsPages
     private static function ai(BrowserState $s): array
     {
         $aiOnBinding = new Binding(fn() => $s->aiAssistantEnabled, fn(bool $v) => $s->setAiAssistantEnabled($v));
-        $aiProvBinding = new Binding(fn() => $s->aiProvider, fn(string $v) => $s->setAiConfig($v, BrowserAIAssistant::PROVIDERS[$v]['endpoint'] ?? $s->aiEndpoint, BrowserAIAssistant::PROVIDERS[$v]['model'] ?? $s->aiModel));
+        $aiProvBinding = new Binding(
+            fn() => $s->aiProvider,
+            fn(string $v) => $s->setAiConfig(
+                $v,
+                BrowserAIAssistant::PROVIDERS[$v]['endpoint'] ?? $s->aiEndpoint,
+                BrowserAIAssistant::PROVIDERS[$v]['model'] ?? $s->aiModel,
+            ),
+        );
         return [
             Section()(
                 self::toggle('Enable AI Sidebar Assistant (⇧⌘A) & Ask on Page', $aiOnBinding),
                 Picker('AI Provider', selection: $aiProvBinding)(
-                    ...array_map(static fn(string $k, array $info) => Text($info['label'])->tag($k), array_keys(BrowserAIAssistant::PROVIDERS), BrowserAIAssistant::PROVIDERS),
+                    ...array_map(
+                        static fn(string $k, array $info) => Text($info['label'])->tag($k),
+                        array_keys(BrowserAIAssistant::PROVIDERS),
+                        BrowserAIAssistant::PROVIDERS,
+                    ),
                 ),
                 HStack(spacing: 6)(
                     TextField('Model', text: $s->aiModel)->labelsHidden()->frame(width: 130),
                     TextField('Endpoint URL', text: $s->aiEndpoint)->labelsHidden()->frame(maxWidth: INF),
-                    Button('Save', action: fn() => $s->setAiConfig($s->aiProvider, $s->aiEndpoint, $s->aiModel))->buttonStyle(ButtonStyle::bordered),
+                    Button('Save', action: fn() => $s->setAiConfig(
+                        $s->aiProvider,
+                        $s->aiEndpoint,
+                        $s->aiModel,
+                    ))->buttonStyle(ButtonStyle::bordered),
                 ),
             ),
             Section('External MCP Servers (AI Tools)')(
@@ -186,12 +262,16 @@ final class BrowserSettingsPages
                     Text(verbatim: $srv['name'])->font(Font::system(12, Weight::medium)),
                     Text(verbatim: $srv['url'])->font(Font::caption)->foregroundStyle(Color::secondary)->lineLimit(1),
                     Spacer(),
-                    Button(action: fn() => $s->deleteMcpServer($srv['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                    Button(action: fn() => $s->deleteMcpServer(
+                        $srv['id'],
+                    ), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
                 )),
                 HStack(spacing: 6)(
                     TextField('Name', text: $s->newMcpName)->labelsHidden()->frame(width: 90),
                     TextField('http://127.0.0.1:47823/mcp', text: $s->newMcpUrl)->labelsHidden()->frame(maxWidth: INF),
-                    Button('Add MCP', action: fn() => $s->addMcpServer($s->newMcpName, $s->newMcpUrl))->buttonStyle(ButtonStyle::bordered),
+                    Button('Add MCP', action: fn() => $s->addMcpServer($s->newMcpName, $s->newMcpUrl))->buttonStyle(
+                        ButtonStyle::bordered,
+                    ),
                 ),
             ),
         ];
@@ -203,10 +283,15 @@ final class BrowserSettingsPages
     {
         return [
             Section('Data')(
-                Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go($s->confirmClearHistory(...)))),
+                Button('Clear Browsing History…', action: fn() => App::later(fn() => App::go(
+                    $s->confirmClearHistory(...),
+                ))),
                 Button('Clear Tab Archive', action: fn() => $s->clearArchive()),
                 Button('Clear Download History', action: fn() => $s->clearDownloadHistory()),
-                Button('Privacy Cleanup…', action: fn() => App::later(function () use ($s): void { $s->window?->focus(); $s->openPrivacyCleanup(); })),
+                Button('Privacy Cleanup…', action: fn() => App::later(function () use ($s): void {
+                    $s->window?->focus();
+                    $s->openPrivacyCleanup();
+                })),
             ),
         ];
     }
@@ -221,20 +306,28 @@ final class BrowserSettingsPages
                 self::toggle('Block ads and trackers', $adBlockBinding),
                 self::toggle('Strip tracking parameters & skip redirects', $stripBinding),
                 HStack(spacing: 8)(
-                    Text('{rules} filter rules loaded', rules: (string)$s->filterLists->ruleCount())->font(Font::caption)->foregroundStyle(Color::secondary),
+                    Text('{rules} filter rules loaded', rules: (string) $s->filterLists->ruleCount())
+                        ->font(Font::caption)
+                        ->foregroundStyle(Color::secondary),
                     Spacer(),
-                    Button($s->updatingFilterLists ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(fn() => $s->updateFilterLists()))
-                        ->buttonStyle(ButtonStyle::bordered)->disabled($s->updatingFilterLists),
+                    Button($s->updatingFilterLists ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(
+                        fn() => $s->updateFilterLists(),
+                    ))->buttonStyle(ButtonStyle::bordered)->disabled($s->updatingFilterLists),
                 ),
                 Each(array_keys(BrowserFilterLists::CATALOG))(function (string $id) use ($s) {
                     $meta = BrowserFilterLists::CATALOG[$id];
-                    $b = new Binding(fn() => in_array($id, $s->enabledFilterLists(), true), fn(bool $v) => $s->toggleFilterList($id, $v));
+                    $b = new Binding(
+                        fn() => in_array($id, $s->enabledFilterLists(), true),
+                        fn(bool $v) => $s->toggleFilterList($id, $v),
+                    );
                     return self::toggle($meta['name'] . ' (' . String(localized: $meta['category']) . ')', $b);
                 }),
                 Each($s->adBlockerAllowlist())(fn(string $dom) => HStack(spacing: 8)(
                     Text(verbatim: $dom)->font(Font::system(12, Weight::medium)),
                     Spacer(),
-                    Button('Remove', action: fn() => $s->removeAdBlockerAllowlist($dom))->buttonStyle(ButtonStyle::borderless),
+                    Button('Remove', action: fn() => $s->removeAdBlockerAllowlist($dom))->buttonStyle(
+                        ButtonStyle::borderless,
+                    ),
                 )),
             ),
         ];
@@ -244,25 +337,49 @@ final class BrowserSettingsPages
     private static function links(BrowserState $s): array
     {
         $launcherBinding = new Binding(fn() => $s->allowLauncherUrls, fn(bool $v) => $s->setAllowLauncherUrls($v));
-        $miniLinkBinding = new Binding(fn() => $s->externalLinksInMiniWindow, fn(bool $v) => $s->setExternalLinksInMiniWindow($v));
-        $ruleSpaceBinding = new Binding(fn() => $s->newRuleSpaceId !== '' && isset($s->spaces->items[$s->newRuleSpaceId]) ? $s->newRuleSpaceId : $s->spaces->selection, fn(string $v) => $s->newRuleSpaceId = $v);
+        $miniLinkBinding = new Binding(
+            fn() => $s->externalLinksInMiniWindow,
+            fn(bool $v) => $s->setExternalLinksInMiniWindow($v),
+        );
+        $ruleSpaceBinding = new Binding(
+            fn() => $s->newRuleSpaceId !== '' && isset($s->spaces->items[$s->newRuleSpaceId])
+                ? $s->newRuleSpaceId
+                : $s->spaces->selection,
+            fn(string $v) => $s->newRuleSpaceId = $v,
+        );
         return [
             Section('Links & Air Traffic Control')(
                 self::toggle('Allow agc-browser:// launcher links', $launcherBinding),
                 self::toggle('Open external links in Mini Window', $miniLinkBinding),
                 Each($s->routingRules(), id: 'id')(fn(array $r) => HStack(spacing: 8)(
                     Text(verbatim: $r['domain'])->font(Font::system(12, Weight::medium)),
-                    Text('→ ' . ($s->spaces->items[$r['spaceId']]->name ?? 'Space'))->font(Font::caption)->foregroundStyle(Color::secondary),
+                    Text('→ ' . ($s->spaces->items[$r['spaceId']]->name ?? 'Space'))
+                        ->font(Font::caption)
+                        ->foregroundStyle(Color::secondary),
                     Spacer(),
-                    Button($r['enabled'] ? 'On' : 'Off', action: fn() => $s->toggleRoutingRule($r['id']))->buttonStyle(ButtonStyle::borderless),
-                    Button(action: fn() => $s->deleteRoutingRule($r['id']), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                    Button($r['enabled'] ? 'On' : 'Off', action: fn() => $s->toggleRoutingRule(
+                        $r['id'],
+                    ))->buttonStyle(ButtonStyle::borderless),
+                    Button(action: fn() => $s->deleteRoutingRule(
+                        $r['id'],
+                    ), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
                 )),
                 HStack(spacing: 6)(
-                    TextField('Domain (e.g. github.com)', text: $s->newRuleDomain)->labelsHidden()->frame(maxWidth: INF),
+                    TextField('Domain (e.g. github.com)', text: $s->newRuleDomain)
+                        ->labelsHidden()
+                        ->frame(maxWidth: INF),
                     Picker('Space', selection: $ruleSpaceBinding)(
-                        ...array_map(static fn(BrowserSpaceRecord $sp) => Text(verbatim: $sp->name)->tag($sp->spaceId), array_values($s->spaces->items)),
-                    )->labelsHidden()->frame(width: 120),
-                    Button('Add Rule', action: fn() => $s->addRoutingRule($s->newRuleDomain, $s->newRuleSpaceId !== '' ? $s->newRuleSpaceId : $s->spaces->selection))->buttonStyle(ButtonStyle::bordered),
+                        ...array_map(
+                            static fn(BrowserSpaceRecord $sp) => Text(verbatim: $sp->name)->tag($sp->spaceId),
+                            array_values($s->spaces->items),
+                        ),
+                    )
+                        ->labelsHidden()
+                        ->frame(width: 120),
+                    Button('Add Rule', action: fn() => $s->addRoutingRule(
+                        $s->newRuleDomain,
+                        $s->newRuleSpaceId !== '' ? $s->newRuleSpaceId : $s->spaces->selection,
+                    ))->buttonStyle(ButtonStyle::bordered),
                 ),
             ),
         ];
@@ -281,14 +398,24 @@ final class BrowserSettingsPages
                         Spacer(),
                         $editing
                             ? TextField('CmdOrCtrl+Shift+K', text: $s->shortcutDraft)->labelsHidden()->frame(width: 140)
-                            : Text(verbatim: $s->shortcutFor($actId))->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary),
+                            : Text(verbatim: $s->shortcutFor($actId))
+                                ->font(Font::system(11, Weight::medium))
+                                ->foregroundStyle(Color::secondary),
                         $editing
-                            ? Button('Save', action: fn() => $s->saveShortcutDraft())->buttonStyle(ButtonStyle::borderedProminent)
-                            : Button('Edit', action: fn() => $s->startEditShortcut($actId))->buttonStyle(ButtonStyle::borderless),
+                            ? Button('Save', action: fn() => $s->saveShortcutDraft())->buttonStyle(
+                                ButtonStyle::borderedProminent,
+                            )
+                            : Button('Edit', action: fn() => $s->startEditShortcut($actId))->buttonStyle(
+                                ButtonStyle::borderless,
+                            ),
                     );
                 }),
-                $s->shortcutError !== '' ? Text(verbatim: $s->shortcutError)->font(Font::caption)->foregroundStyle(Color::red) : null,
-                Button('Reset All Shortcuts', action: fn() => $s->resetAllShortcuts())->buttonStyle(ButtonStyle::borderless),
+                $s->shortcutError !== ''
+                    ? Text(verbatim: $s->shortcutError)->font(Font::caption)->foregroundStyle(Color::red)
+                    : null,
+                Button('Reset All Shortcuts', action: fn() => $s->resetAllShortcuts())->buttonStyle(
+                    ButtonStyle::borderless,
+                ),
             ),
         ];
     }
@@ -299,23 +426,43 @@ final class BrowserSettingsPages
         return [
             Section('Extensions')(
                 Each($s->extensionsForCurrentProfile(), id: 'id')(function (array $ext) use ($s) {
-                    $enBind = new Binding(fn() => $ext['enabled'], fn(bool $v) => $s->setExtensionEnabled($ext['id'], $v));
-                    $prBind = new Binding(fn() => $ext['allowInPrivate'], fn(bool $v) => $s->setExtensionAllowInPrivate($ext['id'], $v));
+                    $enBind = new Binding(
+                        fn() => $ext['enabled'],
+                        fn(bool $v) => $s->setExtensionEnabled($ext['id'], $v),
+                    );
+                    $prBind = new Binding(
+                        fn() => $ext['allowInPrivate'],
+                        fn(bool $v) => $s->setExtensionAllowInPrivate($ext['id'], $v),
+                    );
                     return VStack(alignment: HorizontalAlignment::leading, spacing: 4)(
                         HStack(spacing: 8)(
                             Image(systemName: 'puzzlepiece.extension')->font(Font::system(13)),
                             VStack(alignment: HorizontalAlignment::leading, spacing: 1)(
-                                Text(verbatim: $ext['name'] . ' ' . $ext['version'])->font(Font::system(12, Weight::semibold)),
-                                ($ext['shared'] ? Text('MV{manifest} · All Profiles', manifest: (string)$ext['manifestVersion']) : Text('MV{manifest} · Current Profile', manifest: (string)$ext['manifestVersion']))->font(Font::caption)->foregroundStyle(Color::secondary),
+                                Text(verbatim: $ext['name'] . ' ' . $ext['version'])
+                                    ->font(Font::system(12, Weight::semibold)),
+                                ($ext['shared']
+                                    ? Text('MV{manifest} · All Profiles', manifest: (string) $ext['manifestVersion'])
+                                    : Text(
+                                        'MV{manifest} · Current Profile',
+                                        manifest: (string) $ext['manifestVersion'],
+                                    ))
+                                    ->font(Font::caption)
+                                    ->foregroundStyle(Color::secondary),
                             ),
                             Spacer(),
                             self::toggle('Enabled', $enBind)->labelsHidden(),
-                            Button('Remove', role: ButtonRole::destructive, action: fn() => $s->uninstallExtension($ext['id']))->buttonStyle(ButtonStyle::borderless),
+                            Button('Remove', role: ButtonRole::destructive, action: fn() => $s->uninstallExtension(
+                                $ext['id'],
+                            ))->buttonStyle(ButtonStyle::borderless),
                         ),
                         self::toggle('Allow in Private Windows', $prBind)->font(Font::caption),
                     );
                 }),
-                Button('Install Unpacked Extension…', systemImage: 'plus.circle', action: fn() => App::later(fn() => App::go($s->pickUnpackedExtension(...))))->buttonStyle(ButtonStyle::bordered),
+                Button(
+                    'Install Unpacked Extension…',
+                    systemImage: 'plus.circle',
+                    action: fn() => App::later(fn() => App::go($s->pickUnpackedExtension(...))),
+                )->buttonStyle(ButtonStyle::bordered),
             ),
         ];
     }
@@ -339,13 +486,21 @@ final class BrowserSettingsPages
         return [
             Section('Site Tweaks, Boosts & Live Folders')(
                 HStack(spacing: 6)(
-                    TextField('GitHub repo (owner/repo)', text: $s->liveGithubRepoDraft)->labelsHidden()->frame(maxWidth: INF),
-                    Button('Set Live PRs', action: fn() => $s->setLiveGithubRepo($s->liveGithubRepoDraft))->buttonStyle(ButtonStyle::bordered),
+                    TextField('GitHub repo (owner/repo)', text: $s->liveGithubRepoDraft)
+                        ->labelsHidden()
+                        ->frame(maxWidth: INF),
+                    Button('Set Live PRs', action: fn() => $s->setLiveGithubRepo($s->liveGithubRepoDraft))->buttonStyle(
+                        ButtonStyle::bordered,
+                    ),
                 ),
-                ...array_map(function (string $k, string $label) use ($s) {
-                    $b = new Binding(fn() => !empty($s->siteTweaks()[$k]), fn(bool $v) => $s->setSiteTweak($k, $v));
-                    return self::toggle($label, $b);
-                }, array_keys(BrowserBoosts::SITE_TWEAKS), BrowserBoosts::SITE_TWEAKS),
+                ...array_map(
+                    function (string $k, string $label) use ($s) {
+                        $b = new Binding(fn() => !empty($s->siteTweaks()[$k]), fn(bool $v) => $s->setSiteTweak($k, $v));
+                        return self::toggle($label, $b);
+                    },
+                    array_keys(BrowserBoosts::SITE_TWEAKS),
+                    BrowserBoosts::SITE_TWEAKS,
+                ),
             ),
             Section()(
                 self::toggle('Tidy Tab Titles (auto-shorten verbose titles)', $tidyTitleBinding),

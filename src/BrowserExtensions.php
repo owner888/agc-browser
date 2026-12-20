@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -60,8 +61,11 @@ final class BrowserExtensions
     {
         if (is_file($path) && str_ends_with(strtolower($path), '.crx')) {
             $tmpZip = self::stripCrxToZip($path);
-            try { return self::inspectSource($tmpZip); }
-            finally { @unlink($tmpZip); }
+            try {
+                return self::inspectSource($tmpZip);
+            } finally {
+                @unlink($tmpZip);
+            }
         }
         if (is_file($path) && str_ends_with(strtolower($path), '.zip')) {
             if (!class_exists(\ZipArchive::class)) {
@@ -76,13 +80,24 @@ final class BrowserExtensions
             try {
                 for ($i = 0; $i < $zip->numFiles && $i < 2000; ++$i) {
                     $entry = $zip->getNameIndex($i);
-                    if (!is_string($entry) || $entry === '' || str_starts_with($entry, '/') || str_contains($entry, '..')) { continue; }
+                    if (
+                        !is_string($entry)
+                        || $entry === ''
+                        || str_starts_with($entry, '/')
+                        || str_contains($entry, '..')
+                    ) {
+                        continue;
+                    }
                     $target = $tmp . '/' . $entry;
                     if (str_ends_with($entry, '/')) {
-                        if (!is_dir($target)) { @mkdir($target, 0700, true); }
+                        if (!is_dir($target)) {
+                            @mkdir($target, 0700, true);
+                        }
                     } else {
                         $parent = dirname($target);
-                        if (!is_dir($parent)) { @mkdir($parent, 0700, true); }
+                        if (!is_dir($parent)) {
+                            @mkdir($parent, 0700, true);
+                        }
                         $stream = $zip->getStream($entry);
                         if ($stream !== false) {
                             file_put_contents($target, stream_get_contents($stream, 4 * 1024 * 1024));
@@ -118,33 +133,44 @@ final class BrowserExtensions
         if (!is_file($manifestPath) || is_link($manifestPath) || filesize($manifestPath) > self::MAX_MANIFEST_BYTES) {
             throw new InvalidArgumentException('Missing or oversized manifest.json in extension folder.');
         }
-        $data = json_decode((string)@file_get_contents($manifestPath), true);
+        $data = json_decode((string) @file_get_contents($manifestPath), true);
         if (!is_array($data)) {
             throw new InvalidArgumentException('Invalid JSON in manifest.json.');
         }
-        $mv = (int)($data['manifest_version'] ?? 0);
+        $mv = (int) ($data['manifest_version'] ?? 0);
         if ($mv !== 2 && $mv !== 3) {
             throw new InvalidArgumentException('Only Chrome Manifest V2 and V3 extensions are supported.');
         }
-        $name = trim((string)($data['name'] ?? ''));
-        $version = trim((string)($data['version'] ?? ''));
+        $name = trim((string) ($data['name'] ?? ''));
+        $version = trim((string) ($data['version'] ?? ''));
         if ($name === '' || strlen($name) > 120 || $version === '' || strlen($version) > 40) {
             throw new InvalidArgumentException('Extension manifest must declare a valid name and version.');
         }
-        $desc = trim(substr((string)($data['description'] ?? ''), 0, 300));
+        $desc = trim(substr((string) ($data['description'] ?? ''), 0, 300));
         $perms = [];
         $hosts = [];
-        foreach ((is_array($data['permissions'] ?? null) ? $data['permissions'] : []) as $p) {
-            if (!is_string($p) || trim($p) === '') { continue; }
+        foreach (is_array($data['permissions'] ?? null) ? $data['permissions'] : [] as $p) {
+            if (!is_string($p) || trim($p) === '') {
+                continue;
+            }
             $p = trim($p);
-            if ($p === '<all_urls>' || str_contains($p, '://')) { $hosts[] = $p; }
-            else { $perms[] = $p; }
+            if ($p === '<all_urls>' || str_contains($p, '://')) {
+                $hosts[] = $p;
+            } else {
+                $perms[] = $p;
+            }
         }
-        foreach ((is_array($data['host_permissions'] ?? null) ? $data['host_permissions'] : []) as $hp) {
-            if (is_string($hp) && trim($hp) !== '') { $hosts[] = trim($hp); }
+        foreach (is_array($data['host_permissions'] ?? null) ? $data['host_permissions'] : [] as $hp) {
+            if (is_string($hp) && trim($hp) !== '') {
+                $hosts[] = trim($hp);
+            }
         }
         $popup = null;
-        foreach ([$data['action']['default_popup'] ?? null, $data['browser_action']['default_popup'] ?? null, $data['page_action']['default_popup'] ?? null] as $cand) {
+        foreach ([
+            $data['action']['default_popup'] ?? null,
+            $data['browser_action']['default_popup'] ?? null,
+            $data['page_action']['default_popup'] ?? null,
+        ] as $cand) {
             if (is_string($cand) && trim($cand) !== '' && !str_contains($cand, '..') && !str_starts_with($cand, '/')) {
                 $popup = ltrim(trim($cand), './');
                 break;
@@ -175,7 +201,9 @@ final class BrowserExtensions
             }
         }
         foreach ($permissions as $p) {
-            $lines[] = isset(self::PERMISSION_LABELS[$p]) ? String(localized: self::PERMISSION_LABELS[$p]) : String(localized: 'Use browser permission: {permission}', permission: $p);
+            $lines[] = isset(self::PERMISSION_LABELS[$p])
+                ? String(localized: self::PERMISSION_LABELS[$p])
+                : String(localized: 'Use browser permission: {permission}', permission: $p);
         }
         return array_values(array_unique($lines));
     }
@@ -196,12 +224,18 @@ final class BrowserExtensions
         );
         foreach ($it as $item) {
             /** @var \SplFileInfo $item */
-            if ($item->isLink()) { continue; } // never copy symlinks from untrusted extensions
+            if ($item->isLink()) {
+                continue;
+            } // never copy symlinks from untrusted extensions
             $rel = substr($item->getPathname(), strlen($realSrc) + 1);
-            if ($rel === '' || str_contains($rel, '..')) { continue; }
+            if ($rel === '' || str_contains($rel, '..')) {
+                continue;
+            }
             $target = $destDir . '/' . $rel;
             if ($item->isDir()) {
-                if (!is_dir($target)) { @mkdir($target, 0700, true); }
+                if (!is_dir($target)) {
+                    @mkdir($target, 0700, true);
+                }
             } else {
                 @copy($item->getPathname(), $target);
             }
@@ -210,15 +244,20 @@ final class BrowserExtensions
 
     public static function removeDirectory(string $dir): void
     {
-        if (!is_dir($dir)) { return; }
+        if (!is_dir($dir)) {
+            return;
+        }
         $it = new \RecursiveIteratorIterator(
             new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
             \RecursiveIteratorIterator::CHILD_FIRST,
         );
         foreach ($it as $item) {
             /** @var \SplFileInfo $item */
-            if ($item->isDir() && !$item->isLink()) { @rmdir($item->getPathname()); }
-            else { @unlink($item->getPathname()); }
+            if ($item->isDir() && !$item->isLink()) {
+                @rmdir($item->getPathname());
+            } else {
+                @unlink($item->getPathname());
+            }
         }
         @rmdir($dir);
     }

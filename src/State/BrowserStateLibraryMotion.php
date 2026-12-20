@@ -1,10 +1,13 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
 use MyPHP\App;
-use MyPHP\UI\{Animation, Image, InputEvent};
+use MyPHP\UI\Animation;
+use MyPHP\UI\Image;
+use MyPHP\UI\InputEvent;
 use WeakReference;
 
 /**
@@ -30,7 +33,12 @@ trait BrowserStateLibraryMotion
     /** NookDesign.Motion.librarySpring: a response of 0.25 s with no overshoot, the same as the Space pager's. */
     public const LIBRARY_SPRING_RESPONSE = 0.25;
     /** NookDesign.Motion: libraryRubberBand, libraryVelocityWindow (seconds), swipeAxisLock (points), swipeIdleTimeout (seconds). */
-    public const LIBRARY_RUBBER_BAND = 0.55, LIBRARY_VELOCITY_WINDOW = 0.1, LIBRARY_AXIS_LOCK = 10.0, LIBRARY_IDLE_TIMEOUT = 1.0;
+    public const
+        LIBRARY_RUBBER_BAND = 0.55,
+        LIBRARY_VELOCITY_WINDOW = 0.1,
+        LIBRARY_AXIS_LOCK = 10.0,
+        LIBRARY_IDLE_TIMEOUT = 1.0
+    ;
 
     /** The distance, in points, a gesture holds the Library out at. Null with no gesture under way: $libraryVisible decides then. */
     public ?float $libraryDrag = null;
@@ -75,8 +83,12 @@ trait BrowserStateLibraryMotion
     // MARK: LibrarySwipeDecision
 
     /** Width rule taken from Arc: the preferred width, but at least 56 points short of the window's and never below 417. */
-    public static function libraryWidthIn(float $preferred, float $windowWidth, float $minimum = self::LIBRARY_MIN, float $edgeGap = self::LIBRARY_EDGE_GAP): float
-    {
+    public static function libraryWidthIn(
+        float $preferred,
+        float $windowWidth,
+        float $minimum = self::LIBRARY_MIN,
+        float $edgeGap = self::LIBRARY_EDGE_GAP,
+    ): float {
         return max($minimum, min($preferred, $windowWidth - $edgeGap));
     }
 
@@ -86,8 +98,10 @@ trait BrowserStateLibraryMotion
      */
     public static function libraryOpens(float $distance, float $velocity, float $width, bool $wasOpen): bool
     {
-        if (abs($velocity) > self::LIBRARY_FLICK) { return $velocity > 0; }
-        return $wasOpen ? $distance > $width - self::LIBRARY_COMMIT : $distance > self::LIBRARY_COMMIT;
+        if (abs($velocity) > self::LIBRARY_FLICK) {
+            return $velocity > 0;
+        }
+        return $wasOpen ? $distance > ($width - self::LIBRARY_COMMIT) : $distance > self::LIBRARY_COMMIT;
     }
 
     // MARK: LibraryMotion
@@ -111,17 +125,25 @@ trait BrowserStateLibraryMotion
     public function libraryShown(float $width): float
     {
         $drag = $this->libraryDrag;
-        if ($drag === null) { return $this->libraryVisible ? $width : 0.0; }
-        if ($drag <= $width) { return max($drag, 0.0); }
+        if ($drag === null) {
+            return $this->libraryVisible ? $width : 0.0;
+        }
+        if ($drag <= $width) {
+            return max($drag, 0.0);
+        }
         $over = $drag - $width;
         $k = self::LIBRARY_RUBBER_BAND;
-        return $width + $over * $k * $width / ($width + $k * $over);
+        return $width + (($over * $k * $width) / ($width + ($k * $over)));
     }
 
     /** The settle spring. $initialVelocity is relative: 1 means the whole remaining change per second. */
     private static function librarySpring(float $initialVelocity = 0.0): Animation
     {
-        return Animation::interpolatingSpring(duration: self::LIBRARY_SPRING_RESPONSE, bounce: 0.0, initialVelocity: $initialVelocity);
+        return Animation::interpolatingSpring(
+            duration: self::LIBRARY_SPRING_RESPONSE,
+            bounce: 0.0,
+            initialVelocity: $initialVelocity,
+        );
     }
 
     /** Ends a gesture: picks open or shut with libraryOpens() and springs there, starting at the release velocity. */
@@ -152,7 +174,9 @@ trait BrowserStateLibraryMotion
             $this->libraryDrag = null;
             $this->libraryVisible = $visible;
         });
-        if (!$visible) { $this->libraryPageGone(); }
+        if (!$visible) {
+            $this->libraryPageGone();
+        }
     }
 
     // MARK: AGC Browser's additions
@@ -166,16 +190,23 @@ trait BrowserStateLibraryMotion
     /** Entry point for the sidebar button, the menu item and the shortcut. Without $tab the page shown last time comes back. */
     public function openLibrary(?string $tab = null): void
     {
-        if ($this->closed || $this->window?->isDestroyed()) { return; }
-        if ($tab !== null && $tab !== $this->libraryTab) { $this->selectLibraryTab($tab); }
+        if ($this->closed || $this->window?->isDestroyed()) {
+            return;
+        }
+        if ($tab !== null && $tab !== $this->libraryTab) {
+            $this->selectLibraryTab($tab);
+        }
         $this->libraryComesOut();
         $this->presentLibrary();
     }
 
     public function toggleLibrary(?string $tab = null): void
     {
-        if ($this->libraryVisible && ($tab === null || $this->libraryTab === $tab)) { $this->closeLibrary(); }
-        else { $this->openLibrary($tab); }
+        if ($this->libraryVisible && ($tab === null || $this->libraryTab === $tab)) {
+            $this->closeLibrary();
+        } else {
+            $this->openLibrary($tab);
+        }
     }
 
     /** Switches page. Search text, filters and hover belong to the page left behind and are reset, like the @State of a SwiftUI view that goes away. */
@@ -191,7 +222,9 @@ trait BrowserStateLibraryMotion
      */
     public function editLibrarySpaceTheme(string $id): void
     {
-        if ($this->isPrivate() || $this->closed || !isset($this->spaces->items[$id])) { return; }
+        if ($this->isPrivate() || $this->closed || !isset($this->spaces->items[$id])) {
+            return;
+        }
         $this->closeLibrary();
         $this->switchSpace($id);
         $this->openThemeEditor();
@@ -213,10 +246,14 @@ trait BrowserStateLibraryMotion
     private function libraryComesOut(): void
     {
         $this->dismissAddress();
-        if ($this->themeEditorVisible) { $this->closeThemeEditor(); }
+        if ($this->themeEditorVisible) {
+            $this->closeThemeEditor();
+        }
         $this->siteSettingsVisible = false;
         $tabs = $this->libraryTabs();
-        if (!in_array($this->libraryTab, $tabs, true)) { $this->selectLibraryTab($tabs[0]); }
+        if (!in_array($this->libraryTab, $tabs, true)) {
+            $this->selectLibraryTab($tabs[0]);
+        }
     }
 
     /** Favicon for a History or Archive row: the one cached this session for $url's site in the active profile, or null. Nothing is fetched. */
@@ -237,7 +274,9 @@ trait BrowserStateLibraryMotion
         $this->libraryLeadingPull = $distance;
         // First event of a pull: it always opens on the Spaces page.
         if ($this->libraryDrag === null && $distance > 0.0) {
-            if ($this->libraryTab !== 'spaces') { $this->selectLibraryTab('spaces'); }
+            if ($this->libraryTab !== 'spaces') {
+                $this->selectLibraryTab('spaces');
+            }
             $this->libraryComesOut();
         }
         // A distance of 0 is stored as null. Kept as 0.0 it would count as a drag in progress and hold the Library closed.
@@ -265,23 +304,41 @@ trait BrowserStateLibraryMotion
      * Everything else returns false and goes to the views below: mouse wheels, vertical scrolling, and the first
      * events of a gesture. $dx and $dy arrive as onScrollWheel passes them, with the sign of the scrolling deltas flipped.
      */
-    public function swipeLibrary(float $dx, float $dy, bool $precise, bool $momentum, int $phase, float $width, ?float $now = null): bool
-    {
-        if (!$this->libraryVisible || !$precise) { return false; }
-        if ($momentum) { return $this->librarySwipeKeptLast; }
-        $time = $now ?? hrtime(true) / 1e9;
-        if ($this->librarySwipeClaimed === true) { return $this->trackLibrarySwipe(-$dx, $phase, $width, $time); }
+    public function swipeLibrary(
+        float $dx,
+        float $dy,
+        bool $precise,
+        bool $momentum,
+        int $phase,
+        float $width,
+        ?float $now = null,
+    ): bool {
+        if (!$this->libraryVisible || !$precise) {
+            return false;
+        }
+        if ($momentum) {
+            return $this->librarySwipeKeptLast;
+        }
+        $time = $now ?? (hrtime(true) / 1e9);
+        if ($this->librarySwipeClaimed === true) {
+            return $this->trackLibrarySwipe(-$dx, $phase, $width, $time);
+        }
         if ($phase === InputEvent::PHASE_BEGAN || $phase === InputEvent::PHASE_MAY_BEGIN) {
             $this->librarySwipeClaimed = null;
             $this->librarySwipeKeptLast = false;
             $this->librarySwipeTravelX = $this->librarySwipeTravelY = 0.0;
             return false;
         }
-        if ($phase !== InputEvent::PHASE_CHANGED || $this->librarySwipeClaimed !== null) { return false; }
+        if ($phase !== InputEvent::PHASE_CHANGED || $this->librarySwipeClaimed !== null) {
+            return false;
+        }
         $this->librarySwipeTravelX += -$dx;
         $this->librarySwipeTravelY += -$dy;
         // The axis is fixed for the rest of the gesture by whichever direction passes the 10-point threshold first.
-        if (abs($this->librarySwipeTravelX) > self::LIBRARY_AXIS_LOCK && abs($this->librarySwipeTravelX) > abs($this->librarySwipeTravelY)) {
+        if (
+            abs($this->librarySwipeTravelX) > self::LIBRARY_AXIS_LOCK
+            && abs($this->librarySwipeTravelX) > abs($this->librarySwipeTravelY)
+        ) {
             $this->librarySwipeClaimed = true;
             $this->librarySwipeKeptLast = true;
             $this->librarySwipeDistance = $width + $this->librarySwipeTravelX;
@@ -290,7 +347,9 @@ trait BrowserStateLibraryMotion
             $this->armLibrarySwipeIdle($width);
             return true;
         }
-        if (abs($this->librarySwipeTravelY) > self::LIBRARY_AXIS_LOCK) { $this->librarySwipeClaimed = false; }
+        if (abs($this->librarySwipeTravelY) > self::LIBRARY_AXIS_LOCK) {
+            $this->librarySwipeClaimed = false;
+        }
         return false;
     }
 
@@ -300,7 +359,10 @@ trait BrowserStateLibraryMotion
         if ($phase === InputEvent::PHASE_CHANGED) {
             $this->librarySwipeDistance += $towardOpen;
             $this->librarySwipeSamples[] = [$time, $this->librarySwipeDistance];
-            $this->librarySwipeSamples = array_values(array_filter($this->librarySwipeSamples, static fn(array $s): bool => $time - $s[0] <= self::LIBRARY_VELOCITY_WINDOW));
+            $this->librarySwipeSamples = array_values(array_filter(
+                $this->librarySwipeSamples,
+                static fn(array $s): bool => ($time - $s[0]) <= self::LIBRARY_VELOCITY_WINDOW,
+            ));
             $this->libraryDrag = max($this->librarySwipeDistance, 0.0);
             $this->armLibrarySwipeIdle($width);
         } elseif ($phase === InputEvent::PHASE_ENDED || $phase === InputEvent::PHASE_CANCELLED) {
@@ -316,14 +378,18 @@ trait BrowserStateLibraryMotion
         $weak = WeakReference::create($this);
         App::after(self::LIBRARY_IDLE_TIMEOUT, static function () use ($weak, $token, $width): void {
             $s = $weak->get();
-            if ($s !== null && !$s->closed && $s->librarySwipeToken === $token && $s->librarySwipeClaimed === true) { $s->endLibrarySwipe($width, false); }
+            if ($s !== null && !$s->closed && $s->librarySwipeToken === $token && $s->librarySwipeClaimed === true) {
+                $s->endLibrarySwipe($width, false);
+            }
         });
     }
 
     /** Called when the window stops being the key window. A gesture in progress is released with zero velocity, so distance alone decides. */
     public function interruptLibrarySwipe(): void
     {
-        if ($this->librarySwipeClaimed === true) { $this->endLibrarySwipe(self::libraryWidth($this->libraryTab, $this->libraryWindowWidth), true); }
+        if ($this->librarySwipeClaimed === true) {
+            $this->endLibrarySwipe(self::libraryWidth($this->libraryTab, $this->libraryWindowWidth), true);
+        }
     }
 
     private function endLibrarySwipe(float $width, bool $interrupted): void
@@ -332,7 +398,9 @@ trait BrowserStateLibraryMotion
         $velocity = 0.0;
         $a = array_first($this->librarySwipeSamples);
         $b = array_last($this->librarySwipeSamples);
-        if (!$interrupted && $a !== null && $b !== null && $b[0] > $a[0]) { $velocity = ($b[1] - $a[1]) / ($b[0] - $a[0]); }
+        if (!$interrupted && $a !== null && $b !== null && $b[0] > $a[0]) {
+            $velocity = ($b[1] - $a[1]) / ($b[0] - $a[0]);
+        }
         $this->librarySwipeClaimed = null;
         $this->librarySwipeSamples = [];
         $this->releaseLibrary($this->librarySwipeDistance, $velocity, $width);

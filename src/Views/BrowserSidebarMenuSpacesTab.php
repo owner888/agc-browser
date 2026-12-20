@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -33,14 +34,32 @@ final class BrowserSidebarMenuSpacesTab
     {
         return ScrollView(Axis::horizontal)(
             HStack(alignment: VerticalAlignment::center, spacing: 12)(
-                Each(self::spaces($s), id: 'id')(fn(array $space) => self::column($s, $space, fn() => App::later(fn() => $onOpenSpace($space['id'])))
-                    ->frame(width: self::COLUMN_WIDTH)->frame(maxHeight: INF)),
-                Button(action: fn() => App::later($onNewSpace), label: Image(systemName: 'plus')->font(Font::system(14, Weight::semibold))->foregroundStyle(Color::white)
-                    ->frame(width: self::ADD_SIZE, height: self::ADD_SIZE)->background(Color::black)->clipShape(Circle()))
-                    ->buttonStyle(static fn(\ButtonStyleConfiguration $c): View => $c->label->scaleEffect($c->isPressed ? 0.96 : 1.0)->animation(Animation::easeOut(0.12), value: $c->isPressed))
-                    ->onHover(BrowserSidebarMenu::hovers($s, 'library-new-space'))->help('New Space')->accessibilityLabel('New Space')->id('library-new-space'),
+                Each(self::spaces($s), id: 'id')(fn(array $space) => self::column(
+                    $s,
+                    $space,
+                    fn() => App::later(fn() => $onOpenSpace($space['id'])),
+                )
+                    ->frame(width: self::COLUMN_WIDTH)
+                    ->frame(maxHeight: INF)),
+                Button(
+                    action: fn() => App::later($onNewSpace),
+                    label: Image(systemName: 'plus')
+                        ->font(Font::system(14, Weight::semibold))
+                        ->foregroundStyle(Color::white)
+                        ->frame(width: self::ADD_SIZE, height: self::ADD_SIZE)
+                        ->background(Color::black)
+                        ->clipShape(Circle()),
+                )
+                    ->buttonStyle(static fn(\ButtonStyleConfiguration $c): View => $c->label->scaleEffect(
+                        $c->isPressed ? 0.96 : 1.0,
+                    )->animation(Animation::easeOut(0.12), value: $c->isPressed))
+                    ->onHover(BrowserSidebarMenu::hovers($s, 'library-new-space'))
+                    ->help('New Space')
+                    ->accessibilityLabel('New Space')
+                    ->id('library-new-space'),
             )->padding(12),
-        )->scrollIndicators(ScrollIndicatorVisibility::hidden, Axis::horizontal);
+        )
+            ->scrollIndicators(ScrollIndicatorVisibility::hidden, Axis::horizontal);
     }
 
     /**
@@ -57,22 +76,57 @@ final class BrowserSidebarMenuSpacesTab
             $current = $id === $s->spaces->selection;
             $theme = $current ? $s->activeTheme() : $space->theme();
             $dark = $theme !== null ? $theme->effectiveDark(App::theme()->dark) : App::theme()->dark;
-            $saved = static fn(array $entry): array => BrowserSavedItems::isFolder($entry['row']->kind)
-                ? ['id' => $entry['row']->savedId, 'title' => $entry['row']->title, 'icon' => null, 'folder' => true]
-                : ['id' => $entry['row']->savedId, 'title' => $s->savedDisplayTitle($entry['row']->savedId), 'icon' => $s->savedDisplayIcon($entry['row']->savedId), 'folder' => false];
+            $saved = static fn(array $entry): array => (
+                BrowserSavedItems::isFolder($entry['row']->kind)
+                    ? [
+                        'id' => $entry['row']->savedId,
+                        'title' => $entry['row']->title,
+                        'icon' => null,
+                        'folder' => true,
+                    ]
+                    : [
+                        'id' => $entry['row']->savedId,
+                        'title' => $s->savedDisplayTitle($entry['row']->savedId),
+                        'icon' => $s->savedDisplayIcon($entry['row']->savedId),
+                        'folder' => false,
+                    ]
+            );
             $pinned = [];
             foreach ($s->saved->pinnedOutline($id) as $entry) {
-                if ($entry['depth'] === 0) { $pinned[] = $saved($entry); }
+                if ($entry['depth'] === 0) {
+                    $pinned[] = $saved($entry);
+                }
             }
             $open = [];
             foreach ($s->ordinaryOutline($id) as $item) {
-                if ($item['depth'] !== 0) { continue; }
-                $open[] = $item['type'] === 'saved' ? $saved($item['entry'])
-                    : ['id' => $item['tab']['id'], 'title' => $s->tabLabel($item['tab']), 'icon' => $item['tab']['favicon'], 'folder' => false];
+                if ($item['depth'] !== 0) {
+                    continue;
+                }
+                $open[] = $item['type'] === 'saved'
+                    ? $saved($item['entry'])
+                    : [
+                        'id' => $item['tab']['id'],
+                        'title' => $s->tabLabel($item['tab']),
+                        'icon' => $item['tab']['favicon'],
+                        'folder' => false,
+                    ];
             }
-            $spaces[] = ['id' => $id, 'name' => $space->name, 'icon' => $space->icon, 'accent' => $theme !== null ? Color::rgb($theme->accent()) : Color::accentColor,
-                'profile' => $s->profiles->name($space->profileId), 'current' => $current, 'scheme' => $dark ? ColorScheme::dark : ColorScheme::light,
-                'background' => BrowserSpaceChrome::background($theme, $theme?->accent() ?? App::theme()->accent, $dark), 'pinned' => $pinned, 'open' => $open];
+            $spaces[] = [
+                'id' => $id,
+                'name' => $space->name,
+                'icon' => $space->icon,
+                'accent' => $theme !== null ? Color::rgb($theme->accent()) : Color::accentColor,
+                'profile' => $s->profiles->name($space->profileId),
+                'current' => $current,
+                'scheme' => $dark ? ColorScheme::dark : ColorScheme::light,
+                'background' => BrowserSpaceChrome::background(
+                    $theme,
+                    $theme?->accent() ?? App::theme()->accent,
+                    $dark,
+                ),
+                'pinned' => $pinned,
+                'open' => $open,
+            ];
         }
         return $spaces;
     }
@@ -92,24 +146,43 @@ final class BrowserSidebarMenuSpacesTab
             ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
                 Each($space['pinned'], id: 'id')(fn(array $item) => self::row($item)),
                 $space['pinned'] !== [] && $space['open'] !== []
-                    ? Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 1)->frame(maxWidth: INF)->padding(Edge::vertical, 6)
+                    ? Rectangle()
+                        ->fill(Color::primary->opacity(0.08))
+                        ->frame(height: 1)
+                        ->frame(maxWidth: INF)
+                        ->padding(Edge::vertical, 6)
                     : null,
                 Each($space['open'], id: 'id')(fn(array $item) => self::row($item)),
-            )->frame(maxWidth: INF, alignment: Alignment::leading))->scrollIndicators(ScrollIndicatorVisibility::hidden),
+            )->frame(maxWidth: INF, alignment: Alignment::leading))
+                ->scrollIndicators(ScrollIndicatorVisibility::hidden),
             Spacer(minLength: 0),
             HStack(spacing: 0)(
                 Image(systemName: 'arrow.up.and.down.and.arrow.left.and.right'),
                 Spacer(),
                 Image(systemName: 'ellipsis'),
-            )->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)->padding(Edge::horizontal, 4)->accessibilityHidden(true),
-        )->padding(12)
+            )
+                ->font(Font::system(13, Weight::medium))
+                ->foregroundStyle(Color::secondary)
+                ->padding(Edge::horizontal, 4)
+                ->accessibilityHidden(true),
+        )
+            ->padding(12)
             ->frame(maxHeight: INF, alignment: Alignment::top)
-            ->background(ZStack()($space['background'], Color(Color::black->opacity(0.12)))->clipShape(RoundedRectangle(cornerRadius: 12)))
-            ->overlay(RoundedRectangle(cornerRadius: 12)->stroke($space['current'] ? Color::white->opacity(0.35) : Color::clear, lineWidth: 1.5)->allowsHitTesting(false))
+            ->background(ZStack()($space['background'], Color(Color::black->opacity(0.12)))->clipShape(RoundedRectangle(
+                cornerRadius: 12,
+            )))
+            ->overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    ->stroke($space['current'] ? Color::white->opacity(0.35) : Color::clear, lineWidth: 1.5)
+                    ->allowsHitTesting(false),
+            )
             ->preferredColorScheme($space['scheme'])
-            ->scaleEffect($isHovering ? 1.005 : 1.0)->animation($isHovering ? null : Animation::easeOut(0.12), value: $isHovering)
-            ->onTapGesture($onOpen)->onHover(BrowserSidebarMenu::hovers($s, $id))
-            ->accessibilityLabel(Text(verbatim: $space['name']))->id($id);
+            ->scaleEffect($isHovering ? 1.005 : 1.0)
+            ->animation($isHovering ? null : Animation::easeOut(0.12), value: $isHovering)
+            ->onTapGesture($onOpen)
+            ->onHover(BrowserSidebarMenu::hovers($s, $id))
+            ->accessibilityLabel(Text(verbatim: $space['name']))
+            ->id($id);
     }
 
     /**
@@ -121,13 +194,24 @@ final class BrowserSidebarMenuSpacesTab
         return HStack(spacing: 6)(
             $space['icon'] === 'circle.fill'
                 ? Circle()->fill($space['accent'])->frame(width: 8, height: 8)
-                : Image(systemName: $space['icon'])->font(Font::system(11, Weight::medium))->foregroundStyle($space['accent'])->frame(width: 14, height: 14),
+                : Image(systemName: $space['icon'])
+                    ->font(Font::system(11, Weight::medium))
+                    ->foregroundStyle($space['accent'])
+                    ->frame(width: 14, height: 14),
             Text(verbatim: $space['name'])->font(Font::system(15, Weight::semibold))->lineLimit(1),
             Spacer(minLength: 0),
             HStack(spacing: 4)(Image(systemName: 'person.crop.circle'), Text(verbatim: $space['profile'])->lineLimit(1))
-                ->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary),
-            BrowserSidebarMenu::iconButton($s, $id . '-theme', 'Edit Theme Color…', 'paintbrush.pointed', fn() => App::later(fn() => $s->editLibrarySpaceTheme($space['id'])),
-                size: 20.0, symbol: Image(systemName: 'paintbrush.pointed')->foregroundStyle(Color::secondary)),
+                ->font(Font::system(11, Weight::medium))
+                ->foregroundStyle(Color::secondary),
+            BrowserSidebarMenu::iconButton(
+                $s,
+                $id . '-theme',
+                'Edit Theme Color…',
+                'paintbrush.pointed',
+                fn() => App::later(fn() => $s->editLibrarySpaceTheme($space['id'])),
+                size: 20.0,
+                symbol: Image(systemName: 'paintbrush.pointed')->foregroundStyle(Color::secondary),
+            ),
         );
     }
 
@@ -136,9 +220,14 @@ final class BrowserSidebarMenuSpacesTab
     {
         return HStack(spacing: 8)(
             $item['folder']
-                ? Image(systemName: 'folder.fill')->font(Font::system(14))->foregroundStyle(Color::primary)->frame(width: 16, height: 16)
+                ? Image(systemName: 'folder.fill')
+                    ->font(Font::system(14))
+                    ->foregroundStyle(Color::primary)
+                    ->frame(width: 16, height: 16)
                 : BrowserSidebarMenu::favicon($item['icon'])->cornerRadius(4),
-            Text(verbatim: $item['title'])->font(Font::system(13, $item['folder'] ? Weight::semibold : Weight::regular))->lineLimit(1),
+            Text(verbatim: $item['title'])
+                ->font(Font::system(13, $item['folder'] ? Weight::semibold : Weight::regular))
+                ->lineLimit(1),
         )->frame(height: 32);
     }
 }

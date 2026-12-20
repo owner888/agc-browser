@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -15,23 +16,65 @@ final class BrowserTabs
     /** A window's model; given $shared, another window's, it shares that one's tabs and keeps a selection of its own. */
     public function __construct(?self $shared = null)
     {
-        if ($shared !== null) { $this->items = &$shared->items; $this->nextId = &$shared->nextId; }
+        if ($shared !== null) {
+            $this->items = &$shared->items;
+            $this->nextId = &$shared->nextId;
+        }
     }
 
     /** The window closes while others go on: its model lets go of the shared tabs, which stay theirs. */
     public function detach(): void
     {
-        $items = $this->items; $next = $this->nextId;
+        $items = $this->items;
+        $next = $this->nextId;
         unset($this->items, $this->nextId);
-        $this->items = $items; $this->nextId = $next;
+        $this->items = $items;
+        $this->nextId = $next;
     }
 
-    public function add(string $url, bool $select = true, ?string $profileId = null, ?string $spaceId = null, ?string $savedId = null, ?string $sessionKey = null, bool $lazy = false, ?string $title = null, ?int $ordPos = null): string
-    {
+    public function add(
+        string $url,
+        bool $select = true,
+        ?string $profileId = null,
+        ?string $spaceId = null,
+        ?string $savedId = null,
+        ?string $sessionKey = null,
+        bool $lazy = false,
+        ?string $title = null,
+        ?int $ordPos = null,
+    ): string {
         $id = 'tab-' . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
-        $this->items[$id] = ['id' => $id, 'spaceId' => $spaceId, 'profileId' => $profileId, 'savedId' => $savedId, 'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(), 'title' => $hasTitle ? $title : self::fallbackTitle($url), 'customTitle' => null, 'titleIsFallback' => !$hasTitle, 'url' => $url, 'pendingUrl' => null, 'showWeb' => !$lazy && $url !== 'about:blank', 'loading' => !$lazy && $url !== 'about:blank', 'loadCommitted' => false, 'back' => false, 'forward' => false, 'zoom' => 1.0, 'muted' => false, 'audible' => false, 'faviconOrigin' => null, 'favicon' => null, 'faviconPng' => null, 'topColor' => null, 'ordPos' => $ordPos, 'loadError' => null, 'blockedUrl' => null];
-        if ($select || $this->selection === '') { $this->selection = $id; }
+        $this->items[$id] = [
+            'id' => $id,
+            'spaceId' => $spaceId,
+            'profileId' => $profileId,
+            'savedId' => $savedId,
+            'sessionKey' => $sessionKey ?? \MyPHP\Plugins\Chromium\Profile::newId(),
+            'title' => $hasTitle ? $title : self::fallbackTitle($url),
+            'customTitle' => null,
+            'titleIsFallback' => !$hasTitle,
+            'url' => $url,
+            'pendingUrl' => null,
+            'showWeb' => !$lazy && $url !== 'about:blank',
+            'loading' => !$lazy && $url !== 'about:blank',
+            'loadCommitted' => false,
+            'back' => false,
+            'forward' => false,
+            'zoom' => 1.0,
+            'muted' => false,
+            'audible' => false,
+            'faviconOrigin' => null,
+            'favicon' => null,
+            'faviconPng' => null,
+            'topColor' => null,
+            'ordPos' => $ordPos,
+            'loadError' => null,
+            'blockedUrl' => null,
+        ];
+        if ($select || $this->selection === '') {
+            $this->selection = $id;
+        }
         return $id;
     }
 
@@ -46,17 +89,42 @@ final class BrowserTabs
      * a TLS protocol failure, client-certificate failures, a pinned key missing, requests the browser or its administrator blocked, an
      * authentication prompt, an HTTP error status, a refused or revoked network access, an unsafe redirect. Certificate errors besides.
      */
-    private const AUTO_RELOAD_NEVER = [-302, -107, -117, -134, -135, -141, -177, -150, -20, -22, -30, -35, -338, -379, -385, -33, -311];
+    private const AUTO_RELOAD_NEVER = [
+        -302,
+        -107,
+        -117,
+        -134,
+        -135,
+        -141,
+        -177,
+        -150,
+        -20,
+        -22,
+        -30,
+        -35,
+        -338,
+        -379,
+        -385,
+        -33,
+        -311,
+    ];
 
     /** Whether the error page of a load that failed with $code loads itself again. */
     public static function autoReloads(int $code, string $url): bool
     {
         $certificate = $code <= -200 && $code > -220;
-        return in_array(strtolower((string)parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) && !$certificate && !in_array($code, self::AUTO_RELOAD_NEVER, true);
+        return (
+            in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)
+            && !$certificate
+            && !in_array($code, self::AUTO_RELOAD_NEVER, true)
+        );
     }
 
     /** Seconds before an error page that already reloaded itself $count times does so again. */
-    public static function autoReloadDelay(int $count): float { return self::AUTO_RELOAD_DELAYS[min($count, count(self::AUTO_RELOAD_DELAYS) - 1)]; }
+    public static function autoReloadDelay(int $count): float
+    {
+        return self::AUTO_RELOAD_DELAYS[min($count, count(self::AUTO_RELOAD_DELAYS) - 1)];
+    }
 
     /** A page process's crashes that make one burst: those this many seconds apart (Nook's PageSession). */
     public const CRASH_BURST = 30.0;
@@ -69,14 +137,20 @@ final class BrowserTabs
      */
     public static function crashCount(?float $lastAt, int $lastCount, float $now, float $wokeAt): int
     {
-        return $lastAt !== null && $now - $lastAt <= self::CRASH_BURST && $lastAt >= $wokeAt ? $lastCount + 1 : 1;
+        return $lastAt !== null && ($now - $lastAt) <= self::CRASH_BURST && $lastAt >= $wokeAt ? $lastCount + 1 : 1;
     }
 
     /** Seconds before a page whose process ended for the $count-th time of its burst loads again: 2, 4, 6, 8. */
-    public static function crashReloadDelay(int $count): float { return $count * 2.0; }
+    public static function crashReloadDelay(int $count): float
+    {
+        return $count * 2.0;
+    }
 
     /** What Chromium's error page says of a failed load it has no other words for (localized_error.cc, the default of GetErrorMapEntry). */
-    private const NET_ERROR_HEADING = 'This site can’t be reached', NET_ERROR_SUMMARY = 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.';
+    private const
+        NET_ERROR_HEADING = 'This site can’t be reached',
+        NET_ERROR_SUMMARY = 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.'
+    ;
     /**
      * Chromium's words for a failed load, by its network error: the error's name, the heading and the summary of Chromium's own
      * error page ({host} and {url} are the page's), from net_error_options of components/error_page/common/localized_error.cc and
@@ -90,41 +164,141 @@ final class BrowserTabs
         -101 => ['ERR_CONNECTION_RESET', 'This site can’t be reached', 'The connection was reset.'],
         -102 => ['ERR_CONNECTION_REFUSED', 'This site can’t be reached', '{host} refused to connect.'],
         -104 => ['ERR_CONNECTION_FAILED', 'This site can’t be reached', '{host} is currently unreachable.'],
-        -105 => ['ERR_NAME_NOT_RESOLVED', 'This site can’t be reached', '{host}’s server IP address could not be found.'],
-        -166 => ['ERR_ICANN_NAME_COLLISION', 'This site can’t be reached', 'This site on the company, organization or school intranet has the same URL as an external website. Try contacting your system administrator.'],
+        -105 => [
+            'ERR_NAME_NOT_RESOLVED',
+            'This site can’t be reached',
+            '{host}’s server IP address could not be found.',
+        ],
+        -166 => [
+            'ERR_ICANN_NAME_COLLISION',
+            'This site can’t be reached',
+            'This site on the company, organization or school intranet has the same URL as an external website. Try contacting your system administrator.',
+        ],
         -109 => ['ERR_ADDRESS_UNREACHABLE', 'This site can’t be reached', '{url} is unreachable.'],
-        -138 => ['ERR_NETWORK_ACCESS_DENIED', 'Your Internet access is blocked', 'Firewall or antivirus software may have blocked the connection.'],
-        -130 => ['ERR_PROXY_CONNECTION_FAILED', 'No internet', 'There is something wrong with the proxy server, or the address is incorrect.'],
+        -138 => [
+            'ERR_NETWORK_ACCESS_DENIED',
+            'Your Internet access is blocked',
+            'Firewall or antivirus software may have blocked the connection.',
+        ],
+        -130 => [
+            'ERR_PROXY_CONNECTION_FAILED',
+            'No internet',
+            'There is something wrong with the proxy server, or the address is incorrect.',
+        ],
         -6 => ['ERR_FILE_NOT_FOUND', 'Your file couldn’t be accessed', 'It may have been moved, edited, or deleted.'],
-        -14 => ['ERR_UPLOAD_FILE_CHANGED', 'Your file couldn’t be accessed', 'It may have been moved, edited, or deleted.'],
-        -400 => ['ERR_CACHE_MISS', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
-        -401 => ['ERR_CACHE_READ_FAILURE', 'This site can’t be loaded from the cache', 'The saved (cached) copy of this site was unreadable.'],
+        -14 => [
+            'ERR_UPLOAD_FILE_CHANGED',
+            'Your file couldn’t be accessed',
+            'It may have been moved, edited, or deleted.',
+        ],
+        -400 => [
+            'ERR_CACHE_MISS',
+            'This site can’t be loaded from the cache',
+            'The saved (cached) copy of this site was unreadable.',
+        ],
+        -401 => [
+            'ERR_CACHE_READ_FAILURE',
+            'This site can’t be loaded from the cache',
+            'The saved (cached) copy of this site was unreadable.',
+        ],
         -331 => ['ERR_NETWORK_IO_SUSPENDED', 'Your connection was interrupted', 'Your computer went to sleep.'],
         -310 => ['ERR_TOO_MANY_REDIRECTS', 'This page isn’t working', '{host} redirected you too many times.'],
         -324 => ['ERR_EMPTY_RESPONSE', 'This page isn’t working', '{host} didn’t send any data.'],
-        -346 => ['ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_LENGTH', 'This page isn’t working', '{host} sent an invalid response.'],
-        -349 => ['ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_DISPOSITION', 'This page isn’t working', '{host} sent an invalid response.'],
-        -350 => ['ERR_RESPONSE_HEADERS_MULTIPLE_LOCATION', 'This page isn’t working', '{host} sent an invalid response.'],
+        -346 => [
+            'ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_LENGTH',
+            'This page isn’t working',
+            '{host} sent an invalid response.',
+        ],
+        -349 => [
+            'ERR_RESPONSE_HEADERS_MULTIPLE_CONTENT_DISPOSITION',
+            'This page isn’t working',
+            '{host} sent an invalid response.',
+        ],
+        -350 => [
+            'ERR_RESPONSE_HEADERS_MULTIPLE_LOCATION',
+            'This page isn’t working',
+            '{host} sent an invalid response.',
+        ],
         -370 => ['ERR_INVALID_HTTP_RESPONSE', 'This page isn’t working', '{host} sent an invalid response.'],
-        -354 => ['ERR_CONTENT_LENGTH_MISMATCH', 'This page isn’t working', '{host} unexpectedly closed the connection.'],
-        -355 => ['ERR_INCOMPLETE_CHUNKED_ENCODING', 'This page isn’t working', '{host} unexpectedly closed the connection.'],
+        -354 => [
+            'ERR_CONTENT_LENGTH_MISMATCH',
+            'This page isn’t working',
+            '{host} unexpectedly closed the connection.',
+        ],
+        -355 => [
+            'ERR_INCOMPLETE_CHUNKED_ENCODING',
+            'This page isn’t working',
+            '{host} unexpectedly closed the connection.',
+        ],
         -303 => ['ERR_INVALID_REDIRECT', 'This page isn’t working', '{host} sent an invalid response.'],
-        -107 => ['ERR_SSL_PROTOCOL_ERROR', 'This site can’t provide a secure connection', '{host} sent an invalid response.'],
-        -117 => ['ERR_BAD_SSL_CLIENT_AUTH_CERT', 'Access to {host} was denied', '{host} didn’t accept your login certificate, or one may not have been provided.'],
-        -141 => ['ERR_SSL_CLIENT_AUTH_SIGNATURE_FAILED', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
-        -135 => ['ERR_SSL_CLIENT_AUTH_CERT_NO_PRIVATE_KEY', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
-        -177 => ['ERR_SSL_CLIENT_AUTH_NO_COMMON_ALGORITHMS', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
-        -164 => ['ERR_SSL_CLIENT_AUTH_CERT_BAD_FORMAT', 'Access to {host} was denied', 'There was a problem using your login certificate.'],
+        -107 => [
+            'ERR_SSL_PROTOCOL_ERROR',
+            'This site can’t provide a secure connection',
+            '{host} sent an invalid response.',
+        ],
+        -117 => [
+            'ERR_BAD_SSL_CLIENT_AUTH_CERT',
+            'Access to {host} was denied',
+            '{host} didn’t accept your login certificate, or one may not have been provided.',
+        ],
+        -141 => [
+            'ERR_SSL_CLIENT_AUTH_SIGNATURE_FAILED',
+            'Access to {host} was denied',
+            'There was a problem using your login certificate.',
+        ],
+        -135 => [
+            'ERR_SSL_CLIENT_AUTH_CERT_NO_PRIVATE_KEY',
+            'Access to {host} was denied',
+            'There was a problem using your login certificate.',
+        ],
+        -177 => [
+            'ERR_SSL_CLIENT_AUTH_NO_COMMON_ALGORITHMS',
+            'Access to {host} was denied',
+            'There was a problem using your login certificate.',
+        ],
+        -164 => [
+            'ERR_SSL_CLIENT_AUTH_CERT_BAD_FORMAT',
+            'Access to {host} was denied',
+            'There was a problem using your login certificate.',
+        ],
         -180 => ['ERR_TLS13_DOWNGRADE_DETECTED', 'This site can’t be reached', '{host} is currently unreachable.'],
-        -139 => ['ERR_TEMPORARILY_THROTTLED', 'This site can’t be reached', 'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.'],
-        -385 => ['ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS', '{host} is blocked', 'The connection is blocked because it was initiated by a public page to connect to devices or servers on your local network.'],
-        -30 => ['ERR_BLOCKED_BY_CSP', '{host} is blocked', 'This content is blocked. Contact the site owner to fix the issue.'],
+        -139 => [
+            'ERR_TEMPORARILY_THROTTLED',
+            'This site can’t be reached',
+            'The webpage at {url} might be temporarily down or it may have moved permanently to a new web address.',
+        ],
+        -385 => [
+            'ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS',
+            '{host} is blocked',
+            'The connection is blocked because it was initiated by a public page to connect to devices or servers on your local network.',
+        ],
+        -30 => [
+            'ERR_BLOCKED_BY_CSP',
+            '{host} is blocked',
+            'This content is blocked. Contact the site owner to fix the issue.',
+        ],
         -21 => ['ERR_NETWORK_CHANGED', 'Your connection was interrupted', 'A network change was detected.'],
-        -113 => ['ERR_SSL_VERSION_OR_CIPHER_MISMATCH', 'This site can’t provide a secure connection', '{host} uses an unsupported protocol.'],
-        -172 => ['ERR_SSL_OBSOLETE_CIPHER', 'This site can’t provide a secure connection', '{host} uses an unsupported protocol.'],
-        -167 => ['ERR_SSL_SERVER_CERT_BAD_FORMAT', 'This site can’t provide a secure connection', '{host} doesn\'t adhere to security standards.'],
+        -113 => [
+            'ERR_SSL_VERSION_OR_CIPHER_MISMATCH',
+            'This site can’t provide a secure connection',
+            '{host} uses an unsupported protocol.',
+        ],
+        -172 => [
+            'ERR_SSL_OBSOLETE_CIPHER',
+            'This site can’t provide a secure connection',
+            '{host} uses an unsupported protocol.',
+        ],
+        -167 => [
+            'ERR_SSL_SERVER_CERT_BAD_FORMAT',
+            'This site can’t provide a secure connection',
+            '{host} doesn\'t adhere to security standards.',
+        ],
         -27 => ['ERR_BLOCKED_BY_RESPONSE', '{host} is blocked', '{host} refused to connect.'],
-        -20 => ['ERR_BLOCKED_BY_CLIENT', '{host} is blocked', 'Requests to the server have been blocked by an extension.'],
+        -20 => [
+            'ERR_BLOCKED_BY_CLIENT',
+            '{host} is blocked',
+            'Requests to the server have been blocked by an extension.',
+        ],
         // Chromium's page lists things to try here, in place of a summary: these are this browser's own words.
         -106 => ['ERR_INTERNET_DISCONNECTED', 'No internet', 'Check your internet connection and try again.'],
     ];
@@ -143,18 +317,36 @@ final class BrowserTabs
             $code === -106 => 'offline',
             $code === -105 || $code === -137 => 'hostNotFound',
             in_array($code, [-100, -101, -102, -103, -104, -109, -118, -138], true) => 'noAnswer',
-            ($code <= -200 && $code > -220) || $code === -150 => 'certificate', // net::IsCertificateError: the range, and the pinned key
+            $code <= -200 && $code > -220 || $code === -150 => 'certificate', // net::IsCertificateError: the range, and the pinned key
             default => 'other',
         };
         // The engine gives the name of an error this table does not hold.
-        $name = self::NET_ERRORS[$code][0] ?? (preg_match('/^ERR_[A-Z0-9_]+$/', trim($description)) === 1 ? trim($description) : "Error $code");
+        $name =
+            self::NET_ERRORS[$code][0]
+            ?? (preg_match('/^ERR_[A-Z0-9_]+$/', trim($description)) === 1 ? trim($description) : "Error $code");
         [, $title, $message] = $kind === 'certificate'
-            ? [null, 'Connection is not private', "{host}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added."]
-            : (self::NET_ERRORS[$code] ?? [null, self::NET_ERROR_HEADING, self::NET_ERROR_SUMMARY]);
-        return ['code' => $code, 'kind' => $kind, 'url' => $url, 'host' => $hostStr, 'name' => $name, 'title' => $title, 'message' => $message, 'words' => ['host' => $hostStr, 'url' => $url !== '' ? $url : $hostStr]];
+            ? [
+                null,
+                'Connection is not private',
+                "{host}'s security certificate isn't valid, so AGC Browser refused the connection. No exception was added.",
+            ]
+            : self::NET_ERRORS[$code] ?? [null, self::NET_ERROR_HEADING, self::NET_ERROR_SUMMARY];
+        return [
+            'code' => $code,
+            'kind' => $kind,
+            'url' => $url,
+            'host' => $hostStr,
+            'name' => $name,
+            'title' => $title,
+            'message' => $message,
+            'words' => ['host' => $hostStr, 'url' => $url !== '' ? $url : $hostStr],
+        ];
     }
 
-    public function active(): ?array { return $this->items[$this->selection] ?? null; }
+    public function active(): ?array
+    {
+        return $this->items[$this->selection] ?? null;
+    }
 
     public function displayAddress(): string
     {
@@ -171,20 +363,35 @@ final class BrowserTabs
     /** Mount the browser and label an unloaded tab before starting navigation. */
     public function beginNavigation(string $id, string $url): void
     {
-        if (!isset($this->items[$id])) { return; }
-        $changes = ['pendingUrl' => $url, 'showWeb' => $url !== 'about:blank', 'loading' => $url !== 'about:blank', 'loadCommitted' => false, 'loadError' => null, 'blockedUrl' => null];
-        if ($this->items[$id]['titleIsFallback']) { $changes['title'] = self::fallbackTitle($url); }
+        if (!isset($this->items[$id])) {
+            return;
+        }
+        $changes = [
+            'pendingUrl' => $url,
+            'showWeb' => $url !== 'about:blank',
+            'loading' => $url !== 'about:blank',
+            'loadCommitted' => false,
+            'loadError' => null,
+            'blockedUrl' => null,
+        ];
+        if ($this->items[$id]['titleIsFallback']) {
+            $changes['title'] = self::fallbackTitle($url);
+        }
         $this->update($id, $changes);
     }
 
     public function titleChanged(string $id, string $title): void
     {
         $tab = $this->items[$id] ?? null;
-        if ($tab === null) { return; }
+        if ($tab === null) {
+            return;
+        }
         // CEF first creates about:blank. Its empty/synthetic title must not
         // erase a known destination or an already reported real title.
         if ($title === '' || $title === 'about:blank') {
-            if ($tab['titleIsFallback']) { $this->update($id, ['title' => self::fallbackTitle($tab['pendingUrl'] ?? $tab['url'])]); }
+            if ($tab['titleIsFallback']) {
+                $this->update($id, ['title' => self::fallbackTitle($tab['pendingUrl'] ?? $tab['url'])]);
+            }
             return;
         }
         $this->update($id, ['title' => $title, 'titleIsFallback' => false]);
@@ -194,7 +401,9 @@ final class BrowserTabs
     public function commit(string $id, string $url): void
     {
         $this->addressChanged($id, $url);
-        if ($url !== 'about:blank') { $this->update($id, ['loadCommitted' => true]); } // the blank document a new web view starts with is not the load's
+        if ($url !== 'about:blank') {
+            $this->update($id, ['loadCommitted' => true]);
+        } // the blank document a new web view starts with is not the load's
         if ($url !== 'about:blank' && isset($this->items[$id]) && $this->items[$id]['loadError'] !== null) {
             $this->update($id, ['loadError' => null]);
         }
@@ -210,22 +419,32 @@ final class BrowserTabs
      */
     public static function withoutPdfToolbarParameter(string $url): string
     {
-        if (str_ends_with($url, '#toolbar=0')) { return substr($url, 0, -strlen('#toolbar=0')); }
-        if (str_ends_with($url, '&toolbar=0') && str_contains($url, '#')) { return substr($url, 0, -strlen('&toolbar=0')); }
+        if (str_ends_with($url, '#toolbar=0')) {
+            return substr($url, 0, -strlen('#toolbar=0'));
+        }
+        if (str_ends_with($url, '&toolbar=0') && str_contains($url, '#')) {
+            return substr($url, 0, -strlen('&toolbar=0'));
+        }
         return $url;
     }
 
     /** An address notification can be a same-document history change. */
     public function addressChanged(string $id, string $url): void
     {
-        if ($url === '' || !isset($this->items[$id])) { return; }
+        if ($url === '' || !isset($this->items[$id])) {
+            return;
+        }
         $pending = $this->items[$id]['pendingUrl'];
         // The initial blank document may report after a real URL was requested.
         $changes = ['url' => $url];
-        if ($url !== 'about:blank' || $pending === 'about:blank') { $changes['pendingUrl'] = null; }
+        if ($url !== 'about:blank' || $pending === 'about:blank') {
+            $changes['pendingUrl'] = null;
+        }
         if ($url !== 'about:blank') {
             $changes['showWeb'] = true;
-            if ($this->items[$id]['titleIsFallback']) { $changes['title'] = self::fallbackTitle($url); }
+            if ($this->items[$id]['titleIsFallback']) {
+                $changes['title'] = self::fallbackTitle($url);
+            }
         }
         $this->update($id, $changes);
     }
@@ -233,29 +452,41 @@ final class BrowserTabs
     public function cancelNavigation(string $id): void
     {
         $tab = $this->items[$id] ?? null;
-        if ($tab === null) { return; }
+        if ($tab === null) {
+            return;
+        }
         $changes = ['pendingUrl' => null];
-        if ($tab['titleIsFallback']) { $changes['title'] = self::fallbackTitle($tab['url']); }
+        if ($tab['titleIsFallback']) {
+            $changes['title'] = self::fallbackTitle($tab['url']);
+        }
         $this->update($id, $changes);
     }
 
     public function update(string $id, array $changes): void
     {
-        if (!isset($this->items[$id])) { return; }
+        if (!isset($this->items[$id])) {
+            return;
+        }
         foreach (['profileId', 'spaceId'] as $owner) {
-            if (array_key_exists($owner, $changes) && $changes[$owner] !== $this->items[$id][$owner]) { throw new \LogicException('A tab cannot change its owning space or profile'); }
+            if (array_key_exists($owner, $changes) && $changes[$owner] !== $this->items[$id][$owner]) {
+                throw new \LogicException('A tab cannot change its owning space or profile');
+            }
         }
         $this->items[$id] = array_replace($this->items[$id], $changes);
     }
 
     public function remove(string $id): void
     {
-        if (!isset($this->items[$id])) { return; }
+        if (!isset($this->items[$id])) {
+            return;
+        }
         $space = $this->items[$id]['spaceId'];
         $keys = array_keys(array_filter($this->items, static fn(array $row) => $row['spaceId'] === $space));
         $index = array_search($id, $keys, true);
         unset($this->items[$id]);
-        if ($this->selection !== $id) { return; }
+        if ($this->selection !== $id) {
+            return;
+        }
         $remaining = array_keys(array_filter($this->items, static fn(array $row) => $row['spaceId'] === $space));
         $this->selection = $remaining[min($index, count($remaining) - 1)] ?? '';
     }
@@ -264,21 +495,31 @@ final class BrowserTabs
     public function reorder(string $id, ?string $afterId): void
     {
         $target = $this->items[$id] ?? null;
-        if ($target === null || $target['savedId'] !== null || $id === $afterId) { return; }
+        if ($target === null || $target['savedId'] !== null || $id === $afterId) {
+            return;
+        }
         $space = $target['spaceId'];
-        $siblings = array_values(array_filter($this->items, static fn(array $r) => $r['spaceId'] === $space && $r['savedId'] === null && $r['id'] !== $id));
+        $siblings = array_values(array_filter(
+            $this->items,
+            static fn(array $r) => $r['spaceId'] === $space && $r['savedId'] === null && $r['id'] !== $id,
+        ));
         if ($afterId === null) {
             array_unshift($siblings, $target);
         } else {
             $idx = array_find_key($siblings, static fn(array $r) => $r['id'] === $afterId);
-            if ($idx === null) { return; }
+            if ($idx === null) {
+                return;
+            }
             array_splice($siblings, $idx + 1, 0, [$target]);
         }
-        $next = []; $placed = false;
+        $next = [];
+        $placed = false;
         foreach ($this->items as $k => $row) {
             if ($row['spaceId'] === $space && $row['savedId'] === null) {
                 if (!$placed) {
-                    foreach ($siblings as $s) { $next[$s['id']] = $s; }
+                    foreach ($siblings as $s) {
+                        $next[$s['id']] = $s;
+                    }
                     $placed = true;
                 }
                 continue;
@@ -286,7 +527,9 @@ final class BrowserTabs
             $next[$k] = $row;
         }
         if (!$placed) {
-            foreach ($siblings as $s) { $next[$s['id']] = $s; }
+            foreach ($siblings as $s) {
+                $next[$s['id']] = $s;
+            }
         }
         $this->items = $next;
     }

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -36,9 +37,20 @@ final class BrowserSpaceChrome
         $private = $s->isPrivate();
         $active = $s->window?->isFocused() ?? true;
         return ZStack()(
-            self::background($theme, $private ? self::INCOGNITO_ACCENT : ($theme?->accent() ?? App::theme()->accent), $dark, $active)
-                ->animation(Animation::spring(duration: self::STANDARD_DURATION), value: [$s->spaces->selection, $s->themeDraft === null, $active]),
-            $private ? Rectangle()->fill(Color::rgb(self::PRIVATE_TINT, self::PRIVATE_TINT_OPACITY))->id('private-tint') : null,
+            self::background(
+                $theme,
+                $private ? self::INCOGNITO_ACCENT : $theme?->accent() ?? App::theme()->accent,
+                $dark,
+                $active,
+            )
+                ->animation(Animation::spring(duration: self::STANDARD_DURATION), value: [
+                    $s->spaces->selection,
+                    $s->themeDraft === null,
+                    $active,
+                ]),
+            $private
+                ? Rectangle()->fill(Color::rgb(self::PRIVATE_TINT, self::PRIVATE_TINT_OPACITY))->id('private-tint')
+                : null,
         );
     }
 
@@ -51,11 +63,16 @@ final class BrowserSpaceChrome
         $several = $theme !== null && $theme->colors > 1;
         return ZStack()(
             LinearGradient(
-                colors: array_map(static fn(int $rgb) => Color::rgb($rgb), $theme !== null ? $theme->stops($dark, $active) : self::containerGradient($accent, $dark, $active)),
+                colors: array_map(
+                    static fn(int $rgb) => Color::rgb($rgb),
+                    $theme !== null ? $theme->stops($dark, $active) : self::containerGradient($accent, $dark, $active),
+                ),
                 startPoint: $several ? UnitPoint::topLeading : UnitPoint::top,
                 endPoint: $several ? UnitPoint::bottomTrailing : UnitPoint::bottom,
             ),
-            $theme !== null && $theme->grain > 0.001 ? NoiseTexture($theme->texture, opacity: 0.4 * $theme->grain)->id('chrome-grain') : null,
+            $theme !== null && $theme->grain > 0.001
+                ? NoiseTexture($theme->texture, opacity: 0.4 * $theme->grain)->id('chrome-grain')
+                : null,
         );
     }
 

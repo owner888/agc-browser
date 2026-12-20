@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -28,20 +29,49 @@ final class BrowserPdfControls
         return VStack(spacing: 0)(
             Spacer(),
             HStack(spacing: self::GAP)(
-                BrowserSidebarMenu::iconButton($s, 'pdf-zoom-out', 'Zoom Out', 'minus.magnifyingglass', fn() => App::later(fn() => $s->zoom(-1))),
-                BrowserSidebarMenu::iconButton($s, 'pdf-zoom-in', 'Zoom In', 'plus.magnifyingglass', fn() => App::later(fn() => $s->zoom(1))),
-                BrowserSidebarMenu::iconButton($s, 'pdf-open', 'Open in Preview', 'arrow.up.forward.app', fn() => App::later(fn() => $s->openCurrentPdfInDefaultApp())),
-                BrowserSidebarMenu::iconButton($s, 'pdf-print', 'Print', 'printer', fn() => App::later(fn() => $s->printCurrentPage())),
-                BrowserSidebarMenu::iconButton($s, 'pdf-save', 'Save PDF', 'arrow.down.circle', fn() => App::later(fn() => $s->saveCurrentPdf())),
-            )->padding(self::GAP)
-                ->background(Color::secondarySystemBackground)->cornerRadius(self::RADIUS)
-                ->overlay(RoundedRectangle(cornerRadius: self::RADIUS)->stroke(Color::primary->opacity(0.08), lineWidth: 1)->allowsHitTesting(false))
+                BrowserSidebarMenu::iconButton(
+                    $s,
+                    'pdf-zoom-out',
+                    'Zoom Out',
+                    'minus.magnifyingglass',
+                    fn() => App::later(fn() => $s->zoom(-1)),
+                ),
+                BrowserSidebarMenu::iconButton($s, 'pdf-zoom-in', 'Zoom In', 'plus.magnifyingglass', fn() => App::later(
+                    fn() => $s->zoom(1),
+                )),
+                BrowserSidebarMenu::iconButton(
+                    $s,
+                    'pdf-open',
+                    'Open in Preview',
+                    'arrow.up.forward.app',
+                    fn() => App::later(fn() => $s->openCurrentPdfInDefaultApp()),
+                ),
+                BrowserSidebarMenu::iconButton($s, 'pdf-print', 'Print', 'printer', fn() => App::later(
+                    fn() => $s->printCurrentPage(),
+                )),
+                BrowserSidebarMenu::iconButton($s, 'pdf-save', 'Save PDF', 'arrow.down.circle', fn() => App::later(
+                    fn() => $s->saveCurrentPdf(),
+                )),
+            )
+                ->padding(self::GAP)
+                ->background(Color::secondarySystemBackground)
+                ->cornerRadius(self::RADIUS)
+                ->overlay(
+                    RoundedRectangle(cornerRadius: self::RADIUS)
+                        ->stroke(Color::primary->opacity(0.08), lineWidth: 1)
+                        ->allowsHitTesting(false),
+                )
                 ->shadow(Color::black->opacity(0.16), radius: 32, y: 12)
-                ->opacity($visible ? 1.0 : 0.0)->allowsHitTesting($visible)
+                ->opacity($visible ? 1.0 : 0.0)
+                ->allowsHitTesting($visible)
                 ->animation(Animation::spring(duration: self::STANDARD_DURATION), value: $visible)
-                ->onHover(static function (bool $inside) use ($s): void { $s->pdfControlsHovered = $inside; })
+                ->onHover(static function (bool $inside) use ($s): void {
+                    $s->pdfControlsHovered = $inside;
+                })
                 ->onAppear(fn() => $s->pdfControlsDidAppear())
                 ->id('pdf-controls-bar'),
-        )->padding(Edge::bottom, self::BOTTOM)->frame(maxWidth: INF, maxHeight: INF);
+        )
+            ->padding(Edge::bottom, self::BOTTOM)
+            ->frame(maxWidth: INF, maxHeight: INF);
     }
 }

@@ -1,15 +1,19 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{Model, PersistentModel, Unique};
+use MyPHP\Data\Model;
+use MyPHP\Data\PersistentModel;
+use MyPHP\Data\Unique;
 
 /** Shared regular-window defaults, outside Chromium storage. */
 #[Model, Unique(['key'])]
 final class BrowserPreferences
 {
     use PersistentModel;
+
     public const SEARCH_ENGINES = [
         'google' => ['label' => 'Google', 'template' => 'https://www.google.com/search?q={q}'],
         'duckduckgo' => ['label' => 'DuckDuckGo', 'template' => 'https://duckduckgo.com/?q={q}'],
@@ -17,10 +21,26 @@ final class BrowserPreferences
         'kagi' => ['label' => 'Kagi', 'template' => 'https://kagi.com/search?q={q}'],
         'baidu' => ['label' => 'Baidu', 'template' => 'https://www.baidu.com/s?wd={q}'],
     ];
+
     public string $key = 'browser';
     public float $sidebarWidth = 260.0;
-    public const IDLE_UNLOAD_OPTIONS = [0 => 'Never', 15 => '15 minutes', 30 => '30 minutes', 60 => '1 hour', 120 => '2 hours'];
-    public const AUTO_ARCHIVE_OPTIONS = [0 => 'Never', 12 => '12 hours', 24 => '24 hours', 72 => '3 days', 168 => '7 days', 720 => '30 days'];
+
+    public const IDLE_UNLOAD_OPTIONS = [
+        0 => 'Never',
+        15 => '15 minutes',
+        30 => '30 minutes',
+        60 => '1 hour',
+        120 => '2 hours',
+    ];
+    public const AUTO_ARCHIVE_OPTIONS = [
+        0 => 'Never',
+        12 => '12 hours',
+        24 => '24 hours',
+        72 => '3 days',
+        168 => '7 days',
+        720 => '30 days',
+    ];
+
     public string $searchEngine = 'google';
     public bool $restoreSession = true;
     /** Nook's StartupLoadMode (BrowserState::STARTUP_LOAD_MODES): what loads at startup besides the last tab. */
@@ -61,7 +81,9 @@ final class BrowserPreferences
     public static function languages(): array
     {
         $out = [];
-        foreach (\MyPHP\App::languages() as $tag) { $out[$tag] = \MyPHP\I18n::autonym($tag); }
+        foreach (\MyPHP\App::languages() as $tag) {
+            $out[$tag] = \MyPHP\I18n::autonym($tag);
+        }
         return $out;
     }
 }

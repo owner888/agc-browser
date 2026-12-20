@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -29,7 +30,9 @@ final class BrowserSidebarMenuArchiveTab
         $rows = $entries === [] ? [self::empty()] : [];
         foreach (self::sections($entries, time()) as $section) {
             $rows[] = BrowserSidebarMenu::sectionTitle($section['title'])->id('library-archive-day-' . $section['day']);
-            foreach ($section['entries'] as $entry) { $rows[] = self::row($s, $entry, $onRestore); }
+            foreach ($section['entries'] as $entry) {
+                $rows[] = self::row($s, $entry, $onRestore);
+            }
         }
         return VStack(spacing: 0)(
             BrowserSidebarMenu::searchField($s, 'Search Archive')->padding(8),
@@ -42,8 +45,13 @@ final class BrowserSidebarMenuArchiveTab
     {
         $entries = [];
         foreach ($s->archiveEntries() as $record) {
-            $entries[] = ['id' => $record->archiveId, 'title' => $record->title, 'host' => $record->host(), 'archived' => $record->archivedAt,
-                'icon' => $s->libraryFavicon($record->url)];
+            $entries[] = [
+                'id' => $record->archiveId,
+                'title' => $record->title,
+                'host' => $record->host(),
+                'archived' => $record->archivedAt,
+                'icon' => $s->libraryFavicon($record->url),
+            ];
         }
         return $entries;
     }
@@ -51,10 +59,16 @@ final class BrowserSidebarMenuArchiveTab
     private static function empty(): View
     {
         return VStack(spacing: 8)(
-            Image(systemName: 'archivebox')->font(Font::system(20, Weight::semibold))->foregroundStyle(Color::secondary->opacity(0.5)),
-            Text('Tabs you close show up here for 30 days.')->font(Font::system(13, Weight::medium))->foregroundStyle(Color::secondary)
+            Image(systemName: 'archivebox')
+                ->font(Font::system(20, Weight::semibold))
+                ->foregroundStyle(Color::secondary->opacity(0.5)),
+            Text('Tabs you close show up here for 30 days.')
+                ->font(Font::system(13, Weight::medium))
+                ->foregroundStyle(Color::secondary)
                 ->multilineTextAlignment(TextAlignment::center),
-        )->frame(maxWidth: INF)->padding();
+        )
+            ->frame(maxWidth: INF)
+            ->padding();
     }
 
     /**
@@ -64,22 +78,36 @@ final class BrowserSidebarMenuArchiveTab
     private static function row(BrowserState $s, array $entry, Closure $onRestore): View
     {
         $id = 'library-archive-' . $entry['id'];
-        $restore = fn() => App::later(function () use ($s, $entry, $onRestore): void { $s->restoreArchivedTab($entry['id']); $onRestore(); });
+        $restore = fn() => App::later(function () use ($s, $entry, $onRestore): void {
+            $s->restoreArchivedTab($entry['id']);
+            $onRestore();
+        });
         return HStack(spacing: 8)(
             BrowserSidebarMenu::favicon($entry['icon']),
             VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
-                Text(verbatim: $entry['title'] === '' ? $entry['host'] : $entry['title'])->font(Font::system(13, Weight::medium))->foregroundStyle(Color::primary)->lineLimit(1),
-                Text(verbatim: $entry['host'])->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary)->lineLimit(1),
+                Text(verbatim: $entry['title'] === '' ? $entry['host'] : $entry['title'])
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::primary)
+                    ->lineLimit(1),
+                Text(verbatim: $entry['host'])
+                    ->font(Font::system(12, Weight::medium))
+                    ->foregroundStyle(Color::secondary)
+                    ->lineLimit(1),
             )->frame(maxWidth: INF, alignment: Alignment::leading),
-            Text(verbatim: BrowserSidebarMenu::time($entry['archived']))->font(Font::system(12, Weight::medium))->foregroundStyle(Color::secondary->opacity(0.5)),
-        )->padding(Edge::horizontal, 8)->padding(Edge::vertical, 6)
+            Text(verbatim: BrowserSidebarMenu::time($entry['archived']))
+                ->font(Font::system(12, Weight::medium))
+                ->foregroundStyle(Color::secondary->opacity(0.5)),
+        )
+            ->padding(Edge::horizontal, 8)
+            ->padding(Edge::vertical, 6)
             ->background(BrowserSidebarMenu::hoverFill($s->libraryHover === $id, 8))
             ->onTapGesture($restore)
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
             ->contextMenu(
                 Button('Restore', action: $restore),
                 Button('Remove from Archive', action: fn() => App::later(fn() => $s->removeArchivedTab($entry['id']))),
-            )->id($id);
+            )
+            ->id($id);
     }
 
     /**
@@ -90,18 +118,30 @@ final class BrowserSidebarMenuArchiveTab
     public static function sections(array $entries, int $now): array
     {
         $byDay = [];
-        foreach ($entries as $entry) { $byDay[date('Y-m-d', $entry['archived'])][] = $entry; }
+        foreach ($entries as $entry) {
+            $byDay[date('Y-m-d', $entry['archived'])][] = $entry;
+        }
         krsort($byDay);
         $sections = [];
-        foreach ($byDay as $day => $list) { $sections[] = ['day' => $day, 'title' => self::title($day, $now), 'entries' => $list]; }
+        foreach ($byDay as $day => $list) {
+            $sections[] = ['day' => $day, 'title' => self::title($day, $now), 'entries' => $list];
+        }
         return $sections;
     }
 
     /** Heading for a day ('Y-m-d'): Today, Yesterday, or weekday with month and day, such as "Sunday, June 14". */
     public static function title(string $day, int $now): string
     {
-        if ($day === date('Y-m-d', $now)) { return String(localized: 'Today'); }
-        if ($day === date('Y-m-d', strtotime('-1 day', $now))) { return String(localized: 'Yesterday'); }
-        return \MyPHP\I18n::formatDate(App::locale(), new \DateTimeImmutable($day), new \MyPHP\DateOptions(skeleton: 'MMMMEEEEd')); // Friday, December 4; 12月4日星期五
+        if ($day === date('Y-m-d', $now)) {
+            return String(localized: 'Today');
+        }
+        if ($day === date('Y-m-d', strtotime('-1 day', $now))) {
+            return String(localized: 'Yesterday');
+        }
+        return \MyPHP\I18n::formatDate(
+            App::locale(),
+            new \DateTimeImmutable($day),
+            new \MyPHP\DateOptions(skeleton: 'MMMMEEEEd'),
+        ); // Friday, December 4; 12月4日星期五
     }
 }

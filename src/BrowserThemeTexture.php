@@ -1,9 +1,11 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\UI\{Image, NoiseTexture};
+use MyPHP\UI\Image;
+use MyPHP\UI\NoiseTexture;
 
 /** Thin adapter delegating Space background noise tiles to reusable MyPHP\UI\NoiseTexture. */
 final class BrowserThemeTexture

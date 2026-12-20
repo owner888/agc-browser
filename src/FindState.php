@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -17,12 +18,24 @@ final class FindState
     private string $requestedQuery = '';
     private bool $requestedCase = false;
 
-    public function canAdvance(): bool { return $this->visible && !$this->searching && $this->query !== '' && $this->matches > 0 && $this->query === $this->requestedQuery && $this->matchCase === $this->requestedCase; }
+    public function canAdvance(): bool
+    {
+        return (
+            $this->visible
+            && !$this->searching
+            && $this->query !== ''
+            && $this->matches > 0
+            && $this->query === $this->requestedQuery
+            && $this->matchCase === $this->requestedCase
+        );
+    }
 
     public function begin(string $tab, bool $next = false): int
     {
         $this->tab = $tab;
-        if (!$next) { $this->matches = $this->active = 0; }
+        if (!$next) {
+            $this->matches = $this->active = 0;
+        }
         $this->searching = true;
         $this->requestedQuery = $this->query;
         $this->requestedCase = $this->matchCase;
@@ -31,7 +44,15 @@ final class FindState
 
     public function accept(string $tab, int $generation, FindResult $result): bool
     {
-        if (!$this->visible || $this->tab !== $tab || $this->generation !== $generation || $this->query !== $this->requestedQuery || $this->matchCase !== $this->requestedCase) { return false; }
+        if (
+            !$this->visible
+            || $this->tab !== $tab
+            || $this->generation !== $generation
+            || $this->query !== $this->requestedQuery
+            || $this->matchCase !== $this->requestedCase
+        ) {
+            return false;
+        }
         $this->matches = $result->matches;
         $this->active = $result->active;
         $this->searching = false;

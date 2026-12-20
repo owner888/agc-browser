@@ -1,13 +1,45 @@
 <?php
+
 declare(strict_types=1);
 
-use AgcBrowser\{BrowserApplication, BrowserProfiles};
-use MyPHP\{App, CrashReporter, CrashReporterOptions, Logger, Page, PathName, QuitEvent, WebEngine};
-use MyPHP\Plugins\Chromium\{PrivateProfile, Profile};
+use AgcBrowser\BrowserApplication;
+use AgcBrowser\BrowserProfiles;
+use MyPHP\App;
+use MyPHP\CrashReporter;
+use MyPHP\CrashReporterOptions;
+use MyPHP\Logger;
+use MyPHP\Page;
+use MyPHP\PathName;
+use MyPHP\Plugins\Chromium\PrivateProfile;
+use MyPHP\Plugins\Chromium\Profile;
+use MyPHP\QuitEvent;
+use MyPHP\WebEngine;
 
 require __DIR__ . '/boot.php';
-if (!class_exists(CrashReporter::class) || !method_exists(CrashReporter::class, 'shareLatest') || !enum_exists(WebEngine::class) || !in_array('loadingChanged', Page::EVENTS, true) || !in_array('addressChanged', Page::EVENTS, true) || !in_array('newTabRequested', Page::EVENTS, true) || !method_exists(Page::class, 'zoomIn') || !method_exists(Page::class, 'findInPageAsync') || !method_exists(Page::class, 'clearSiteData') || !method_exists(Page::class, 'sitePermissions') || !method_exists(Page::class, 'setFileSelectionHandler') || !class_exists(Profile::class) || !method_exists(Profile::class, 'prepare') || !method_exists(Profile::class, 'deleteNamedOnQuit') || !class_exists(PrivateProfile::class) || !in_array('downloadProgress', Page::EVENTS, true) || !in_array('faviconChanged', Page::EVENTS, true) || !function_exists('String') || !(new ReflectionParameter('Label', 'title'))->getType() instanceof ReflectionUnionType) {
-    throw new RuntimeException('AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.');
+if (
+    !class_exists(CrashReporter::class)
+    || !method_exists(CrashReporter::class, 'shareLatest')
+    || !enum_exists(WebEngine::class)
+    || !in_array('loadingChanged', Page::EVENTS, true)
+    || !in_array('addressChanged', Page::EVENTS, true)
+    || !in_array('newTabRequested', Page::EVENTS, true)
+    || !method_exists(Page::class, 'zoomIn')
+    || !method_exists(Page::class, 'findInPageAsync')
+    || !method_exists(Page::class, 'clearSiteData')
+    || !method_exists(Page::class, 'sitePermissions')
+    || !method_exists(Page::class, 'setFileSelectionHandler')
+    || !class_exists(Profile::class)
+    || !method_exists(Profile::class, 'prepare')
+    || !method_exists(Profile::class, 'deleteNamedOnQuit')
+    || !class_exists(PrivateProfile::class)
+    || !in_array('downloadProgress', Page::EVENTS, true)
+    || !in_array('faviconChanged', Page::EVENTS, true)
+    || !function_exists('String')
+    || !new ReflectionParameter('Label', 'title')->getType() instanceof ReflectionUnionType
+) {
+    throw new RuntimeException(
+        'AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.',
+    );
 }
 require __DIR__ . '/src/bootstrap.php';
 App::setName('AGC Browser');
@@ -16,14 +48,18 @@ App::setName('AGC Browser');
 // same isolated fixture; no caller-supplied directory or production use.
 $profileFixture = false;
 foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
-    if (!str_starts_with($arg, '--profile-fixture')) { continue; }
+    if (!str_starts_with($arg, '--profile-fixture')) {
+        continue;
+    }
     if ($profileFixture || !App::isDev() || !preg_match('/^--profile-fixture=([a-f0-9]{16})$/D', $arg, $m)) {
         throw new RuntimeException('Invalid development profile fixture token.');
     }
     $profileFixture = true;
     $fixture = rtrim(sys_get_temp_dir(), '/') . '/agc-browser-profile-fixture-' . $m[1];
     foreach ([$fixture, "$fixture/UserData", "$fixture/Cache", "$fixture/Logs"] as $dir) {
-        if (is_link($dir) || (!is_dir($dir) && !@mkdir($dir, 0700))) { throw new RuntimeException('Cannot create isolated profile fixture.'); }
+        if (is_link($dir) || !is_dir($dir) && !@mkdir($dir, 0700)) {
+            throw new RuntimeException('Cannot create isolated profile fixture.');
+        }
     }
     App::setPath(PathName::UserData, "$fixture/UserData");
     App::setPath(PathName::Cache, "$fixture/Cache");
@@ -44,14 +80,23 @@ putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');
 $browser = new BrowserApplication($profiles, $profileFixture);
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
-if (App::isDev()) { CrashReporter::start(new CrashReporterOptions(enabled: true, shareEndpoint: 'https://api.agccam.com/api/crash-report')); }
+if (App::isDev()) {
+    CrashReporter::start(new CrashReporterOptions(
+        enabled: true,
+        shareEndpoint: 'https://api.agccam.com/api/crash-report',
+    ));
+}
 // Native Ed25519 + bsdiff updater plugin; dev builds never check in the background.
 App::use(\MyPHP\Plugins\Updater\Native\Native::plugin());
 // Native menu accelerators also work when the Chromium page has focus.
 App::setMenu($browser->menu());
-App::onLocaleChanged(static function () use ($browser): void { $browser->rebuildMenu(); }); // a menu item's label is said as the menu is built
+App::onLocaleChanged(static function () use ($browser): void {
+    $browser->rebuildMenu();
+}); // a menu item's label is said as the menu is built
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
-    if (!$browser->mayQuit()) { $event->cancel(); }
+    if (!$browser->mayQuit()) {
+        $event->cancel();
+    }
 });
 // Standard macOS browser lifecycle (like Arc/Safari/Chrome): closing the last window keeps the app alive;
 // clicking the Dock icon reopens a window, and only Cmd+Q quits.
@@ -66,19 +111,27 @@ App::onDidBecomeActive(static fn() => Logger::debug('Browser application became 
 App::onDidResignActive(static fn() => Logger::debug('Browser application resigned active', 'browser'));
 App::whenReady(static function () use ($browser, $profiles): void {
     $state = $browser->openRegular();
-    if (($icon = $profiles->appIcon()) !== 'classic') { \AgcBrowser\BrowserAppIcons::apply($icon); }
+    if (($icon = $profiles->appIcon()) !== 'classic') {
+        \AgcBrowser\BrowserAppIcons::apply($icon);
+    }
     $openedExternal = false;
     foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
         if (str_starts_with($arg, 'agc-browser://')) {
-            if ($browser->handleLauncherUrl($arg)) { $openedExternal = true; }
+            if ($browser->handleLauncherUrl($arg)) {
+                $openedExternal = true;
+            }
         } elseif (str_starts_with($arg, 'http://') || str_starts_with($arg, 'https://')) {
             $state->openTab($arg, true);
             $openedExternal = true;
         }
     }
     // The other windows saved open again as they were, behind the first (Nook's BrowserManager.restoreSavedWindows).
-    if ($browser->restoreWindows() !== []) { $state->window?->focus(); }
+    if ($browser->restoreWindows() !== []) {
+        $state->window?->focus();
+    }
     // Arc's launch: no page selected, the sidebar on New Tab, the Command Palette open on the open tabs, the last used first.
-    if (!$openedExternal) { $state->startLikeArc(); }
+    if (!$openedExternal) {
+        $state->startLikeArc();
+    }
 });
 App::run();

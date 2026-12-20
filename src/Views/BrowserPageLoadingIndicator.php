@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace AgcBrowser;
@@ -29,18 +30,29 @@ final class BrowserPageLoadingIndicator
         $width = self::width($tab);
         return HStack(spacing: 0)(
             Spacer(),
-            Capsule()->fill(Color::white->opacity(self::OPACITY))->frame(width: $width, height: self::HEIGHT)
+            Capsule()
+                ->fill(Color::white->opacity(self::OPACITY))
+                ->frame(width: $width, height: self::HEIGHT)
                 ->matchedGeometryEffect(id: 'capsule', in: 'page-loading-indicator') // its width is animated as that of a matched view
-                ->animation(Animation::spring(duration: self::SPRING_DURATION, bounce: self::SPRING_BOUNCE), value: $width)
+                ->animation(
+                    Animation::spring(duration: self::SPRING_DURATION, bounce: self::SPRING_BOUNCE),
+                    value: $width,
+                )
                 ->id('page-loading-capsule'),
             Spacer(),
-        )->frame(maxWidth: INF)->frame(height: $inset)->allowsHitTesting(false)->id('page-loading-indicator');
+        )
+            ->frame(maxWidth: INF)
+            ->frame(height: $inset)
+            ->allowsHitTesting(false)
+            ->id('page-loading-indicator');
     }
 
     /** @param ?array{loading:bool,loadCommitted:bool} $tab */
     public static function width(?array $tab): float
     {
-        if ($tab === null || !$tab['loading']) { return 0.0; }
+        if ($tab === null || !$tab['loading']) {
+            return 0.0;
+        }
         return $tab['loadCommitted'] ? self::COMMITTED_WIDTH : self::STARTED_WIDTH;
     }
 }
