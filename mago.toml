@@ -1,0 +1,11 @@
+php-version = "8.5.0"
+
+[source]
+paths = ["."]
+excludes = ["vendor", "build", "dist", ".myphp", "myphp", "node_modules", "locales/Locales.php"]
+
+[formatter]
+print-width = 120
+preserve-breaking-argument-list = true
+preserve-breaking-conditional-expression = true
+preserve-breaking-member-access-chain = true
