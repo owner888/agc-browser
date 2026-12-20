@@ -13,6 +13,7 @@ use MyPHP\{
     DownloadStatus,
     FileFilter,
     OpenDialogOptions,
+    PageOptions,
     PathName,
     SaveDialogOptions,
     Shell,
@@ -218,16 +219,14 @@ trait BrowserStateWindowing
                 return;
             }
             try {
-                $opts = $s->isPrivate()
-                    ? new WebViewOptions(engine: WebEngine::Chromium, url: $url, profile: $s->private)
-                    : new WebViewOptions(
-                        engine: WebEngine::Chromium,
-                        url: $url,
-                        profile: $s->activeProfile() !== null
-                            ? Profile::named($s->activeProfile())
-                            : Profile::default(),
-                    );
-                $view = new WebView($s->window, $opts);
+                $opts = new WebViewOptions(
+                    url: $url,
+                    page: new PageOptions(untrusted: true),
+                    engine: WebEngine::Chromium,
+                    chromiumProfile: $s->isPrivate() ? null : $s->activeProfile(),
+                    chromiumPrivate: $s->private,
+                );
+                $view = $s->window->newWebView($opts);
                 $view->page()->on('titleChanged', static function (TitleEvent $e) use ($weak, $url): void {
                     $st = $weak->get();
                     if ($st !== null && $st->peek !== null && $st->peek['url'] === $url && $e->title !== '') {

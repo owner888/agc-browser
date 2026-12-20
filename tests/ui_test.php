@@ -2502,7 +2502,7 @@ foreach ([
     __DIR__ . '/../app.php',
 ] as $file) {
     $code = (string) file_get_contents($file);
-    preg_match_all('/new\s+\\?(?:MyPHP\\)?([A-Z]\w*Options)\(/', $code, $calls, PREG_OFFSET_CAPTURE);
+    preg_match_all('/new\s+\\\\?(?:MyPHP\\\\)?([A-Z]\w*Options)\(/', $code, $calls, PREG_OFFSET_CAPTURE);
     foreach ($calls[1] as [$class, $at]) {
         if (!class_exists("MyPHP\\$class")) {
             continue;
@@ -4746,11 +4746,12 @@ same(
     ],
     'the file in the system\'s Quick Look view under the 52-point bar, 12 points from it and from the card\'s foot to the nearest pixel, on the card\'s pale gray',
 );
+$pvOpenTitle = \MyPHP\App::isMacOS() ? 'Open in Preview' : 'Open';
 check(
     $keyed($pvUI, 'download-preview-name') !== null
     && $pvUI->byLabel('Previous') !== null
     && $pvUI->byLabel('Next') !== null
-    && $pvUI->byText('Open') !== null,
+    && $pvUI->byText($pvOpenTitle) !== null,
     'the bar: close, previous, next, the name, Open',
 );
 $pv->stepDownloadPreview(1);
@@ -4796,14 +4797,14 @@ same(
 );
 // The preview's Open names where the file opens (openTitle): Preview for a PDF or a picture; else the application the system gives, asked on a Mac alone.
 same(
-    [true, true, false, 'Open'],
+    [true, true, false, $pvOpenTitle],
     [
         BrowserState::opensInPreview('a.PDF'),
         BrowserState::opensInPreview('/x/b.heic'),
         BrowserState::opensInPreview('c.zip'),
         $pv->downloadOpenTitle("$pvDir/one.pdf"),
     ],
-    'a PDF and a picture open in Preview, by the file\'s kind; off a Mac the button says Open',
+    'a PDF and a picture open in Preview on a Mac, by the file\'s kind; elsewhere the button says Open',
 );
 same([true, true, false, false], array_map(BrowserState::wantsThumbnail(...), [
     'a.JPG',
@@ -5264,6 +5265,25 @@ check(
     ]],
     'the marker keeps only hosts, the newest first, each once',
 );
+\MyPHP\App::terminating();
+check(
+    !is_file("$guardDir/running.json"),
+    'a clean quit (App::onQuit, before macOS terminates) removes the crash guard marker',
+);
+// Even when Arc launch has the Command Palette open, the crash toast stays visible above it.
+$m37->openTab();
+\MyPHP\App::dispatch();
+$m37->showToast('exclamationmark.triangle', 'AGC Browser quit unexpectedly', 'Last sites opened: chatgpt.com', 12.0);
+$m37ToastUI = new Headless(Content::file(__DIR__ . '/../view.php', $m37)->view, 1120, 760);
+$m37ToastUI->frame(3);
+same(
+    [true, true],
+    [$m37->addressPanelVisible(), $m37ToastUI->byText('AGC Browser quit unexpectedly') !== null],
+    'crash notice toast stays visible while the Command Palette is open',
+);
+$m37->dismissToast();
+$m37->dismissAddress();
+unset($m37ToastUI);
 $guardSrc = $flatSource(__DIR__ . '/../src/BrowserApplication.php');
 check(
     str_contains(

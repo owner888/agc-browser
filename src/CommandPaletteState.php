@@ -17,14 +17,19 @@ final class CommandPaletteState
     public string $prefilledText = '';
     /** Whether pressing Return should navigate the current tab (vs creating a new tab). */
     public bool $shouldNavigateCurrentTab = false;
+    /** Incremented on every open/close so rapid close→open or Cmd+L→Cmd+T triggers onChange and cancels stale open turns. */
+    public int $generation = 0;
 
     /** Opens the command palette with optional prefill text; it shows on the next turn of the loop, as in Nook. */
     public function open(string $prefill = '', bool $navigateCurrentTab = false): void
     {
         $this->prefilledText = $prefill;
         $this->shouldNavigateCurrentTab = $navigateCurrentTab;
-        App::later(function (): void {
-            $this->isVisible = true;
+        $gen = ++$this->generation;
+        App::later(function () use ($gen): void {
+            if ($this->generation === $gen) {
+                $this->isVisible = true;
+            }
         });
     }
 
@@ -37,6 +42,7 @@ final class CommandPaletteState
     /** Closes the command palette. */
     public function close(): void
     {
+        ++$this->generation;
         $this->isVisible = false;
         $this->shouldNavigateCurrentTab = false;
         $this->prefilledText = '';

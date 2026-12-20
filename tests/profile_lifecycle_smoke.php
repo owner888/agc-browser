@@ -6,7 +6,7 @@
 declare(strict_types=1);
 
 use MyPHP\Logger;
-use MyPHP\Native\Build\Cmd;
+use MyPHP\Native\Build\{Cmd, Codesign};
 
 $framework = realpath($argv[1] ?? (getenv('MYPHP_HOME') ?: __DIR__ . '/../../myphp'));
 if (
@@ -62,6 +62,15 @@ try {
         }
         copy($item->getPathname(), $dst);
     }
+    $localesRoot = realpath(__DIR__ . '/../locales');
+    if ($localesRoot !== false && is_dir($localesRoot)) {
+        mkdir($project . '/locales', 0700, true);
+        foreach (new DirectoryIterator($localesRoot) as $item) {
+            if ($item->isFile()) {
+                copy($item->getPathname(), $project . '/locales/' . $item->getFilename());
+            }
+        }
+    }
     foreach (['boot.php', 'view.php', 'settings.php'] as $source) {
         copy(__DIR__ . '/../' . $source, $project . '/' . $source);
     }
@@ -78,12 +87,20 @@ try {
     );
     file_put_contents($project . '/myphp.json', json_encode([
         'name' => $title,
-        'identifier' => 'com.agc.browser.' . ($scenario === 'named' ? 'profile' : $scenario) . '-lifecycle-probe',
+        'identifier' => 'com.agc.browser.probe.' . ($scenario === 'named' ? 'profile' : $scenario),
         'version' => '0.0.1',
         'entry' => 'app.php',
         'chromium' => true,
         'chromiumLocales' => ['en', 'en_GB', 'zh_CN', 'zh_TW'],
+        'macos' => [
+            'infoPlist' => [
+                'NSLocalNetworkUsageDescription' => 'Open websites on your local network, and let a website you approve connect to devices on it.',
+                'NSBluetoothAlwaysUsageDescription' => 'Allow a website you approve to use Bluetooth, such as to sign in with a passkey on your phone.',
+            ],
+        ],
     ], JSON_THROW_ON_ERROR));
+    [, $foundIdentities] = Cmd::output(['security', 'find-identity', '-v', '-p', 'codesigning']);
+    $sign = Codesign::identities($foundIdentities, Codesign::DEVELOPMENT)[0] ?? '-';
     Logger::info('Building separate profile lifecycle fixture', 'browser');
     Logger::info(
         trim(Cmd::run([
@@ -93,7 +110,7 @@ try {
             '-platform',
             'darwin/arm64',
             '-sign',
-            '-',
+            $sign,
             '-skip-dmg',
             '-debug',
             '-o',

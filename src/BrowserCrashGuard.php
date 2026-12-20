@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Logger;
+use Closure;
+use MyPHP\{App, Logger};
 
 /**
  * Chrome's and Arc's guard against a crash loop: a run that does not quit cleanly leaves its marker, so the next launch
  * restores the tabs without loading them (a page that crashed the browser would crash it again as the restored tabs warm)
  * and says which sites the last run opened just before it ended. The marker keeps only the hosts of the last pages a
- * regular window committed, on this Mac, in the app's data folder; any run that ends through PHP removes it.
+ * regular window committed, on this Mac, in the app's data folder; any run that quits cleanly removes it.
  */
 final class BrowserCrashGuard
 {
@@ -22,11 +23,16 @@ final class BrowserCrashGuard
     /** @var ?list<string> the hosts the last run opened last, the newest first; null when it ended cleanly */
     private static ?array $previous = null;
     private static bool $handled = false;
+    private static ?Closure $unlistenQuit = null;
+    private static bool $shutdownRegistered = false;
 
     /** At launch, before the first window: reads the last run's marker and leaves this run's in $dir. */
     public static function start(string $dir): void
     {
         self::$file = "$dir/running.json";
+        self::$hosts = [];
+        self::$previous = null;
+        self::$handled = false;
         if (is_file(self::$file)) {
             $data = json_decode((string) file_get_contents(self::$file), true);
             self::$previous = is_array($data['hosts'] ?? null)
@@ -35,11 +41,28 @@ final class BrowserCrashGuard
             Logger::warn('Browser did not quit cleanly last time; the restored tabs wait to be chosen', 'browser');
         }
         self::write();
-        register_shutdown_function(static function (): void {
-            if (self::$file !== null && is_file(self::$file) && !unlink(self::$file)) {
-                Logger::warn('Browser crash guard marker could not be removed', 'browser');
-            }
-        });
+        if (self::$unlistenQuit !== null) {
+            (self::$unlistenQuit)();
+        }
+        // macOS quits via [NSApp terminate:] after App::onQuit without PHP's shutdown stage.
+        self::$unlistenQuit = App::onQuit(self::finish(...));
+        if (!self::$shutdownRegistered) {
+            self::$shutdownRegistered = true;
+            register_shutdown_function(self::finish(...));
+        }
+    }
+
+    /** Removes this run's marker on a clean exit. */
+    public static function finish(): void
+    {
+        if (self::$file === null) {
+            return;
+        }
+        $file = self::$file;
+        self::$file = null;
+        if (is_file($file) && !unlink($file)) {
+            Logger::warn('Browser crash guard marker could not be removed', 'browser');
+        }
     }
 
     /** Whether the last run ended without quitting, for the first window of this one only: it asks once. */

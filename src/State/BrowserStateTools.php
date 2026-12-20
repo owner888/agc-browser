@@ -171,7 +171,7 @@ trait BrowserStateTools
             $path = Dialog::save(new SaveDialogOptions(
                 parent: $this->window,
                 title: String(localized: 'Save Page Screenshot'),
-                defaultName: $name,
+                defaultPath: rtrim(App::path(PathName::Downloads), '/') . '/' . $name,
                 filters: [new FileFilter(String(localized: 'PNG Image'), ['png'])],
             ));
             if ($path === null || $path === '') {

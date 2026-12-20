@@ -33,6 +33,7 @@ foreach ([PathName::UserData, PathName::Cache, PathName::Logs] as $name) {
 Logger::console(true);
 Logger::setLevel(Logger::INFO);
 $profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
+$profiles->setRestoreSession(false);
 $browser = new BrowserApplication($profiles, true);
 App::setMenu($browser->menu());
 App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {

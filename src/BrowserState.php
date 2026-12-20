@@ -180,6 +180,7 @@ final class BrowserState
     public float $splitFraction = 0.5;
     public bool $splitDividerHovered = false;
     private ?float $splitDragStart = null;
+    private string $handledSelection = '';
     /** @var ?array{url:string,title:string,view:?WebView,loading:bool} */
     public ?array $peek = null;
     public bool $miniMode = false;
@@ -2556,8 +2557,11 @@ final class BrowserState
     }
 
     /** Native Profiles menu: selection never changes an existing tab's context. */
-    public function selectionChanged(): void
+    public function selectionChanged(bool $fromBinding = false): void
     {
+        if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
+            return;
+        }
         if ($this->isInSplit($this->tabs->selection)) {
             $this->splitLastActive = $this->tabs->selection;
         }
@@ -2613,6 +2617,7 @@ final class BrowserState
                 $this->tabs->selection = '';
             } // never show a tab from another space
         }
+        $this->handledSelection = $this->tabs->selection;
         $this->draftNewTab = false;
         $this->activeNoteId = null;
         $this->hoverStatusUrl = '';

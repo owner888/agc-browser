@@ -442,13 +442,13 @@ final class BrowserApplication
             new MenuItem(role: 'fileMenu', submenu: [
                 new MenuItem(
                     String(localized: 'New Tab'),
-                    function (): void {
-                        App::later(function (): void {
+                    function (MenuItem $item, ?Window $window = null): void {
+                        App::later(function () use ($window): void {
                             if ($this->windows === []) {
                                 $this->openRegular()->openTab();
                                 return;
                             }
-                            $this->active()?->openTab();
+                            $this->active($window)?->openTab();
                         });
                     },
                     $k('new_tab'),

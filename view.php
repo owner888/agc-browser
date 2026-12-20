@@ -1841,9 +1841,12 @@ return function () {
             ]);
     }
     $shell = NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail)
-        ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged())
+        ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged(true))
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
-        ->onChange(of: $this->commandPalette->isVisible, action: fn() => $this->commandPaletteVisibilityChanged())
+        ->onChange(
+            of: ($this->commandPalette->isVisible ? '1:' : '0:') . $this->commandPalette->generation,
+            action: fn() => $this->commandPaletteVisibilityChanged(),
+        )
         ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged())
         ->bottomAccessory(fn() => VStack(spacing: 6)(
             ($mediaTab = $this->audibleBackgroundTab()) !== null
@@ -2042,15 +2045,14 @@ return function () {
                 if ($this->siteSettingsVisible && !$this->addressPanelVisible() && $this->currentHost() !== '') {
                     return \AgcBrowser\BrowserLibraryView::siteSettings($this);
                 }
+                $toastView = $this->toast === null
+                    ? null
+                    : Toast(
+                        $this->toast['text'],
+                        systemImage: $this->toast['icon'],
+                        subtitle: $this->toast['subtitle'],
+                    );
                 if (!$this->addressPanelVisible()) {
-                    $toastView = $this->toast === null
-                        ? null
-                        : Toast(
-                            $this->toast['text'],
-                            systemImage: $this->toast['icon'],
-                            subtitle: $this->toast['subtitle'],
-                        );
-
                     if ($this->tabSwitcher !== null) {
                         return \AgcBrowser\BrowserLibraryView::tabSwitcher($this, $folderTint);
                     }
@@ -2578,6 +2580,12 @@ return function () {
                             $panel->id('address-panel'),
                         ),
                     ),
+                    $toastView === null
+                        ? null
+                        : HStack()(Spacer(), $toastView)
+                            ->padding(Edge::top, 16)
+                            ->padding(Edge::trailing, 16)
+                            ->allowsHitTesting(false),
                 )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
             })->frame(maxWidth: INF, maxHeight: INF),
             Alignment::topLeading,
