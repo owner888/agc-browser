@@ -783,5 +783,7 @@
     "New Split": "Neue Teilung",
     "AGC Browser quit unexpectedly": "AGC Browser wurde unerwartet beendet",
     "Restored tabs load when you choose them.": "Wiederhergestellte Tabs werden geladen, wenn du sie auswählst.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Wiederhergestellte Tabs werden geladen, wenn du sie auswählst. Zuletzt geöffnete Websites: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Wiederhergestellte Tabs werden geladen, wenn du sie auswählst. Zuletzt geöffnete Websites: {sites}",
+    "Edit…": "Bearbeiten…",
+    "Remove Pin": "Anheften aufheben"
 }

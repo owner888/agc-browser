@@ -783,5 +783,7 @@
     "New Split": "Nova divisão",
     "AGC Browser quit unexpectedly": "O AGC Browser fechou inesperadamente",
     "Restored tabs load when you choose them.": "Os separadores restaurados carregam quando os escolher.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Os separadores restaurados carregam quando os escolher. Últimos sites abertos: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Os separadores restaurados carregam quando os escolher. Últimos sites abertos: {sites}",
+    "Edit…": "Editar…",
+    "Remove Pin": "Remover afixação"
 }

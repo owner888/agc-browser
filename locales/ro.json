@@ -783,5 +783,7 @@
     "New Split": "Împărțire nouă",
     "AGC Browser quit unexpectedly": "AGC Browser s-a închis neașteptat",
     "Restored tabs load when you choose them.": "Filele restaurate se încarcă atunci când le alegi.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Filele restaurate se încarcă atunci când le alegi. Ultimele site-uri deschise: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Filele restaurate se încarcă atunci când le alegi. Ultimele site-uri deschise: {sites}",
+    "Edit…": "Editează…",
+    "Remove Pin": "Elimină fixarea"
 }

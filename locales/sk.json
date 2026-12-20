@@ -783,5 +783,7 @@
     "New Split": "Nové rozdelenie",
     "AGC Browser quit unexpectedly": "AGC Browser sa neočakávane ukončil",
     "Restored tabs load when you choose them.": "Obnovené karty sa načítajú, keď ich vyberiete.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Obnovené karty sa načítajú, keď ich vyberiete. Naposledy otvorené stránky: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Obnovené karty sa načítajú, keď ich vyberiete. Naposledy otvorené stránky: {sites}",
+    "Edit…": "Upraviť…",
+    "Remove Pin": "Odstrániť pripnutie"
 }

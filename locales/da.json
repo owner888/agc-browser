@@ -783,5 +783,7 @@
     "New Split": "Ny opdeling",
     "AGC Browser quit unexpectedly": "AGC Browser blev uventet afsluttet",
     "Restored tabs load when you choose them.": "Gendannede faner indlæses, når du vælger dem.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Gendannede faner indlæses, når du vælger dem. Senest åbnede websteder: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Gendannede faner indlæses, når du vælger dem. Senest åbnede websteder: {sites}",
+    "Edit…": "Rediger…",
+    "Remove Pin": "Fjern fastgørelse"
 }

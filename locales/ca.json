@@ -783,5 +783,7 @@
     "New Split": "Divisió nova",
     "AGC Browser quit unexpectedly": "AGC Browser s'ha tancat inesperadament",
     "Restored tabs load when you choose them.": "Les pestanyes restaurades es carreguen quan les tries.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Les pestanyes restaurades es carreguen quan les tries. Últims llocs oberts: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Les pestanyes restaurades es carreguen quan les tries. Últims llocs oberts: {sites}",
+    "Edit…": "Editar…",
+    "Remove Pin": "Elimina la fixació"
 }

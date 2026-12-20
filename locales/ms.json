@@ -783,5 +783,7 @@
     "New Split": "Pisah Baharu",
     "AGC Browser quit unexpectedly": "AGC Browser keluar tanpa dijangka",
     "Restored tabs load when you choose them.": "Tab yang dipulihkan dimuatkan apabila anda memilihnya.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Tab yang dipulihkan dimuatkan apabila anda memilihnya. Laman terakhir dibuka: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Tab yang dipulihkan dimuatkan apabila anda memilihnya. Laman terakhir dibuka: {sites}",
+    "Edit…": "Edit…",
+    "Remove Pin": "Buang Sematan"
 }

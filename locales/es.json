@@ -783,5 +783,7 @@
     "New Split": "Nueva división",
     "AGC Browser quit unexpectedly": "AGC Browser se cerró inesperadamente",
     "Restored tabs load when you choose them.": "Las pestañas restauradas se cargan al elegirlas.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Las pestañas restauradas se cargan al elegirlas. Últimos sitios abiertos: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Las pestañas restauradas se cargan al elegirlas. Últimos sitios abiertos: {sites}",
+    "Edit…": "Editar…",
+    "Remove Pin": "Eliminar fijación"
 }

@@ -783,5 +783,7 @@
     "New Split": "تقسيم جديد",
     "AGC Browser quit unexpectedly": "تم إنهاء AGC Browser بشكل غير متوقع",
     "Restored tabs load when you choose them.": "يتم تحميل علامات التبويب المستعادة عند اختيارها.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "يتم تحميل علامات التبويب المستعادة عند اختيارها. آخر المواقع المفتوحة: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "يتم تحميل علامات التبويب المستعادة عند اختيارها. آخر المواقع المفتوحة: {sites}",
+    "Edit…": "تحرير…",
+    "Remove Pin": "إزالة التثبيت"
 }

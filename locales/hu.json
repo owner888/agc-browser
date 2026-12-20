@@ -783,5 +783,7 @@
     "New Split": "Új felosztás",
     "AGC Browser quit unexpectedly": "Az AGC Browser váratlanul kilépett",
     "Restored tabs load when you choose them.": "A visszaállított lapok kiválasztáskor töltődnek be.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "A visszaállított lapok kiválasztáskor töltődnek be. Utoljára megnyitott webhelyek: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "A visszaállított lapok kiválasztáskor töltődnek be. Utoljára megnyitott webhelyek: {sites}",
+    "Edit…": "Szerkesztés…",
+    "Remove Pin": "Rögzítés eltávolítása"
 }

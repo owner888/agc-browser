@@ -783,5 +783,7 @@
     "New Split": "新建分屏",
     "AGC Browser quit unexpectedly": "AGC Browser 意外退出",
     "Restored tabs load when you choose them.": "恢复的标签页会在你选择时再加载。",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "恢复的标签页会在你选择时再加载。最后打开的网站：{sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "恢复的标签页会在你选择时再加载。最后打开的网站：{sites}",
+    "Edit…": "编辑…",
+    "Remove Pin": "取消固定"
 }

@@ -783,5 +783,7 @@
     "New Split": "Nové rozdělení",
     "AGC Browser quit unexpectedly": "AGC Browser byl neočekávaně ukončen",
     "Restored tabs load when you choose them.": "Obnovené panely se načtou, když je vyberete.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Obnovené panely se načtou, když je vyberete. Naposledy otevřené weby: {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Obnovené panely se načtou, když je vyberete. Naposledy otevřené weby: {sites}",
+    "Edit…": "Upravit…",
+    "Remove Pin": "Odebrat připnutí"
 }

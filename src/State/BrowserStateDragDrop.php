@@ -205,6 +205,20 @@ trait BrowserStateDragDrop
             }
         } catch (Throwable $e) { $this->report($e->getMessage()); }
     }
+    /** Arc's Move to › New Space…: creates a Space in the item's profile and moves the saved item there as a pinned page. */
+    public function moveSavedToNewSpace(string $id): void
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if ($this->isPrivate() || $this->closed || $row === null || !$this->isAccessibleSaved($row) || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        $profileId = $this->activeProfile();
+        $name = Dialog::prompt($this->window, String(localized: 'New Space'), '', String(localized: 'Website sign-ins are shared with profile {name}.', name: $this->profiles->name($profileId)));
+        if ($name === null || $this->closed || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) { return; }
+        try {
+            $spaceId = $this->spaces->create($name, $profileId);
+            $this->moveSaved($id, BrowserSavedItems::PINNED, null, true, $spaceId);
+            $this->switchSpace($spaceId);
+        } catch (Throwable $e) { $this->report($e->getMessage()); }
+    }
     /** Arc's Favorite menu, Copy Link: the page its tab shows, or the Favorite's own address when it has none. */
     public function copySavedLink(string $id): void
     {

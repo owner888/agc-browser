@@ -2979,6 +2979,34 @@ same(['Copy Link', 'Share', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit
 $muteItem = array_values(array_filter($unreadUI->menu['items'] ?? [], fn(\MyPHP\MenuItem $it) => $it->label === 'Mute'))[0] ?? null;
 check($muteItem !== null && $muteItem->disabled, 'Mute is greyed out for a page making no sound, as Arc\'s');
 $unreadUI->closeMenu();
+// Arc 1.178.1's Pinned Tab menu: no Unload and no Close Tab; Customize Page… only while loaded; Add/Open in Split View follows selection; Edit Pinned Page ▸ [Replace, Edit…]; Move to ▸ [Spaces + New Space…]; Remove Pin.
+$pinnedMenuId = $unreadState->saved->create($unreadState->spaces->selection, \AgcBrowser\BrowserSavedItems::PINNED, 'https://pinned-arc.example/', 'Pinned Arc');
+$unreadUI->frame(3);
+$pinRow = $unreadUI->byText('Pinned Arc');
+[$px, $py] = $unreadUI->middle($pinRow);
+$unreadUI->rightClick($px, $py); $unreadUI->frame(2);
+same(['Copy Link', 'Share', '-', 'Rename…', 'Mute', 'Edit Pinned Page', '-', 'Open in Split View', 'Duplicate', 'Move to', '-', 'Remove Pin'],
+    $unreadUI->menuLabels(), 'an unloaded Pinned tab\'s menu matches Arc 1.178.1 (no Customize Page…, no Unload, no Close Tab)');
+$editSub = array_values(array_filter($unreadUI->menu['items'] ?? [], fn(\MyPHP\MenuItem $it) => $it->label === 'Edit Pinned Page'))[0]?->submenu ?? [];
+same(['Replace Pinned URL with Current', 'Edit…'], array_map(fn(\MyPHP\MenuItem $it) => $it->label, $editSub), 'Edit Pinned Page submenu matches Arc\'s order and labels');
+$moveSub = array_values(array_filter($unreadUI->menu['items'] ?? [], fn(\MyPHP\MenuItem $it) => $it->label === 'Move to'))[0]?->submenu ?? [];
+same(['Personal', '-', 'New Space…'], array_map(fn(\MyPHP\MenuItem $it) => $it->type === \MyPHP\MenuItem::SEPARATOR ? '-' : $it->label, $moveSub), 'Move to submenu lists Spaces and New Space…, as Arc\'s');
+check(($moveSub[0] ?? null)?->disabled === true, 'Move to disables the Pinned tab\'s current Space');
+$unreadUI->closeMenu();
+$pinnedLive = $unreadState->tabs->add('https://pinned-arc.example/', false, null, $unreadState->spaces->selection, $pinnedMenuId);
+$unreadState->tabs->update($pinnedLive, ['showWeb' => true]);
+$unreadUI->frame(3);
+$unreadUI->rightClick($px, $py); $unreadUI->frame(2);
+same(['Copy Link', 'Share', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit Pinned Page', '-', 'Open in Split View', 'Duplicate', 'Move to', '-', 'Remove Pin'],
+    $unreadUI->menuLabels(), 'a loaded inactive Pinned tab shows Customize Page… and Open in Split View, still no Unload/Close Tab');
+$unreadUI->closeMenu();
+$unreadState->tabs->selection = $pinnedLive; $unreadState->selectionChanged();
+$unreadUI->frame(3);
+$unreadUI->rightClick($px, $py); $unreadUI->frame(2);
+same(['Copy Link', 'Share', '-', 'Rename…', 'Mute', 'Customize Page…', 'Edit Pinned Page', '-', 'Add Split View', 'Duplicate', 'Move to', '-', 'Remove Pin'],
+    $unreadUI->menuLabels(), 'the active Pinned tab switches Open in Split View to Add Split View, matching Arc');
+$unreadUI->closeMenu();
+$unreadState->tabs->selection = $unreadTab; $unreadState->selectionChanged();
 $unreadState->tabs->update($unreadTab, ['url' => 'https://x.com/notifications']);
 $unreadState->replaceSavedURLWithCurrent($unreadFav);
 same('https://x.com/notifications', $unreadState->saved->get($unreadFav)->url, 'Replace Pinned URL with Current makes the page the tab shows the one it opens first');

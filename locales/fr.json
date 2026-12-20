@@ -783,5 +783,7 @@
     "New Split": "Nouvelle division",
     "AGC Browser quit unexpectedly": "AGC Browser a quitté de manière inattendue",
     "Restored tabs load when you choose them.": "Les onglets restaurés se chargent quand vous les choisissez.",
-    "Restored tabs load when you choose them. Last sites opened: {sites}": "Les onglets restaurés se chargent quand vous les choisissez. Derniers sites ouverts : {sites}"
+    "Restored tabs load when you choose them. Last sites opened: {sites}": "Les onglets restaurés se chargent quand vous les choisissez. Derniers sites ouverts : {sites}",
+    "Edit…": "Modifier…",
+    "Remove Pin": "Supprimer l’épinglage"
 }
