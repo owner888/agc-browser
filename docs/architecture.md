@@ -561,5 +561,26 @@ delay keeping a new process from starting into the state that ended the
 last; after 4 crashes within 30 seconds of each other it is left so, and
 Reload tries again. The system's wake begins a new burst.
 
+### Peek page ownership (AGC-193, M3.7)
+
+Peek uses an untrusted Chromium WebView owned by the browser window and
+inherits the window's named/default or private Chromium context. Subscribe
+to `pageTitleUpdated` and `loadingChanged` before navigation; a Peek title
+updates the overlay only, not the window title. Dismissal or setup failure
+releases the preview WebView.
+
+### Local CEF codec comparison (AGC-183, M5.4)
+
+Chromium 158 rejects `proprietary_codecs=true` with Chromium-branded FFmpeg
+while `media_use_ffmpeg` is enabled. The macOS arm64 experiment therefore
+used Chrome-branded FFmpeg, which includes H.264/AAC software decoders; it
+is not evidence that OS-only decoding works. The test kept the MyPHP SDK
+pin: a disposable CLI-built app used the verified local framework payload
+with its notices, then was re-signed and verified. No production cache or
+profile was reused. The same payload passed a loopback progressive MP4
+test (decoded H.264 video, AAC-LC audio signal and seek), a real Close Tab
+menu dispatch, and a clean CEF shutdown. Actual X playback and release
+licensing or an OS-only alternative remain separate gates.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

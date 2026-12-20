@@ -12,6 +12,7 @@ use MyPHP\{
     DownloadProgress,
     DownloadStatus,
     FileFilter,
+    Logger,
     OpenDialogOptions,
     PageOptions,
     PathName,
@@ -218,16 +219,17 @@ trait BrowserStateWindowing
             ) {
                 return;
             }
+            $view = null;
             try {
                 $opts = new WebViewOptions(
-                    url: $url,
                     page: new PageOptions(untrusted: true),
                     engine: WebEngine::Chromium,
                     chromiumProfile: $s->isPrivate() ? null : $s->activeProfile(),
                     chromiumPrivate: $s->private,
                 );
                 $view = $s->window->newWebView($opts);
-                $view->page()->on('titleChanged', static function (TitleEvent $e) use ($weak, $url): void {
+                $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $url): void {
+                    $e->preventDefault();
                     $st = $weak->get();
                     if ($st !== null && $st->peek !== null && $st->peek['url'] === $url && $e->title !== '') {
                         $st->peek = [...$st->peek, 'title' => $e->title];
@@ -240,7 +242,13 @@ trait BrowserStateWindowing
                     }
                 });
                 $s->peek = [...$s->peek, 'view' => $view];
-            } catch (Throwable) {
+                $view->page()->loadURL($url);
+            } catch (Throwable $e) {
+                $view?->destroy();
+                if (($s->peek['url'] ?? null) === $url) {
+                    $s->peek = null;
+                }
+                Logger::warn('Browser Peek could not open: ' . $e->getMessage(), 'browser');
             }
         });
     }

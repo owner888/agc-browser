@@ -67,6 +67,23 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             Logger::info('AGC ' . $state->spaceName() . ': ' . $title, 'browser');
         };
         $state = $browser->openRegular();
+        $checkPeek = static function (BrowserState $state, string $title) use ($url, $wait): void {
+            $windowTitle = $state->window->title();
+            $state->openPeek($url . 'site-check');
+            $wait(
+                fn() => ($state->peek['title'] ?? null) === $title && ($state->peek['loading'] ?? true) === false,
+                'Peek did not report the active profile page title and finish loading',
+            );
+            $view = $state->peek['view'];
+            if ($state->window->title() !== $windowTitle) {
+                throw new RuntimeException('Peek changed the browser window title');
+            }
+            $state->dismissPeek();
+            if ($state->peek !== null || !$view->isDestroyed()) {
+                throw new RuntimeException('Closing Peek did not destroy its WebView');
+            }
+            Logger::info('AGC Peek loaded and closed: ' . $title, 'browser');
+        };
         $select = static function (string $name, string $id) use ($state, $wait): void {
             $menu = App::menu()->itemById('browser-spaces') ?? throw new RuntimeException(
                 'Missing product Spaces menu',
@@ -98,6 +115,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $state->finishSidebarResize();
             $personalStops = $state->activeTheme()->stops(true);
             $visit($state, 'storage-seed', 'Site 001111');
+            $checkPeek($state, 'Site 001111');
             $personalTab = $state->tabs->selection;
             $research = $state->spaces->create('Research', null);
             $state->switchSpace($research);
@@ -115,6 +133,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             $workSpace = $state->spaces->selection;
             $visit($state, 'site-check', 'Site 000000');
             $visit($state, 'local-seed', 'Site 001000');
+            $checkPeek($state, 'Site 001000');
             $workTab = $state->tabs->selection;
             $workResearch = $state->spaces->create('Work Research', $work);
             $state->switchSpace($workResearch);
@@ -299,6 +318,7 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                 throw new RuntimeException('Real CEF visits did not persist per-profile history');
             }
             $visit($private, 'site-check', 'Site 000000');
+            $checkPeek($private, 'Site 000000');
             if (
                 $private->historyEntries() !== []
                 || count($state->history->search(null, '', 50)) !== $defaultHistBefore
