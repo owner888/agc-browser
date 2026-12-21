@@ -2045,6 +2045,7 @@ return function () {
                 if ($this->siteSettingsVisible && !$this->addressPanelVisible() && $this->currentHost() !== '') {
                     return \AgcBrowser\BrowserLibraryView::siteSettings($this);
                 }
+                $passwordPromptView = \AgcBrowser\BrowserPasswordPromptView::overlay($this);
                 $toastView = $this->toast === null
                     ? null
                     : Toast(
@@ -2161,6 +2162,7 @@ return function () {
                                 })
                                 ->id('hover-sidebar-trigger'),
                             $hoverDrawer,
+                            $passwordPromptView,
                             $toastView === null
                                 ? null
                                 : HStack()(Spacer(), $toastView)
@@ -2394,6 +2396,7 @@ return function () {
                                 ),
                                 Spacer()->frame(height: 10),
                             )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading),
+                        $passwordPromptView,
                         $toastView === null
                             ? null
                             : HStack()(Spacer(), $toastView)

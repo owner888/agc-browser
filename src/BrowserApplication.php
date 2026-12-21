@@ -229,6 +229,7 @@ final class BrowserApplication
             );
         $state->onShortcutsChanged = fn() => App::setMenu($this->menu());
         $state->onWorkspaceMutated = fn(BrowserState $src) => $this->broadcastWorkspaceChange($src);
+        $state->onOpenPasswords = fn(?string $host = null) => $this->openPasswordManager($host);
         // A saved window opens where it was when it closed. Made there, not moved after: moving it draws it at once (setFrame:display:),
         // and its first frame tells 'readyToShow' only once, before the listeners below would hear it.
         $f = $state->restoredFrame;
@@ -387,6 +388,19 @@ final class BrowserApplication
     {
         App::setMenu($this->menu());
         $this->refreshMenus($this->active());
+    }
+
+    /** Opens Settings directly on the Passwords tab, optionally pre-filtering by host. */
+    public function openPasswordManager(?string $host = null): void
+    {
+        $settings = $this->settings();
+        if ($host !== null) {
+            $target = $settings->target();
+            if ($target !== null) {
+                $target->passwordsQuery = $host;
+            }
+        }
+        $settings->show('passwords');
     }
 
     /** The Settings window (Nook's Settings scene), one for the app; its pages change the regular window last used. */
@@ -721,6 +735,13 @@ final class BrowserApplication
                 onOpen: fn(MenuItem $item) => $item->setSubmenu($this->profileMenu()),
             ),
             new MenuItem(String(localized: 'Privacy'), submenu: [
+                new MenuItem(
+                    String(localized: 'Manage Passwords…'),
+                    fn() => App::later(fn() => $this->openPasswordManager()),
+                    'CmdOrCtrl+Shift+K',
+                    id: 'manage-passwords',
+                ),
+                MenuItem::separator(),
                 new MenuItem(
                     String(localized: 'Site Permissions…'),
                     $this->action(fn(BrowserState $s) => $s->showSitePermissions(), true),

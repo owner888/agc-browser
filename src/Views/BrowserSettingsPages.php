@@ -44,6 +44,7 @@ final class BrowserSettingsPages
             'appearance' => self::appearance($s),
             'ai' => self::ai($s),
             'privacy' => self::privacy($s),
+            'passwords' => BrowserPasswordsSettingsView::sections($s),
             'adBlocker' => self::adBlocker($s),
             'links' => self::links($s),
             'shortcuts' => self::shortcuts($s),

@@ -7337,6 +7337,279 @@ unset($m314UI, $m314);
 unset($m313UI, $m313App, $m313, $m313Profiles);
 @unlink($m313File);
 
+// M5.4 Password Manager: URL/CSV helpers, Save/Update prompt lifecycle, Manage Passwords routing, Touch ID unlock & Settings UI.
+same(
+    'https://example.com',
+    \AgcBrowser\BrowserPasswords::normalizeUrl('example.com'),
+    'Passwords: bare host normalizes to https',
+);
+same(
+    'https://example.com/',
+    \AgcBrowser\BrowserPasswords::signonRealmForUrl('https://example.com:443/login'),
+    'Passwords: signon realm strips default port',
+);
+same(null, \AgcBrowser\BrowserPasswords::normalizeUrl('javascript:alert(1)'), 'Passwords: rejects javascript scheme');
+same(
+    null,
+    \AgcBrowser\BrowserPasswords::normalizeUrl('https://user:pass@example.com/'),
+    'Passwords: rejects embedded credentials',
+);
+
+$sampleCsv =
+    "\xEF\xBB\xBFname,url,username,password,note\n"
+    . "Admin,https://admin.example.com/login,admin,\"p,a\"\"ss\",line1\n"
+    . "Bad,javascript:alert(1),x,secret,\n"
+    . "EmptyPw,https://empty.example.com,bob,,\n";
+$parsedCsv = \AgcBrowser\BrowserPasswords::parseChromeCsv($sampleCsv);
+same(1, count($parsedCsv['entries']), 'Passwords CSV: imports valid HTTP(S) entry with quoted password');
+same(2, $parsedCsv['skipped'], 'Passwords CSV: skips unsafe scheme and empty-password rows');
+same('p,a"ss', $parsedCsv['entries'][0]['password'], 'Passwords CSV: unescapes RFC 4180 quotes and commas');
+
+$pwEntries = [
+    new \MyPHP\Plugins\Chromium\PasswordEntry(
+        url: 'https://admin.example.com/login',
+        signonRealm: 'https://admin.example.com/',
+        username: 'admin',
+        password: 'p,a"ss',
+        note: 'ops',
+    ),
+    new \MyPHP\Plugins\Chromium\PasswordEntry(
+        url: 'https://never.example.com/',
+        signonRealm: 'https://never.example.com/',
+        username: '',
+        password: '',
+        blockedByUser: true,
+    ),
+];
+$exportedCsv = \AgcBrowser\BrowserPasswords::exportChromeCsv($pwEntries);
+check(
+    str_contains($exportedCsv, 'admin.example.com,https://admin.example.com/login,admin,"p,a""ss",ops')
+    && !str_contains($exportedCsv, 'never.example.com'),
+    'Passwords CSV export round-trips quotes and excludes declined sites',
+);
+$filteredPw = \AgcBrowser\BrowserPasswords::filterEntries($pwEntries, 'admin ops');
+same(
+    [1, 0],
+    [count($filteredPw['saved']), count($filteredPw['blocked'])],
+    'Passwords: multi-word search matches host and note',
+);
+
+$pwClock = 1000.0;
+$pwAuthAllow = false;
+$pwAuthCalls = 0;
+$pwClipboard = [];
+$pwPrefs = ['offerToSave' => true, 'autoSignIn' => true];
+$pwStore = $pwEntries;
+BrowserState::setPasswordsTestBackend([
+    'supported' => static fn(): bool => true,
+    'getPrefs' => static function (?string $profileId) use (&$pwPrefs): array {
+        return $pwPrefs;
+    },
+    'setPrefs' => static function (?string $profileId, bool $offer, bool $auto) use (&$pwPrefs): bool {
+        $pwPrefs = ['offerToSave' => $offer, 'autoSignIn' => $auto];
+        return true;
+    },
+    'list' => static function (?string $profileId, Closure $done) use (&$pwStore): bool {
+        $done($pwStore);
+        return true;
+    },
+    'add' => static function (
+        ?string $profileId,
+        string $url,
+        string $username,
+        string $password,
+        string $note,
+        ?string $realm,
+        ?Closure $done,
+    ) use (&$pwStore): bool {
+        $pwStore[] = new \MyPHP\Plugins\Chromium\PasswordEntry(
+            url: $url,
+            signonRealm: $realm ?: \AgcBrowser\BrowserPasswords::signonRealmForUrl($url),
+            username: $username,
+            password: $password,
+            note: $note,
+        );
+        $done?->__invoke(true);
+        return true;
+    },
+    'update' => static function (
+        ?string $profileId,
+        \MyPHP\Plugins\Chromium\PasswordEntry $entry,
+        string $newUser,
+        string $newPass,
+        string $newNote,
+        ?Closure $done,
+    ) use (&$pwStore): bool {
+        foreach ($pwStore as $idx => $cur) {
+            if ($cur->key() === $entry->key()) {
+                $pwStore[$idx] = new \MyPHP\Plugins\Chromium\PasswordEntry(
+                    url: $cur->url,
+                    signonRealm: $cur->signonRealm,
+                    username: $newUser,
+                    password: $newPass,
+                    note: $newNote,
+                );
+                $done?->__invoke(true);
+                return true;
+            }
+        }
+        $done?->__invoke(false);
+        return true;
+    },
+    'remove' => static function (?string $profileId, \MyPHP\Plugins\Chromium\PasswordEntry $entry, ?Closure $done) use (
+        &$pwStore,
+    ): bool {
+        $pwStore = array_values(array_filter(
+            $pwStore,
+            static fn(\MyPHP\Plugins\Chromium\PasswordEntry $cur): bool => $cur->key() !== $entry->key(),
+        ));
+        $done?->__invoke(true);
+        return true;
+    },
+    'authenticate' => static function (string $reason, Closure $done) use (&$pwAuthAllow, &$pwAuthCalls): bool {
+        $pwAuthCalls++;
+        $done($pwAuthAllow);
+        return true;
+    },
+    'now' => static function () use (&$pwClock): float {
+        return $pwClock;
+    },
+    'clipboard' => static function (string $text) use (&$pwClipboard): void {
+        $pwClipboard[] = $text;
+    },
+]);
+
+$pwState = new BrowserState(BrowserProfiles::memory());
+$pwState->onboardingVisible = false;
+$pwTab = $pwState->tabs->add('https://admin.example.com/login', true, null, $pwState->spaces->selection);
+$pwUI = new Headless(Content::file(__DIR__ . '/../view.php', $pwState)->view, 1100, 720);
+$pwUI->frame(2);
+
+$pwDecisions = [];
+$pwState->handlePasswordPrompt(
+    $pwTab,
+    new \MyPHP\PasswordPromptRequest(
+        'https://admin.example.com',
+        'https://admin.example.com/login',
+        'admin',
+        'initial-pw',
+        false,
+    ),
+    static function (\MyPHP\PasswordPromptDecision $d) use (&$pwDecisions): bool {
+        $pwDecisions[] = $d;
+        return true;
+    },
+);
+$pwUI->frame(2);
+check(
+    $pwUI->byText('Save password?') !== null
+    && $pwUI->byText('Never') !== null
+    && $pwUI->byText('admin.example.com') !== null,
+    'Passwords: Save Password popover renders over active tab',
+);
+$pwState->passwordPromptUsername = 'admin-edited';
+$pwState->acceptPasswordPrompt();
+same(
+    [\MyPHP\PasswordPromptDecision::SAVE, 'admin-edited', 'initial-pw'],
+    [$pwDecisions[0]->action, $pwDecisions[0]->username, $pwDecisions[0]->password],
+    'Passwords: accepting prompt delivers edited username/password to Chromium',
+);
+same(null, $pwState->passwordPrompt, 'Passwords: prompt clears after Save');
+
+// Never for this site
+$pwState->handlePasswordPrompt(
+    $pwTab,
+    new \MyPHP\PasswordPromptRequest('https://bank.example', 'https://bank.example/in', 'u', 'pw', false),
+    static function (\MyPHP\PasswordPromptDecision $d) use (&$pwDecisions): bool {
+        $pwDecisions[] = $d;
+        return true;
+    },
+);
+$pwState->neverPasswordPrompt();
+same(\MyPHP\PasswordPromptDecision::NEVER, $pwDecisions[1]->action, 'Passwords: Never sends NEVER decision');
+
+// Private window refuses password save prompt immediately
+$pwPriv = new BrowserState(
+    BrowserProfiles::memory(),
+    new ReflectionClass(\MyPHP\Plugins\Chromium\PrivateProfile::class)->newInstanceWithoutConstructor(),
+);
+$pwPrivTab = $pwPriv->tabs->add('https://admin.example.com/login', true, null, $pwPriv->spaces->selection);
+$pwPriv->handlePasswordPrompt(
+    $pwPrivTab,
+    new \MyPHP\PasswordPromptRequest('https://admin.example.com', 'https://admin.example.com/login', 'a', 'pw', false),
+    static function (\MyPHP\PasswordPromptDecision $d) use (&$pwDecisions): bool {
+        $pwDecisions[] = $d;
+        return true;
+    },
+);
+same(
+    [null, \MyPHP\PasswordPromptDecision::DISMISS],
+    [$pwPriv->passwordPrompt, $pwDecisions[2]->action],
+    'Passwords: Private window immediately dismisses save prompt without UI',
+);
+
+// Manage passwords callback from native autofill dropdown routes to Settings > Passwords with host filter
+$openedPwHost = null;
+$pwState->onOpenPasswords = static function (?string $host) use (&$openedPwHost): void {
+    $openedPwHost = $host;
+};
+$pwState->handleManagePasswordsRequest($pwTab, 'https://admin.example.com/login');
+same(
+    ['admin.example.com', 'admin.example.com'],
+    [$openedPwHost, $pwState->passwordsQuery],
+    'Passwords: Manage Passwords callback opens Settings > Passwords filtered to current host',
+);
+
+// Settings > Passwords tab, preferences, Touch ID gate (cancel -> denied; approve -> 60s unlock -> expires)
+[$pwSettings, $pwSetUI] = $settingsUI($pwState);
+$pwSettings->select('passwords');
+$pwState->passwordsQuery = '';
+$pwSetUI->frame(2);
+check(
+    $pwSetUI->byText('Offer to save passwords') !== null && $pwSetUI->byText('admin.example.com') !== null,
+    'Passwords: Settings > Passwords pane renders preferences and saved entries',
+);
+$pwState->setPasswordsOfferToSave(false);
+$pwState->setPasswordsAutoSignIn(false);
+same(['offerToSave' => false, 'autoSignIn' => false], $pwPrefs, 'Passwords: Settings toggles sync to Chromium prefs');
+
+$targetEntry = $pwStore[0];
+$pwState->toggleRevealPassword($targetEntry->key());
+same(['', 1], [$pwState->passwordsRevealedKey, $pwAuthCalls], 'Passwords: canceled Touch ID keeps password hidden');
+$pwState->copyPasswordSecret($targetEntry);
+same([], $pwClipboard, 'Passwords: canceled Touch ID blocks copying password secret');
+
+$pwAuthAllow = true;
+$pwState->toggleRevealPassword($targetEntry->key());
+same(
+    [$targetEntry->key(), 3],
+    [$pwState->passwordsRevealedKey, $pwAuthCalls],
+    'Passwords: approved Touch ID reveals password',
+);
+$pwState->copyPasswordSecret($targetEntry);
+same([['p,a"ss'], 3], [$pwClipboard, $pwAuthCalls], 'Passwords: active 60s unlock reuses auth without reprompting');
+$pwClock += 61.0;
+same(false, $pwState->isPasswordsUnlocked(), 'Passwords: unlock expires automatically after 60 seconds');
+
+// Add, Edit, Delete, and CSV import through state
+$pwState->startAddPassword();
+$pwState->passwordFormUrl = 'https://new.example.com/auth';
+$pwState->passwordFormUsername = 'neo';
+$pwState->passwordFormPassword = 'matrix-password';
+$pwState->savePasswordForm();
+same(3, count($pwState->passwordsEntries), 'Passwords: Add Password persists through Chromium store');
+$pwState->deletePasswordEntry($pwStore[1]); // remove declined site
+same(2, count($pwState->passwordsEntries), 'Passwords: removing declined site updates vault list');
+$csvRes = $pwState->importPasswordsCsvString($sampleCsv);
+same([1, 2], [$csvRes['imported'], $csvRes['skipped']], 'Passwords: CSV import adds valid entries and counts skipped');
+
+// Privacy menu has Manage Passwords…
+$pwMenu = new BrowserApplication(BrowserProfiles::memory())->menu();
+check($pwMenu->itemById('manage-passwords') !== null, 'Passwords: Privacy menu includes Manage Passwords…');
+
+BrowserState::setPasswordsTestBackend(null);
+unset($pwSetUI, $pwSettings, $pwUI, $pwState, $pwPriv, $pwMenu);
+
 foreach ([
     "$arcDir/User Data/Local State",
     "$arcDir/User Data",

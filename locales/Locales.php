@@ -1026,6 +1026,46 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Actions();
     }
+
+    /**
+     * Says "Passwords" in the language the app shows.
+     */
+    public static function Passwords(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Passwords();
+    }
+
+    /**
+     * Says "Dismiss" in the language the app shows.
+     */
+    public static function Dismiss(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Dismiss();
+    }
+
+    /**
+     * Says "Update" in the language the app shows.
+     */
+    public static function Update(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Update();
+    }
+
+    /**
+     * Says "Lock" in the language the app shows.
+     */
+    public static function Lock(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Lock();
+    }
+
+    /**
+     * Says "Website" in the language the app shows.
+     */
+    public static function Website(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Website();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -2039,6 +2079,46 @@ final class LocalesMessages
     public function Actions(): string
     {
         return Locales::$catalog->format($this->locale, 'Actions', []);
+    }
+
+    /**
+     * Says "Passwords" in the language of these messages.
+     */
+    public function Passwords(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Passwords', []);
+    }
+
+    /**
+     * Says "Dismiss" in the language of these messages.
+     */
+    public function Dismiss(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Dismiss', []);
+    }
+
+    /**
+     * Says "Update" in the language of these messages.
+     */
+    public function Update(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Update', []);
+    }
+
+    /**
+     * Says "Lock" in the language of these messages.
+     */
+    public function Lock(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Lock', []);
+    }
+
+    /**
+     * Says "Website" in the language of these messages.
+     */
+    public function Website(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Website', []);
     }
 }
 

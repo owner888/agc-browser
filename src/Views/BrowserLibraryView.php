@@ -181,6 +181,11 @@ final class BrowserLibraryView
                 Button('Cookies…', systemImage: 'key.viewfinder', action: fn() => App::later(
                     fn() => $s->openCookieInspector(),
                 ))->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium)),
+                $s->isPrivate()
+                    ? null
+                    : Button('Passwords…', systemImage: 'key.fill', action: fn() => App::later(
+                        fn() => $s->openPasswordManager($ssHost),
+                    ))->buttonStyle(ButtonStyle::borderless)->font(Font::system(12, Weight::medium)),
                 Spacer(),
                 Button('Clear Site Data…', role: ButtonRole::destructive, action: fn() => App::later(function () use (
                     $s,

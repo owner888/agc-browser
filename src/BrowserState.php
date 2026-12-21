@@ -24,6 +24,8 @@ use MyPHP\{
     MessageOptions,
     OpenDialogOptions,
     PageOptions,
+    PasswordPromptDecision,
+    PasswordPromptRequest,
     PathName,
     PermissionDecision,
     PermissionRequest,
@@ -53,6 +55,7 @@ final class BrowserState
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
     use BrowserStateLibraryMotion;
+    use BrowserStatePasswords;
 
     public readonly BrowserTabs $tabs;
     public readonly FindState $find;
@@ -2241,6 +2244,21 @@ final class BrowserState
         $view->page()->setFileSelectionHandler(
             static fn(FileSelectionRequest $request) => $weak->get()?->fileSelectionRequested($id, $request) ?? [],
         );
+        $view->page()->setPasswordPromptHandler(
+            static function (PasswordPromptRequest $request, \Closure $decide) use ($weak, $id): void {
+                $state = $weak->get();
+                if ($state === null) {
+                    $decide(PasswordPromptDecision::dismiss());
+                    return;
+                }
+                $state->handlePasswordPrompt($id, $request, $decide);
+            },
+        );
+        $view->page()->setManagePasswordsHandler(
+            static function (string $url) use ($weak, $id): void {
+                $weak->get()?->handleManagePasswordsRequest($id, $url);
+            },
+        );
         $view->page()->on('willDownload', static function (DownloadEvent $e) use ($weak, $id): void {
             $state = $weak->get();
             if ($state === null) {
@@ -2564,6 +2582,9 @@ final class BrowserState
         }
         if ($this->isInSplit($this->tabs->selection)) {
             $this->splitLastActive = $this->tabs->selection;
+        }
+        if ($this->passwordPrompt !== null && $this->passwordPrompt['tabId'] !== $this->tabs->selection) {
+            $this->dismissPasswordPrompt();
         }
         // The sidebar is left out of the palette's dismiss layer so its rows take the click (AGC-76): picking a page there is a click outside the palette.
         if ($this->commandPalette->isVisible) {
@@ -3227,6 +3248,9 @@ final class BrowserState
         try {
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
+            if ($this->passwordPrompt !== null && $this->passwordPrompt['tabId'] === $id) {
+                $this->dismissPasswordPrompt();
+            }
             ($this->views[$id] ?? null)?->destroy();
             unset(
                 $this->views[$id],

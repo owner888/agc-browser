@@ -54,6 +54,13 @@ final class BrowserSettings
             ['cookies', 'cache', 'tracking', 'website data', 'history'],
             'Your browsing history, archived tabs and download history.',
         ],
+        'passwords' => [
+            'Passwords',
+            'key.fill',
+            \Color::yellow,
+            ['password', 'passwords', 'autofill', 'credentials', 'login', 'sign in', 'vault', 'csv'],
+            'Saved passwords, autofill preferences and declined sites for this profile.',
+        ],
         'adBlocker' => [
             'Ad Blocker',
             'shield.lefthalf.filled',
@@ -111,7 +118,7 @@ final class BrowserSettings
      * Nook's sidebarGroups, whose AI and Tweaks stood alone): the app, privacy and sites, extending it. @var list<list<string>> */
     public const GROUPS = [
         ['general', 'appearance', 'shortcuts'],
-        ['privacy', 'adBlocker', 'links', 'tweaks'],
+        ['privacy', 'passwords', 'adBlocker', 'links', 'tweaks'],
         ['ai', 'extensions', 'developer'],
     ];
 
@@ -138,6 +145,8 @@ final class BrowserSettings
     {
         if ($tab !== null) {
             $this->select($tab);
+        } elseif ($this->tab === 'passwords') {
+            $this->target()?->refreshPasswords();
         }
         if ($this->window !== null && !$this->window->isDestroyed()) {
             $this->window->focus();
@@ -161,11 +170,17 @@ final class BrowserSettings
     public function select(string $tab): void
     {
         if ($tab === $this->tab || !isset(self::TABS[$tab])) {
+            if ($tab === 'passwords') {
+                $this->target()?->refreshPasswords();
+            }
             return;
         }
         $this->back[] = $this->tab;
         $this->forward = [];
         $this->tab = $tab;
+        if ($tab === 'passwords') {
+            $this->target()?->refreshPasswords();
+        }
     }
 
     public function goBack(): void
