@@ -7,7 +7,6 @@ namespace AgcBrowser;
 use Alignment;
 use ButtonStyle;
 use Color;
-use Edge;
 use Font;
 use HorizontalAlignment;
 use KeyEquivalent;
@@ -15,6 +14,7 @@ use KeyPressResult;
 use LabelStyle;
 use MyPHP\App;
 use MyPHP\UI\Declarative\View;
+use VerticalAlignment;
 use Weight;
 
 /**
@@ -115,9 +115,14 @@ final class BrowserPasswordPromptView
             })
             ->id('password-prompt-card');
 
-        return HStack()(Spacer(), $card)
-            ->padding(Edge::top, 14)
-            ->padding(Edge::trailing, 14)
-            ->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topTrailing);
+        return VStack(alignment: HorizontalAlignment::trailing, spacing: 0)(
+            Spacer()->frame(height: 14)->allowsHitTesting(false),
+            HStack(alignment: VerticalAlignment::top, spacing: 0)(
+                Spacer()->allowsHitTesting(false),
+                $card,
+                Spacer()->frame(width: 14)->allowsHitTesting(false),
+            ),
+            Spacer()->allowsHitTesting(false),
+        )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topTrailing);
     }
 }
