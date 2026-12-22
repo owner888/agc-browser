@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Más eszközökről származó lapok",
+    "Delete browsing data": "Böngészési adatok törlése",
+    "More from this site": "Több erről a webhelyről",
+    "{n} selected": "{n} kiválasztva",
+    "Cross-device tab sync is not available yet.": "Az eszközök közötti lapszinkronizálás még nem érhető el.",
+    "Select history: {title}": "Előzmény kijelölése: {title}",
+    "Close History": "Előzmények bezárása"
 }

@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Tab dari perangkat lain",
+    "Delete browsing data": "Hapus data penjelajahan",
+    "More from this site": "Lainnya dari situs ini",
+    "{n} selected": "{n} dipilih",
+    "Cross-device tab sync is not available yet.": "Sinkronisasi tab lintas perangkat belum tersedia.",
+    "Select history: {title}": "Pilih riwayat: {title}",
+    "Close History": "Tutup Riwayat"
 }

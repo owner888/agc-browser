@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Вкладки з інших пристроїв",
+    "Delete browsing data": "Видалити дані веб-перегляду",
+    "More from this site": "Більше з цього сайту",
+    "{n} selected": "Вибрано: {n}",
+    "Cross-device tab sync is not available yet.": "Синхронізація вкладок між пристроями ще недоступна.",
+    "Select history: {title}": "Вибрати запис: {title}",
+    "Close History": "Закрити історію"
 }

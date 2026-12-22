@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Καρτέλες από άλλες συσκευές",
+    "Delete browsing data": "Διαγραφή δεδομένων περιήγησης",
+    "More from this site": "Περισσότερα από αυτόν τον ιστότοπο",
+    "{n} selected": "Επιλέχθηκαν {n}",
+    "Cross-device tab sync is not available yet.": "Ο συγχρονισμός καρτελών μεταξύ συσκευών δεν είναι ακόμα διαθέσιμος.",
+    "Select history: {title}": "Επιλογή ιστορικού: {title}",
+    "Close History": "Κλείσιμο ιστορικού"
 }

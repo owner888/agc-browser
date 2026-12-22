@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "다른 기기의 탭",
+    "Delete browsing data": "인터넷 사용 기록 삭제",
+    "More from this site": "이 사이트의 다른 기록 보기",
+    "{n} selected": "{n}개 선택됨",
+    "Cross-device tab sync is not available yet.": "기기 간 탭 동기화는 아직 사용할 수 없습니다.",
+    "Select history: {title}": "방문 기록 선택: {title}",
+    "Close History": "방문 기록 닫기"
 }

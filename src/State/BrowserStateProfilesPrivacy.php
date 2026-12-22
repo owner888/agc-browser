@@ -173,6 +173,7 @@ trait BrowserStateProfilesPrivacy
             $this->selectedTabIds = [];
             $this->tabSwitcher = null;
             $this->siteSettingsVisible = false;
+            $this->closeHistory(restoreTab: false);
             $this->dismissPeek();
             if (!$this->isSplit()) {
                 $this->splitLeftId = $this->splitRightId = null;

@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "他のデバイスのタブ",
+    "Delete browsing data": "閲覧データを削除",
+    "More from this site": "このサイトの履歴をもっと見る",
+    "{n} selected": "{n} 件を選択中",
+    "Cross-device tab sync is not available yet.": "デバイス間のタブ同期はまだ利用できません。",
+    "Select history: {title}": "履歴を選択: {title}",
+    "Close History": "履歴を閉じる"
 }

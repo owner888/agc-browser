@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Karty z innych urządzeń",
+    "Delete browsing data": "Usuń dane przeglądania",
+    "More from this site": "Więcej z tej witryny",
+    "{n} selected": "Zaznaczono: {n}",
+    "Cross-device tab sync is not available yet.": "Synchronizacja kart między urządzeniami nie jest jeszcze dostępna.",
+    "Select history: {title}": "Zaznacz historię: {title}",
+    "Close History": "Zamknij historię"
 }

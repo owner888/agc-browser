@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Karty z jiných zařízení",
+    "Delete browsing data": "Smazat údaje o prohlížení",
+    "More from this site": "Další z tohoto webu",
+    "{n} selected": "Vybráno: {n}",
+    "Cross-device tab sync is not available yet.": "Synchronizace karet mezi zařízeními zatím není k dispozici.",
+    "Select history: {title}": "Vybrat historii: {title}",
+    "Close History": "Zavřít historii"
 }

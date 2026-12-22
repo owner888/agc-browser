@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Guias de outros dispositivos",
+    "Delete browsing data": "Excluir dados de navegação",
+    "More from this site": "Mais deste site",
+    "{n} selected": "{n} selecionado(s)",
+    "Cross-device tab sync is not available yet.": "A sincronização de guias entre dispositivos ainda não está disponível.",
+    "Select history: {title}": "Selecionar histórico: {title}",
+    "Close History": "Fechar histórico"
 }

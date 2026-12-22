@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "علامات التبويب من الأجهزة الأخرى",
+    "Delete browsing data": "حذف بيانات التصفح",
+    "More from this site": "المزيد من هذا الموقع",
+    "{n} selected": "تم تحديد {n}",
+    "Cross-device tab sync is not available yet.": "مزامنة علامات التبويب بين الأجهزة غير متوفرة بعد.",
+    "Select history: {title}": "تحديد السجل: {title}",
+    "Close History": "إغلاق السجل"
 }

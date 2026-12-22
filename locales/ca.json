@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Pestanyes d’altres dispositius",
+    "Delete browsing data": "Suprimeix les dades de navegació",
+    "More from this site": "Més d’aquest lloc",
+    "{n} selected": "{n} seleccionades",
+    "Cross-device tab sync is not available yet.": "La sincronització de pestanyes entre dispositius encara no està disponible.",
+    "Select history: {title}": "Selecciona l’historial: {title}",
+    "Close History": "Tanca l’historial"
 }

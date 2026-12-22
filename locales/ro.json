@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "File de pe alte dispozitive",
+    "Delete browsing data": "Șterge datele de navigare",
+    "More from this site": "Mai multe de pe acest site",
+    "{n} selected": "{n} selectate",
+    "Cross-device tab sync is not available yet.": "Sincronizarea filelor între dispozitive nu este încă disponibilă.",
+    "Select history: {title}": "Selectează istoricul: {title}",
+    "Close History": "Închide istoricul"
 }

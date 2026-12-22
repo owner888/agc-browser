@@ -845,5 +845,12 @@
     "Copy Username": "复制用户名",
     "Copy Password": "复制密码",
     "Edit Password": "编辑密码",
-    "Add Password": "添加密码"
+    "Add Password": "添加密码",
+    "Tabs from other devices": "从其他设备打开的标签页",
+    "Delete browsing data": "删除浏览数据",
+    "More from this site": "更多来自此网站的记录",
+    "{n} selected": "已选择 {n} 项",
+    "Cross-device tab sync is not available yet.": "跨设备标签页同步暂不可用。",
+    "Select history: {title}": "选择历史记录：{title}",
+    "Close History": "关闭历史记录"
 }

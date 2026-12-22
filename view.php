@@ -907,6 +907,37 @@ return function () {
             }
             return $rowView;
         }),
+        $this->historyVisible
+            ? HStack(spacing: 8)(
+                Image(systemName: 'clock.arrow.circlepath')
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::rgb(0x6aa3f8))
+                    ->frame(width: 16, height: 16),
+                Text('History')
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::primary)
+                    ->lineLimit(1),
+                Spacer(minLength: 0),
+                $this->historySidebarHovered
+                    ? Button(
+                        action: fn() => $this->closeHistory(),
+                        label: Image(systemName: 'xmark')
+                            ->font(Font::system(10, Weight::semibold))
+                            ->foregroundStyle(Color::secondary),
+                    )
+                        ->buttonStyle(ButtonStyle::plain)
+                        ->frame(width: 20, height: 20)
+                        ->accessibilityLabel('Close History')
+                        ->id('sidebar-history-close')
+                    : null,
+            )
+                ->padding(Edge::horizontal, 8)
+                ->frame(maxWidth: INF, height: 34, alignment: Alignment::leading)
+                ->background(Color::primary->opacity(0.12))
+                ->cornerRadius(10)
+                ->onHover(fn(bool $inside) => $this->historySidebarHovered = $inside)
+                ->id('sidebar-history-row')
+            : null,
     )
         ->navigationSplitViewColumnWidth($sidebarWidth)
         ->toolbar(...$sidebarVisible ? $navigation() : [])
@@ -1517,15 +1548,19 @@ return function () {
             )
             ->id('split-pane-' . $side);
     };
+    $historyPageView = $this->historyVisible ? \AgcBrowser\BrowserHistoryView::render($this, $dark) : null;
     $activeNote = $this->activeNote();
     $noteOrEaselView = $activeNote === null
         ? null
         : \AgcBrowser\BrowserEaselView::render($this, $activeNote, $folderTint);
     $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
     $pageInset = 8.0; // between the page and the edges of its pane
-    $detail = ($noteOrEaselView !== null
-        ? $noteOrEaselView
+    $detail = ($historyPageView !== null
+        ? $historyPageView
         : (
+            $noteOrEaselView !== null
+                ? $noteOrEaselView
+                : (
             $showSplit
                 ? GeometryReader(function (GeometryProxy $g) use ($renderPane, $folderTint) {
                     // Arc's split: 10pt around the panes and between them (the panes had 8pt more on the right before: 24pt taken for 16).
@@ -1802,11 +1837,15 @@ return function () {
                                 )
                         )
                 )
-        ))
+        )))
         ->id(
-            $activeNote !== null
-                ? 'note:' . $activeNote->noteId
-                : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : $tab['id'] ?? 'empty'),
+            $this->historyVisible
+                ? 'history'
+                : (
+                    $activeNote !== null
+                        ? 'note:' . $activeNote->noteId
+                        : ($showSplit ? 'split:' . $this->splitLeftId . ':' . $this->splitRightId : $tab['id'] ?? 'empty')
+                ),
         )
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
         // Nook's WindowBackground().backgroundDraggable(): the window moves by the frame around the page, the strip above it
@@ -1987,7 +2026,6 @@ return function () {
             $sidebarVisible ? $sidebarWidth : 0.0,
         ),
     )
-        ->sheet(isPresented: $this->historyVisible, content: fn() => \AgcBrowser\BrowserSheets::history($this))
         ->overlay(
             GeometryReader(function (GeometryProxy $g) use (
                 $palette,

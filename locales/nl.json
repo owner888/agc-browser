@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Tabbladen van andere apparaten",
+    "Delete browsing data": "Browsegegevens verwijderen",
+    "More from this site": "Meer van deze site",
+    "{n} selected": "{n} geselecteerd",
+    "Cross-device tab sync is not available yet.": "Tabbladsynchronisatie tussen apparaten is nog niet beschikbaar.",
+    "Select history: {title}": "Geschiedenis selecteren: {title}",
+    "Close History": "Geschiedenis sluiten"
 }

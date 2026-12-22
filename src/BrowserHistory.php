@@ -15,6 +15,8 @@ final class BrowserHistory
 
     /** @var array<string,BrowserHistoryRecord> keyed by entryId */
     public array $items = [];
+    /** Monotonic counter incremented on every mutation so views can cache derived groupings safely. */
+    public int $revision = 0;
 
     public function __construct(
         private readonly ModelContext $context,
@@ -46,6 +48,7 @@ final class BrowserHistory
             $items[$row->entryId] = $row;
         }
         $this->items = $items;
+        ++$this->revision;
     }
 
     private function save(): void
@@ -93,6 +96,7 @@ final class BrowserHistory
         $this->items[$row->entryId] = $row;
         $this->prune($profileId);
         $this->save();
+        ++$this->revision;
         return $row->entryId;
     }
 
@@ -108,6 +112,7 @@ final class BrowserHistory
                 if ($row->title !== $short) {
                     $row->title = $short;
                     $this->save();
+                    ++$this->revision;
                 }
                 return;
             }
@@ -195,6 +200,30 @@ final class BrowserHistory
         $this->context->delete($row);
         $this->save();
         unset($this->items[$entryId]);
+        ++$this->revision;
+    }
+
+    /** Removes multiple history entries belonging to $profileId in a single save transaction. @param list<string> $entryIds */
+    public function deleteMany(?string $profileId, array $entryIds): int
+    {
+        $removed = [];
+        foreach ($entryIds as $entryId) {
+            $row = $this->items[$entryId] ?? null;
+            if ($row === null || $row->profileId !== $profileId || isset($removed[$entryId])) {
+                continue;
+            }
+            $this->context->delete($row);
+            $removed[$entryId] = true;
+        }
+        if ($removed === []) {
+            return 0;
+        }
+        $this->save();
+        foreach (array_keys($removed) as $entryId) {
+            unset($this->items[$entryId]);
+        }
+        ++$this->revision;
+        return count($removed);
     }
 
     public function clearProfile(?string $profileId, int $sinceTs = 0): void
@@ -210,6 +239,7 @@ final class BrowserHistory
         }
         if ($changed) {
             $this->save();
+            ++$this->revision;
         }
     }
 

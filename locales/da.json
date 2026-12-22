@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Faner fra andre enheder",
+    "Delete browsing data": "Slet browserdata",
+    "More from this site": "Mere fra dette website",
+    "{n} selected": "{n} valgt",
+    "Cross-device tab sync is not available yet.": "Synkronisering af faner på tværs af enheder er ikke tilgængelig endnu.",
+    "Select history: {title}": "Vælg historik: {title}",
+    "Close History": "Luk historik"
 }

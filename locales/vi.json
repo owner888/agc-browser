@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Thẻ từ thiết bị khác",
+    "Delete browsing data": "Xóa dữ liệu duyệt web",
+    "More from this site": "Thêm từ trang web này",
+    "{n} selected": "Đã chọn {n}",
+    "Cross-device tab sync is not available yet.": "Tính năng đồng bộ hóa thẻ giữa các thiết bị chưa khả dụng.",
+    "Select history: {title}": "Chọn lịch sử: {title}",
+    "Close History": "Đóng lịch sử"
 }

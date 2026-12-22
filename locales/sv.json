@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Flikar från andra enheter",
+    "Delete browsing data": "Ta bort webbinformation",
+    "More from this site": "Mer från den här webbplatsen",
+    "{n} selected": "{n} valda",
+    "Cross-device tab sync is not available yet.": "Synkronisering av flikar mellan enheter är inte tillgänglig ännu.",
+    "Select history: {title}": "Välj historik: {title}",
+    "Close History": "Stäng historik"
 }

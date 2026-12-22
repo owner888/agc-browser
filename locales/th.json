@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "แท็บจากอุปกรณ์อื่น",
+    "Delete browsing data": "ลบข้อมูลการท่องเว็บ",
+    "More from this site": "เพิ่มเติมจากเว็บไซต์นี้",
+    "{n} selected": "เลือกแล้ว {n} รายการ",
+    "Cross-device tab sync is not available yet.": "การซิงก์แท็บข้ามอุปกรณ์ยังไม่พร้อมใช้งาน",
+    "Select history: {title}": "เลือกประวัติ: {title}",
+    "Close History": "ปิดประวัติ"
 }

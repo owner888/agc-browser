@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "अन्य डिवाइस से टैब",
+    "Delete browsing data": "ब्राउज़िंग डेटा मिटाएं",
+    "More from this site": "इस साइट से और देखें",
+    "{n} selected": "{n} चयनित",
+    "Cross-device tab sync is not available yet.": "डिवाइस के बीच टैब सिंक अभी उपलब्ध नहीं है।",
+    "Select history: {title}": "इतिहास चुनें: {title}",
+    "Close History": "इतिहास बंद करें"
 }

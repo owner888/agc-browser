@@ -845,5 +845,12 @@
     "Copy Username": "拷貝使用者名稱",
     "Copy Password": "拷貝密碼",
     "Edit Password": "編輯密碼",
-    "Add Password": "新增密碼"
+    "Add Password": "新增密碼",
+    "Tabs from other devices": "來自其他裝置的分頁",
+    "Delete browsing data": "刪除瀏覽資料",
+    "More from this site": "更多來自此網站的記錄",
+    "{n} selected": "已選取 {n} 項",
+    "Cross-device tab sync is not available yet.": "跨裝置分頁同步尚未提供。",
+    "Select history: {title}": "選取歷史記錄：{title}",
+    "Close History": "關閉歷史記錄"
 }

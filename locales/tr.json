@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Diğer cihazlardaki sekmeler",
+    "Delete browsing data": "Tarama verilerini sil",
+    "More from this site": "Bu siteden daha fazla",
+    "{n} selected": "{n} seçildi",
+    "Cross-device tab sync is not available yet.": "Cihazlar arası sekme eşitleme henüz kullanılamıyor.",
+    "Select history: {title}": "Geçmişi seç: {title}",
+    "Close History": "Geçmişi Kapat"
 }

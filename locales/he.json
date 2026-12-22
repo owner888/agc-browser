@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "כרטיסיות ממכשירים אחרים",
+    "Delete browsing data": "מחיקת נתוני גלישה",
+    "More from this site": "עוד מאתר זה",
+    "{n} selected": "{n} נבחרו",
+    "Cross-device tab sync is not available yet.": "סנכרון כרטיסיות בין מכשירים אינו זמין עדיין.",
+    "Select history: {title}": "בחר היסטוריה: {title}",
+    "Close History": "סגור היסטוריה"
 }

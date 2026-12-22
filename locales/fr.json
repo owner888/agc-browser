@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Onglets provenant d’autres appareils",
+    "Delete browsing data": "Supprimer les données de navigation",
+    "More from this site": "Plus de pages de ce site",
+    "{n} selected": "{n} sélectionné(s)",
+    "Cross-device tab sync is not available yet.": "La synchronisation des onglets entre appareils n’est pas encore disponible.",
+    "Select history: {title}": "Sélectionner l’historique : {title}",
+    "Close History": "Fermer l’historique"
 }

@@ -2063,10 +2063,113 @@ same(
     'clearing active profile history preserves other profiles',
 );
 same('CmdOrCtrl+Y', $appMenu->itemById('browser-history')?->accelerator, 'History shortcut Cmd+Y registered');
+// Chromium-style full-pane History UI: address display, return-tab restore, day grouping, multi-select delete, synced & private views.
+$nowSec = time();
+$todayNoon = strtotime(date('Y-m-d', $nowSec) . ' 12:00:00');
+$yesterdayNoon = $todayNoon - 86400;
+$olderNoon = $todayNoon - (3 * 86400);
+$idTodayLate = $hState->history->recordVisit(
+    null,
+    'https://alpha.example/one',
+    'Alpha One',
+    ($todayNoon + 3600) * 1000,
+);
+$idTodayEarly = $hState->history->recordVisit(
+    null,
+    'https://alpha.example/two',
+    'Alpha Two',
+    ($todayNoon - 3600) * 1000,
+);
+$idYesterday = $hState->history->recordVisit(null, 'https://beta.example/post', 'Beta Post', $yesterdayNoon * 1000);
+$idOlder = $hState->history->recordVisit(null, 'https://gamma.example/doc', 'Gamma Doc', $olderNoon * 1000);
+$grouped = \AgcBrowser\BrowserHistoryView::groupByDay(
+    $hState->history->search(null, '', 10),
+    $todayNoon,
+    'en',
+);
+same(3, count($grouped), 'history entries group into 3 distinct calendar day cards');
+check(
+    str_starts_with($grouped[0]['title'], 'Today - ')
+    && str_starts_with($grouped[1]['title'], 'Yesterday - ')
+    && !str_starts_with($grouped[2]['title'], 'Today - ')
+    && !str_starts_with($grouped[2]['title'], 'Yesterday - '),
+    'history day cards format Today, Yesterday, and older full dates',
+);
+same(
+    [$idTodayLate, $idTodayEarly],
+    array_column($grouped[0]['entries'], 'entryId'),
+    'history entries sort newest-first inside each day card',
+);
+$prevTabId = $hState->tabs->selection;
+$hState->showHistory();
+same('agc://history', $hState->addressDisplay()['host'], 'History view displays agc://history address');
+same('', $hState->tabs->selection, 'showing History clears active tab selection in sidebar');
+$hUI->frame(3);
+check(
+    $hUI->byText('Tabs from other devices') !== null
+    && $hUI->byText('Delete browsing data') !== null
+    && $hUI->byText('Alpha One') !== null
+    && $hUI->byText('Beta Post') !== null
+    && $hUI->byText('Gamma Doc') !== null
+    && $hUI->byText($grouped[0]['title']) !== null
+    && $hUI->byText($grouped[1]['title']) !== null
+    && $hUI->byText($grouped[2]['title']) !== null,
+    'full-pane History view renders nav rail and all day cards',
+);
+$hUI->clickLabel('Select history: Alpha One');
+$hUI->clickLabel('Select history: Beta Post');
+\MyPHP\App::dispatch();
+// Cross-profile entry IDs cannot be selected or deleted via deleteMany.
+$workEntryId = $hState->history->search($hWork, '', 1)[0]->entryId;
+$hState->toggleHistorySelection($workEntryId);
+same(2, count($hState->historySelectedIds), 'cross-profile history entry cannot be selected');
+$hUI->frame(3);
+check(
+    $hUI->byText('2 selected') !== null && $hUI->byText('Delete') !== null && $hUI->byText('Cancel') !== null,
+    'selecting history rows swaps search pill for selection toolbar',
+);
+$hState->clearHistorySelection();
+same([], $hState->historySelectedIds, 'clearing history selection resets selection bar');
+$hState->toggleHistorySelection((string) $idTodayLate);
+$hState->toggleHistorySelection((string) $idYesterday);
+same(2, $hState->deleteSelectedHistory(), 'deleteSelectedHistory removes checked entries in one transaction');
+same(
+    [2, 1],
+    [count($hState->history->search(null, '', 10)), count($hState->history->search($hWork, '', 10))],
+    'bulk history delete removes only selected active-profile entries',
+);
+$hState->selectHistorySection('synced');
+$hUI->frame(3);
+check(
+    $hUI->byText('Cross-device tab sync is not available yet.') !== null,
+    'Tabs from other devices shows honest local-only empty state',
+);
+$hState->filterHistoryByHost('alpha.example');
+same(
+    ['history', 'alpha.example'],
+    [$hState->historySection, $hState->historyQuery],
+    'filterHistoryByHost switches to history and filters by domain',
+);
+$hState->closeHistory();
+same($prevTabId, $hState->tabs->selection, 'closing History restores the previously selected tab');
 // Private window exposes no history.
 $privHist = new BrowserState(BrowserProfiles::open($histFile), $privFixture);
 same([], $privHist->historyEntries(), 'private window exposes no browsing history');
-unset($hUI, $hState, $hReloaded, $privHist, $hProfiles);
+$privHist->showHistory();
+$privHistUI = new Headless(
+    function (\MyPHP\UI\Context $c) use ($privHist): void {
+        $c->disableAnimations();
+        (Content::file(__DIR__ . '/../view.php', $privHist)->view)($c);
+    },
+    1120,
+    760,
+);
+$privHistUI->frame(3);
+check(
+    $privHistUI->byText('Browsing history is not recorded in private windows.') !== null,
+    'private window History view renders private notice',
+);
+unset($hUI, $privHistUI, $hState, $hReloaded, $privHist, $hProfiles);
 unlink($histFile);
 
 // Settings (search engine, restoreSession) and persistent download history.

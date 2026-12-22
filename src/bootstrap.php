@@ -67,6 +67,7 @@ foreach ([
     'Views/BrowserDownloadPreviewOverlay',
     'Views/BrowserSplitPreviewOverlay',
     'Views/BrowserEaselView',
+    'Views/BrowserHistoryView',
     'Views/BrowserPasswordPromptView',
     'Views/BrowserPasswordsSettingsView',
     'State/BrowserStateWindowing',

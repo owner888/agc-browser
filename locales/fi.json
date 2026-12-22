@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Välilehdet muista laitteista",
+    "Delete browsing data": "Poista selaustiedot",
+    "More from this site": "Lisää tältä sivustolta",
+    "{n} selected": "{n} valittu",
+    "Cross-device tab sync is not available yet.": "Välilehtien synkronointi laitteiden välillä ei ole vielä käytettävissä.",
+    "Select history: {title}": "Valitse historia: {title}",
+    "Close History": "Sulje historia"
 }

@@ -643,6 +643,7 @@ trait BrowserStateEcosystem
             return;
         }
         $this->activeNoteId = $row->noteId;
+        $this->closeHistory(restoreTab: false);
         $this->noteDraftTitle = $row->title;
         $this->noteDraftBody = $row->body;
         $this->easelCardTitle = $this->easelCardText = '';

@@ -44,14 +44,127 @@ trait BrowserStateOnboardingHistory
         if ($this->themeEditorVisible) {
             $this->closeThemeEditor();
         }
+        if (!$this->historyVisible && $this->tabs->selection !== '') {
+            $this->historyReturnTabId = $this->tabs->selection;
+        }
+        $this->activeNoteId = null;
         $this->historyQuery = '';
+        $this->historySection = 'history';
+        $this->historyShown = 100;
+        $this->historySelectedIds = [];
+        $this->historyHover = '';
         $this->historyVisible = true;
+        $this->historySearchFocused = true;
+        if ($this->tabs->selection !== '') {
+            $this->tabs->selection = '';
+            $this->handledSelection = '';
+        }
+    }
+
+    public function closeHistory(bool $restoreTab = true): void
+    {
+        $wasVisible = $this->historyVisible;
+        $returnId = $this->historyReturnTabId;
+        $this->historyVisible = false;
+        $this->historyReturnTabId = '';
+        $this->historySelectedIds = [];
+        $this->historySearchFocused = false;
+        $this->historyHover = '';
+        if (
+            $restoreTab
+            && $wasVisible
+            && $this->tabs->selection === ''
+            && $returnId !== ''
+            && isset($this->tabs->items[$returnId])
+        ) {
+            $this->tabs->selection = $returnId;
+            $this->selectionChanged();
+        }
+    }
+
+    public function selectHistorySection(string $section): void
+    {
+        if (!in_array($section, ['history', 'synced'], true)) {
+            return;
+        }
+        $this->historySection = $section;
+        $this->historySelectedIds = [];
+    }
+
+    public function filterHistoryByHost(string $host): void
+    {
+        $clean = trim($host);
+        if ($clean === '') {
+            return;
+        }
+        $this->historySection = 'history';
+        $this->historyQuery = $clean;
+        $this->historyShown = 100;
+        $this->historySelectedIds = [];
+        $this->historySearchFocused = true;
+    }
+
+    public function toggleHistorySelection(string $entryId): void
+    {
+        if ($this->isPrivate() || $this->closed) {
+            return;
+        }
+        $idx = array_search($entryId, $this->historySelectedIds, true);
+        if ($idx !== false) {
+            array_splice($this->historySelectedIds, $idx, 1);
+            return;
+        }
+        $entry = $this->history->items[$entryId] ?? null;
+        if ($entry === null || $entry->profileId !== $this->activeProfile()) {
+            return;
+        }
+        $this->historySelectedIds[] = $entryId;
+    }
+
+    public function clearHistorySelection(): void
+    {
+        $this->historySelectedIds = [];
+    }
+
+    public function deleteSelectedHistory(): int
+    {
+        if ($this->isPrivate() || $this->closed || $this->historySelectedIds === []) {
+            return 0;
+        }
+        try {
+            $removed = $this->history->deleteMany($this->activeProfile(), $this->historySelectedIds);
+            $this->historySelectedIds = [];
+            return $removed;
+        } catch (Throwable $e) {
+            $this->report($e->getMessage());
+            return 0;
+        }
+    }
+
+    public function loadMoreHistory(): void
+    {
+        $this->historyShown += 100;
     }
 
     /** @return list<BrowserHistoryRecord> */
     public function historyEntries(): array
     {
-        return $this->isPrivate() ? [] : $this->history->search($this->activeProfile(), $this->historyQuery, 100);
+        return (
+            $this->isPrivate()
+                ? []
+                : $this->history->search($this->activeProfile(), $this->historyQuery, max(1, $this->historyShown))
+        );
+    }
+
+    /** @return array{0: list<BrowserHistoryRecord>, 1: bool} entries for the current page and whether more exist */
+    public function historyEntriesPage(): array
+    {
+        if ($this->isPrivate()) {
+            return [[], false];
+        }
+        $cap = max(1, $this->historyShown);
+        $records = $this->history->search($this->activeProfile(), $this->historyQuery, $cap + 1);
+        return [array_slice($records, 0, $cap), count($records) > $cap];
     }
 
     /** Opens a history entry in a new tab. With $inCurrentTab the selected tab navigates to it instead (the Library's History rows, as in Nook); a new tab is still used when no tab is selected. */
@@ -64,13 +177,16 @@ trait BrowserStateOnboardingHistory
         if ($entry === null || $entry->profileId !== $this->activeProfile()) {
             return;
         }
-        $this->historyVisible = false;
-        $id = $this->tabs->selection;
+        $returnId = $this->tabs->selection !== '' ? $this->tabs->selection : $this->historyReturnTabId;
+        $this->closeHistory(restoreTab: false);
+        $id = $returnId !== '' && isset($this->tabs->items[$returnId]) ? $returnId : '';
         $url = $entry->url;
         if (!$inCurrentTab || $id === '') {
             $this->openTab($url);
             return;
         }
+        $this->tabs->selection = $id;
+        $this->selectionChanged();
         App::go(function () use ($id, $url): void {
             try {
                 if ($this->navigateTab($id, $url) !== null && $this->tabs->selection === $id) {
@@ -95,6 +211,10 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->history->delete($entryId);
+            $idx = array_search($entryId, $this->historySelectedIds, true);
+            if ($idx !== false) {
+                array_splice($this->historySelectedIds, $idx, 1);
+            }
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }
@@ -107,6 +227,7 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->history->clearProfile($this->activeProfile());
+            $this->historySelectedIds = [];
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }

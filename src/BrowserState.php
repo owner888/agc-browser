@@ -72,15 +72,27 @@ final class BrowserState
     public readonly BrowserDownloadHistory $downloadHistory;
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
-    public bool $historyVisible = false, $libraryVisible = false;
+    public bool
+        $historyVisible = false,
+        $libraryVisible = false,
+        $historySearchFocused = false,
+        $historySidebarHovered = false
+    ;
     public string
         $historyQuery = '',
+        $historySection = 'history',
+        $historyHover = '',
+        $historyNavHover = '',
         $libraryTab = 'history',
         $libraryQuery = '',
         $searchEngine = 'google',
         $updateVersion = '',
         $appIcon = BrowserAppIcons::DEFAULT
     ;
+    public int $historyShown = 100;
+    public string $historyReturnTabId = '';
+    /** @var list<string> selected history entry IDs in the History page */
+    public array $historySelectedIds = [];
     public bool $restoreSession = true, $warnBeforeQuitting = true, $zoomBubbleVisible = false;
     /** Settings › On Startup, Nook's StartupLoadMode (STARTUP_LOAD_MODES). */
     public string $startupLoadMode = 'favoritesAndSpace';
@@ -2641,6 +2653,10 @@ final class BrowserState
         $this->handledSelection = $this->tabs->selection;
         $this->draftNewTab = false;
         $this->activeNoteId = null;
+        $this->historyVisible = false;
+        $this->historyReturnTabId = '';
+        $this->historySelectedIds = [];
+        $this->historySearchFocused = false;
         $this->hoverStatusUrl = '';
         $this->address = $this->tabs->displayAddress();
         $this->updateFindMenu();
@@ -2793,6 +2809,9 @@ final class BrowserState
      * full URL remains the editing value. Non-default ports are identity. */
     public function addressDisplay(): array
     {
+        if ($this->historyVisible) {
+            return ['host' => 'agc://history', 'path' => '', 'insecure' => false];
+        }
         $url = $this->tabs->displayAddress();
         $parts = parse_url($url);
         if ($url === '' || !is_array($parts) || ($parts['host'] ?? '') === '') {
@@ -3755,6 +3774,14 @@ final class BrowserState
         $this->recordedDownloads = [];
         $this->historyVisible = false;
         $this->historyQuery = '';
+        $this->historySection = 'history';
+        $this->historyShown = 100;
+        $this->historyReturnTabId = '';
+        $this->historySelectedIds = [];
+        $this->historySearchFocused = false;
+        $this->historyHover = '';
+        $this->historyNavHover = '';
+        $this->historySidebarHovered = false;
         $this->libraryVisible = false;
         $this->libraryDrag = null;
         $this->libraryPageGone();

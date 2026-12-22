@@ -845,5 +845,12 @@
     "Copy Username": "Copy Username",
     "Copy Password": "Copy Password",
     "Edit Password": "Edit Password",
-    "Add Password": "Add Password"
+    "Add Password": "Add Password",
+    "Tabs from other devices": "Kartice s drugih uređaja",
+    "Delete browsing data": "Izbriši podatke pregledavanja",
+    "More from this site": "Više s ove web-lokacije",
+    "{n} selected": "Odabrano: {n}",
+    "Cross-device tab sync is not available yet.": "Sinkronizacija kartica među uređajima još nije dostupna.",
+    "Select history: {title}": "Odaberi povijest: {title}",
+    "Close History": "Zatvori povijest"
 }
