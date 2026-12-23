@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use MyPHP\Plugins\Sqlite\{OpenOptions, Sqlite};
+
 /**
  * Imports Spaces, Favorites, Pinned Tabs, Folders, Tabs and History from
- * Arc, Safari exports, and Dia. Never reads cookies, passwords or Keychain.
+ * Arc, Safari exports, Dia and user-selected Chromium profiles. Never reads cookies, passwords or Keychain.
  */
 final class BrowserImporter
 {
@@ -282,6 +284,159 @@ final class BrowserImporter
             }
             $title = is_string($row['title'] ?? null) && trim($row['title']) !== '' ? trim($row['title']) : $url;
             $out[] = ['url' => $url, 'title' => $title];
+        }
+        return $out;
+    }
+
+    /** @return array{bookmarks:list<array<string,mixed>>,history:list<array{url:string,title:string,visits:int,visitedAt:int}>} */
+    public static function parseChromiumDirectory(string $dir): array
+    {
+        $bookmarks = [];
+        $history = [];
+        $bookmarkFile = rtrim($dir, '/') . '/Bookmarks';
+        if (is_file($bookmarkFile) && !is_link($bookmarkFile)) {
+            $limit = 8 * 1024 * 1024;
+            $bytes = @file_get_contents($bookmarkFile, length: $limit + 1);
+            if (is_string($bytes) && strlen($bytes) <= $limit) {
+                $roots = json_decode($bytes, true, 64)['roots'] ?? null;
+                if (is_array($roots)) {
+                    $remaining = 5000;
+                    foreach (['bookmark_bar', 'other', 'synced'] as $root) {
+                        $node = self::chromiumBookmark($roots[$root] ?? null, $remaining);
+                        if ($node !== null) {
+                            $bookmarks[] = $node;
+                        }
+                    }
+                }
+            }
+        }
+        $dbFile = rtrim($dir, '/') . '/History';
+        if (!is_file($dbFile) || is_link($dbFile) || is_link($dbFile . '-wal') || is_link($dbFile . '-shm')) {
+            return ['bookmarks' => $bookmarks, 'history' => []];
+        }
+        $db = Sqlite::open($dbFile, new OpenOptions(readOnly: true, busyTimeout: 0.25));
+        try {
+            $db->execute('PRAGMA trusted_schema = OFF');
+            $tables = $db->query(
+                "SELECT name FROM pragma_table_list('urls') WHERE schema = 'main' AND type = 'table'",
+            )->values;
+            if ($tables === []) {
+                return ['bookmarks' => $bookmarks, 'history' => []];
+            }
+            // Chromium stores microseconds since the Windows epoch (1601 UTC).
+            $epoch = 11_644_473_600_000_000;
+            $last = $epoch + (int) (microtime(true) * 1_000_000);
+            $seen = [];
+            foreach ($db->query(
+                'SELECT url, substr(title, 1, 512), visit_count, last_visit_time FROM main.urls '
+                . 'WHERE hidden = 0 AND visit_count > 0 AND last_visit_time BETWEEN ? AND ? AND length(url) <= 8192 '
+                . 'ORDER BY last_visit_time DESC, id DESC LIMIT 2000',
+                $epoch + 1000,
+                $last,
+            )->values as [$rawUrl, $title, $visits, $visitTime]) {
+                $url = is_string($rawUrl) ? self::safeUrl($rawUrl) : null;
+                if ($url === null || isset($seen[$url]) || !is_int($visits) || !is_int($visitTime)) {
+                    continue;
+                }
+                $seen[$url] = true;
+                $history[] = [
+                    'url' => $url,
+                    'title' => is_string($title) && mb_check_encoding($title, 'UTF-8') ? trim($title) : '',
+                    'visits' => min($visits, 2147483647),
+                    'visitedAt' => intdiv($visitTime - $epoch, 1000),
+                ];
+            }
+        } finally {
+            $db->close();
+        }
+        return ['bookmarks' => $bookmarks, 'history' => $history];
+    }
+
+    /** @return array<string,mixed>|null */
+    private static function chromiumBookmark(mixed $node, int &$remaining): ?array
+    {
+        if (!is_array($node) || $remaining <= 0) {
+            return null;
+        }
+        --$remaining;
+        $name = is_string($node['name'] ?? null) ? trim($node['name']) : '';
+        if (($node['type'] ?? null) === 'url') {
+            $url = is_string($node['url'] ?? null) && strlen($node['url']) <= 8192 ? self::safeUrl($node['url']) : null;
+            return $url === null ? null : ['type' => 'tab', 'title' => $name !== '' ? $name : $url, 'url' => $url];
+        }
+        if (($node['type'] ?? null) !== 'folder' || !is_array($node['children'] ?? null)) {
+            return null;
+        }
+        $children = [];
+        foreach ($node['children'] as $child) {
+            if ($remaining <= 0) {
+                break;
+            }
+            $item = self::chromiumBookmark($child, $remaining);
+            if ($item !== null) {
+                $children[] = $item;
+            }
+        }
+        return $children === [] ? null : ['type' => 'folder', 'title' => $name, 'children' => $children];
+    }
+
+    /** Read labels only, not code, grants or preferences. Neither the label nor
+     * the source manifest is trusted for installation. Only a fixed Store URL
+     * constructed from the validated directory ID can be opened for review.
+     * @return list<array{id:string,name:string}>
+     */
+    public static function chromiumStoreListings(string $profile): array
+    {
+        $dir = rtrim($profile, '/') . '/Extensions';
+        if (!is_dir($dir) || is_link($dir) || !is_readable($dir)) {
+            return [];
+        }
+        $out = [];
+        $budget = 4096;
+        foreach (new \DirectoryIterator($dir) as $entry) {
+            if (--$budget < 1 || count($out) >= 256) {
+                break;
+            }
+            $id = $entry->getFilename();
+            if (!preg_match('/^[a-p]{32}$/D', $id) || $entry->isLink() || !$entry->isDir() || !$entry->isReadable()) {
+                continue;
+            }
+            $latest = '';
+            foreach (new \DirectoryIterator($entry->getPathname()) as $version) {
+                if (--$budget < 1) {
+                    break;
+                }
+                $v = $version->getFilename();
+                if (
+                    !$version->isLink()
+                    && $version->isDir()
+                    && preg_match('/^\d+(?:\.\d+){0,3}_\d+$/D', $v)
+                    && ($latest === '' || version_compare($v, $latest, '>'))
+                ) {
+                    $latest = $v;
+                }
+            }
+            $path = $entry->getPathname() . '/' . $latest . '/manifest.json';
+            if ($latest === '' || is_link($path) || !is_file($path)) {
+                continue;
+            }
+            $raw = @file_get_contents($path, length: 262145);
+            if (!is_string($raw) || strlen($raw) > 262144) {
+                continue;
+            }
+            $manifest = json_decode($raw, true, 48);
+            if (
+                ($manifest['update_url'] ?? '') !== 'https://clients2.google.com/service/update2/crx'
+                || !in_array($manifest['manifest_version'] ?? null, [2, 3], true)
+            ) {
+                continue;
+            }
+            $name = $manifest['name'] ?? '';
+            $name = is_string($name) ? trim((string) preg_replace('/\p{C}/u', '', $name)) : '';
+            $out[] = [
+                'id' => $id,
+                'name' => $name === '' || str_starts_with($name, '__MSG_') ? $id : mb_substr($name, 0, 80),
+            ];
         }
         return $out;
     }

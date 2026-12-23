@@ -299,7 +299,7 @@ final class BrowserSettingsPages
     /** @return list<View> */
     private static function adBlocker(BrowserState $s): array
     {
-        $adBlockBinding = new Binding(fn() => $s->adBlockerEnabled, fn(bool $v) => $s->setAdBlockerEnabled($v));
+        $adBlockBinding = new Binding(fn() => $s->adBlockerEnabled(), fn(bool $v) => $s->setAdBlockerEnabled($v));
         $stripBinding = new Binding(fn() => $s->stripTrackingParams, fn(bool $v) => $s->setStripTrackingParams($v));
         return [
             Section('Ad & Tracker Blocker')(
@@ -310,9 +310,9 @@ final class BrowserSettingsPages
                         ->font(Font::caption)
                         ->foregroundStyle(Color::secondary),
                     Spacer(),
-                    Button($s->updatingFilterLists ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(
+                    Button($s->filterLists->updating ? 'Updating…' : 'Update Filter Lists', action: fn() => App::later(
                         fn() => $s->updateFilterLists(),
-                    ))->buttonStyle(ButtonStyle::bordered)->disabled($s->updatingFilterLists),
+                    ))->buttonStyle(ButtonStyle::bordered)->disabled($s->filterLists->updating),
                 ),
                 Each(array_keys(BrowserFilterLists::CATALOG))(function (string $id) use ($s) {
                     $meta = BrowserFilterLists::CATALOG[$id];
@@ -421,9 +421,49 @@ final class BrowserSettingsPages
     }
 
     /** @return list<View> */
+    private static function storeSections(BrowserState $s): array
+    {
+        $rows = $s->webStoreRows();
+        if ($rows === []) {
+            return [];
+        }
+        $profile = $s->activeProfile();
+        return [Section('Chrome Web Store')(
+            ListView($rows, id: 'id')(static function (array $item) use ($s, $profile) {
+                $id = $item['id'];
+                $act = static fn(string $action) => App::later(fn() => App::go(
+                    fn() => $s->actOnWebStoreItem($profile, $id, $action),
+                ));
+                return HStack(spacing: 8)(
+                    VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+                        Text(verbatim: trim($item['name'] . ' ' . ($item['version'] ?? '')))->lineLimit(1),
+                        Text(verbatim: $id)->font(Font::caption)->foregroundStyle(Color::secondary),
+                    ),
+                    Spacer(),
+                    isset($item['enabled'])
+                        ? HStack(spacing: 8)(
+                            self::toggle(
+                                'Enabled',
+                                new Binding(fn() => $item['enabled'], fn(bool $on) => $act($on ? 'enable' : 'disable')),
+                            )
+                                ->labelsHidden(),
+                            Button('Remove', role: ButtonRole::destructive, action: fn() => $act(
+                                'remove',
+                            ))->buttonStyle(ButtonStyle::borderless),
+                        )
+                        : Button('Chrome Web Store', action: fn() => $act('review'))->buttonStyle(
+                            ButtonStyle::bordered,
+                        ),
+                )->frame(height: 44);
+            })->frame(height: min(240, 56 * count($rows))),
+        )];
+    }
+
+    /** @return list<View> */
     private static function extensions(BrowserState $s): array
     {
         return [
+            ...self::storeSections($s),
             Section('Extensions')(
                 Each($s->extensionsForCurrentProfile(), id: 'id')(function (array $ext) use ($s) {
                     $enBind = new Binding(

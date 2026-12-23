@@ -5368,11 +5368,6 @@ check(
     ]],
     'the marker keeps only hosts, the newest first, each once',
 );
-\MyPHP\App::terminating();
-check(
-    !is_file("$guardDir/running.json"),
-    'a clean quit (App::onQuit, before macOS terminates) removes the crash guard marker',
-);
 // Even when Arc launch has the Command Palette open, the crash toast stays visible above it.
 $m37->openTab();
 \MyPHP\App::dispatch();
@@ -6391,16 +6386,22 @@ check(
 same(
     1,
     count(BrowserProfiles::open($extStore)->activeExtensionPaths()),
-    'activeExtensionPaths returns enabled extension path for CEF --load-extension',
+    'activeExtensionPaths returns shared enabled MV3 path for CEF --load-extension',
 );
-// Private window excludes extensions until explicitly opted in.
+[$sharedExtension] = $extProfiles->extensions();
+$extProfiles->setExtensions([array_replace($sharedExtension, ['shared' => false])]);
+same([], $extProfiles->activeExtensionPaths(), 'profile-only extension never enters the process-wide flag');
+$extProfiles->setExtensions([array_replace($sharedExtension, ['manifestVersion' => 2])]);
+same([], $extProfiles->activeExtensionPaths(), 'legacy MV2 never enters the process-wide flag');
+$extProfiles->setExtensions([$sharedExtension]);
+// Product metadata excludes extensions from Private settings until explicitly opted in.
 $m51Priv = new BrowserState($extProfiles, $privFixture);
 same(0, count($m51Priv->extensionsForCurrentProfile()), 'extensions are disabled in Private windows by default');
 $m51->setExtensionAllowInPrivate($extId, true);
 same(
     1,
     count($m51Priv->extensionsForCurrentProfile()),
-    'per-extension Private opt-in enables extension in Private windows',
+    'per-extension Private opt-in changes product metadata (not CEF activation)',
 );
 $m51->setExtensionEnabled($extId, false);
 same(
@@ -6413,6 +6414,13 @@ same(
     0,
     count(BrowserProfiles::open($extStore)->extensions()),
     'uninstallExtension removes metadata and staged directory',
+);
+file_put_contents("$extSrc/manifest.json", '{"manifest_version":2,"name":"MV2 fixture","version":"1.0"}');
+check(
+    !$m51->beginInstallExtension($extSrc)
+    && $m51->pendingExtensionConsent === null
+    && $m51->error === 'This version of AGC Browser cannot run Manifest V2 extensions.',
+    'unsupported MV2 cannot be staged and reports an actionable error',
 );
 \AgcBrowser\BrowserExtensions::removeDirectory($extSrc);
 \AgcBrowser\BrowserExtensions::removeDirectory($extStage);
@@ -7733,4 +7741,11 @@ foreach ([
 unset($obUI, $obState, $obReopened, $obProfiles);
 unset($sState, $restored, $privSession, $privFixture, $sessProfiles, $appMenu);
 unlink($sessionFile);
+// MyPHP 1.218 stops the process scheduler at termination. Exercise this last.
+\MyPHP\App::terminating();
+check(
+    !is_file("$guardDir/running.json"),
+    'a clean quit (App::onQuit, before macOS terminates) removes the crash guard marker',
+);
+rmdir($guardDir);
 exit(empty($GLOBALS['failures']) ? 0 : 1);

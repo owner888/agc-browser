@@ -100,6 +100,67 @@ final class BrowserHistory
         return $row->entryId;
     }
 
+    /** Merge imported summaries without manufacturing new visits or making older entries look recent.
+     * @param list<array{url:string,title:string,visits:int,visitedAt:int}> $entries */
+    public function importSummaries(?string $profileId, array $entries): int
+    {
+        $changed = [];
+        foreach ($entries as $entry) {
+            $url = $entry['url']; // BrowserImporter has already validated and deduplicated these URLs.
+            $row =
+                $this->context->fetch(new FetchDescriptor(
+                    BrowserHistoryRecord::class,
+                    predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId && $r->url === $url,
+                    fetchLimit: 1,
+                    includePendingChanges: false,
+                ))[0] ?? null;
+            $title = $entry['title'];
+            if ($row === null) {
+                $row = new BrowserHistoryRecord(
+                    Profile::newId(),
+                    $profileId,
+                    $url,
+                    $title !== '' ? $title : $url,
+                    $entry['visits'],
+                    $entry['visitedAt'],
+                );
+                $this->context->insert($row);
+            } else {
+                if ($row->lastVisited >= $entry['visitedAt']) {
+                    continue;
+                }
+                $row->lastVisited = $entry['visitedAt'];
+                $row->visitCount = max($row->visitCount, $entry['visits']);
+                if ($title !== '') {
+                    $row->title = $title;
+                }
+            }
+            $changed[$row->entryId] = $row;
+        }
+        if ($changed === []) {
+            return 0;
+        }
+        $this->save();
+        $this->items = $changed + $this->items;
+        $overflow = $this->context->fetch(new FetchDescriptor(
+            BrowserHistoryRecord::class,
+            predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId,
+            sortBy: [new SortDescriptor('lastVisited', SortOrder::reverse), new SortDescriptor('entryId')],
+            fetchOffset: self::MAX_PER_PROFILE,
+        ));
+        foreach ($overflow as $row) {
+            $this->context->delete($row);
+            unset($changed[$row->entryId]);
+        }
+        if ($overflow !== []) {
+            $this->save();
+            foreach ($overflow as $row) {
+                unset($this->items[$row->entryId]);
+            }
+        }
+        return count($changed);
+    }
+
     public function updateTitle(?string $profileId, string $url, string $title): void
     {
         $title = trim($title);

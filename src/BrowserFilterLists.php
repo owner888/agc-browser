@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use Closure;
+use MyPHP\{Http, HttpResponse};
+use MyPHP\Plugins\Chromium\Runtime;
+
 /** EasyList / uBlock Origin / ABP filter list manager: network domain rules, cosmetic element hiding (## / domain## / #@#/ ~negation), and ETag-cached HTTPS updates (ref: Nook FilterListManager). */
 final class BrowserFilterLists
 {
@@ -66,9 +70,10 @@ final class BrowserFilterLists
     /** @var array<string,array<string,true>> domain => [selector => true] */
     private array $cosmeticExceptions = [];
     private int $ruleCount = 0;
+    public bool $updating = false;
 
     /** Parses ABP / uBO / Hosts filter text into network domain rules + cosmetic hiding rules.
-     * Uses native C++/FFI parser when Chromium runtime is active (zero PHP heap, <10ms for 100k lines). */
+     * Uses native C++/FFI parsing when the Chromium runtime is active. */
     public function parseText(string $text): void
     {
         if (
@@ -168,7 +173,7 @@ final class BrowserFilterLists
 
             // 3. Network exception rule: @@||domain.com^
             if (str_starts_with($line, '@@||')) {
-                if (preg_match('/^@@\|\|([a-z0-9.-]+)\^/i', $line, $m)) {
+                if (preg_match('/^@@\|\|([a-z0-9.-]+)\^$/iD', $line, $m)) {
                     $dom = BrowserRouting::normalizeDomain($m[1]);
                     if ($dom !== '') {
                         $this->networkExceptions[$dom] = true;
@@ -178,13 +183,9 @@ final class BrowserFilterLists
                 continue;
             }
 
-            // 4. Network domain block rule: ||domain.com^ (optionally followed by $options)
+            // 4. Plain network domain block. Never widen a qualified ABP rule.
             if (str_starts_with($line, '||')) {
-                if (preg_match('/^\|\|([a-z0-9.-]+)\^(?:\$([^\/]+))?$/i', $line, $m)) {
-                    $opts = strtolower($m[2] ?? '');
-                    if (str_contains($opts, 'domain=')) {
-                        continue;
-                    } // per-initiator rules skipped for global suffix table
+                if (preg_match('/^\|\|([a-z0-9.-]+)\^$/iD', $line, $m)) {
                     $dom = BrowserRouting::normalizeDomain($m[1]);
                     if ($dom !== '') {
                         $this->networkBlocked[$dom] = true;
@@ -289,75 +290,118 @@ final class BrowserFilterLists
         return implode(",\n", $active) . " {\n  display: none !important;\n}";
     }
 
-    /** Downloads enabled filter lists over HTTPS into $cacheDir (using ETag when cached).
-     * @param list<string> $enabledIds @return array{updated:int,failed:int,rules:int} */
-    public function refreshFromNetwork(string $cacheDir, array $enabledIds): array
+    /** Refresh only the cache. The caller installs a snapshot of the current selections afterwards.
+     * @param list<string> $enabledIds
+     * @param null|Closure(string,array<string,string>):HttpResponse $request */
+    public function refreshFromNetwork(string $cacheDir, array $enabledIds, ?Closure $request = null): bool
     {
-        if (!is_dir($cacheDir)) {
-            @mkdir($cacheDir, 0700, true);
+        if (!is_dir($cacheDir) && !@mkdir($cacheDir, 0700, true) && !is_dir($cacheDir)) {
+            return false;
         }
-        $updated = 0;
-        $failed = 0;
-        foreach ($enabledIds as $id) {
-            $meta = self::CATALOG[$id] ?? null;
-            if ($meta === null) {
-                continue;
-            }
-            $url = $meta['url'];
-            if (!str_starts_with($url, 'https://')) {
-                continue;
-            }
-            $file = rtrim($cacheDir, '/') . '/' . $id . '.txt';
-            $etagFile = rtrim($cacheDir, '/') . '/' . $id . '.etag';
-            $headers = ['User-Agent: AGC-Browser/0.0.1'];
-            if (is_file($etagFile) && ($et = trim((string) @file_get_contents($etagFile))) !== '') {
-                $headers[] = 'If-None-Match: ' . $et;
-            }
-            $ctx = stream_context_create(['http' => [
-                'method' => 'GET',
-                'header' => implode("\r\n", $headers) . "\r\n",
-                'timeout' => 25,
-                'ignore_errors' => true,
-            ]]);
-            $body = @file_get_contents($url, false, $ctx);
-            $respHeaders = function_exists('http_get_last_response_headers')
-                ? (http_get_last_response_headers() ?: [])
-                : [];
-            $statusLine = $respHeaders[0] ?? '';
-            if (str_contains($statusLine, ' 304 ')) {
-                ++$updated;
-                continue;
-            }
-            if (!is_string($body) || $body === '' || strlen($body) > self::MAX_LIST_BYTES) {
-                ++$failed;
-                continue;
-            }
-            @file_put_contents($file, $body);
-            foreach ($respHeaders as $h) {
-                if (stripos($h, 'etag:') === 0) {
-                    @file_put_contents($etagFile, trim(substr($h, 5)));
-                    break;
+        $request ??= self::download(...);
+        $ok = true;
+        foreach (array_intersect_key(self::CATALOG, array_fill_keys($enabledIds, true)) as $id => $meta) {
+            $file = $cacheDir . '/' . $id . '.txt';
+            $etagFile = $cacheDir . '/' . $id . '.etag';
+            $etag = is_file($file) && is_file($etagFile)
+                ? self::etag((string) @file_get_contents($etagFile, length: 1024))
+                : null;
+            try {
+                $result = $request($meta['url'], $etag === null ? [] : ['If-None-Match' => $etag]);
+                if ($result->status === 304 && $etag !== null) {
+                    continue;
                 }
+                if (
+                    $result->status !== 200
+                    || str_contains(strtolower($result->headers['content-type'] ?? ''), 'text/html')
+                    || !self::isFilterText($result->body)
+                    || !self::replaceFile($file, $result->body)
+                ) {
+                    $ok = false;
+                    continue;
+                }
+                $nextTag = self::etag($result->headers['etag'] ?? '');
+                if (is_file($etagFile)) {
+                    @unlink($etagFile);
+                }
+                if ($nextTag !== null) {
+                    self::replaceFile($etagFile, $nextTag);
+                }
+            } catch (\RuntimeException) {
+                $ok = false;
             }
-            ++$updated;
         }
-        $this->loadFromCache($cacheDir, $enabledIds);
-        return ['updated' => $updated, 'failed' => $failed, 'rules' => $this->ruleCount];
+        return $ok;
     }
 
-    /** Loads cached filter list files for $enabledIds from $cacheDir.
+    /** @param array<string,string> $headers */
+    private static function download(string $url, array $headers): HttpResponse
+    {
+        $bytes = 0;
+        return Http::send(
+            'GET',
+            $url,
+            $headers,
+            null,
+            15.0,
+            'https',
+            'AGC Browser',
+            'filter lists',
+            onData: static function (string $chunk) use (&$bytes): void {
+                $bytes += strlen($chunk);
+                if ($bytes > self::MAX_LIST_BYTES) {
+                    throw new \RuntimeException('Filter list exceeds its size limit');
+                }
+            },
+        );
+    }
+
+    private static function etag(string $value): ?string
+    {
+        return strlen($value) < 1024 && preg_match('/^(?:W\/)?"[^"\x00-\x20\x7f]*"$/D', $value) === 1 ? $value : null;
+    }
+
+    private static function replaceFile(string $file, string $contents): bool
+    {
+        $tmp = $file . '.' . bin2hex(random_bytes(8)) . '.tmp';
+        if (@file_put_contents($tmp, $contents) === strlen($contents) && @rename($tmp, $file)) {
+            return true;
+        }
+        @unlink($tmp);
+        return false;
+    }
+
+    private static function isFilterText(string $text): bool
+    {
+        return (
+            strlen($text) <= self::MAX_LIST_BYTES
+            && !str_contains($text, "\0")
+            && !str_starts_with(ltrim($text), '<')
+            && preg_match('/^(?:\|\||@@\|\||(?:0\.0\.0\.0|127\.0\.0\.1)[ \t]|[^!\n]*##)/m', $text) === 1
+        );
+    }
+
+    /** Loads cached rules for the enabled lists only, without contacting a server.
      * @param list<string> $enabledIds */
     public function loadFromCache(string $cacheDir, array $enabledIds): int
     {
-        $this->reset();
-        foreach ($enabledIds as $id) {
-            $file = rtrim($cacheDir, '/') . '/' . $id . '.txt';
-            if (is_file($file) && filesize($file) <= self::MAX_LIST_BYTES) {
-                $text = @file_get_contents($file);
-                if (is_string($text) && $text !== '') {
-                    $this->parseText($text);
+        $texts = [];
+        foreach (array_intersect_key(self::CATALOG, array_fill_keys($enabledIds, true)) as $id => $_) {
+            $file = $cacheDir . '/' . $id . '.txt';
+            if (is_file($file) && !is_link($file)) {
+                $text = @file_get_contents($file, length: self::MAX_LIST_BYTES + 1);
+                if (is_string($text) && self::isFilterText($text)) {
+                    $texts[] = $text;
                 }
             }
+        }
+        $count = Runtime::filterReplace(implode("\n", $texts));
+        if ($count !== null) {
+            return $this->ruleCount = $count;
+        }
+        $this->reset();
+        foreach ($texts as $text) {
+            $this->parseText($text);
         }
         return $this->ruleCount;
     }

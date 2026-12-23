@@ -29,6 +29,23 @@ final class BrowserExtensions
         'nativeMessaging' => 'Communicate with cooperating native applications',
     ];
 
+    /** The selected trusted store listing only; never infer an ID from a download URL or page text. */
+    public static function webStoreId(string $url): ?string
+    {
+        $p = parse_url($url);
+        if (
+            !is_array($p)
+            || strtolower($p['scheme'] ?? '') !== 'https'
+            || strtolower($p['host'] ?? '') !== 'chromewebstore.google.com'
+            || ($p['port'] ?? 443) !== 443
+            || isset($p['user'])
+            || isset($p['pass'])
+        ) {
+            return null;
+        }
+        return preg_match('~^/detail/(?:[^/]+/)?([a-p]{32})$~D', $p['path'] ?? '', $m) === 1 ? $m[1] : null;
+    }
+
     /** Extracts the ZIP payload from a Chrome CRX2 or CRX3 package into a temporary .zip file. */
     public static function stripCrxToZip(string $crxPath): string
     {

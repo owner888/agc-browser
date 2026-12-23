@@ -77,6 +77,7 @@ final class BrowserOnboardingView
                     $browserTile('arc', 'Arc', 'globe'),
                     $browserTile('safari', 'Safari', 'safari'),
                     $browserTile('dia', 'Dia', 'globe'),
+                    $browserTile('chrome', 'Chrome', 'globe'),
                 ),
             ),
             2 => VStack(spacing: 20)(

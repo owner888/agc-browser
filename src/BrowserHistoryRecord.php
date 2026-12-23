@@ -7,7 +7,7 @@ namespace AgcBrowser;
 use MyPHP\Data\{Index, Model, PersistentModel, Unique};
 
 /** Local browsing history entry, strictly scoped to a persistent Profile. Never recorded in Private windows. */
-#[Model, Unique(['entryId']), Index(['profileId', 'lastVisited'])]
+#[Model, Unique(['entryId']), Index(['profileId', 'lastVisited'], ['profileId', 'url'])]
 final class BrowserHistoryRecord
 {
     use PersistentModel;

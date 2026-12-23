@@ -739,50 +739,49 @@ trait BrowserStateWindowing
         }
         $this->profiles->setEnabledFilterLists($list);
         $this->filterLists->loadFromCache($this->filterListsDir(), $list);
-        $this->syncNativeContentBlocker();
     }
 
     public function updateFilterLists(): void
     {
-        if ($this->isPrivate() || $this->closed || $this->updatingFilterLists) {
+        if ($this->isPrivate() || $this->closed || $this->filterLists->updating) {
             return;
         }
-        $this->updatingFilterLists = true;
+        $this->filterLists->updating = true;
         $dir = $this->filterListsDir();
         $ids = $this->profiles->enabledFilterLists();
         App::go(function () use ($dir, $ids): void {
             try {
-                $res = $this->filterLists->refreshFromNetwork($dir, $ids);
-                if (!$this->closed) {
-                    $this->profiles->setFilterListsUpdatedAt(time());
-                    $this->syncNativeContentBlocker();
-                    $this->showToast('checkmark.shield', String(
-                        localized: 'Filter lists updated ({rules} rules)',
-                        rules: (string) $res['rules'],
-                    ));
+                $ok = $this->filterLists->refreshFromNetwork($dir, $ids);
+                $rules = $this->filterLists->loadFromCache($dir, $this->profiles->enabledFilterLists());
+                if ($this->closed) {
+                    return;
                 }
+                if (!$ok) {
+                    $this->report('Some filter lists could not be updated. Previously downloaded rules were kept.');
+                    return;
+                }
+                $this->profiles->setFilterListsUpdatedAt(time());
+                $this->showToast('checkmark.shield', String(
+                    localized: 'Filter lists updated ({rules} rules)',
+                    rules: (string) $rules,
+                ));
             } catch (Throwable $e) {
                 if (!$this->closed) {
                     $this->report($e->getMessage());
                 }
             } finally {
-                if (!$this->closed) {
-                    $this->updatingFilterLists = false;
-                }
+                $this->filterLists->updating = false;
             }
         });
     }
 
     public function syncNativeContentBlocker(): void
     {
-        if (method_exists(\MyPHP\Plugins\Chromium\Runtime::class, 'configureContentBlocker')) {
-            $merged = array_values(array_unique(array_merge(
-                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
-                $this->filterLists->blockedDomains(),
-            )));
+        if (!$this->isPrivate()) {
+            $this->bundledBlocker?->configure($this->adBlockerEnabled(), $this->adBlockerAllowlist());
             \MyPHP\Plugins\Chromium\Runtime::configureContentBlocker(
-                $this->adBlockerEnabled,
-                $merged,
+                $this->adBlockerEnabled(),
+                BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS,
                 $this->adBlockerAllowlist(),
             );
         }
@@ -808,17 +807,22 @@ trait BrowserStateWindowing
         }
     }
 
+    public function adBlockerEnabled(): bool
+    {
+        return $this->isPrivate() || $this->profiles->adBlockerEnabled();
+    }
+
     public function setAdBlockerEnabled(bool $on): void
     {
-        $this->adBlockerEnabled = $on;
-        if (!$this->isPrivate() && !$this->closed) {
-            try {
-                $this->profiles->setAdBlockerEnabled($on);
-            } catch (Throwable $e) {
-                $this->report($e->getMessage());
-            }
+        if ($this->isPrivate() || $this->closed) {
+            return;
         }
-        $this->syncNativeContentBlocker();
+        try {
+            $this->profiles->setAdBlockerEnabled($on);
+            $this->syncNativeContentBlocker();
+        } catch (Throwable $e) {
+            $this->report($e->getMessage());
+        }
     }
 
     public function setStripTrackingParams(bool $on): void
@@ -841,7 +845,7 @@ trait BrowserStateWindowing
 
     public function isHostBlockingAds(string $host): bool
     {
-        if (!$this->adBlockerEnabled || $host === '') {
+        if (!$this->adBlockerEnabled() || $host === '') {
             return false;
         }
         return BrowserContentBlocker::coveringAllowlistRule($host, $this->adBlockerAllowlist()) === null;
@@ -870,6 +874,10 @@ trait BrowserStateWindowing
                 ? String(localized: 'Blocking ads on {domain}', domain: $dom)
                 : String(localized: 'Paused ad blocker on {domain}', domain: $dom),
         );
+        if (BrowserRouting::normalizeDomain($this->currentHost()) === $dom && $this->activeView() !== null) {
+            $this->applyCosmeticBlockerToTab($this->tabs->selection);
+            $this->reloadIgnoringCache();
+        }
     }
 
     public function removeAdBlockerAllowlist(string $domain): void

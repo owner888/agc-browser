@@ -743,12 +743,19 @@ final class BrowserProfiles
         }
     }
 
-    /** @return list<string> On-disk paths of enabled extensions for CEF --load-extension startup flag. */
+    /** @return list<string> Shared MV3 extensions for the process-wide CEF startup flag. */
     public function activeExtensionPaths(): array
     {
         $paths = [];
         foreach ($this->extensions() as $e) {
-            if ($e['enabled'] && is_dir($e['path']) && is_file($e['path'] . '/manifest.json')) {
+            // This flag reaches every regular context; it cannot enforce a profile-only grant.
+            // On the pinned CEF, an MV2 load failure can also block startup in a native modal.
+            if (
+                $e['enabled']
+                && $e['shared']
+                && $e['manifestVersion'] === 3
+                && is_file($e['path'] . '/manifest.json')
+            ) {
                 $paths[] = $e['path'];
             }
         }

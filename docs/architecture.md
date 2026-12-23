@@ -586,5 +586,97 @@ support and `0001-find-scroll-to-match.patch` automatically. Actual X
 playback and release licensing or an OS-only alternative remain separate
 gates.
 
+### Built-in uBlock Origin compatibility (AGC-199, M3.10c / M5.1)
+
+[Ardia v0.2.52](https://github.com/ardia-browser/ardia/tree/v0.2.52) is the
+secondary product reference. Its [build script](https://github.com/ardia-browser/ardia/blob/v0.2.52/packages/ardiacore/scripts/ubo.sh)
+vendors and patches the full `imputnet/uBlock` MV2 fork; its [desktop loader](https://github.com/ardia-browser/ardia/blob/v0.2.52/crates/ardia-app/src/content_blocker/mod.rs)
+loads it as a component of a particular engine profile. The [NOTICE](https://github.com/ardia-browser/ardia/blob/v0.2.52/NOTICE)
+distinguishes the GPL-distributed build and its Apache-2.0 app sources. The
+[iPhone](https://github.com/ardia-browser/ardia/blob/v0.2.52/apps/iphone/ArdiaUI/Sources/ArdiaWeb/Host/ContentBlocker.swift)
+and [Android](https://github.com/ardia-browser/ardia/blob/v0.2.52/apps/android/app/src/main/kotlin/com/ardia/android/filtering/AndroidBlocking.kt)
+paths use platform-specific blockers, not the desktop extension runtime.
+
+Nook v1.7.0's [FilterListManager](https://github.com/nook-browser/Nook/blob/v1.7.0/Packages/NookBlocker/Sources/NookBlocker/FilterListManager.swift)
+and [BrowserManager+Blocker](https://github.com/nook-browser/Nook/blob/v1.7.0/Nook/Managers/BrowserManager/BrowserManager%2BBlocker.swift)
+use a native list manager and hand rules to live pages rather than preloading
+uBlock Origin as an extension. Keep the useful UX: rules available locally,
+per-site control, and a usable last-known-good cache. Do not port its WebKit
+compiler or Ardia's patches. Current AGC filtering is a native domain-suffix
+blocker plus a limited local list parser; a `uBlock Filters` subscription is
+not uBlock Origin. Persisted list selections are not the same as loaded
+rules: the previous startup sync did not read `FilterLists` from disk, and
+the base-domain update used to overwrite rules published by the C++ parser.
+AGC-200 restores the cache once at startup before the first page and shares the
+list manager across windows. It publishes one compiled native snapshot with
+separate base, subscribed and exception sets; reading the cache needs no
+network and changing the site allowlist cannot overwrite subscriptions.
+Nook v1.7.0's [ContentBlockerManager](https://github.com/nook-browser/Nook/blob/v1.7.0/Packages/NookBlocker/Sources/NookBlocker/ContentBlockerManager.swift)
+reconciles page rules and reloads after changing protection. AGC likewise updates
+the current site and reloads using Chromium, without using its WebKit compiler.
+MyPHP uses the CEF request initiator for a main frame resource when the frame
+URL is unavailable during reload. Regular first-party exceptions never become
+third-party resource exceptions, and are not inherited by Private windows.
+Plain rules only: qualified ABP requests require a smarter engine and must
+not be widened to all requests. HTTPS refresh caps body size, validates the
+response and keeps the earlier file when an update fails.
+
+Chrome's [MV2 timeline](https://developer.chrome.com/docs/extensions/develop/migrate/mv2-deprecation-timeline)
+ends support at Chromium's Chrome 139 generation; Chrome's MV3
+[`declarativeNetRequest`](https://developer.chrome.com/docs/extensions/reference/api/declarativeNetRequest)
+is the route for modern store extensions, not proof of full uBO support.
+The oldest MyPHP extension integration is a process startup argument with
+no per-context policy input or load result. An actual native package test
+must establish behavior before any production bundle or UI promises.
+Evaluate a scoped native component in MyPHP first; keep product preference
+and site controls as ordinary PHP state and leave request matching and
+script execution to Chromium/the component, not PHP. Do not combine two ad
+blockers or silently substitute Lite. Pin and review the component and its
+updater, preserve CEF sandbox/TLS and separate profiles, and expose no PHP
+bridge to the extension.
+
+In the signed CEF 158.0.7 `codecs-4` fixture, the raw flag enabled the MV3
+rule in both Default and Work even though the product metadata named Work
+only. The request was allowed in Private; the metadata opt-in is not a
+native capability. A separate MV2-only probe did not complete navigation;
+a process sample found `UnpackedInstaller::ReportExtensionLoadError` in a
+synchronous `NSAlert`. This is a synthetic compatibility test, not a test
+of the upstream uBlock package. The product now sends only shared MV3
+paths, clears an inherited flag when it has none, and refuses new MV2
+installs for this SDK instead of risking a startup hang. Existing catalog
+entries are not deleted or broadened to other profiles. The signed probe
+checks the raw behavior separately from the product startup policy.
+
+### Native extension installation and bundled-component probes (AGC-203)
+
+Nook v1.7.0's [installation flow](https://github.com/nook-browser/Nook/blob/v1.7.0/Nook/Managers/ExtensionManager/ExtensionManager%2BInstallation.swift)
+keeps store-source information, consent, context registration and update rollback separate. It needs its own downloader for WebKit; AGC uses the pinned Chromium 158 `WebstoreStandaloneInstaller` and its normal metadata, permission dialog, installed-profile policy and signed CRX pipeline instead. `Extensions > Install Extension` is only enabled on a current HTTPS Chrome Web Store listing when the runtime advertises the bridge. Chromium independently verifies the committed listing and the requested ID, requires a regular profile, and owns the prompt and download. No spoofed page JS, direct CRX download fallback, custom signature parser, or bypass of the store's package checks. The custom engine is still a local candidate; the published SDK is not changed.
+
+For the bundled blocker, Chromium 158 still exempts its built-in component location from the legacy user-extension check. The explicit test path uses the normal component loader, one known publisher identity and version, and only its signed bundle directory; the generic MV2 user-extension restriction is unchanged. The staging script verifies the pinned upstream 1.78.0 ZIP and keeps license and source notices, adds its public component identity and narrows host permissions to Web schemes. The signed fixture observed registration in Default and Work. A third-party script was allowed on Default's first navigation but blocked after the component had warmed up; the cosmetic target remained visible. Registration is not a readiness barrier. The next slice needs a verified ready signal after the filter engine starts and a first-navigation gate, not a fixed delay. Do not enable it at product startup until offline request/element filtering, permission scope, Private, pause/resume, upgrade and distribution gates pass.
+
+### Chromium profile migration (AGC-201, M5.1)
+
+Nook v1.7.0's [ImportStage](https://github.com/nook-browser/Nook/blob/v1.7.0/Onboarding/Stages/ImportStage.swift)
+uses explicit browser tiles, and [ImportManager](https://github.com/nook-browser/Nook/blob/v1.7.0/Nook/Managers/ImportManager/ImportManager.swift)
+keeps Arc's extension offers separate from stored browser data. It has no
+Chrome tile or Chrome profile history import at that revision. AGC adds a
+Chrome tile using the existing picker and writes only to the active Space or
+persistent Profile. The source adapter follows Chromium's [bookmarks JSON](https://github.com/chromium/chromium/blob/main/components/bookmarks/browser/bookmark_codec.cc)
+and [history `urls` table](https://github.com/chromium/chromium/blob/main/components/history/core/browser/url_database.cc).
+Read the selected folder's `Bookmarks`, read-only `History` and bounded extension manifest labels only;
+no installation discovery, cookie or password access. Reject linked source
+files and invalid or unsafe URLs. Limit parsing and push source history order,
+filters and limits down to SQLite. An indexed profile+URL lookup merges
+summaries in a batch without creating artificial visits; older imported
+records cannot overwrite newer local history. Installation is separate. The window keeps profile-scoped review suggestions in memory, with no code or paths copied. Only a Store manifest update URL, syntactically valid ID and explicit opening of the fixed Store origin qualify. Use Chromium's current registry rather than those suggestions for management.
+
+### AGC-205 — candidate readiness and registry ownership
+
+Follow the Nook installation / import references above and Chromium 158's `ExtensionRegistry`, `ExtensionRegistrar`, `ExecuteCodeInTabFunction` and `ExtensionHost`. Alloy lacks Chrome's `WindowController`, so `tabs.insertCSS` previously reported an unknown error despite uBO computing matching selectors. For CSS only, require a real primary Alloy tab and the existing Chromium frame / host permission checks. Do not relax script execution. Exclude background pages without a CefBrowser from CEF's browser-info wait.
+
+Registration can trigger a first-install reload. In the signed component a hook after `webRequest.start()` checks both rule counts. A regular profile's fixed background host receives only a bounded, exact-origin settings message. Its title acknowledges a fresh policy generation, not a URL or data from a tab. Wait before navigation, with a deadline; never use a warm-up delay as proof. Keep the existing native protections for Private, which never loads the regular component. Cached native lists and uBO can overlap in regular windows; no unified uBO list editor is claimed.
+
+The registry bridge lists only internal Web Store installations. Only the user-action disable reason may be cleared. Policy, disabled-after-upgrade state and uninstall restrictions remain Chromium's responsibility. Do not allow user changes to component or unpacked extensions through the Store bridge.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

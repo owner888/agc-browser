@@ -139,7 +139,7 @@ final class BrowserLibraryView
             Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
             $s->isPrivate()
                 ? null
-                : Toggle('Block ads and trackers', isOn: $ssAdBinding)->disabled(!$s->adBlockerEnabled),
+                : Toggle('Block ads and trackers', isOn: $ssAdBinding)->disabled(!$s->adBlockerEnabled()),
             Rectangle()->fill(Color::primary->opacity(0.08))->frame(maxWidth: INF, height: 1),
             VStack(alignment: HorizontalAlignment::leading, spacing: 6)(
                 HStack()(

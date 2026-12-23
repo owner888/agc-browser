@@ -145,6 +145,8 @@ final class BrowserSettings
     {
         if ($tab !== null) {
             $this->select($tab);
+        } elseif ($this->tab === 'extensions') {
+            $this->target()?->refreshWebStore();
         } elseif ($this->tab === 'passwords') {
             $this->target()?->refreshPasswords();
         }
@@ -169,6 +171,9 @@ final class BrowserSettings
     /** A pick in the sidebar: a fresh move abandons the forward history, as a browser's. */
     public function select(string $tab): void
     {
+        if ($tab === 'extensions') {
+            $this->target()?->refreshWebStore();
+        }
         if ($tab === $this->tab || !isset(self::TABS[$tab])) {
             if ($tab === 'passwords') {
                 $this->target()?->refreshPasswords();
@@ -190,6 +195,9 @@ final class BrowserSettings
         }
         $this->forward[] = $this->tab;
         $this->tab = array_pop($this->back);
+        if ($this->tab === 'extensions') {
+            $this->target()?->refreshWebStore();
+        }
     }
 
     public function goForward(): void
@@ -199,6 +207,9 @@ final class BrowserSettings
         }
         $this->back[] = $this->tab;
         $this->tab = array_pop($this->forward);
+        if ($this->tab === 'extensions') {
+            $this->target()?->refreshWebStore();
+        }
     }
 
     /** The sidebar's groups: the tabs a search finds, in order, groups left empty gone. @return list<list<string>> */

@@ -322,6 +322,16 @@ trait BrowserStateOnboardingHistory
             return;
         }
         try {
+            $chromiumDirectory = null;
+            if ($this->importSource === 'chrome') {
+                $chromiumDirectory = $this->pickImportPath(
+                    String(localized: 'Select Chrome or Chromium Profile Folder'),
+                    true,
+                );
+                if ($chromiumDirectory === null) {
+                    return;
+                }
+            }
             $counts = match ($this->importSource) {
                 'arc' => $this->importFromArc(
                     is_file(BrowserImporter::defaultArcDirectory() . '/StorableSidebar.json')
@@ -338,6 +348,7 @@ trait BrowserStateOnboardingHistory
                     false,
                     true,
                 )),
+                'chrome' => $this->importFromChromium($chromiumDirectory),
                 default => [
                     'spaces' => 0,
                     'favorites' => 0,
@@ -360,6 +371,12 @@ trait BrowserStateOnboardingHistory
                     $parts[] = String(localized: $counted, n: $counts[$k]);
                 }
             }
+            if (
+                $this->importSource === 'chrome'
+                && ($this->storeSuggestions[$this->activeProfile() ?? ''] ?? []) !== []
+            ) {
+                $parts[] = String(localized: 'Extensions') . ' → ' . String(localized: 'Manage Extensions…');
+            }
             $this->importSummary = $parts === []
                 ? String(localized: 'No browser data found to import.')
                 : String(localized: 'Imported {items}.', items: implode(String(localized: ', '), $parts));
@@ -376,8 +393,10 @@ trait BrowserStateOnboardingHistory
         }
         $files = Dialog::open(new OpenDialogOptions(
             title: $title,
-            directories: $directoriesOnly || $both,
             multiple: false,
+            createDirectories: false,
+            files: !$directoriesOnly || $both,
+            directories: $directoriesOnly || $both,
             parent: $this->window,
         ));
         return $files[0] ?? null;
@@ -473,6 +492,20 @@ trait BrowserStateOnboardingHistory
                 ++$counts['history'];
             }
         }
+        return $counts;
+    }
+
+    /** @return array{spaces:int,favorites:int,pinned:int,folders:int,tabs:int,history:int} */
+    public function importFromChromium(?string $dir): array
+    {
+        $counts = ['spaces' => 0, 'favorites' => 0, 'pinned' => 0, 'folders' => 0, 'tabs' => 0, 'history' => 0];
+        if ($this->isPrivate() || $this->closed || $dir === null || !is_dir($dir)) {
+            return $counts;
+        }
+        $parsed = BrowserImporter::parseChromiumDirectory($dir);
+        $this->storeSuggestions[$this->activeProfile() ?? ''] = BrowserImporter::chromiumStoreListings($dir);
+        $this->importSavedNodes($this->spaces->selection, $parsed['bookmarks'], null, 0, $counts);
+        $counts['history'] = $this->history->importSummaries($this->activeProfile(), $parsed['history']);
         return $counts;
     }
 

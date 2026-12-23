@@ -14,6 +14,7 @@ foreach ([
     'NavigationInput',
     'BrowserRouting',
     'BrowserContentBlocker',
+    'BrowserBundledBlocker',
     'BrowserFilterLists',
     'BrowserBoosts',
     'BrowserExtensions',

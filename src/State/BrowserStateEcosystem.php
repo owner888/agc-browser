@@ -17,7 +17,7 @@ use MyPHP\{
     WebView,
     WebViewOptions
 };
-use MyPHP\Plugins\Chromium\Profile;
+use MyPHP\Plugins\Chromium\{Profile, Runtime};
 use Throwable;
 use WeakReference;
 
@@ -154,6 +154,121 @@ trait BrowserStateEcosystem
         }));
     }
 
+    public function refreshWebStore(): void
+    {
+        if ($this->closed || $this->isPrivate() || !Runtime::webStoreSupported()) {
+            return;
+        }
+        $profile = $this->activeProfile();
+        try {
+            if ($profile !== null) {
+                Profile::prepare($profile);
+            }
+            $rows = Runtime::webStoreItems($profile);
+            if ($rows !== null && !$this->closed) {
+                $this->storeInventory[$profile ?? ''] = $rows;
+            }
+        } catch (Throwable $e) {
+            $this->report($e->getMessage());
+        }
+    }
+
+    /** @return list<array{id:string,name:string,version?:string,enabled?:bool}> */
+    public function webStoreRows(): array
+    {
+        if ($this->closed || $this->isPrivate()) {
+            return [];
+        }
+        $key = $this->activeProfile() ?? '';
+        return array_values(
+            array_column($this->storeInventory[$key] ?? [], null, 'id')
+            + array_column($this->storeSuggestions[$key] ?? [], null, 'id'),
+        );
+    }
+
+    public function actOnWebStoreItem(?string $profile, string $id, string $action): void
+    {
+        if (
+            $this->closed
+            || $this->isPrivate()
+            || $profile !== $this->activeProfile()
+            || !preg_match('/^[a-p]{32}$/D', $id)
+        ) {
+            return;
+        }
+        $item = array_column($this->webStoreRows(), null, 'id')[$id] ?? null;
+        if ($item === null) {
+            return;
+        }
+        if ($action === 'review') {
+            $this->window?->focus();
+            $this->openTab('https://chromewebstore.google.com/detail/' . $id);
+            return;
+        }
+        if (!isset($item['enabled']) || !in_array($action, ['enable', 'disable', 'remove'], true)) {
+            return;
+        }
+        if ($action === 'remove') {
+            $choice = Dialog::message(new \MyPHP\MessageOptions(
+                type: 'warning',
+                title: String(localized: 'Extensions'),
+                message: String(localized: 'Delete {name}?', name: $item['name']),
+                detail: $id,
+                buttons: [String(localized: 'Remove'), String(localized: 'Cancel')],
+                defaultButton: 1,
+                cancelButton: 1,
+                destructiveButtons: [0],
+            ));
+            if ($choice->button !== 0 || $this->closed || $profile !== $this->activeProfile()) {
+                return;
+            }
+        }
+        if (!Runtime::manageWebStoreItem($profile, $id, $action)) {
+            $this->report('The operation couldn’t be completed.');
+        }
+        $this->refreshWebStore();
+    }
+
+    public function canInstallWebStoreExtension(): bool
+    {
+        return (
+            !$this->closed
+            && !$this->isPrivate()
+            && \MyPHP\Plugins\Chromium\Runtime::webStoreSupported()
+            && BrowserExtensions::webStoreId($this->tabs->active()['url'] ?? '') !== null
+            && $this->activeView()?->page() !== null
+        );
+    }
+
+    public function installSelectedWebStoreExtension(): bool
+    {
+        if (!$this->canInstallWebStoreExtension()) {
+            return false;
+        }
+        $page = $this->activeView()?->page();
+        $id = $page === null ? null : BrowserExtensions::webStoreId($page->url());
+        if ($id === null) {
+            return false;
+        }
+        $weak = WeakReference::create($this);
+        $started = $page->installWebStoreExtension($id, static function (?bool $installed) use ($weak): void {
+            $state = $weak->get();
+            if ($state === null || $state->closed || $installed === null) {
+                return;
+            }
+            if ($installed) {
+                $state->refreshWebStore();
+                $state->showToast('puzzlepiece.extension', String(localized: 'Extension installed'));
+            } else {
+                $state->report('The operation couldn’t be completed.');
+            }
+        });
+        if (!$started) {
+            $this->report('The operation couldn’t be completed.');
+        }
+        return $started;
+    }
+
     public function pickUnpackedExtension(): void
     {
         if ($this->isPrivate() || $this->closed) {
@@ -178,6 +293,10 @@ trait BrowserStateEcosystem
         }
         try {
             $meta = BrowserExtensions::inspectSource($dir);
+            if ($meta['manifestVersion'] !== 3) {
+                $this->report('This version of AGC Browser cannot run Manifest V2 extensions.');
+                return false;
+            }
             $meta['consentLines'] = BrowserExtensions::describePermissions(
                 $meta['permissions'],
                 $meta['hostPermissions'],

@@ -457,16 +457,9 @@ trait BrowserStateTools
     public function reloadWithoutAdBlocker(): void
     {
         $host = $this->currentHost();
-        if ($host === '') {
-            return;
-        }
-        if (!$this->isPrivate()) {
+        if ($host !== '' && !$this->isPrivate()) {
             $this->setHostBlockingAds($host, false);
         }
-        if ($this->tabs->selection !== '') {
-            $this->applyCosmeticBlockerToTab($this->tabs->selection);
-        }
-        $this->reloadIgnoringCache();
     }
 
     /** Fine-grained Cookie clearing without restarting the browser (per-site or whole active Profile context). */

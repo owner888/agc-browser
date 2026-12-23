@@ -55,13 +55,14 @@
 - [ ] **广告与追踪拦截器 + 订阅 + 元素隐藏**：
   - 访问广告 / 追踪域（如 `https://doubleclick.net`）触发原生拦截页（`Continue` 临时放行 / `Go Back`）。
   - 带 `utm_source` / `fbclid` 参数或 `l.facebook.com/l.php?u=...` 链接自动净化 / 跳过重定向。
+  - AGC-205：`codecs-5` 本地候选的普通档案默认使用完整版 uBlock Origin，首次导航、重启、站点暂停和恢复均验证网络请求与元素隐藏；隐私窗口保留独立原生防护。真实商店批准后安装、更新和卸载仍待验收。
   - Settings > **Ad & Tracker Blocker**：切换 EasyList / EasyPrivacy / uBlock / AdGuard 中文等订阅、点击 `Update Filter Lists` 拉取规则、管理站点白名单。
 - [ ] **Air Traffic Control & Site Search & `agc-browser://`**：
   - Settings > **Links & Air Traffic Control**：添加域名路由规则（如 `github.com → Work`），打开子域自动切到目标 Space（不劫持页内 OAuth 登录）；开启 `Allow agc-browser:// launcher links`。
   - Settings > **Site Search**：添加关键词（如 `gh` → `https://github.com/search?q={q}`），在命令面板输入 `gh myphp` 直接跳转站内搜索。
 - [ ] **Boosts & Site Tweaks**：Site Settings > `Boost…` 修改当前站点字体 / 字号 / 自定义 CSS、添加 Zap 选择器或点击 **`Pick on Page`** 在页面上悬停高亮点击隐藏元素、支持 **`Copy JSON`** 分享；Settings > **Site Tweaks & Boosts** 开关隐藏 YouTube Shorts / 评论、Reddit 推广帖。
 - [ ] **自定义快捷键**：Settings > **Keyboard Shortcuts** 编辑任意 17 项快捷键（验证冲突报错提示、保存后菜单栏立即更新、`Reset All Shortcuts` 还原）。
-- [ ] **浏览器扩展（M5.1）**：Settings > **Extensions** 点击 `Install Unpacked Extension…` 选择含 `manifest.json` 的 MV2/MV3 目录、`.zip` 或 **`.crx`（CRX2/CRX3）** 包 → 核对权限同意弹窗 → 安装后在地址栏旁点击扩展图标弹出 **`#extension-popup-panel`**，并在设置中测试启用开关、隐私窗口单扩展开关与卸载 *(Chromium 后台脚本需重启通过 `--load-extension` 激活)*。
+- [ ] **浏览器扩展（M5.1）**：Settings > **Extensions** 可选择 MV3 目录、`.zip` 或 `.crx`（CRX2/CRX3）并核对权限同意弹窗。验收要用实际页面请求核对安装、禁用、卸载；管理列表和 `#extension-popup-panel` 不能证明后台已加载。当前进程启动参数仅加载共享 MV3，档案专属和隐私窗口授权仍待引擎支持；完整 uBlock Origin 的内置加载另见 M3.10c。
 - [ ] **AI 侧栏助手、MCP Client、Look It Up & 本地 DevMCPServer（M5.2 / M5.3）**：
   - Settings > **AI & Developer**：默认均为关闭；开启 AI 助手后按 `Cmd+Shift+A` 打开右侧 SSE 流式对话面板；支持添加外部 **MCP Server**（HTTPS / 回环 HTTP）供 AI 工具调用。
   - 在 Command Palette 输入检索词点击 **`Look It Up`** 弹出多网页汇总卡片 `#lookup-panel`（支持一键 `Peek` / `Open` 来源页）。

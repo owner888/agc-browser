@@ -211,7 +211,7 @@ final class BrowserState
     ;
     // M3.10: Built-in Ad & Tracker Blocker (ref: Nook NookBlocker).
     public readonly BrowserFilterLists $filterLists;
-    public bool $adBlockerEnabled = true, $stripTrackingParams = true, $updatingFilterLists = false;
+    public bool $stripTrackingParams = true;
     /** @var array<string,true> session-only hosts bypassed via "Continue anyway" on BlockedPageView */
     private array $sessionBlockedBypass = [];
     // M3.11: Boosts & Site Tweaks (ref: Nook BoostTweaks & BoostPanel).
@@ -241,6 +241,10 @@ final class BrowserState
     public array $aiMessages = [];
     public ?\Closure $onDevMcpToggle = null;
     // M5.1: Browser Extensions consent & management (ref: Nook ExtensionManager / ExtensionsSettingsView).
+    /** @var array<string,list<array{id:string,name:string}>> Session-only, scoped to the destination profile. */
+    public array $storeSuggestions = [];
+    /** @var array<string,list<array{id:string,name:string,version:string,manifestVersion:int,enabled:bool}>> */
+    public array $storeInventory = [];
     /** @var ?array{name:string,version:string,manifestVersion:int,description:string,permissions:list<string>,hostPermissions:list<string>,popup:?string,sourcePath:string,consentLines:list<string>} */
     public ?array $pendingExtensionConsent = null;
     /** @var ?array{id:string,name:string,html:string,view:?WebView} */
@@ -448,6 +452,8 @@ final class BrowserState
         private readonly ?PrivateProfile $private = null,
         bool $skipOnboarding = true,
         ?self $sibling = null,
+        ?BrowserFilterLists $filterLists = null,
+        private readonly ?BrowserBundledBlocker $bundledBlocker = null,
     ) {
         if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) {
             throw new \LogicException('Only regular windows of one store share their tabs');
@@ -458,7 +464,7 @@ final class BrowserState
         $this->dialog = new DialogState();
         $this->downloads = $sibling?->downloads ?? new DownloadStore();
         $this->favicons = $sibling?->favicons ?? new FaviconCache();
-        $this->filterLists = $sibling?->filterLists ?? new BrowserFilterLists();
+        $this->filterLists = $filterLists ?? $sibling?->filterLists ?? new BrowserFilterLists();
         if ($sibling !== null) {
             foreach (self::SHARED as $name) {
                 $this->$name = &$sibling->$name;
@@ -484,7 +490,6 @@ final class BrowserState
         $this->autoArchiveHours = $profiles->autoArchiveHours();
         $this->allowLauncherUrls = $profiles->allowLauncherUrls();
         $this->externalLinksInMiniWindow = $profiles->externalLinksInMiniWindow();
-        $this->adBlockerEnabled = $profiles->adBlockerEnabled();
         $this->stripTrackingParams = $profiles->stripTrackingParams();
         $this->aiAssistantEnabled = $profiles->aiAssistantEnabled();
         $this->aiProvider = $profiles->aiProvider();
@@ -2297,7 +2302,7 @@ final class BrowserState
             $url = BrowserContentBlocker::sanitizeUrl($url, $this->stripTrackingParams);
             if (BrowserContentBlocker::shouldBlockNavigation(
                 $url,
-                $this->adBlockerEnabled,
+                $this->adBlockerEnabled(),
                 $this->adBlockerAllowlist(),
                 array_keys($this->sessionBlockedBypass),
             )) {
@@ -2326,6 +2331,9 @@ final class BrowserState
         try {
             if ($view === null && $before['profileId'] !== null) {
                 Profile::prepare($before['profileId']);
+            }
+            if (!$this->isPrivate() && $url !== 'about:blank') {
+                $this->bundledBlocker?->beforeNavigation($before['profileId']);
             }
             if (
                 $this->closed

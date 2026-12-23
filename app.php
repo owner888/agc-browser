@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use AgcBrowser\{BrowserApplication, BrowserProfiles};
 use MyPHP\{App, CrashReporter, CrashReporterOptions, Logger, Page, PathName, QuitEvent, WebEngine};
-use MyPHP\Plugins\Chromium\{PrivateProfile, Profile};
+use MyPHP\Plugins\Chromium\{PrivateProfile, Profile, Runtime};
 
 require __DIR__ . '/boot.php';
 if (
@@ -22,6 +22,10 @@ if (
     || !class_exists(Profile::class)
     || !method_exists(Profile::class, 'prepare')
     || !method_exists(Profile::class, 'deleteNamedOnQuit')
+    || !method_exists(Runtime::class, 'filterReplace')
+    || !method_exists(Runtime::class, 'bundledBlockerPolicy')
+    || !method_exists(Runtime::class, 'manageWebStoreItem')
+    || !method_exists(Page::class, 'installWebStoreExtension')
     || !class_exists(PrivateProfile::class)
     || !in_array('downloadProgress', Page::EVENTS, true)
     || !in_array('faviconChanged', Page::EVENTS, true)
@@ -29,7 +33,7 @@ if (
     || !new ReflectionParameter('Label', 'title')->getType() instanceof ReflectionUnionType
 ) {
     throw new RuntimeException(
-        'AGC Browser needs the current MyPHP source checkout with Chromium address/loading/tab/find/download/favicon/site-data/profile controls and CrashReporter; update the SDK before running.',
+        'AGC Browser needs the current MyPHP source checkout with Chromium browser controls, extension management, filter list snapshots and CrashReporter; update the SDK before running.',
     );
 }
 require __DIR__ . '/src/bootstrap.php';
@@ -61,14 +65,13 @@ foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {
 $profiles = BrowserProfiles::open(App::path(PathName::UserData) . '/profiles.store');
 App::setLocale($profiles->language()); // the language chosen in Settings; '' follows the system's
 \AgcBrowser\BrowserCrashGuard::start(App::path(PathName::UserData)); // a crash at the last run: the restored tabs wait to be chosen
-if (($extPaths = $profiles->activeExtensionPaths()) !== []) {
-    putenv('MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
-}
+$extPaths = $profiles->activeExtensionPaths();
+putenv($extPaths === [] ? 'MYPHP_CEF_LOAD_EXTENSIONS' : 'MYPHP_CEF_LOAD_EXTENSIONS=' . implode(',', $extPaths));
 // No Chromium parallel downloading (AGC-169): on CEF M158 a download from a server that allows byte ranges and names the
 // file's version crashed the browser's network thread, a null pointer, every time; one connection does not.
 // The browser's own PDF controls stand in for the toolbar of Chromium's PDF viewer, as Nook's replace WebKit's.
 putenv('MYPHP_CEF_HIDE_PDF_TOOLBAR=1');
-$browser = new BrowserApplication($profiles, $profileFixture);
+$browser = new BrowserApplication($profiles, $profileFixture, \AgcBrowser\BrowserBundledBlocker::fromBundle());
 // Developer preview: keep sanitized local crash evidence. Upload remains
 // disabled until the app has explicit consent and a dedicated runtime token.
 if (App::isDev()) {

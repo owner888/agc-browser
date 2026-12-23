@@ -19,11 +19,25 @@ final class BrowserApplication
     private ?int $lastActive = null;
     private bool $hibernationScheduled = false;
     private ?BrowserSettings $settings = null;
+    private ?BrowserFilterLists $filterLists = null;
 
     public function __construct(
         private readonly BrowserProfiles $profiles,
         private readonly bool $fixture = false,
+        private readonly ?BrowserBundledBlocker $bundledBlocker = null,
     ) {}
+
+    private function filterLists(): BrowserFilterLists
+    {
+        if ($this->filterLists === null) {
+            $this->filterLists = new BrowserFilterLists();
+            $this->filterLists->loadFromCache(
+                App::path(\MyPHP\PathName::UserData) . '/FilterLists',
+                $this->profiles->enabledFilterLists(),
+            );
+        }
+        return $this->filterLists;
+    }
 
     public function active(?Window $window = null): ?BrowserState
     {
@@ -56,6 +70,8 @@ final class BrowserApplication
             $this->profiles,
             skipOnboarding: $this->fixture || $beside !== null,
             sibling: $beside,
+            filterLists: $this->filterLists(),
+            bundledBlocker: $this->bundledBlocker,
         );
         $state->claimWindowRecord(); // a saved window's, opening again as it was (Nook's TabsController.attach)
         $this->attach($state);
@@ -94,7 +110,7 @@ final class BrowserApplication
     {
         $context = PrivateProfile::create();
         try {
-            $state = new BrowserState(BrowserProfiles::memory(), $context);
+            $state = new BrowserState(BrowserProfiles::memory(), $context, filterLists: $this->filterLists());
             $this->attach($state);
             return $state;
         } catch (\Throwable $e) {
@@ -185,7 +201,11 @@ final class BrowserApplication
         if ($scheme !== 'http' && $scheme !== 'https') {
             return null;
         }
-        $state = new BrowserState($this->profiles, null, true);
+        $state = new BrowserState(
+            $this->profiles,
+            filterLists: $this->filterLists(),
+            bundledBlocker: $this->bundledBlocker,
+        );
         $state->miniMode = true;
         $state->visibility = \NavigationSplitViewVisibility::detailOnly;
         $state->tabs->add($url, true, $state->activeProfile(), $state->spaces->selection);
@@ -833,8 +853,19 @@ final class BrowserApplication
                         ),
                         id: 'browser-ext-store',
                     ),
+                    new MenuItem(
+                        String(localized: 'Install Extension'),
+                        $this->action(fn(BrowserState $s) => $s->installSelectedWebStoreExtension()),
+                        disabled: true,
+                        id: 'browser-ext-store-install',
+                    ),
                 ],
                 id: 'browser-extensions',
+                onOpen: function (MenuItem $item): void {
+                    App::menu()
+                        ?->itemById('browser-ext-store-install')
+                        ?->setEnabled($this->active()?->canInstallWebStoreExtension() ?? false);
+                },
             ),
             new MenuItem(
                 String(localized: 'Appearance'),
