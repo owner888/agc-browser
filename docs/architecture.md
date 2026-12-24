@@ -1130,5 +1130,16 @@ browser makes no host exceptions. Keep filtering in WebKit, not a PHP
 resolver or a copied host list. No UI, runtime, ATS or permission change.
 Loopback receipts say nothing about LAN delivery or native app consent.
 
+### AGC-232 — Use the actual iOS PHP stream resolver
+
+The AGC-231 test host temporarily supplied an IPv6 listener because the
+bundled PHP stream implementation fell back to IPv4. This is a build
+defect, not a browser feature or UI policy. MyPHP IOS-WK-21 enables
+the system resolver in both iOS PHP builds. The browser smoke test now
+binds IPv4 and IPv6 with `stream_socket_server()` and polls the two
+listeners together. No native test socket shim or application FFI remains
+for this check. WebKit still owns page networking. The PHP resolver
+cannot enforce a policy on addresses used by WebKit.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

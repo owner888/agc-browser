@@ -322,8 +322,6 @@ App::whenReady(static function () use ($window): void {
     $host = FFI::cdef('
         int fixture_process_loss(int page_id);
         void fixture_before_commit(int page_id);
-        int fixture_ipv6_start(int port);
-        int fixture_ipv6_finish(void);
     ');
     $loss = (object) ['reasons' => [], 'commits' => 0, 'results' => []];
     $gone = $page->on('renderProcessGone', static fn(string $reason) => $loss->reasons[] = $reason);
@@ -466,7 +464,8 @@ App::whenReady(static function () use ($window): void {
     try {
         $endpoint = stream_socket_get_name($sink, false);
         $port = (int) explode(':', $endpoint)[1];
-        $check($host->fixture_ipv6_start($port) === 1, 'dual loopback listeners on the same port');
+        $ipv6 = stream_socket_server("tcp://[::1]:$port");
+        $check(is_resource($ipv6), 'IPv6 loopback requires a dual-stack iOS PHP Embed runtime');
         $loaded = (object) ['done' => false];
         $off = $fresh->page()->on('didFinishLoad', static fn() => $loaded->done = true);
         $fresh->page()->loadHTML(<<<HTML
@@ -501,7 +500,7 @@ App::whenReady(static function () use ($window): void {
             return Promise.all(pending);
         })()
         JS);
-        $read = [$sink];
+        $read = [$sink, $ipv6];
         $write = $except = null;
         $check(
             $loaded->done
@@ -511,10 +510,11 @@ App::whenReady(static function () use ($window): void {
             'the preview still blocks HTTP(S) scripts and WS(S) without document CSP after recovery',
         );
     } finally {
-        $pending = $host->fixture_ipv6_finish();
+        if (isset($ipv6) && is_resource($ipv6)) {
+            fclose($ipv6);
+        }
         fclose($sink);
     }
-    $check($pending === 0, 'no pending IPv6 loopback connection');
     echo "PASS: preview native rule blocked 12 HTTP(S) and WS(S) attempts without CSP on IPv4, IPv6 and localhost\n";
     $oldView = WeakReference::create($fresh);
     $oldPage = WeakReference::create($fresh->page());

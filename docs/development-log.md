@@ -249,6 +249,7 @@
 | AGC-229 iOS 原生内容规则 | 导航策略不覆盖资源请求，框架 iOS 编译返回空、设置无效，隔离页拒绝初始列表 | 缺少 WKContentRuleListStore 和各页控制器的接入 | MyPHP IOS-WK-18 复用 ContentRules，启动时编译，未就绪禁止创建原生标签；保留 CSP 和导航限制 | **本地 2f75477 / MyPHP e6703e9c，Xcode 27.3，iPadOS 和 iOS 27.2 模拟器：** 无 CSP 时原生规则使 12 次 GET 降至 1 次，握手 2 降至 0。iPad 实际工厂视图模拟恢复后无 CSP 的脚本同样被拦。并发编译、失败保留、替换、清空、隔离和释放通过。正式应用缓存、旧系统、真机待测。 |
 | AGC-230 选择性放行验收 | 全拦截未覆盖重定向和缓存脚本 | 初测用 `currentScript.src` 误把重定向前地址当响应来源，改由服务器写入端口 | MyPHP 独立测试限定来源并叠加缓存脚本禁用规则，产品不加例外；恢复后无 CSP 测试覆盖四种协议 | **本地 c0315c6 / MyPHP 2782f039，iOS 和 iPadOS 27.2 模拟器：** 18 → 11 GET，升级 2 → 0，第二端口零请求。缓存脚本一次 GET，三次执行、一次拒绝。单独 iPadOS HTTPS Fetch 为 200、TypeError、200；不是远端收包证明。产品 HTTP(S) 脚本和 WS(S) 均失败，无待接收连接。DNS、正式包和真机待验。 |
 | AGC-231 回环主机边界 | 不同端口测试不能区分网址主机与解析地址 | 初次 IPv6 监听失败，当前模拟器 PHP Embed 未启用 getaddrinfo；MyPHP 接收记录还与传输适配变量重名 | 只在测试宿主绑定原生 IPv6 回环套接字，分开记录 Host 和监听地址；地址栏及无 CSP 恢复页均不加例外 | **本地 61ef62e / MyPHP 83ec5f67，iOS 和 iPadOS 27.2 模拟器：** 同端口三种主机对照 3 GET，各例外 1 GET，离线 0。iPad 预览 12 次 HTTP(S) 和 WS(S) 均失败，双监听无待接收连接。TN3179 明确 WKWebView 不依赖本地网络授权；不外推到 DNS、局域网和真机。 |
+| AGC-232 iOS PHP Embed 双栈解析 | AGC-231 测试宿主临时补了 IPv6 监听 | PHP 8.5.12 交叉编译时 Darwin 默认未启用 getaddrinfo，旧库仍报 gethostbyname failed | MyPHP IOS-WK-21 修复配置、缓存与归档校验，删除测试套接字 FFI，浏览器回归直接用两个 PHP 流 | **本地 2000275 / MyPHP 352f16c6，Xcode 27.3：** arm64 真机与模拟器运行库分别编译并校验归档；iOS 和 iPadOS 27.2 模拟器两种 IP 与 localhost 双向收发通过，后者走 IPv6。iPad 无 CSP 的 12 次请求仍全部失败，两监听均无连接。未发布运行库、未打包或真机验收，不等于外网 DNS 验收。 |
 
 ## 后续任务
 
