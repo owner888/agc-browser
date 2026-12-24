@@ -32,7 +32,7 @@ App::go(static function () use ($s, $window): void {
             throw new RuntimeException($message);
         }
     };
-    $load = static function (bool $reload = false) use ($s, $check) {
+    $load = static function (bool $reload = false, bool $replace = false) use ($s, $check) {
         if (!$reload) {
             $s->openTab();
         }
@@ -42,10 +42,15 @@ App::go(static function () use ($s, $window): void {
             public array $loads = [];
             public int $commits = 0;
             public bool $finished = false;
+            public bool $replaced = false;
         };
         $off = [
-            $page->on('loadingChanged', static function (bool $loading) use ($events): void {
+            $page->on('loadingChanged', static function (bool $loading) use ($events, $replace, $s): void {
                 $events->loads[] = $loading;
+                if ($replace && $loading && !$events->replaced) {
+                    $events->replaced = true;
+                    $s->reloadIgnoringCache();
+                }
             }),
             $page->on('didNavigate', static fn() => $events->commits++),
             $page->on('didFinishLoad', static fn() => $events->finished = true),
@@ -57,6 +62,7 @@ App::go(static function () use ($s, $window): void {
         foreach ($off as $remove) {
             $remove();
         }
+        $check($events->replaced === $replace, 'replacement command issued during provisional loading');
         $check($events->finished && !$s->showError && $events->commits === 1, 'expected one committed fixture');
         $check(in_array(true, $events->loads, true) && end($events->loads) === false, 'loading did not settle');
         $check(
@@ -92,9 +98,52 @@ App::go(static function () use ($s, $window): void {
         $s->activeView() === $first && $first->page()->eval("document.querySelector('details').open") === true,
         'DOM retained on return',
     );
+    // Stop while the reload decision is still in flight, not after didFinishLoad.
+    $page = $first->page();
+    $stopped = new class {
+        public bool $requested = false;
+        public int $commits = 0;
+        public int $finishes = 0;
+        public int $failures = 0;
+    };
+    $listeners = [
+        $page->on('loadingChanged', static function (bool $loading) use ($s, $stopped): void {
+            if ($loading && !$stopped->requested) {
+                $stopped->requested = true;
+                $s->stop();
+            }
+        }),
+        $page->on('didNavigate', static fn() => $stopped->commits++),
+        $page->on('didFinishLoad', static fn() => $stopped->finishes++),
+        $page->on('didFailLoad', static fn() => $stopped->failures++),
+    ];
+    $s->reload();
+    RunLoop::await(static fn() => $stopped->requested && !$page->isLoading(), 4);
+    $check($second->page()->eval('document.title') === 'Preview 2', 'stop stays scoped to the selected tab');
+    $check(
+        $page->eval("[document.title, document.querySelector('details').open]") === ['Preview 1', true]
+        && $s->activeView() === $first
+        && $page->url() === 'about:blank'
+        && !$s->tabs->active()['loading']
+        && !$s->showError
+        && $stopped->requested
+        && !$stopped->commits
+        && !$stopped->finishes
+        && !$stopped->failures,
+        'stop preserves the committed document with no late reload, finish or failure',
+    );
+    foreach ($listeners as $remove) {
+        $remove();
+    }
     $check(
         $load(true) === $first && $first->page()->eval("document.querySelector('details').open") === false,
         'reload reissues fixture without replacing WebView',
+    );
+    $check($first->page()->eval("document.querySelector('details').open = true") === true, 'mark current DOM');
+    $check(
+        $load(reload: true, replace: true) === $first
+        && $first->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 1', false],
+        'a second reload replaces the pending request with one fresh copy of the original HTML',
     );
     $s->openTab('https://example.invalid/');
     $check(

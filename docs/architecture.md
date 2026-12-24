@@ -859,5 +859,22 @@ without dropping another tab's answer. The regression checks both PHP state
 and the native queues at exit. This is engine and lifecycle evidence, not
 a screenshot, system-permission test or app-sandbox acceptance.
 
+### AGC-214 — Stop before commit preserves the visible document
+
+Nook v1.7.0 (`d4cc502`) `Packages/NookWeb/Sources/NookWeb/PageSession.swift`
+stops the primary view and returns to idle; `PageSession+Navigation.swift`
+also accounts for policy cancellation without a load failure. Chromium iOS
+`ios/web/public/web_state.h` exposes `Stop`, `IsLoading` and the last
+committed URL separately; `web_state_observer.h` warns that navigations
+may overlap. Reuse our toolbar and `BrowserState::stop` without a timer,
+new UI or application-level navigation policy.
+
+The regression issues Stop on the first real `loadingChanged(true)`.
+WebKit stopped, then the framework's deferred reload started again.
+MyPHP IOS-WK-03 ties that replay to the original native policy decision.
+Check both DOM and model, then force a new reload during the next load:
+the same view gets exactly one fresh document. This is a pre-commit
+guarantee, not a rollback after commit.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
