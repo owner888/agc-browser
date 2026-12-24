@@ -897,5 +897,16 @@ cancel, not start a download. The server already received the request. Keep
 the committed document and report the final response URL once; deduplicate
 by WebKit navigation in MyPHP, not by URL or code in the shared browser UI.
 
+### AGC-217 — A request is not its URL
+
+Nook v1.7.0 (d4cc502) PageSession+Navigation.swift restores the committed
+address on provisional failure and distinguishes cancellation from errors.
+Chromium iOS ios/web/public/web_state_observer.h warns that a second navigation
+can start before the first finishes and that loading is separate from commit.
+Use MyPHP's per-navigation identity, not a URL comparison or a debounce in
+BrowserState. The simulator compared the actual committing WKNavigation to
+the second request, including equal URLs. A superseded failure must not hide
+a genuine error on the new request. No changes to the shared UI or input gate.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
