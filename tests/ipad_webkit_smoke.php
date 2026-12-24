@@ -319,7 +319,12 @@ App::whenReady(static function () use ($window): void {
     );
     // Two independent views, one pending evaluation. The simulator host invokes
     // the delegate without killing a process, then resolves the old promise.
-    $host = FFI::cdef('int fixture_process_loss(int page_id); void fixture_before_commit(int page_id);');
+    $host = FFI::cdef('
+        int fixture_process_loss(int page_id);
+        void fixture_before_commit(int page_id);
+        int fixture_ipv6_start(int port);
+        int fixture_ipv6_finish(void);
+    ');
     $loss = (object) ['reasons' => [], 'commits' => 0, 'results' => []];
     $gone = $page->on('renderProcessGone', static fn(string $reason) => $loss->reasons[] = $reason);
     $commit = $page->on('didNavigate', static fn() => $loss->commits++);
@@ -460,6 +465,8 @@ App::whenReady(static function () use ($window): void {
     $sink = stream_socket_server('tcp://127.0.0.1:0');
     try {
         $endpoint = stream_socket_get_name($sink, false);
+        $port = (int) explode(':', $endpoint)[1];
+        $check($host->fixture_ipv6_start($port) === 1, 'dual loopback listeners on the same port');
         $loaded = (object) ['done' => false];
         $off = $fresh->page()->on('didFinishLoad', static fn() => $loaded->done = true);
         $fresh->page()->loadHTML(<<<HTML
@@ -473,34 +480,42 @@ App::whenReady(static function () use ($window): void {
         // introduce an exception here. Even TLS must not reach this socket.
         $outcomes = $fresh->page()->eval(<<<JS
         (async () => {
-            const socket = scheme => new Promise(resolve => {
-                const ws = new WebSocket(scheme + '://$endpoint/socket');
+            const socket = (scheme, host) => new Promise(resolve => {
+                const ws = new WebSocket(scheme + '://' + host + ':$port/socket');
                 ws.onopen = () => { ws.close(); resolve('opened'); };
                 ws.onerror = () => resolve('error');
             });
-            const script = new Promise(resolve => {
+            const script = (scheme, host) => new Promise(resolve => {
                 const node = document.createElement('script');
                 node.onload = () => resolve('loaded');
                 node.onerror = () => resolve('error');
-                node.src = 'https://$endpoint/test.js';
+                node.src = scheme + '://' + host + ':$port/test.js';
                 document.head.append(node);
             });
-            return Promise.all([script, socket('ws'), socket('wss')]);
+            // The parser already tried the first HTTP script on IPv4.
+            const pending = [];
+            for (const host of ['127.0.0.1', '[::1]', 'localhost']) {
+                if (host !== '127.0.0.1') pending.push(script('http', host));
+                pending.push(script('https', host), socket('ws', host), socket('wss', host));
+            }
+            return Promise.all(pending);
         })()
         JS);
         $read = [$sink];
         $write = $except = null;
         $check(
             $loaded->done
-            && $outcomes === ['error', 'error', 'error']
+            && $outcomes === array_fill(0, 11, 'error')
             && stream_select($read, $write, $except, 0) === 0
             && $fresh->page()->eval('window.outcome') === 'blocked',
             'the preview still blocks HTTP(S) scripts and WS(S) without document CSP after recovery',
         );
-        echo "PASS: preview native rule blocked HTTP(S) scripts and WS(S) before any loopback connection without CSP\n";
     } finally {
+        $pending = $host->fixture_ipv6_finish();
         fclose($sink);
     }
+    $check($pending === 0, 'no pending IPv6 loopback connection');
+    echo "PASS: preview native rule blocked 12 HTTP(S) and WS(S) attempts without CSP on IPv4, IPv6 and localhost\n";
     $oldView = WeakReference::create($fresh);
     $oldPage = WeakReference::create($fresh->page());
     $s->closeTab($s->tabs->selection);

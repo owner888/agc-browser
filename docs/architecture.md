@@ -1114,5 +1114,21 @@ factory view, remove only the test document CSP and attempt HTTP and
 HTTPS scripts plus WS and WSS against a disposable local listener.
 These checks do not establish a DNS or device local-network boundary.
 
+### AGC-231 — Local network privacy is not a WebKit boundary
+
+Nook v1.7.0 `TabsController+Lookup.swift` builds reader host rules and
+`PageSession.swift` installs them. Chromium distinguishes IP address spaces
+in [ip_address_space_util.cc](https://chromium.googlesource.com/chromium/src/+/main/services/network/public/cpp/ip_address_space_util.cc).
+The iOS WebKit URL matcher does not provide that address classification.
+Apple's [TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)
+says WKWebView traffic does not require local network access and Simulator
+does not implement local network privacy. Do not add a usage string or
+depend on a system denial to keep pages offline.
+
+The test host checks the same port over both loopback families. The
+browser makes no host exceptions. Keep filtering in WebKit, not a PHP
+resolver or a copied host list. No UI, runtime, ATS or permission change.
+Loopback receipts say nothing about LAN delivery or native app consent.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

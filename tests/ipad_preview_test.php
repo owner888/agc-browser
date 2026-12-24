@@ -88,6 +88,15 @@ check(
     $preview->showError && $preview->error === WebKitPreview::LOCAL_ONLY && $tabs->items === $before,
     'the framework HTTPS probe origin has no exception in the browser',
 );
+foreach (['127.0.0.1', '[::1]', 'localhost'] as $host) {
+    $preview->showError = false;
+    $preview->address = "https://$host/";
+    $preview->navigate();
+    check(
+        $preview->showError && $preview->error === WebKitPreview::LOCAL_ONLY && $tabs->items === $before,
+        "no address-bar exception for $host",
+    );
+}
 $preview->loadInSelectedTab('https://example.invalid/');
 $preview->openNewTabInSplit('https://example.invalid/');
 $preview->openPeek('https://example.invalid/');

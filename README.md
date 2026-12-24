@@ -29,7 +29,7 @@ Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IO
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-18 and its cached simulator runtime and SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-20 test host and its cached simulator runtime and SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -40,6 +40,8 @@ This runs native delegate, two-port HTTP redirect and attachment response, loopb
 The local preview compiles native WebKit rules for HTTP(S) and WebSocket URLs before creating a page. Compilation failure leaves native tabs unavailable rather than starting unfiltered. This is a second layer alongside the restrictive Content Security Policy (CSP). The Embed fixture checks that image, script, frame, Fetch, XHR and WebSocket attempts are blocked on initial load and after recovery. A separate two-port control confirms that navigation policy alone does not prevent cross-origin network requests.
 
 If a WebKit content process ends, only its tab shows **Try Again**. Reload creates a fresh copy of the built-in document in the same view. It does not restore unsaved changes. The default offscreen fixture simulates the delegate notification and never terminates processes.
+
+The network checks require IPv4 and IPv6 loopback and a local `localhost` name. They do not access a LAN service. WebKit does not need the system local network grant ([Apple TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)); the preview relies on explicit restrictions, not that prompt.
 
 The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all three isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 
