@@ -23,19 +23,21 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
 
-Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-16 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-17 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-16 and its cached simulator runtime and SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-17 and its cached simulator runtime and SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
 ```
 
 This runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with immediate departure after scrolling, resized article views, native page zoom, manual opt-out, script denials and app vetoes. It also runs the shared browser zoom commands and compares the tab and page factors with the actual CSS viewport width. The same fixture checks Find in page, including switching tabs, reloading and closing. The touch toolbar opens the shared search bar. The checks do not start the browser UI or qualify external navigation. A separate simulator-only permission probe attaches a temporary UIKit window and supplies camera and microphone usage strings to its own executable. No OS grants or browser permission changes are required. On 27.2, the Notification API was unavailable, not denied by a tested policy.
+
+The local preview uses a restrictive Content Security Policy (CSP). The Embed fixture checks that image, script, frame, Fetch, XHR and WebSocket attempts are blocked on initial load and after recovery. A separate two-port control confirms that navigation policy alone does not prevent cross-origin network requests.
 
 If a WebKit content process ends, only its tab shows **Try Again**. Reload creates a fresh copy of the built-in document in the same view. It does not restore unsaved changes. The default offscreen fixture simulates the delegate notification and never terminates processes.
 

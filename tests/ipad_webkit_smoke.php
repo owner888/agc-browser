@@ -85,7 +85,78 @@ App::go(static function () use ($s, $window): void {
         );
         return $view;
     };
+    $checkResources = static function (MyPHP\Page $page) use ($check): void {
+        // Observe CSP on the real built-in document. Only a newly allocated
+        // loopback listener is used, never a device service or external site.
+        $sink = stream_socket_server('tcp://127.0.0.1:0');
+        $check(is_resource($sink), 'bind loopback test listener');
+        try {
+            $address = stream_socket_get_name($sink, false);
+            $check(str_starts_with($address, '127.0.0.1:'), 'loopback-only test');
+            $readable = static function (int $timeout = 0) use ($sink): bool {
+                $read = [$sink];
+                $write = $except = null;
+                return match (stream_select($read, $write, $except, $timeout)) {
+                    0 => false,
+                    1 => true,
+                    default => throw new RuntimeException('loopback listener polling failed'),
+                };
+            };
+            // Prove this listener can observe a connection before testing denials.
+            $client = stream_socket_client("tcp://$address", timeout: 1);
+            $check(is_resource($client) && $readable(1), 'loopback positive control');
+            fclose(stream_socket_accept($sink, 0));
+            fclose($client);
+            $violations = $page->eval(<<<JS
+            (async () => {
+                const reports = [];
+                const received = new Promise(resolve => {
+                    document.addEventListener('securitypolicyviolation', function record(event) {
+                        reports.push(event.effectiveDirective);
+                        if (reports.length === 6) {
+                            document.removeEventListener('securitypolicyviolation', record);
+                            resolve(reports.sort());
+                        }
+                    });
+                });
+                const nodes = [];
+                for (const tag of ['img', 'script', 'iframe']) {
+                    const node = document.createElement(tag);
+                    node.src = 'http://$address/' + tag;
+                    node.hidden = true;
+                    document.body.append(node);
+                    nodes.push(node);
+                }
+                fetch('http://$address/fetch').catch(() => {});
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', 'http://$address/xhr');
+                xhr.send();
+                try { new WebSocket('ws://$address/socket'); }
+                catch (e) { if (e.name !== 'SecurityError') throw e; }
+                const blocked = await received;
+                for (const node of nodes) node.remove();
+                return blocked;
+            })()
+            JS);
+            $check(!$readable(), 'no subresource reached the listener');
+            $check(
+                $violations === [
+                    'connect-src',
+                    'connect-src',
+                    'connect-src',
+                    'frame-src',
+                    'img-src',
+                    'script-src-elem',
+                ],
+                'the built-in document blocks frame, image, script, Fetch, XHR and WebSocket',
+            );
+            echo "PASS: preview CSP reported six blocked attempts; no pending loopback connection\n";
+        } finally {
+            fclose($sink);
+        }
+    };
     $first = $load();
+    $checkResources($first->page());
     $id = $s->tabs->selection;
     foreach (['setPermissionHandler', 'setWindowOpenHandler'] as $method) {
         try {
@@ -295,6 +366,7 @@ App::go(static function () use ($s, $window): void {
     );
     $gone();
     $commit();
+    $checkResources($page);
     $s->showFind();
     $s->find->query = 'Preview 1';
     $s->searchFind();

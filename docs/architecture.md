@@ -1056,5 +1056,25 @@ separately exercises its own built-in document and shared tab model. No
 camera or microphone metadata, app permissions or network access were
 added to the product. Simulator activation is not a physical tap.
 
+### AGC-228 — Measure what reaches the server
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/TabsController+Lookup.swift`
+and `PageSession.swift` distinguish quiet reader frame policy from rules
+installed before first load. Chromium iOS
+[configuration provider](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/wk_web_view_configuration_provider.mm)
+and [rule list provider](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/wk_content_rule_list_provider.mm)
+also manage resource rules separately from navigation. No UI change.
+Do not copy host patterns or equate a URL filter with DNS or network isolation.
+
+The preview supplies the entire document, including a CSP before resource
+references. Exercise that document with a dedicated loopback listener
+before and after a simulated process loss. Verify listener readiness with
+a positive connection, then check six policy reports and the empty accept
+queue. Independently compare two WebKit loopback documents with and without
+the policy. Unreadable cross-origin responses can still represent actual
+requests. A website controls its own CSP, so this does not qualify remote
+content. Any additional resource enforcement belongs in native MyPHP, not
+a PHP URL parser or page script.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
