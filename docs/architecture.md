@@ -814,5 +814,31 @@ not write selection. MyPHP UI-SPLIT-02 restores typed tags without turning
 ordinary actions into choices. This is a local change after v1.218.2.
 Earlier simulator screenshots cover AGC-209, not the full workspace.
 
+### AGC-212 — Native page events without an iPad-specific toolbar
+
+Nook v1.7.0 (`d4cc502`), `Packages/NookWeb/Sources/NookWeb/`
+[PageSession+Navigation.swift](https://github.com/nook-browser/Nook/blob/d4cc502/Packages/NookWeb/Sources/NookWeb/PageSession%2BNavigation.swift)
+and `PageSession+UIDelegate.swift`: distinguish provisional failure, commit,
+completion, and cancellation; decide new-window and permission requests
+separately. Chromium iOS [WebStateObserver](https://chromium.googlesource.com/chromium/src/+/main/ios/web/public/web_state_observer.h)
+and [NavigationManager](https://chromium.googlesource.com/chromium/src/+/main/ios/web/public/navigation/navigation_manager.h)
+also distinguish same-document changes, network activity, last commit and
+history availability. No new browser controls or custom rendering required.
+
+`BrowserStatePageEvents` registers the same weak page-owner listeners for
+title, commit, loading/back/forward, completion, failure and process exit.
+A bundled `about:blank` commit is the fixture itself, not Chromium's initial
+blank. Preserve its title and keep it out of desktop history, script
+injection and crash recovery. Reload reissues the bundled HTML through
+MyPHP; the preview refuses all document-initiated navigation. No URL input
+is passed to WebKit. CEF-only services remain on their original path.
+
+MyPHP IOS-WK-01 supersedes the AGC-206 stub observations in source. The
+isolated launcher has no message handler, uses separate nonpersistent
+stores, and gates native action/response decisions. These are not proof
+that redirects cannot make off-origin requests or that every permission
+can be denied on all supported iPadOS versions. Keep the restrictive CSP
+and the product gate. The desktop WebKit probe is not an iPadOS run.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

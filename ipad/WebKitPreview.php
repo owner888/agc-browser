@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser\IPad;
 
-use MyPHP\{DevTools, PageOptions, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{DevTools, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
 
 /** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
 final class WebKitPreview
@@ -27,6 +27,9 @@ final class WebKitPreview
             engine: WebEngine::System,
         ));
         try {
+            // MyPHP blocks local links synchronously. Deny any further requests
+            // that reach the app; explicit HTML reload is handled before this hook.
+            $view->page()->on('willNavigate', static fn(NavigateEvent $event) => $event->preventDefault());
             $view->page()->loadHTML(<<<HTML
             <!doctype html>
             <html lang="en">

@@ -2222,6 +2222,7 @@ final class BrowserState
         $id = $this->tabs->add('about:blank', !$background, spaceId: $this->spaces->selection, title: $title);
         if ($view !== null) {
             $this->views[$id] = $view;
+            $this->observePage($view, $id);
         }
         $this->tabs->update($id, ['showWeb' => true]);
         if ($this->tabs->selection === $id) {
@@ -3191,6 +3192,11 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        if ($this->preview !== null) {
+            // The fixture is the document, not CEF's transient initial blank.
+            $this->tabs->update($id, ['loadCommitted' => true]);
+            return;
+        }
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
         if (!$this->isPrivate()) {
             BrowserCrashGuard::committed($url);
@@ -3371,6 +3377,9 @@ final class BrowserState
             App::later(fn() => $this->backgroundLoadEnded($id));
         }
         $this->syncAddress($id);
+        if ($this->preview !== null) {
+            return;
+        }
         $this->applyBoostsToTab($id);
         $this->applyCosmeticBlockerToTab($id);
         if (
@@ -3385,6 +3394,11 @@ final class BrowserState
 
     private function failed(string $id, LoadError $e): void
     {
+        if ($this->preview !== null) {
+            $this->tabs->update($id, ['loading' => false]);
+            $this->report('The operation couldn’t be completed.');
+            return;
+        }
         if ($this->backgroundLoading === $id) {
             App::later(fn() => $this->backgroundLoadEnded($id));
         }
@@ -3487,6 +3501,11 @@ final class BrowserState
             return;
         }
         $now = hrtime(true) / 1e9;
+        if ($this->preview !== null) {
+            $this->tabs->update($id, ['loading' => false]);
+            $this->report('The operation couldn’t be completed.');
+            return;
+        }
         $last = $this->rendererCrashes[$id] ?? null;
         $count = BrowserTabs::crashCount($last['at'] ?? null, $last['count'] ?? 0, $now, self::$wokeAt);
         $this->rendererCrashes[$id] = ['count' => $count, 'at' => $now];

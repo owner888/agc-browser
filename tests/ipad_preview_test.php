@@ -179,11 +179,62 @@ same(WebKitPreview::TAB_LIMIT - 1, count($tabs->items), 'closing last row remove
 same(array_key_last($tabs->items), $tabs->selection, 'closing last row selects previous tab');
 check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runtime on workspace path');
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
+// Public Page callback wiring, including the browser's weak owner, without an FFI host.
+$window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
+$browser = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+$browser->openTab();
+$browser->window = $window;
+$wv = new ReflectionClass(MyPHP\WebView::class);
+$embedded = $wv->newInstanceWithoutConstructor();
+$wv->getProperty('host')->setValue($embedded, $window);
+$backend = new ReflectionClass(MyPHP\Platform\iOS\Page::class);
+$wk = $backend->newInstanceWithoutConstructor();
+$backend->getProperty('isolated')->setValue($wk, true);
+$page = new MyPHP\Page(
+    $window,
+    $embedded,
+    0,
+    0,
+    new MyPHP\PageOptions(untrusted: true, devTools: MyPHP\DevTools::Disabled),
+    backendPage: $wk,
+);
+$wv->getProperty('page')->setValue($embedded, $page);
+$views = new ReflectionProperty($browser, 'views');
+$views->setValue($browser, ['tab-1' => $embedded]);
+new ReflectionMethod($browser, 'observePage')->invoke($browser, $embedded, 'tab-1');
+($wk->onLoading)(true, false, false);
+check($browser->tabs->active()['loading'], 'native loading drives the shared tab');
+($wk->onCommit)('about:blank');
+check(
+    $browser->tabs->active()['loadCommitted'] && $browser->tabs->active()['title'] === 'Preview 1',
+    'fixture commit does not reset to a desktop blank tab',
+);
+($wk->onTitle)('Local fixture');
+same('Local fixture', $browser->tabs->active()['title'], 'title delivered to the current tab owner');
+($wk->onLoading)(false, true, false);
+check(
+    !$browser->tabs->active()['loading'] && $browser->tabs->active()['back'],
+    'native history state reaches the navigation buttons',
+);
+($wk->onFail)('about:blank', -1000, 'test');
+check(
+    $browser->showError && $browser->tabs->active()['url'] === 'about:blank',
+    'failure keeps the fixture and reports an error',
+);
+$browser->showError = false;
+($wk->onGone)('terminated');
+check(
+    $browser->showError && !$browser->tabs->active()['loading'],
+    'termination reports failure without a desktop crash retry',
+);
+$views->setValue($browser, []);
+($wk->onTitle)('Late result');
+same('Local fixture', $browser->tabs->active()['title'], 'released view cannot mutate the tab');
 Device::setType(DeviceType::Desktop);
 $desktop = new Headless($view, 1100, 760);
 $desktop->frame(2);
 check($desktop->byLabel('Hide Sidebar') !== null && $desktop->byLabel('New Tab') !== null, 'same shell on desktop');
-Device::setType(null);
 $preview->windowClosed();
 $preview->openTab();
 check(!$preview->canOpenTab() && $preview->activeView() === null, 'closed preview cannot create new pages');
+Device::setType(null);
