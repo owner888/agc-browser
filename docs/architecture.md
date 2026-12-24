@@ -876,5 +876,16 @@ Check both DOM and model, then force a new reload during the next load:
 the same view gets exactly one fresh document. This is a pre-commit
 guarantee, not a rollback after commit.
 
+### AGC-215 — Which origin owns a redirect?
+
+Nook v1.7.0 (`d4cc502`) `Packages/NookWeb/Sources/NookWeb/PageSession+Navigation.swift`
+persists the final committed page, not a provisional URL. Chromium iOS
+`ios/web/public/navigation/web_state_policy_decider.h` distinguishes request
+and response policy and warns that a redirect can carry the previous frame's
+origin. `ios/web/public/web_state_observer.h` separates redirect from completion.
+Use MyPHP's native provisional identity, not a PHP URL comparison or the old
+tab address. The two-port test checks actual GETs independently of commit.
+Only the probe uses HTTP; neither the launcher nor the product admits it.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
