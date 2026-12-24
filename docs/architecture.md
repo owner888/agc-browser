@@ -887,5 +887,15 @@ Use MyPHP's native provisional identity, not a PHP URL comparison or the old
 tab address. The two-port test checks actual GETs independently of commit.
 Only the probe uses HTTP; neither the launcher nor the product admits it.
 
+### AGC-216 — A response denial is not a request veto
+
+Nook v1.7.0 (`d4cc502`) `PageSession+Navigation.swift` checks attachment
+disposition and main-frame MIME support before handing off to downloads.
+Chromium iOS `ios/web/public/navigation/web_state_policy_decider.h` separates
+response decisions from request decisions. Here the restricted preview must
+cancel, not start a download. The server already received the request. Keep
+the committed document and report the final response URL once; deduplicate
+by WebKit navigation in MyPHP, not by URL or code in the shared browser UI.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
