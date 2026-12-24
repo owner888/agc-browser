@@ -840,5 +840,24 @@ that redirects cannot make off-origin requests or that every permission
 can be denied on all supported iPadOS versions. Keep the restrictive CSP
 and the product gate. The desktop WebKit probe is not an iPadOS run.
 
+### AGC-213 — Exercise the iPadOS engine without packaging the UI
+
+Revisited the AGC-212 navigation boundary: an app veto is not proof that
+WebKit honored it. An iPadOS simulator CLI host runs the real MyPHP launcher,
+PHP Embed, pinned SQLite and `BrowserState` with a window shell that has
+no UIKit scene or renderer. Register listeners before the next phone turn.
+Read actual DOM state via the test host, never inject a security policy.
+The native probes are separate from product views: WebKit's simulated HTTPS
+responses carry only synthetic data and a real loopback TLS server presents
+an untrusted certificate. No CA is installed. The product still loads only
+bundled HTML.
+
+Vetoing a local hash jump in PHP still allowed WebKit to change the address;
+MyPHP now rejects bundled links synchronously. Closing a tab with an
+evaluation in flight left an orphaned native result. IOS-WK-02 discards it
+without dropping another tab's answer. The regression checks both PHP state
+and the native queues at exit. This is engine and lifecycle evidence, not
+a screenshot, system-permission test or app-sandbox acceptance.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

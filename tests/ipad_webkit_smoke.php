@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+// Pass this file to MyPHP's scripts/check-ios-webkit.sh as the optional Embed fixture.
+// Only the host window/surface is headless. The phone loop, BrowserState, SQLite,
+// native WebViews, IPC boundary and document events are the production paths.
+use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
+use MyPHP\{App, RunLoop, Window};
+use MyPHP\Platform\PhoneHost;
+
+if (!App::isIOS()) {
+    throw new RuntimeException('Requires the iOS simulator WebKit test host.');
+}
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../ipad/WebKitPreview.php';
+
+$window = new ReflectionClass(Window::class)->newInstanceWithoutConstructor();
+foreach ([
+    'id' => 1,
+    'native' => new ReflectionClass(MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor(),
+    'runtime' => new ReflectionClass(MyPHP\UI\Runtime::class)->newInstanceWithoutConstructor(),
+] as $field => $value) {
+    new ReflectionProperty($window, $field)->setValue($window, $value);
+}
+PhoneHost::start(App::backend()->step(...), static fn() => null, static fn() => null);
+$s = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+$s->window = $window;
+App::go(static function () use ($s, $window): void {
+    $check = static function (bool $pass, string $message): void {
+        if (!$pass) {
+            throw new RuntimeException($message);
+        }
+    };
+    $load = static function (bool $reload = false) use ($s, $check) {
+        if (!$reload) {
+            $s->openTab();
+        }
+        $view = $s->activeView() ?? throw new RuntimeException($s->error);
+        $page = $view->page();
+        $events = new class {
+            public array $loads = [];
+            public int $commits = 0;
+            public bool $finished = false;
+        };
+        $off = [
+            $page->on('loadingChanged', static function (bool $loading) use ($events): void {
+                $events->loads[] = $loading;
+            }),
+            $page->on('didNavigate', static fn() => $events->commits++),
+            $page->on('didFinishLoad', static fn() => $events->finished = true),
+        ];
+        if ($reload) {
+            $s->reload();
+        }
+        RunLoop::await(static fn() => $events->finished || $s->showError, 4);
+        foreach ($off as $remove) {
+            $remove();
+        }
+        $check($events->finished && !$s->showError && $events->commits === 1, 'expected one committed fixture');
+        $check(in_array(true, $events->loads, true) && end($events->loads) === false, 'loading did not settle');
+        $check(
+            $page->url() === 'about:blank' && $s->tabs->active()['loadCommitted'] && !$s->tabs->active()['loading'],
+            'tab state after commit',
+        );
+        $check(
+            $page->eval(
+                "typeof window.myphp === 'undefined' && typeof window.webkit?.messageHandlers?.myphp === 'undefined'",
+            ) === true,
+            'unexpected app bridge',
+        );
+        return $view;
+    };
+    $first = $load();
+    $id = $s->tabs->selection;
+    $check($first->page()->eval("document.querySelector('details').open = true") === true, 'open local details');
+    $first->page()->eval("location.hash = 'blocked'");
+    $check(
+        $first->page()->eval('location.href') === 'about:blank' && $first->page()->url() === 'about:blank',
+        'local fragment must be stopped before the document address changes',
+    );
+    $second = $load();
+    $otherId = $s->tabs->selection;
+    $check($second !== $first && count($window->webViewList()) === 2, 'two live views');
+    $check(
+        $second->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 2', false],
+        'separate DOM',
+    );
+    $s->tabs->selection = $id;
+    $s->selectionChanged();
+    $check(
+        $s->activeView() === $first && $first->page()->eval("document.querySelector('details').open") === true,
+        'DOM retained on return',
+    );
+    $check(
+        $load(true) === $first && $first->page()->eval("document.querySelector('details').open") === false,
+        'reload reissues fixture without replacing WebView',
+    );
+    $s->openTab('https://example.invalid/');
+    $check(
+        $s->showError && $s->error === WebKitPreview::LOCAL_ONLY && count($window->webViewList()) === 2,
+        'external navigation gate',
+    );
+    $s->showError = false;
+    $pending = new class {
+        public bool $cancelled = false;
+    };
+    App::go(static function () use ($first, $pending): void {
+        try {
+            $first->page()->eval('document.title');
+        } catch (RuntimeException $error) {
+            $pending->cancelled = $error->getMessage() === 'myphp: the page is gone';
+        }
+    });
+    $s->closeTab($id);
+    $check($first->isDestroyed() && $s->activeView() === $second, 'adjacent selection');
+    $check($second->page()->eval('document.title') === 'Preview 2', 'surviving page still answers');
+    RunLoop::await(static fn() => $pending->cancelled, 2);
+    $check($pending->cancelled, 'destroying a view cancels its outstanding evaluation');
+    $s->closeTab($otherId);
+    $check($second->isDestroyed() && $window->webViewList() === [], 'last view released');
+    $s->windowClosed();
+    $check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'unexpected Chromium runtime');
+    App::later(static function (): void {
+        echo "PASS: iOS WebKit Embed fixture\n";
+        PhoneHost::stop();
+    });
+});
