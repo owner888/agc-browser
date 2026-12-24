@@ -931,5 +931,16 @@ of the host command. A page's history script has the same action type but
 no such identity. Vetoes remain possible and the cursor can roll back after
 loading ends. Never reconstruct the URL from tab state to simulate Back.
 
+### AGC-220 — Do not delay history traversal to preserve a scroll offset
+
+Nook v1.7.0 (`d4cc502`) `PageSession+SwipeBack+macOS.swift` notes that
+manual restoration can defeat snapshot timing. Its macOS private gesture
+workaround is not appropriate on iPad. Chromium iOS `navigation_item.h`
+describes text-fragment anchors for a different case, cross-device restore.
+Here the same live WKWebView holds both pages. Keep the correction inside
+MyPHP, keyed to a native item rather than URL, not in BrowserState or the
+address bar. Test both UIKit and the document immediately after traversal.
+Do not override a manual page or assume the same geometry after rotation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

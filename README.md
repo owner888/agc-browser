@@ -29,13 +29,13 @@ Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 (both afte
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-08 and its cached simulator runtime and SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-09 and its cached simulator runtime and SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
 ```
 
-This runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with script denials and app vetoes. It does not start the UI or qualify external navigation. For a later packaged simulator run, boot an iPad Simulator in Xcode and run from the repository root:
+This runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with immediate departure after scrolling, manual opt-out, script denials and app vetoes. It does not start the UI or qualify external navigation. For a later packaged simulator run, boot an iPad Simulator in Xcode and run from the repository root:
 
 ```sh
 project=$(sh scripts/stage-ipad.sh)
