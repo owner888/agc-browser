@@ -87,6 +87,24 @@ App::go(static function () use ($s, $window): void {
     };
     $first = $load();
     $id = $s->tabs->selection;
+    foreach (['setPermissionHandler', 'setWindowOpenHandler'] as $method) {
+        try {
+            $first->page()->$method(static fn() => true);
+            throw new RuntimeException("Isolated preview accepted $method");
+        } catch (MyPHP\Platform\Unsupported) {
+            $first->page()->$method(null);
+        }
+    }
+    $check(
+        $first->page()->eval("window.open('about:blank', '_blank') === null") === true
+        && $first->page()->eval("!confirm('Test') && prompt('Test', 'value') === null") === true
+        && count($window->webViewList()) === 1
+        && $s->tabs->selection === $id
+        && count($s->tabs->items) === 1
+        && !$s->showError
+        && $first->page()->eval('document.title') === 'Preview 1',
+        'popup and dialog requests cannot replace the page or create another window or tab',
+    );
     $check($first->page()->eval("document.querySelector('details').open = true") === true, 'open local details');
     $first->page()->eval("location.hash = 'blocked'");
     $check(

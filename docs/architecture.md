@@ -1038,5 +1038,23 @@ committed source and native cancellation. If no document ever committed,
 the preview factory uses its own number keyed weakly by view, never the
 editable tab title, an address or website data. Only the user initiates retry.
 
+### AGC-227 — Permission decisions stay in the isolated delegate
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+UIDelegate.swift`
+separates quiet reader pages from interactive capture and distinguishes
+popup configurations. Its combined request needs both permissions.
+Chromium iOS [CRWWKUIHandler](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/crw_wk_ui_handler.mm)
+routes capture and location requests to a permission presenter. The
+preview has no grant UI, secondary window or stored site allowlist. It
+uses the MyPHP WKUIDelegate denials, not desktop handlers or a script
+shim. A missing API is not a denial; file and location decision hooks
+are public only from iOS 18.4 and 27 respectively.
+
+MyPHP tests real WebKit requests from one synthetic origin with a visible
+test window, temporary usage strings and no PHP bridge. The browser test
+separately exercises its own built-in document and shared tab model. No
+camera or microphone metadata, app permissions or network access were
+added to the product. Simulator activation is not a physical tap.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
