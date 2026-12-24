@@ -2590,7 +2590,9 @@ final class BrowserState
             $this->updateFindMenu();
             return;
         }
-        if ($next && !$this->find->canAdvance()) {
+        // A just-selected tab may not have committed its first document.
+        // finished() will run the current query once that document exists.
+        if ($view->page()->url() === '' || $next && !$this->find->canAdvance()) {
             return;
         }
         $id = $this->find->tab;
@@ -3192,6 +3194,10 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        if ($this->find->visible && $this->find->tab === $id) {
+            $this->find->invalidate();
+            $this->updateFindMenu();
+        }
         if ($this->preview !== null) {
             // The fixture is the document, not CEF's transient initial blank.
             $this->tabs->update($id, ['loadCommitted' => true]);
@@ -3224,10 +3230,6 @@ final class BrowserState
             $this->history->recordVisit($tab['profileId'], $url, $tab['titleIsFallback'] ? '' : $tab['title']);
         }
         $this->persistSession(); // a Favorite or pinned page's tab too: open at quit, it is open again
-        if ($this->find->visible && $this->find->tab === $id) {
-            $this->find->invalidate();
-            $this->updateFindMenu();
-        }
         if ($id === $this->tabs->selection && $this->isCurrentPagePdf()) {
             $this->revealPdfControls();
         } // PageSession.pdfLoadStateChanged: a PDF loaded shows its controls
@@ -3377,11 +3379,10 @@ final class BrowserState
             App::later(fn() => $this->backgroundLoadEnded($id));
         }
         $this->syncAddress($id);
-        if ($this->preview !== null) {
-            return;
+        if ($this->preview === null) {
+            $this->applyBoostsToTab($id);
+            $this->applyCosmeticBlockerToTab($id);
         }
-        $this->applyBoostsToTab($id);
-        $this->applyCosmeticBlockerToTab($id);
         if (
             $this->find->visible
             && $this->find->tab === $id
@@ -3501,6 +3502,9 @@ final class BrowserState
             return;
         }
         $now = hrtime(true) / 1e9;
+        if ($this->find->visible && $this->find->tab === $id) {
+            $this->closeFind(false);
+        }
         if ($this->preview !== null) {
             $this->tabs->update($id, ['loading' => false]);
             $this->report('The operation couldn’t be completed.');

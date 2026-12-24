@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use MyPHP\App;
 
-return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) {
+$findBar = require __DIR__ . '/BrowserFindBar.php';
+
+return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) use ($findBar) {
     // Hover-only row actions are unavailable on touch. Keep the existing detail
     // toolbar there, including the stack's Back button when MyPHP collapses.
     $showToolbar = !$sidebarVisible || \MyPHP\Device::isTouch();
@@ -328,117 +330,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                                                                     alignment: HorizontalAlignment::trailing,
                                                                     spacing: 6,
                                                                 )(
-                                                                    HStack(spacing: 8)(
-                                                                        TextField(
-                                                                            'Find in page',
-                                                                            text: $this->find->query,
-                                                                            prompt: 'Find in page',
-                                                                        )
-                                                                            ->labelsHidden()
-                                                                            ->frame(width: 190)
-                                                                            ->focused($this->find->focused)
-                                                                            ->onSubmit(fn() => App::later(
-                                                                                fn() => $this->searchFind(true),
-                                                                            ))
-                                                                            ->onKeyPress(KeyEquivalent::escape, function () {
-                                                                                App::later(fn() => $this->closeFind());
-                                                                                return KeyPressResult::handled;
-                                                                            })
-                                                                            ->onChange(
-                                                                                of: $this->find->query,
-                                                                                action: fn() => App::later(
-                                                                                    fn() => $this->searchFind(),
-                                                                                ),
-                                                                            ),
-                                                                        Text(
-                                                                            verbatim: $this->find->searching
-                                                                                ? '…'
-                                                                                : (
-                                                                                    $this->find->query === ''
-                                                                                        ? ''
-                                                                                        : $this->find->active
-                                                                                        . ' / '
-                                                                                        . $this->find->matches
-                                                                                ),
-                                                                        )
-                                                                            ->foregroundStyle(Color::secondary)
-                                                                            ->frame(width: 58),
-                                                                        Toggle(
-                                                                            'Match Case',
-                                                                            isOn: $this->find->matchCase,
-                                                                        )
-                                                                            ->toggleStyle(ToggleStyle::checkbox)
-                                                                            ->onChange(
-                                                                                of: $this->find->matchCase,
-                                                                                action: fn() => App::later(
-                                                                                    fn() => $this->searchFind(),
-                                                                                ),
-                                                                            ),
-                                                                        Button(
-                                                                            action: fn() => App::later(
-                                                                                fn() => $this->searchFind(true, true),
-                                                                            ),
-                                                                            label: Label(
-                                                                                'Previous Match',
-                                                                                systemImage: 'chevron.up',
-                                                                            ),
-                                                                        )
-                                                                            ->disabled(!$this->find->canAdvance())
-                                                                            ->help('Previous Match'),
-                                                                        Button(
-                                                                            action: fn() => App::later(
-                                                                                fn() => $this->searchFind(true),
-                                                                            ),
-                                                                            label: Label(
-                                                                                'Next Match',
-                                                                                systemImage: 'chevron.down',
-                                                                            ),
-                                                                        )
-                                                                            ->disabled(!$this->find->canAdvance())
-                                                                            ->help('Next Match'),
-                                                                        !$this->isPrivate()
-                                                                        && $this->aiAssistantEnabled
-                                                                        && trim($this->find->query) !== ''
-                                                                            ? Button(
-                                                                                'Ask AI',
-                                                                                systemImage: 'sparkles',
-                                                                                action: fn() => App::later(
-                                                                                    fn() => $this->askOnPage(),
-                                                                                ),
-                                                                            )
-                                                                                ->buttonStyle(ButtonStyle::bordered)
-                                                                                ->disabled($this->find->asking)
-                                                                            : null,
-                                                                        Button(
-                                                                            action: fn() => App::later(
-                                                                                fn() => $this->closeFind(),
-                                                                            ),
-                                                                            label: Label(
-                                                                                'Close Find',
-                                                                                systemImage: 'xmark',
-                                                                            ),
-                                                                        )->help('Close Find'),
-                                                                    )
-                                                                        ->padding(Edge::horizontal, 12)
-                                                                        ->padding(Edge::vertical, 8)
-                                                                        ->buttonStyle(ButtonStyle::borderless)
-                                                                        ->labelStyle(LabelStyle::iconOnly)
-                                                                        ->background(Color::secondarySystemBackground)
-                                                                        ->cornerRadius(12)
-                                                                        ->overlay(
-                                                                            RoundedRectangle(cornerRadius: 12)
-                                                                                ->stroke(
-                                                                                    Color::primary->opacity(0.14),
-                                                                                    1,
-                                                                                )
-                                                                                ->allowsHitTesting(false),
-                                                                        )
-                                                                        ->shadow(
-                                                                            Color::black->opacity(0.24),
-                                                                            radius: 14,
-                                                                            y: 4,
-                                                                        )
-                                                                        ->id('find-bar'),
+                                                                    $findBar(),
                                                                     $this->find->askAnswer !== ''
                                                                         ? HStack(spacing: 8)(
                                                                             Image(systemName: 'sparkles')
@@ -603,6 +495,14 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ->toolbar(...[
                 ...$navigation(),
                 ...$miniAdopt,
+                ...(
+                    \MyPHP\Device::isTouch() && $page !== null && ($tab['showWeb'] ?? false)
+                        ? [Button(
+                            action: fn() => App::later(fn() => $this->showFind()),
+                            label: Label('Find in page', systemImage: 'doc.text.magnifyingglass'),
+                        )->help('Find in page')]
+                        : []
+                ),
                 Button(
                     action: fn() => $this->openCommandBar(),
                     label: Label('Address', systemImage: 'magnifyingglass'),

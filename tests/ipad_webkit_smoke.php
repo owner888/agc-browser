@@ -109,7 +109,39 @@ App::go(static function () use ($s, $window): void {
     $s->zoom(1);
     $s->zoom(1);
     $zoomed(1.5);
+    $found = static function (int $matches, int $active) use ($s, $check): void {
+        RunLoop::await(static fn() => $s->find->tab === $s->tabs->selection && !$s->find->searching, 3);
+        $check(
+            $s->find->visible
+            && $s->find->tab === $s->tabs->selection
+            && !$s->find->searching
+            && $s->find->matches === $matches
+            && $s->find->active === $active
+            && $s->find->canAdvance() === $matches > 0,
+            "expected find $active/$matches, got {$s->find->active}/{$s->find->matches}",
+        );
+    };
+    $s->showFind();
+    $s->find->query = 'page';
+    $s->searchFind();
+    $found(2, 1);
+    $s->searchFind(next: true);
+    $found(2, 2);
+    $s->searchFind(next: true);
+    $found(2, 1);
+    $s->searchFind(next: true, backward: true);
+    $found(2, 2);
+    $s->find->query = 'PAGE';
+    $s->find->matchCase = true;
+    $s->searchFind();
+    $found(0, 0);
+    $s->find->matchCase = false;
+    $s->searchFind();
+    $s->find->query = 'Preview 1';
+    $s->searchFind();
+    $found(1, 1);
     $second = $load();
+    $found(0, 0);
     $otherId = $s->tabs->selection;
     $check($second !== $first && count($window->webViewList()) === 2, 'two live views');
     $check(
@@ -122,6 +154,7 @@ App::go(static function () use ($s, $window): void {
     );
     $s->tabs->selection = $id;
     $s->selectionChanged();
+    $found(1, 1);
     $check(
         $s->activeView() === $first && $first->page()->eval("document.querySelector('details').open") === true,
         'DOM retained on return',
@@ -175,6 +208,17 @@ App::go(static function () use ($s, $window): void {
         $load(reload: true, replace: true) === $first
         && $first->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 1', false],
         'a second reload replaces the pending request with one fresh copy of the original HTML',
+    );
+    $found(1, 1);
+    $s->find->query = 'page';
+    $s->searchFind();
+    $s->closeFind(false);
+    $check(
+        $first->page()->eval("typeof window.__myphp === 'undefined' && !document.querySelector('mark')")
+        && !$s->find->visible
+        && !$s->find->searching
+        && $s->find->matches === 0,
+        'closing find cancels its result without injecting a bridge or marks',
     );
     $zoomed(1.25);
     $s->zoom(0);

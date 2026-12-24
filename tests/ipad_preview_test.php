@@ -235,6 +235,61 @@ try {
 } finally {
     $pages->setValue(null, $saved);
 }
+// The touch detail has no desktop Edit menu. Exercise its entry with a
+// mounted page, but leave real text search to the simulator fixture.
+$screen = new Headless(Content::file(__DIR__ . '/../view.php', $browser)->view, 1032, 1376);
+new ReflectionProperty($window, 'runtime')->setValue($window, $screen->rt);
+new ReflectionProperty($window, 'native')->setValue(
+    $window,
+    new ReflectionClass(MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor(),
+);
+$screen->rt->touch = true;
+$screen->theme = MyPHP\UI\Theme::phone(false);
+$screen->frame(3);
+$screen->clickLabel('Find in page');
+App::dispatch();
+$screen->frame(3);
+check($browser->find->visible && $browser->find->tab === 'tab-1', 'touch toolbar opens find on current page');
+foreach ([
+    [1032, 1376, false],
+    [1376, 1032, false],
+    [600, 800, true], // two columns, narrow detail
+    [480, 800, true],
+    [420, 800, true],
+    [360, 640, true],
+    [1032, 1376, false],
+] as [$width, $height, $wrapped]) {
+    [$screen->w, $screen->h] = [$width, $height];
+    $screen->frame(3);
+    $field = null;
+    $walk = static function ($node) use (&$walk, &$field): void {
+        if ($node->kind === MyPHP\UI\Node::INPUT) {
+            $field = $node;
+        }
+        foreach ($node->kids as $child) {
+            $walk($child);
+        }
+    };
+    $walk($screen->root);
+    [$x, $y, $w, $h] = $screen->rect($field);
+    check($x >= 0 && ($x + $w) <= $width && $w >= 160, "search field remains on screen at $width");
+    foreach (['Find in page', 'Previous Match', 'Next Match', 'Close Find'] as $label) {
+        $node = $screen->byLabel($label);
+        [$left, $top, $size] = $screen->rect($node);
+        check($left >= 0 && ($left + $size) <= $width, "$label stays inside $width");
+    }
+    same($wrapped, $top >= ($y + $h), "controls wrap only when needed at $width");
+}
+$backend->getProperty('closed')->setValue($wk, true);
+$wv->getProperty('native')->setValue(
+    $embedded,
+    new ReflectionClass(MyPHP\Platform\iOS\WebView::class)->newInstanceWithoutConstructor(),
+);
+$screen->clickLabel('Close Find');
+App::dispatch();
+$screen->frame(2);
+check(!$browser->find->visible && $screen->byLabel('Close Find') === null, 'close dismisses the shared bar');
+$backend->getProperty('closed')->setValue($wk, false);
 ($wk->onFail)('about:blank', -1000, 'test');
 check(
     $browser->showError && $browser->tabs->active()['url'] === 'about:blank',

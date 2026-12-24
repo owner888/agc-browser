@@ -965,5 +965,24 @@ includes queued changes so fast commands advance. A factor alone does
 not prove reflow: check the CSS viewport width after the command. The
 built-in previews have no site host and do not save preferences.
 
+### AGC-223 — One find bar, native results
+
+Nook v1.7.0 (`d4cc502`) `FindManager.swift` keeps the query across session
+changes; `PageSession+Navigation.swift` decorates DOM text with scripts.
+Keep the former behavior without copying the latter. `FindBarView.swift`
+uses an 8 pt gap, 160 pt field, and chevron and close actions. We keep
+the existing 190 pt field, count and Match Case control. There was no
+equivalent NookiOS action in the tag. The touch detail toolbar adds Find
+in page since the desktop Edit menu isn't available. `ViewThatFits` can
+stack controls below the query in a narrow detail. No device thresholds.
+
+[Chromium iOS](https://chromium.googlesource.com/chromium/src/+/main/ios/web/find_in_page/find_in_page_manager_impl.mm)
+uses UIKit find interaction and polls its active session. For the shared
+MyPHP bar, use WebKit's public UIKit search ranges and completion instead
+of presenting a second navigator. The app receives only a count and
+one-based active index. On commit invalidate stale state, then search
+the selected document on finish. No injected search scripts, IPC access
+or new URL permissions. Desktop CEF continues to own its find commands.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
