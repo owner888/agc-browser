@@ -1095,5 +1095,24 @@ installation. The test host replaces only the test document to check a
 script request without CSP after simulated recovery. URL matching alone
 does not classify DNS answers or guarantee network isolation for websites.
 
+### AGC-230 — Test selective access outside the application
+
+Nook v1.7.0 `TabsController+Lookup.swift` builds reader URL blocks and
+`PageSession.swift` installs them before loading. Chromium iOS
+[WKContentRuleListProvider](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/wk_content_rule_list_provider.mm)
+updates controller lists. Neither is a reason to grant network access
+to our fixed preview. WebKit's
+[CachedResourceLoader](https://github.com/WebKit/WebKit/blob/main/Source/WebCore/loader/cache/CachedResourceLoader.cpp)
+checks content extensions; test actual execution even when a resource
+does not need another network request.
+
+Only independent MyPHP fixtures make exceptions. No per-request PHP,
+UI changes or changes to Chromium. Compare script execution and both
+loopback ports across redirects and a rule update without a reload.
+Online Fetch results are not remote server logs. In the real preview
+factory view, remove only the test document CSP and attempt HTTP and
+HTTPS scripts plus WS and WSS against a disposable local listener.
+These checks do not establish a DNS or device local-network boundary.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

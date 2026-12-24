@@ -469,15 +469,35 @@ App::whenReady(static function () use ($window): void {
         HTML);
         RunLoop::await(static fn() => $loaded->done, 3);
         $off();
+        // The framework's selective-origin and online fixtures must never
+        // introduce an exception here. Even TLS must not reach this socket.
+        $outcomes = $fresh->page()->eval(<<<JS
+        (async () => {
+            const socket = scheme => new Promise(resolve => {
+                const ws = new WebSocket(scheme + '://$endpoint/socket');
+                ws.onopen = () => { ws.close(); resolve('opened'); };
+                ws.onerror = () => resolve('error');
+            });
+            const script = new Promise(resolve => {
+                const node = document.createElement('script');
+                node.onload = () => resolve('loaded');
+                node.onerror = () => resolve('error');
+                node.src = 'https://$endpoint/test.js';
+                document.head.append(node);
+            });
+            return Promise.all([script, socket('ws'), socket('wss')]);
+        })()
+        JS);
         $read = [$sink];
         $write = $except = null;
         $check(
             $loaded->done
+            && $outcomes === ['error', 'error', 'error']
             && stream_select($read, $write, $except, 0) === 0
             && $fresh->page()->eval('window.outcome') === 'blocked',
-            'the preview network filter still blocks the first script without document CSP after recovery',
+            'the preview still blocks HTTP(S) scripts and WS(S) without document CSP after recovery',
         );
-        echo "PASS: preview native rule blocked a script before any loopback connection without CSP\n";
+        echo "PASS: preview native rule blocked HTTP(S) scripts and WS(S) before any loopback connection without CSP\n";
     } finally {
         fclose($sink);
     }

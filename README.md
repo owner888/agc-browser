@@ -43,7 +43,7 @@ If a WebKit content process ends, only its tab shows **Try Again**. Reload creat
 
 The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all three isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 
-For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation. The iPad browser itself still refuses that URL.
+For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation and tests Fetch before, during and after blocking that exact URL. The iPad browser itself still refuses that URL.
 
 For a later packaged simulator run, boot an iPad Simulator in Xcode and run from the repository root:
 
