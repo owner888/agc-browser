@@ -908,5 +908,17 @@ BrowserState. The simulator compared the actual committing WKNavigation to
 the second request, including equal URLs. A superseded failure must not hide
 a genuine error on the new request. No changes to the shared UI or input gate.
 
+### AGC-218 — History restoration and reload are distinct
+
+Nook v1.7.0 (`d4cc502`) `PageSession.swift` uses the primary view for Back
+and Forward. `PageSession+Navigation.swift` refreshes navigation state on
+commit, finish and failure. Chromium iOS `ios/web/public/navigation/navigation_manager.h`
+separates the last committed item, relative traversal and reload. Keep one
+WebKit view and use native history flags. MyPHP's same-origin HTTP probe
+checks live document state independently of history length. The browser
+test replays toolbar snapshots through the native event decoder without
+giving the local preview a network entry point. This is not a keyboard,
+touch or persistent session test.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

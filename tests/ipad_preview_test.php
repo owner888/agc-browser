@@ -211,11 +211,30 @@ check(
 );
 ($wk->onTitle)('Local fixture');
 same('Local fixture', $browser->tabs->active()['title'], 'title delivered to the current tab owner');
-($wk->onLoading)(false, true, false);
-check(
-    !$browser->tabs->active()['loading'] && $browser->tabs->active()['back'],
-    'native history state reaches the navigation buttons',
-);
+// Replay the iPad simulator's history snapshots through the native event decoder.
+// Only the real WebKit probe opens the loopback pages. This workspace stays local.
+$pages = $backend->getProperty('pages');
+$saved = $pages->getValue();
+try {
+    $pages->setValue(null, [1 => $wk]);
+    foreach ([
+        'second page' => [false, true, false],
+        'back in flight' => [true, false, true],
+        'back settled' => [false, false, true],
+        'forward settled' => [false, true, false],
+        'reload settled' => [false, true, false],
+        'back then force reload' => [false, false, true],
+        'new branch' => [false, true, false],
+    ] as $step => $flags) {
+        MyPHP\Platform\iOS\Page::dispatch(1, true, json_encode(['state', ...$flags], JSON_THROW_ON_ERROR));
+        $tab = $browser->tabs->active();
+        same($flags, [$tab['loading'], $tab['back'], $tab['forward']], "shared toolbar: $step");
+        same($flags, [$page->isLoading(), $page->canGoBack(), $page->canGoForward()], "native state: $step");
+    }
+    check($browser->activeView() === $embedded && !$browser->allowsWebNavigation(), 'history never enables URL input');
+} finally {
+    $pages->setValue(null, $saved);
+}
 ($wk->onFail)('about:blank', -1000, 'test');
 check(
     $browser->showError && $browser->tabs->active()['url'] === 'about:blank',
