@@ -458,6 +458,45 @@ App::whenReady(static function () use ($window): void {
         && $fresh->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 3', false],
         'new tab starts with a fresh local document after the last tab closes',
     );
+    // Bypass the address bar only in the harness. A native preflight
+    // refusal must leave both the visible DOM and the reload source intact.
+    $refused = (object) ['errors' => []];
+    $off = $fresh->page()->on('didFailLoad', static fn(MyPHP\LoadError $e) => $refused->errors[] = $e->getCode());
+    $fresh->page()->eval("document.querySelector('details').open = true");
+    $sdk = getenv('MYPHP_TEST_WEBKIT_SDK');
+    if ($sdk) {
+        $listener = stream_socket_server('tcp://127.0.0.1:0');
+        try {
+            $fresh->page()->loadURL('https://' . stream_socket_get_name($listener, false) . '/blocked');
+            RunLoop::await(static fn() => $refused->errors !== [], 3);
+            $read = [$listener];
+            $write = $except = null;
+            $check(stream_select($read, $write, $except, 0) === 0, 'no connection on an unsupported WebKit build');
+        } finally {
+            fclose($listener);
+        }
+    } else {
+        $fresh->page()->loadURL('file:///not-a-preview');
+        RunLoop::await(static fn() => $refused->errors !== [], 3);
+    }
+    $check(
+        $refused->errors === [-1002]
+        && $s->showError
+        && $s->tabs->active()['url'] === 'about:blank'
+        && !$fresh->page()->isLoading()
+        && $fresh->page()->eval("document.querySelector('details').open") === true,
+        'one unsupported URL error and the original document stays active',
+    );
+    $s->showError = false;
+    $check(
+        $load('reload') === $fresh
+        && $refused->errors === [-1002]
+        && $fresh->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 3', false],
+        'a rejected URL cannot consume the committed HTML reload source',
+    );
+    $off();
+    echo 'PASS: native URL refusal preserved the document and its reload source';
+    echo $sdk ? " (simulated SDK $sdk, HTTPS)\n" : " (file)\n";
     // Same production WebView, test-only HTML without CSP. This isolates the
     // factory's native rule from the document policy already checked above.
     $sink = stream_socket_server('tcp://127.0.0.1:0');

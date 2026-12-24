@@ -29,11 +29,13 @@ Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IO
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-21 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-22 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
 ```
+
+For the same offline test with reduced SDK capabilities, prefix the command with `MYPHP_TEST_WEBKIT_SDK=180300`, `180400` or `260000`. This changes the test build, not the simulator OS. Isolated URL loads require both iOS and SDK 27+ in MyPHP; the browser itself still allows only built-in documents on every version.
 
 The smoke test uses PHP streams to bind both loopback families. An older simulator runtime may advertise IPv6 but fail to bind `[::1]`. Use a rebuilt Embed library, not a PHP hot reload. The browser does not gain a network exception.\n\nThis runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with immediate departure after scrolling, resized article views, native page zoom, manual opt-out, script denials and app vetoes. It also runs the shared browser zoom commands and compares the tab and page factors with the actual CSS viewport width. The same fixture checks Find in page, including switching tabs, reloading and closing. The touch toolbar opens the shared search bar. The checks do not start the browser UI or qualify external navigation. A separate simulator-only permission probe attaches a temporary UIKit window and supplies camera and microphone usage strings to its own executable. No OS grants or browser permission changes are required. On 27.2, the Notification API was unavailable, not denied by a tested policy.
 

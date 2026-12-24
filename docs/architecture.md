@@ -1141,5 +1141,21 @@ listeners together. No native test socket shim or application FFI remains
 for this check. WebKit still owns page networking. The PHP resolver
 cannot enforce a policy on addresses used by WebKit.
 
+### AGC-233 — Keep unsupported WebKit configurations local
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+UIDelegate.swift`
+cancels file panels for agent pages. Chromium iOS
+[CRWWKUIHandler](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/crw_wk_ui_handler.mm)
+checks iOS 18.4 and client support for custom file panels. WebKit's
+public SDK adds geolocation decisions and main-frame navigation identity
+in iOS 27. A missing callback is not a denial.
+
+MyPHP checks SDK and OS before an isolated host URL request. No device
+branch or alternate UI belongs here. Keep the same local preview, CSP
+and content rules on every version. The smoke test deliberately calls
+the page directly, not the address bar, then verifies error delivery,
+DOM retention and a genuine reload in the same tab. This requires the
+updated launcher and PHP source, not another PHP runtime rebuild.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
