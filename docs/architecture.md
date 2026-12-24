@@ -942,5 +942,16 @@ MyPHP, keyed to a native item rather than URL, not in BrowserState or the
 address bar. Test both UIKit and the document immediately after traversal.
 Do not override a manual page or assume the same geometry after rotation.
 
+### AGC-221 — The visible section, not the old pixel offset
+
+Nook v1.7.0 (`d4cc502`) `PageSession+SwipeBack+macOS.swift` discusses manual
+restoration, not iPad reflow. Chromium iOS `navigation_item.h` describes
+text-fragment anchors for cross-device restoration, not this live view.
+Follow WebKit's relative-center approach in MyPHP. Keep the same view and
+avoid browser breakpoints, text capture and page-script scrolling. The
+fixture checks the section at the center of a responsive document, CSS
+dimensions and UIKit geometry. Changing native pageZoom in a different web
+process need not change the cached article; check the actual rendered scale.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
