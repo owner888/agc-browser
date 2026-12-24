@@ -920,5 +920,16 @@ test replays toolbar snapshots through the native event decoder without
 giving the local preview a network entry point. This is not a keyboard,
 touch or persistent session test.
 
+### AGC-219 — Only a host command may traverse origins
+
+Nook v1.7.0 (`d4cc502`) `PageSession.swift` issues native Back/Forward;
+`PageSession+Navigation.swift` distinguishes history actions from URL
+rewrites. Chromium iOS `ios/web/public/navigation/navigation_manager.h`
+separates committed items from relative traversal. Keep the shared browser
+commands. MyPHP checks the specific adjacent WebKit item and the identity
+of the host command. A page's history script has the same action type but
+no such identity. Vetoes remain possible and the cursor can roll back after
+loading ends. Never reconstruct the URL from tab state to simulate Back.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
