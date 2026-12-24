@@ -37,6 +37,7 @@ App::go(static function () use ($s, $window): void {
             $s->openTab();
         }
         $view = $s->activeView() ?? throw new RuntimeException($s->error);
+        $view->native()->place([0, 0, 900, 700], null, 700);
         $page = $view->page();
         $events = new class {
             public array $loads = [];
@@ -85,6 +86,29 @@ App::go(static function () use ($s, $window): void {
         $first->page()->eval('location.href') === 'about:blank' && $first->page()->url() === 'about:blank',
         'local fragment must be stopped before the document address changes',
     );
+    // The shared command reads zoomFactor() on every step, including bursts
+    // before WebKit has had a chance to lay out the previous step.
+    $zoomed = static function (float $factor) use ($s, $first, $check): void {
+        $page = $first->page();
+        $check(
+            abs($page->zoomFactor() - $factor) < 0.001 && abs($s->tabs->active()['zoom'] - $factor) < 0.001,
+            "browser and page zoom must agree at $factor, got {$s->tabs->active()['zoom']} and {$page->zoomFactor()}",
+        );
+        $deadline = microtime(true) + 2;
+        do {
+            $width = $page->eval('document.documentElement.clientWidth');
+            if (abs(($width * $factor) - 900) < 2) {
+                break;
+            }
+        } while (microtime(true) < $deadline);
+        $check(abs(($width * $factor) - 900) < 2, "rendered CSS width $width at $factor");
+        $check(abs($page->zoomFactor() - $factor) < 0.001, 'zoom after layout');
+    };
+    $zoomed(1.0);
+    $s->zoom(1);
+    $s->zoom(1);
+    $s->zoom(1);
+    $zoomed(1.5);
     $second = $load();
     $otherId = $s->tabs->selection;
     $check($second !== $first && count($window->webViewList()) === 2, 'two live views');
@@ -92,12 +116,19 @@ App::go(static function () use ($s, $window): void {
         $second->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 2', false],
         'separate DOM',
     );
+    $check(
+        $second->page()->zoomFactor() === 1.0 && $second->page()->eval('document.documentElement.clientWidth') === 900,
+        'zoom is local to the first view',
+    );
     $s->tabs->selection = $id;
     $s->selectionChanged();
     $check(
         $s->activeView() === $first && $first->page()->eval("document.querySelector('details').open") === true,
         'DOM retained on return',
     );
+    $zoomed(1.5);
+    $s->zoom(-1);
+    $zoomed(1.25);
     // Stop while the reload decision is still in flight, not after didFinishLoad.
     $page = $first->page();
     $stopped = new class {
@@ -145,6 +176,23 @@ App::go(static function () use ($s, $window): void {
         && $first->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 1', false],
         'a second reload replaces the pending request with one fresh copy of the original HTML',
     );
+    $zoomed(1.25);
+    $s->zoom(0);
+    $zoomed(1.0);
+    $s->zoom(-1);
+    $zoomed(0.9);
+    $s->setSiteZoomFactor(0.25);
+    $s->zoom(-1);
+    $zoomed(0.5);
+    $s->setSiteZoomFactor(3.0);
+    $s->zoom(1);
+    $zoomed(2.0);
+    $check(
+        $first->page()->eval('!window.myphp && !window.webkit?.messageHandlers?.myphp') === true,
+        'zoom does not enable the page bridge',
+    );
+    $s->zoom(0);
+    $zoomed(1.0);
     $s->openTab('https://example.invalid/');
     $check(
         $s->showError && $s->error === WebKitPreview::LOCAL_ONLY && count($window->webViewList()) === 2,

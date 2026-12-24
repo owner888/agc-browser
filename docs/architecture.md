@@ -953,5 +953,17 @@ fixture checks the section at the center of a responsive document, CSS
 dimensions and UIKit geometry. Changing native pageZoom in a different web
 process need not change the cached article; check the actual rendered scale.
 
+### AGC-222 — Shared page zoom commands
+
+[Nook v1.7.0 ZoomManager](https://github.com/nook-browser/Nook/blob/v1.7.0/Nook/Managers/ZoomManager/ZoomManager.swift)
+steps from the current page factor and keeps site preferences separate.
+[Chromium iOS FontSizeTabHelper](https://chromium.googlesource.com/chromium/src/+/main/ios/chrome/browser/web/model/font_size/font_size_tab_helper.mm)
+handles text zoom, including a script fallback, not our whole-page command.
+Keep the existing 50–200% ladder and reset in `BrowserState`; MyPHP
+applies `WKWebView.pageZoom` without page scripts. The current factor
+includes queued changes so fast commands advance. A factor alone does
+not prove reflow: check the CSS viewport width after the command. The
+built-in previews have no site host and do not save preferences.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
