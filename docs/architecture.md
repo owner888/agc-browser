@@ -1076,5 +1076,24 @@ requests. A website controls its own CSP, so this does not qualify remote
 content. Any additional resource enforcement belongs in native MyPHP, not
 a PHP URL parser or page script.
 
+### AGC-229 — Require native rules for the offline preview
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession.swift` attaches
+reader rules before loading. `Packages/NookBlocker/Sources/NookBlocker/ContentRuleListCompiler.swift`
+uses cached compilation. Chromium iOS
+[WKContentRuleListProvider](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/wk_content_rule_list_provider.mm)
+separates successful updates from compilation failures. We use MyPHP's
+existing ContentRules API and WebKit's public native matcher. No new UI,
+per-request PHP filtering, general content blocker or desktop policy change.
+
+The preview has no network requirement. Compile two scheme rules during
+startup and pass the result in each page's options, keeping the document
+CSP and navigation delegate. The application may show the workspace on
+failure, but the factory must not create a native tab without its list.
+A headless tab has no WebView. MyPHP owns the compiled cache and view-local
+installation. The test host replaces only the test document to check a
+script request without CSP after simulated recovery. URL matching alone
+does not classify DNS answers or guarantee network isolation for websites.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

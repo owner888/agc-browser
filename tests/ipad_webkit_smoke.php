@@ -23,10 +23,11 @@ foreach ([
 ] as $field => $value) {
     new ReflectionProperty($window, $field)->setValue($window, $value);
 }
-PhoneHost::start(App::backend()->step(...), static fn() => null, static fn() => null);
-$s = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
-$s->window = $window;
-App::go(static function () use ($s, $window): void {
+App::whenReady(static function () use ($window): void {
+    $preview = new WebKitPreview();
+    $preview->prepare();
+    $s = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+    $s->window = $window;
     $check = static function (bool $pass, string $message): void {
         if (!$pass) {
             throw new RuntimeException($message);
@@ -454,6 +455,32 @@ App::go(static function () use ($s, $window): void {
         && $fresh->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 3', false],
         'new tab starts with a fresh local document after the last tab closes',
     );
+    // Same production WebView, test-only HTML without CSP. This isolates the
+    // factory's native rule from the document policy already checked above.
+    $sink = stream_socket_server('tcp://127.0.0.1:0');
+    try {
+        $endpoint = stream_socket_get_name($sink, false);
+        $loaded = (object) ['done' => false];
+        $off = $fresh->page()->on('didFinishLoad', static fn() => $loaded->done = true);
+        $fresh->page()->loadHTML(<<<HTML
+        <!doctype html><title>Rule probe</title>
+        <script>window.outcome = 'pending'</script>
+        <script src="http://$endpoint/test.js" onerror="window.outcome = 'blocked'"></script>
+        HTML);
+        RunLoop::await(static fn() => $loaded->done, 3);
+        $off();
+        $read = [$sink];
+        $write = $except = null;
+        $check(
+            $loaded->done
+            && stream_select($read, $write, $except, 0) === 0
+            && $fresh->page()->eval('window.outcome') === 'blocked',
+            'the preview network filter still blocks the first script without document CSP after recovery',
+        );
+        echo "PASS: preview native rule blocked a script before any loopback connection without CSP\n";
+    } finally {
+        fclose($sink);
+    }
     $oldView = WeakReference::create($fresh);
     $oldPage = WeakReference::create($fresh->page());
     $s->closeTab($s->tabs->selection);
@@ -472,3 +499,4 @@ App::go(static function () use ($s, $window): void {
         PhoneHost::stop();
     });
 });
+App::run();

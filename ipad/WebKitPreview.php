@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser\IPad;
 
-use MyPHP\{DevTools, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{ContentRules, DevTools, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
 
 /** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
 final class WebKitPreview
@@ -24,6 +24,18 @@ final class WebKitPreview
     ];
 
     private int $sequence = 0;
+    private ?ContentRules $networkBlock = null;
+
+    /** Compile once from the startup Fiber, before the first native tab. */
+    public function prepare(): void
+    {
+        $this->networkBlock ??= ContentRules::compile('agc.preview.offline', <<<'JSON'
+        [
+            {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+            {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}}
+        ]
+        JSON);
+    }
 
     /** Only needed if WebKit stops before the very first commit. Never use a tab title or URL as HTML. */
     private \WeakMap $numbers;
@@ -41,8 +53,11 @@ final class WebKitPreview
         if ($window === null) {
             return [$title, null];
         }
+        if ($this->networkBlock === null) {
+            throw new \LogicException('Preview network rules are not ready');
+        }
         $view = $window->newWebView(new WebViewOptions(
-            page: new PageOptions(untrusted: true, devTools: DevTools::Disabled),
+            page: new PageOptions(untrusted: true, devTools: DevTools::Disabled, contentRules: [$this->networkBlock]),
             engine: WebEngine::System,
         ));
         try {

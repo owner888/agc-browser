@@ -187,6 +187,13 @@ check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runti
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
 // Public Page callback wiring, including the browser's weak owner, without an FFI host.
 $window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
+$unprepared = new WebKitPreview();
+try {
+    $unprepared->create($window);
+    check(false, 'cannot create a native preview without compiled rules');
+} catch (LogicException $error) {
+    same('Preview network rules are not ready', $error->getMessage(), 'missing network filter fails closed');
+}
 $browser = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
 $browser->openTab();
 $browser->window = $window;

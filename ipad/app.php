@@ -16,9 +16,17 @@ if (!App::isIOS() || !Device::isPad()) {
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/WebKitPreview.php';
 
-$state = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+$preview = new WebKitPreview();
+$state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
 App::setName('AGC Browser Preview');
-App::whenReady(static function () use ($state): void {
+App::whenReady(static function () use ($state, $preview): void {
+    try {
+        $preview->prepare();
+    } catch (Throwable $error) {
+        // Still present the workspace. The factory refuses every native tab
+        // without compiled rules, and openTab reports the failure in the UI.
+        MyPHP\Logger::error('Cannot prepare preview rules: ' . $error->getMessage(), 'browser');
+    }
     $state->window = new Window(new WindowOptions(
         title: 'AGC Browser Preview',
         content: Content::file(__DIR__ . '/view.php', $state),
