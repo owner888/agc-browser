@@ -984,5 +984,21 @@ one-based active index. On commit invalidate stale state, then search
 the selected document on finish. No injected search scripts, IPC access
 or new URL permissions. Desktop CEF continues to own its find commands.
 
+### AGC-224 — Separate HTTPS evidence from application access
+
+Nook v1.7.0 `PageSession+Navigation.swift` delegates authentication and
+otherwise uses system default handling. Chromium iOS
+[CRWWKNavigationHandler](https://chromium.googlesource.com/chromium/src/+/main/ios/web/navigation/crw_wk_navigation_handler.mm)
+and [CRWSSLStatusUpdater](https://chromium.googlesource.com/chromium/src/+/main/ios/web/security/crw_ssl_status_updater.mm)
+distinguish certificate trust from the secure-content flag. Keep WebKit's
+default server trust and reject other challenges. Do not import exceptions.
+
+Only an explicitly selected MyPHP simulator fixture requests example.com.
+It checks the committed chain for that host and the secure-content flag,
+separately from the absence of the app bridge. This uses neither the
+temporary HTTP adapter nor a product allowlist. The preview still has
+no URL argument on its document factory. Certificate success says nothing
+about OS permissions or the packaged browser sandbox.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

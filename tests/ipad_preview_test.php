@@ -82,6 +82,12 @@ $tap('Preview 2');
 same('tab-2', $tabs->selection, 'ordinary row restores second selection');
 $before = $tabs->items;
 $preview->openTab('https://example.invalid/', true);
+$preview->showError = false;
+$preview->openTab('https://example.com/');
+check(
+    $preview->showError && $preview->error === WebKitPreview::LOCAL_ONLY && $tabs->items === $before,
+    'the framework HTTPS probe origin has no exception in the browser',
+);
 $preview->loadInSelectedTab('https://example.invalid/');
 $preview->openNewTabInSplit('https://example.invalid/');
 $preview->openPeek('https://example.invalid/');
