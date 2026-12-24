@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Shared entry for the product and its explicitly packaged lifecycle fixtures.
 require_once __DIR__ . '/../locales/Locales.php'; // the catalogs of locales/, which myphp generate writes: their languages are the browser's
 foreach ([
+    'BrowserId',
     'BrowserTabs',
     'FindState',
     'CommandPaletteState',
@@ -71,6 +72,8 @@ foreach ([
     'Views/BrowserHistoryView',
     'Views/BrowserPasswordPromptView',
     'Views/BrowserPasswordsSettingsView',
+    'State/BrowserStatePageEvents',
+    'State/BrowserStateChromium',
     'State/BrowserStateWindowing',
     'State/BrowserStateEcosystem',
     'State/BrowserStateTools',

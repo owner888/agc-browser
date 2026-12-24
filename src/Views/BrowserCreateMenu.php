@@ -83,9 +83,17 @@ final class BrowserCreateMenu
                 'rectangle.split.2x1',
                 $shortcut('split_add'),
                 fn() => $s->openNewTabInSplit(),
-                $s->tabs->selection === '' || $s->isSplit(),
+                $s->tabs->selection === '' || $s->isSplit() || !$s->canOpenTab(),
             ),
-            self::row($s, 'new-tab', 'New Tab', 'plus.square', $shortcut('new_tab'), fn() => $s->openTab()),
+            self::row(
+                $s,
+                'new-tab',
+                'New Tab',
+                'plus.square',
+                $shortcut('new_tab'),
+                fn() => $s->openTab(),
+                !$s->canOpenTab(),
+            ),
         )
             ->padding(8)
             ->frame(width: self::WIDTH)

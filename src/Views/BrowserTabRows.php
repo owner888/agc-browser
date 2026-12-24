@@ -454,6 +454,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 ->cornerRadius(10)
                 ->padding(Edge::vertical, 2)
                 ->onHover(fn(bool $inside) => $this->newTabHovered = $inside)
+                ->disabled(!$this->canOpenTab())
                 ->help('New Tab')
                 ->contextMenu(
                     $this->isPrivate()

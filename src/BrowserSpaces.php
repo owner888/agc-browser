@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor};
-use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
 /** Persistent workspace metadata. Live tabs and renderers are not saved yet. */
@@ -34,7 +33,7 @@ final class BrowserSpaces
             'position',
         )])) as $row) {
             if (
-                !Profile::validId($row->spaceId)
+                !BrowserId::valid($row->spaceId)
                 || $row->name !== $this->validatedName($row->name)
                 || $row->position < 0
                 || !isset(self::ICONS[$row->icon])
@@ -52,7 +51,7 @@ final class BrowserSpaces
             $this->items[$row->spaceId] = $row;
         }
         if ($this->items === []) {
-            $row = new BrowserSpaceRecord(Profile::newId(), 'Personal', null, 0);
+            $row = new BrowserSpaceRecord(BrowserId::make(), 'Personal', null, 0);
             $row->selected = true;
             $this->context->insert($row);
             $this->save();
@@ -69,7 +68,7 @@ final class BrowserSpaces
             return;
         }
         if (
-            !Profile::validId($id)
+            !BrowserId::valid($id)
             || $this->context->fetchCount(
                 new FetchDescriptor(
                     BrowserProfileRecord::class,
@@ -158,7 +157,7 @@ final class BrowserSpaces
         $position = $this->items === []
             ? 0
             : max(array_map(static fn(BrowserSpaceRecord $row) => $row->position, $this->items)) + 1;
-        $row = new BrowserSpaceRecord(Profile::newId(), $this->validatedName($name), $profileId, $position);
+        $row = new BrowserSpaceRecord(BrowserId::make(), $this->validatedName($name), $profileId, $position);
         $this->context->insert($row);
         $this->save();
         $this->items[$row->spaceId] = $row;

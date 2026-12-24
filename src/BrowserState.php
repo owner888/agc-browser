@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use AgcBrowser\IPad\WebKitPreview;
 use MyPHP\{
     App,
-    AuthRequest,
-    AuthResponse,
     Clipboard,
     CrashReporter,
     Dialog,
-    DownloadEvent,
-    DownloadProgress,
     DownloadStatus,
     FileFilter,
-    FileSelectionRequest,
     FindOptions,
     FindResult,
     LoadError,
@@ -23,30 +19,23 @@ use MyPHP\{
     MenuItem,
     MessageOptions,
     OpenDialogOptions,
-    PageOptions,
-    PasswordPromptDecision,
-    PasswordPromptRequest,
     PathName,
-    PermissionDecision,
-    PermissionRequest,
-    Power,
     SaveDialogOptions,
     Shell,
-    TitleEvent,
-    WebEngine,
     WebView,
-    WebViewOptions,
     Window,
     WindowOpenRequest,
     WindowOptions
 };
-use MyPHP\Plugins\Chromium\{NamedProfileResetResult, PrivateProfile, Profile};
+use MyPHP\Plugins\Chromium\PrivateProfile;
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
 
 final class BrowserState
 {
+    use BrowserStatePageEvents;
+    use BrowserStateChromium;
     use BrowserStateWindowing;
     use BrowserStateEcosystem;
     use BrowserStateTools;
@@ -454,7 +443,21 @@ final class BrowserState
         ?self $sibling = null,
         ?BrowserFilterLists $filterLists = null,
         private readonly ?BrowserBundledBlocker $bundledBlocker = null,
+        private readonly ?WebKitPreview $preview = null,
     ) {
+        if (
+            $preview !== null
+            && (
+                !$profiles->inMemory()
+                || $private !== null
+                || $sibling !== null
+                || $bundledBlocker !== null
+                || $filterLists !== null
+            )
+            || $sibling?->preview !== null
+        ) {
+            throw new \LogicException('WebKit previews require an isolated in-memory workspace');
+        }
         if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) {
             throw new \LogicException('Only regular windows of one store share their tabs');
         }
@@ -503,7 +506,7 @@ final class BrowserState
         $this->appIcon = $profiles->appIcon();
         $this->warnBeforeQuitting = $profiles->warnBeforeQuitting();
         $this->language = $profiles->language();
-        $envKey = getenv('AGC_AI_API_KEY');
+        $envKey = $preview === null ? getenv('AGC_AI_API_KEY') : false;
         if (is_string($envKey) && trim($envKey) !== '') {
             $this->aiApiKey = trim($envKey);
         }
@@ -513,7 +516,7 @@ final class BrowserState
             $this->onboardingVisible = true;
             $this->onboardingStage = 0;
         }
-        if (!$this->isPrivate() && \MyPHP\Plugins\Updater\Updater::isActive()) {
+        if ($preview === null && !$this->isPrivate() && \MyPHP\Plugins\Updater\Updater::isActive()) {
             $this->updateVersion = \MyPHP\Plugins\Updater\Updater::availableVersion();
             $weak = WeakReference::create($this);
             $this->unsubscribeUpdater = \MyPHP\Plugins\Updater\Updater::onChange(static function () use ($weak): void {
@@ -627,7 +630,7 @@ final class BrowserState
 
     public function persistSession(): void
     {
-        if ($this->isPrivate() || $this->closed) {
+        if ($this->preview !== null || $this->isPrivate() || $this->closed) {
             return;
         }
         try {
@@ -653,12 +656,12 @@ final class BrowserState
      * record's. Returns whether it had a record. */
     public function claimWindowRecord(): bool
     {
-        if ($this->isPrivate() || $this->miniMode || $this->windowKey !== '') {
+        if ($this->preview !== null || $this->isPrivate() || $this->miniMode || $this->windowKey !== '') {
             return false;
         }
         $windows = $this->profiles->sessionWindows();
         $row = $windows->claim(array_map(static fn(self $s) => $s->windowKey, $this->otherWindows()));
-        $this->windowKey = $row?->windowKey ?? Profile::newId();
+        $this->windowKey = $row?->windowKey ?? BrowserId::make();
         if ($row === null) {
             return false;
         }
@@ -1987,6 +1990,10 @@ final class BrowserState
         if ($this->closed || $this->window?->isDestroyed()) {
             return null;
         }
+        if ($this->preview !== null) {
+            $this->rejectPreviewNavigation();
+            return null;
+        }
         try {
             $url = NavigationInput::url($url);
             if ($url !== 'about:blank' && $this->window === null) {
@@ -2175,222 +2182,52 @@ final class BrowserState
         }
     }
 
-    private function createView(string $id): WebView
-    {
-        $window = $this->window ?? throw new \LogicException('Browser window is not ready');
-        // CEF creates its own blank page. Attach listeners before requesting
-        // the first real URL; there is no extra about:blank navigation.
-        $view = $window->newWebView(new WebViewOptions(
-            page: new PageOptions(untrusted: true, pictureInPicture: true),
-            engine: WebEngine::Chromium,
-            chromiumProfile: $this->tabs->items[$id]['profileId'],
-            chromiumPrivate: $this->private,
-        ));
-        $this->views[$id] = $view;
-        $this->touchTab($id);
-        // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
-        $weak = new BrowserPageOwner($this->siblings, $id);
-        $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void {
-            $weak->get()?->titled($id, $e->title);
-        });
-        $view->page()->on('didNavigate', static function (string $url) use ($weak, $id): void {
-            $weak->get()?->navigated($id, $url);
-        });
-        $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
-            $weak->get()?->addressChanged($id, $url);
-        });
-        $view->page()->on('mouseDown', static function () use ($weak, $id): void {
-            $weak->get()?->pageMouseDown($id);
-        });
-        $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void {
-            $weak->get()?->faviconChanged($id, $url, $png);
-        });
-        $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
-            App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
-        });
-        $view->page()->setWindowOpenHandler(
-            static fn(WindowOpenRequest $r): ?WindowOptions => $weak->get()?->windowOpenRequested($id, $r),
-        );
-        $view->page()->on('loadingChanged', static function (bool $loading, bool $back, bool $forward) use (
-            $weak,
-            $id,
-        ): void {
-            $weak->get()?->loading($id, $loading, $back, $forward);
-        });
-        if (in_array('statusMessage', \MyPHP\Page::EVENTS, true)) {
-            $view->page()->on('statusMessage', static function (string $url) use ($weak, $id): void {
-                $s = $weak->get();
-                if ($s !== null && !$s->closed && $s->tabs->selection === $id) {
-                    $s->hoverStatusUrl = $url;
-                }
-            });
-        }
-        $view->page()->on('didFinishLoad', static function () use ($weak, $id): void {
-            $weak->get()?->finished($id);
-        });
-        $view->page()->on('didFailLoad', static function (LoadError $e) use ($weak, $id): void {
-            $weak->get()?->failed($id, $e);
-        });
-        $view->page()->on('renderProcessGone', static function (string $reason) use ($weak, $id): void {
-            $weak->get()?->rendererGone($id, $reason);
-        });
-        // Whether the tab plays sound, as Nook's hasPlayingAudio: the speaker in its row, the media controls and automatic picture in picture.
-        $view->page()->on('audibleChanged', static function (bool $audible) use ($weak, $id): void {
-            $weak->get()?->setTabAudible($id, $audible);
-        });
-        $view->page()->on('pictureInPictureChanged', static function (bool $active, bool $playing) use (
-            $weak,
-            $id,
-        ): void {
-            App::later(static fn() => $weak->get()?->pictureInPictureChanged($id, $active, $playing));
-        });
-        if (!self::$watchingWake) {
-            self::$watchingWake = true;
-            Power::onResume(static function (): void {
-                self::$wokeAt = hrtime(true) / 1e9;
-            });
-        }
-        $view->page()->setPermissionHandler(
-            static fn(PermissionRequest $request) => (
-                $weak->get()?->permissionRequested($id, $request) ?? PermissionDecision::Dismiss
-            ),
-        );
-        $view->page()->setAuthHandler(
-            static fn(AuthRequest $request) => $weak->get()?->authRequested($id, $request) ?? new AuthResponse(),
-        );
-        $view->page()->setFileSelectionHandler(
-            static fn(FileSelectionRequest $request) => $weak->get()?->fileSelectionRequested($id, $request) ?? [],
-        );
-        $view->page()->setPasswordPromptHandler(
-            static function (PasswordPromptRequest $request, \Closure $decide) use ($weak, $id): void {
-                $state = $weak->get();
-                if ($state === null) {
-                    $decide(PasswordPromptDecision::dismiss());
-                    return;
-                }
-                $state->handlePasswordPrompt($id, $request, $decide);
-            },
-        );
-        $view->page()->setManagePasswordsHandler(
-            static function (string $url) use ($weak, $id): void {
-                $weak->get()?->handleManagePasswordsRequest($id, $url);
-            },
-        );
-        $view->page()->on('willDownload', static function (DownloadEvent $e) use ($weak, $id): void {
-            $state = $weak->get();
-            if ($state === null) {
-                $e->preventDefault();
-                return;
-            }
-            $state->chooseDownload($id, $e);
-        });
-        $view->page()->on('downloadProgress', static function (DownloadProgress $e) use ($weak, $id): void {
-            $weak->get()?->downloadProgressed($id, $e);
-        });
-        Logger::debug("Browser $id Chromium page created on first navigation", 'browser');
-        $this->syncTopColor(); // a pane of the split, loaded now
-        return $view;
-    }
-
     private function navigateTab(string $id, string $url): ?WebView
     {
-        if (!isset($this->tabs->items[$id])) {
+        if ($this->preview !== null) {
+            $this->rejectPreviewNavigation();
             return null;
         }
-        unset($this->autoReloads[$id]);
-        if ($url !== 'about:blank') {
-            $url = BrowserContentBlocker::sanitizeUrl($url, $this->stripTrackingParams);
-            if (BrowserContentBlocker::shouldBlockNavigation(
-                $url,
-                $this->adBlockerEnabled(),
-                $this->adBlockerAllowlist(),
-                array_keys($this->sessionBlockedBypass),
-            )) {
-                $this->tabs->update($id, ['blockedUrl' => $url, 'loading' => false]);
-                return null;
-            }
-        }
-        if ($url !== 'about:blank' && $this->window === null) {
-            throw new \LogicException('Browser window is not ready');
-        }
-        $token = $this->navigationRequests[$id] = ($this->navigationRequests[$id] ?? 0) + 1;
-        $view = $this->views[$id] ?? null;
-        if ($url === 'about:blank' && $this->find->visible && $this->find->tab === $id) {
-            $this->closeFind(false);
-        }
-        if ($view === null && $url === 'about:blank') {
-            $this->tabs->cancelNavigation($id);
-            $this->syncFavicon($id);
+        return $this->navigateChromiumTab($id, $url);
+    }
+
+    private function rejectPreviewNavigation(): void
+    {
+        $this->dismissAddress();
+        $this->error = WebKitPreview::LOCAL_ONLY;
+        $this->showError = true;
+    }
+
+    public function allowsWebNavigation(): bool
+    {
+        return $this->preview === null;
+    }
+
+    public function canOpenTab(): bool
+    {
+        return !$this->closed && ($this->allowsWebNavigation() || count($this->tabs->items) < WebKitPreview::TAB_LIMIT);
+    }
+
+    private function openPreviewTab(bool $background): ?string
+    {
+        if ($this->preview === null || !$this->canOpenTab() || $this->window?->isDestroyed()) {
             return null;
         }
-        // Record the destination/title before entering any native creation or
-        // load call. A URL-only new tab must never render a New Tab caption.
-        $before = $this->tabs->items[$id];
-        $this->tabs->beginNavigation($id, $url);
-        $this->syncFavicon($id);
         try {
-            if ($view === null && $before['profileId'] !== null) {
-                Profile::prepare($before['profileId']);
-            }
-            if (!$this->isPrivate() && $url !== 'about:blank') {
-                $this->bundledBlocker?->beforeNavigation($before['profileId']);
-            }
-            if (
-                $this->closed
-                || $this->window === null
-                || $this->window->isDestroyed()
-                || !isset($this->tabs->items[$id])
-                || ($this->navigationRequests[$id] ?? null) !== $token
-            ) {
-                return null;
-            }
-            $view ??= $this->createView($id);
-            $restore = $this->pendingHistory[$id] ?? null;
-            unset($this->pendingHistory[$id]);
-            // A restored tab's back list goes back into Chromium's history before its page loads (Page::restoreNavigationHistory).
-            if (
-                $restore !== null
-                && $restore['index'] > 0
-                && $view->engine() === \MyPHP\WebEngine::Chromium
-                && $url === BrowserContentBlocker::sanitizeUrl(
-                    $restore['entries'][$restore['index']]['url'],
-                    $this->stripTrackingParams,
-                )
-            ) {
-                $restore['entries'][$restore['index']]['url'] = $url;
-                $view->page()->restoreNavigationHistory($restore['entries'], $restore['index']);
-                Logger::debug("Browser $id back list restored: {$restore['index']} entries before the page", 'browser');
-            } else {
-                if ($restore !== null) {
-                    Logger::debug(
-                        "Browser $id back list not restored: "
-                        . (
-                            $restore['index'] === 0
-                                ? 'none before the page'
-                                : (
-                                    $view->engine() !== \MyPHP\WebEngine::Chromium
-                                        ? 'not Chromium'
-                                        : 'the page is another'
-                                )
-                        ),
-                        'browser',
-                    );
-                }
-                $view->page()->loadURL($url);
-            }
-        } catch (Throwable $e) {
-            if (($this->navigationRequests[$id] ?? null) !== $token || !isset($this->tabs->items[$id])) {
-                return null;
-            }
-            $this->tabs->update($id, $before);
-            throw $e;
+            [$title, $view] = $this->preview->create($this->window);
+        } catch (Throwable $error) {
+            $this->report($error->getMessage());
+            return null;
         }
-        Logger::debug(
-            "Browser $id navigation requested; WebView "
-            . ($url === 'about:blank' ? 'placeholder requested' : 'surface requested for loading'),
-            'browser',
-        );
-        return $view;
+        $id = $this->tabs->add('about:blank', !$background, spaceId: $this->spaces->selection, title: $title);
+        if ($view !== null) {
+            $this->views[$id] = $view;
+        }
+        $this->tabs->update($id, ['showWeb' => true]);
+        if ($this->tabs->selection === $id) {
+            $this->selectionChanged();
+        }
+        return $id;
     }
 
     private function syncFavicon(string $id): void
@@ -2975,7 +2812,10 @@ final class BrowserState
                 continue;
             }
             $url = $tab['pendingUrl'] ?? $tab['url'];
-            if ($url === 'about:blank' || !$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false) {
+            if (
+                $url === 'about:blank' && $this->preview === null
+                || !$initial && mb_stripos($tab['title'] . ' ' . $url, $typed) === false
+            ) {
                 continue;
             }
             $host = parse_url($url, PHP_URL_HOST) ?: '';
@@ -3095,6 +2935,10 @@ final class BrowserState
 
     public function navigate(): void
     {
+        if ($this->preview !== null) {
+            $this->rejectPreviewNavigation();
+            return;
+        }
         $draft = $this->address;
         $id = $this->tabs->selection;
         $new = $this->draftNewTab || $id === '';
@@ -3391,6 +3235,9 @@ final class BrowserState
      */
     private function syncTopColor(): void
     {
+        if ($this->preview !== null) {
+            return;
+        }
         $want = [];
         foreach ([$this->splitLeftId, $this->splitRightId] as $id) {
             if ($id !== null && isset($this->views[$id])) {

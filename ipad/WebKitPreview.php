@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgcBrowser\IPad;
+
+use MyPHP\{DevTools, PageOptions, WebEngine, WebView, WebViewOptions, Window};
+
+/** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
+final class WebKitPreview
+{
+    public const int TAB_LIMIT = 12;
+    public const string LOCAL_ONLY = 'This preview only opens built-in test pages.';
+
+    private int $sequence = 0;
+
+    /** @return array{string, ?WebView} A headless workspace has no native window. */
+    public function create(?Window $window): array
+    {
+        $number = ++$this->sequence;
+        $title = "Preview $number";
+        if ($window === null) {
+            return [$title, null];
+        }
+        $view = $window->newWebView(new WebViewOptions(
+            page: new PageOptions(untrusted: true, devTools: DevTools::Disabled),
+            engine: WebEngine::System,
+        ));
+        try {
+            $view->page()->loadHTML(<<<HTML
+            <!doctype html>
+            <html lang="en">
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+            <title>Preview $number</title>
+            <style>
+              :root { color-scheme: light dark; background: Canvas; color: CanvasText; }
+              body { font: 17px system-ui; margin: 32px; }
+            </style>
+            <main>
+              <h1>Preview $number</h1>
+              <p>Local WebKit test page. No website is loaded.</p>
+              <details><summary>Test page interaction</summary>Switch tabs and return. This should stay open.</details>
+            </main>
+            </html>
+            HTML);
+        } catch (\Throwable $error) {
+            $view->destroy();
+            throw $error;
+        }
+        return [$title, $view];
+    }
+}

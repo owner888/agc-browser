@@ -96,7 +96,7 @@ trait BrowserStateTools
 
     public function showLinkPreview(string $url, ?string $title = null, ?string $summary = null): void
     {
-        if ($this->closed) {
+        if ($this->preview !== null || $this->closed) {
             return;
         }
         $url = trim($url);

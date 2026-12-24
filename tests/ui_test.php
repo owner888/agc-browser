@@ -2655,7 +2655,7 @@ foreach ([
 same([], $badArgs, 'every named argument of a MyPHP options class is one of its parameters');
 check(
     str_contains(
-        $flatSource(__DIR__ . '/../src/BrowserState.php'),
+        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php'),
         "->on('audibleChanged', static function (bool \$audible) use (\$weak, \$id): void { \$weak->get()?->setTabAudible(\$id, \$audible); });",
     ),
     'a tab knows whether it plays sound: the page\'s audibleChanged',
@@ -4014,7 +4014,10 @@ same(
     ],
     'page process gone: crash bursts of 30 seconds, begun again on wake; reloads 2, 4, 6, 8 seconds on; 4 tries',
 );
-$goneSource = $flatSource(__DIR__ . '/../src/BrowserState.php');
+$goneSource =
+    $flatSource(__DIR__ . '/../src/BrowserState.php')
+    . $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php')
+    . $flatSource(__DIR__ . '/../src/State/BrowserStatePageEvents.php');
 check(
     str_contains(
         $goneSource,
@@ -5265,11 +5268,11 @@ $m37->pageMouseDown($m37Outside);
 same($sT2, $m37->tabs->selection, 'a page outside the split getting the focus chooses nothing');
 check(
     str_contains(
-        $flatSource(__DIR__ . '/../src/BrowserState.php'),
+        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php'),
         "->on('mouseDown', static function () use (\$weak, \$id): void { \$weak->get()?->pageMouseDown(\$id); });",
     )
     && !str_contains(
-        $flatSource(__DIR__ . '/../src/BrowserState.php'),
+        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php'),
         "->on('focus', static function () use (\$weak, \$id)",
     ),
     'each page reports a press in it to the window it is in, not its focus: the focus also moves by itself as the pair shows again',
@@ -5548,7 +5551,9 @@ same([$sT1, $sT2], [$m37->splitLeftId, $m37->splitRightId], 'unpinned again, the
 unset($m37S1, $m37S2);
 // Reading the top color keeps Chromium drawing the page (its screencast): only the split's panes read it, not every tab (42% of a
 // core idle with five tabs); the split's setters turn it on and off, a pane loaded later turns it on.
-$m37Src = (string) file_get_contents(__DIR__ . '/../src/BrowserState.php');
+$m37Src =
+    (string) file_get_contents(__DIR__ . '/../src/BrowserState.php')
+    . file_get_contents(__DIR__ . '/../src/State/BrowserStateChromium.php');
 same(
     1,
     substr_count($m37Src, "->on('topColorChanged'"),
@@ -5972,7 +5977,7 @@ same(
 );
 check(
     str_contains(
-        (string) file_get_contents(__DIR__ . '/../src/BrowserState.php'),
+        (string) file_get_contents(__DIR__ . '/../src/State/BrowserStateChromium.php'),
         '$view->page()->setWindowOpenHandler(',
     ),
     'every tab\'s page hands its popups to the browser',
@@ -5994,7 +5999,7 @@ $backPip->invoke($backState, $backVideo, false, true);
 same($backVideo, $backState->tabs->selection, '"Back to tab" (the video playing on) shows the video\'s tab, as Arc\'s');
 check(
     str_contains(
-        (string) file_get_contents(__DIR__ . '/../src/BrowserState.php'),
+        (string) file_get_contents(__DIR__ . '/../src/State/BrowserStateChromium.php'),
         "\$view->page()->on('pictureInPictureChanged',",
     ),
     'every tab\'s page tells its picture in picture',

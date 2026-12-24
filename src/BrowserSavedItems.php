@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor};
-use MyPHP\Plugins\Chromium\Profile;
 use MyPHP\Plugins\Sqlite\Blob;
 use RuntimeException;
 
@@ -37,7 +36,7 @@ final class BrowserSavedItems
             'position',
         )])) as $row) {
             if (
-                !Profile::validId($row->savedId)
+                !BrowserId::valid($row->savedId)
                 || !in_array($row->spaceId, $spaces, true)
                 || !in_array($row->kind, [self::FAVORITE, self::PINNED, self::FOLDER, self::TAB_FOLDER], true)
                 || $row->position < 0
@@ -333,7 +332,7 @@ final class BrowserSavedItems
         }
         $title = trim($title) === '' ? $url : mb_substr($title, 0, 512);
         $row = new BrowserSavedRecord(
-            Profile::newId(),
+            BrowserId::make(),
             $space,
             $kind,
             $url,
@@ -366,7 +365,7 @@ final class BrowserSavedItems
         $this->validateParent($space, $parentId, true);
         $title = self::validatedFolderTitle($title);
         $row = new BrowserSavedRecord(
-            Profile::newId(),
+            BrowserId::make(),
             $space,
             self::FOLDER,
             '',

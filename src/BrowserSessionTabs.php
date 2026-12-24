@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor};
-use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
 /** Persisted ordinary tab session per Space; regular windows only. */
@@ -27,7 +26,7 @@ final class BrowserSessionTabs
         foreach ($this->context->fetch(new FetchDescriptor(BrowserSessionRecord::class, sortBy: [new SortDescriptor(
             'position',
         )])) as $row) {
-            if (!Profile::validId($row->tabKey) || !in_array($row->spaceId, $spaces, true) || $row->position < 0) {
+            if (!BrowserId::valid($row->tabKey) || !in_array($row->spaceId, $spaces, true) || $row->position < 0) {
                 throw new RuntimeException('Invalid saved browser session tab');
             }
             if (NavigationInput::url($row->url) === 'about:blank') {
@@ -84,7 +83,7 @@ final class BrowserSessionTabs
             $bySpacePos[$spaceId] = max($bySpacePos[$spaceId] ?? 0, $pos + 1);
             $title = trim($tab['title']) === '' ? $url : mb_substr($tab['title'], 0, 512);
             $selected = ($spaceId === $activeSpace ? $activeTab : $selectedBySpace[$spaceId] ?? '') === $tab['id'];
-            $key = $tab['sessionKey'] ?? Profile::newId();
+            $key = $tab['sessionKey'] ?? BrowserId::make();
             if (isset($existing[$key])) {
                 $row = $existing[$key];
                 $row->spaceId = $spaceId;

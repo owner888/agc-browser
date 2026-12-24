@@ -614,6 +614,14 @@ trait BrowserStateThemeSwipe
         if ($this->closed || $this->window?->isDestroyed()) {
             return;
         }
+        if ($this->preview !== null) {
+            if ($url !== 'about:blank') {
+                $this->rejectPreviewNavigation();
+            } else {
+                $this->openPreviewTab($background);
+            }
+            return;
+        }
         if ($url === 'about:blank') {
             if (!$background) {
                 $this->beginAddress(true, true, $folderId);

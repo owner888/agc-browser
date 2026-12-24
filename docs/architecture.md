@@ -778,5 +778,41 @@ on the previous page's URL. Set draft text and prefill in `beginAddress`
 before any frame can query suggestions. Focus still follows the visible
 palette. This is app state, not Chromium navigation or a new UI.
 
+### AGC-211 — A single workspace for both engine entries
+
+The earlier AGC-209 shell still short-circuited before `BrowserWorkspace`
+for `PreviewState`. That bypassed the actual tab outline, address editor,
+Spaces, create menu and Library. Both entries now use `BrowserState` and
+the same root, workspace, page, rows and chrome. `Device::isTouch()` keeps
+the existing page toolbar reachable without pointer hover and centers the
+palette over the window, not over a presumed second column. It does not
+choose the layout. `NavigationSplitView` remains responsible for that.
+
+Rechecked Nook v1.7.0 (`d4cc502`) `NookiOS/RootView.swift`,
+`RootView+iPad.swift` and `BrowserModel+TabActions.swift`: keep one active
+session, sidebar choice and page ownership through size changes. See AGC-206
+for Chrome on iPad, WebKit requirements and the different native controls.
+No new Chrome surface or native hot path is needed. This reuses the existing
+workspace rather than reimplementing either product's chrome.
+
+CEF creation, profile preparation, listeners and history restore moved to
+`BrowserStateChromium`. Only the iPad entry provides `WebKitPreview`, with
+a fresh in-memory store, no private/sibling context or blocker, and a page
+factory that accepts a window but **no URL or HTML input**. The model owns
+the resulting WebViews, tab order, split and close on both paths. Product
+record IDs retain their 32 lowercase hex characters without CEF. Desktop
+launch, sign-in store, updater, MCP and extensions are not started by the
+preview. App navigation, search submission, Peek, remote splits and auxiliary
+fetches are gated off. The preview creates up to twelve local documents;
+its model address stays `about:blank`. This is not a WKNavigationDelegate
+policy or a claim of zero native bridge access. M5.5b remains a prerequisite
+for real browsing.
+
+Compared with the old data-only preview, the mixed sidebar exposed a
+framework gap: grouped tagged rows displayed in a compact stack but did
+not write selection. MyPHP UI-SPLIT-02 restores typed tags without turning
+ordinary actions into choices. This is a local change after v1.218.2.
+Earlier simulator screenshots cover AGC-209, not the full workspace.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -5,6 +5,9 @@ declare(strict_types=1);
 use MyPHP\App;
 
 return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) {
+    // Hover-only row actions are unavailable on touch. Keep the existing detail
+    // toolbar there, including the stack's Back button when MyPHP collapses.
+    $showToolbar = !$sidebarVisible || \MyPHP\Device::isTouch();
     $blockedUrl = $tab['blockedUrl'] ?? null;
     $blockedHost = $blockedUrl !== null ? (string) (parse_url($blockedUrl, PHP_URL_HOST) ?? $blockedUrl) : '';
     // Nook's PageElsewhereView: in place of a page another window holds, which this one shows too; Move Here takes it.
@@ -585,11 +588,11 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
         // among it, as by a title bar; the page and the controls keep their presses.
         ->gesture(WindowDragGesture())
         ->toolbarVisibility(
-            $sidebarVisible ? Visibility::hidden : Visibility::visible,
+            $showToolbar ? Visibility::visible : Visibility::hidden,
             for: ToolbarPlacement::navigationBar,
         )
         ->alert($this->error, isPresented: $this->showError);
-    if (!$sidebarVisible) {
+    if ($showToolbar) {
         $miniAdopt = $this->miniMode
             ? [Button('Open in Space', systemImage: 'arrow.up.forward.square', action: fn() => App::later(
                 fn() => $this->adoptMiniIntoSpace(),

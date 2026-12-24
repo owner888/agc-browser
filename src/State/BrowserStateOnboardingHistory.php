@@ -758,7 +758,8 @@ trait BrowserStateOnboardingHistory
     public function unloadTab(string $id): bool
     {
         if (
-            !isset($this->tabs->items[$id])
+            $this->preview !== null
+            || !isset($this->tabs->items[$id])
             || $this->downloads->active($id) > 0
             || ($this->tabs->items[$id]['audible'] ?? false)
         ) {

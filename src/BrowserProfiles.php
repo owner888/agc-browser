@@ -38,7 +38,12 @@ final class BrowserProfiles
         }
     }
 
-    /** Explicit test store. Real app supplies a disk URL after data-path setup. */
+    public function inMemory(): bool
+    {
+        return $this->context->container->configuration->isStoredInMemoryOnly;
+    }
+
+    /** Scratch store for tests and isolated previews. */
     public static function memory(): self
     {
         return new self(new ModelContext(new ModelContainer(for: [

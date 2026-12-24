@@ -50,7 +50,7 @@ final class BrowserTabs
             'spaceId' => $spaceId,
             'profileId' => $profileId,
             'savedId' => $savedId,
-            'sessionKey' => $sessionKey ?? bin2hex(random_bytes(16)),
+            'sessionKey' => $sessionKey ?? BrowserId::make(),
             'title' => $hasTitle ? $title : self::fallbackTitle($url),
             'customTitle' => null,
             'titleIsFallback' => !$hasTitle,

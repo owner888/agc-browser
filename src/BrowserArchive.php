@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
-use MyPHP\Plugins\Chromium\Profile;
 
 /** Per-profile tab archive backed by MyPHP Data (ref: Nook ArchiveStore, 30-day retention). */
 final class BrowserArchive
@@ -50,7 +49,7 @@ final class BrowserArchive
             return null;
         }
         $ts = $now ?? time();
-        $id = Profile::newId();
+        $id = BrowserId::make();
         $cleanTitle = trim($title) !== '' ? mb_substr(trim($title), 0, 256) : (parse_url($url, PHP_URL_HOST) ?: $url);
         $row = new BrowserArchiveRecord($id, $profileId, $spaceId, $url, $cleanTitle, $ts);
         $this->context->insert($row);

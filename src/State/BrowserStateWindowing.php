@@ -112,6 +112,14 @@ trait BrowserStateWindowing
         if ($this->closed || $this->tabs->selection === '') {
             return;
         }
+        if ($this->preview !== null) {
+            if ($url !== 'about:blank') {
+                $this->rejectPreviewNavigation();
+            } elseif (($id = $this->openPreviewTab(true)) !== null) {
+                $this->enterSplit($id, $side);
+            }
+            return;
+        }
         $prev = $this->tabs->selection;
         $id = $this->tabs->add($url, false, $this->activeProfile(), $this->spaces->selection);
         if ($url !== 'about:blank' && $this->window !== null && !$this->window->isDestroyed()) {
@@ -177,7 +185,7 @@ trait BrowserStateWindowing
     // --- M3.7: Peek Preview Overlay (ref: Nook PeekManager) ---
     public function openPeek(string $url, string $title = ''): void
     {
-        if ($this->closed) {
+        if ($this->preview !== null || $this->closed) {
             return;
         }
         $url = trim($url);
@@ -743,7 +751,7 @@ trait BrowserStateWindowing
 
     public function updateFilterLists(): void
     {
-        if ($this->isPrivate() || $this->closed || $this->filterLists->updating) {
+        if ($this->preview !== null || $this->isPrivate() || $this->closed || $this->filterLists->updating) {
             return;
         }
         $this->filterLists->updating = true;
@@ -777,7 +785,7 @@ trait BrowserStateWindowing
 
     public function syncNativeContentBlocker(): void
     {
-        if (!$this->isPrivate()) {
+        if ($this->preview === null && !$this->isPrivate()) {
             $this->bundledBlocker?->configure($this->adBlockerEnabled(), $this->adBlockerAllowlist());
             \MyPHP\Plugins\Chromium\Runtime::configureContentBlocker(
                 $this->adBlockerEnabled(),

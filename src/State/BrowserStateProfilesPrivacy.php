@@ -95,7 +95,7 @@ trait BrowserStateProfilesPrivacy
 
     public function switchProfile(?string $id): void
     {
-        if ($this->isPrivate() || $this->closed || $this->window?->isDestroyed()) {
+        if ($this->preview !== null || $this->isPrivate() || $this->closed || $this->window?->isDestroyed()) {
             return;
         }
         try {
@@ -251,9 +251,19 @@ trait BrowserStateProfilesPrivacy
         return $items;
     }
 
+    private function profileResetPending(): bool
+    {
+        return $this->preview === null && Profile::resetPending();
+    }
+
     public function createSpace(?string $profileId): void
     {
-        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) {
+        if (
+            $this->isPrivate()
+            || $this->window === null
+            || $this->window->isDestroyed()
+            || $this->profileResetPending()
+        ) {
             return;
         }
         $name = Dialog::prompt(
@@ -265,7 +275,7 @@ trait BrowserStateProfilesPrivacy
                 name: $this->profiles->name($profileId),
             ),
         );
-        if ($name === null || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) {
+        if ($name === null || $this->window === null || $this->window->isDestroyed() || $this->profileResetPending()) {
             return;
         }
         try {
@@ -366,7 +376,13 @@ trait BrowserStateProfilesPrivacy
 
     public function createProfile(): void
     {
-        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed() || Profile::resetPending()) {
+        if (
+            $this->preview !== null
+            || $this->isPrivate()
+            || $this->window === null
+            || $this->window->isDestroyed()
+            || Profile::resetPending()
+        ) {
             return;
         }
         $name = Dialog::prompt(
@@ -862,7 +878,8 @@ trait BrowserStateProfilesPrivacy
     public function confirmNamedProfileAction(string $id, bool $delete): void
     {
         if (
-            $this->isPrivate()
+            $this->preview !== null
+            || $this->isPrivate()
             || $this->window === null
             || $this->window->isDestroyed()
             || Profile::resetPending()
@@ -914,6 +931,9 @@ trait BrowserStateProfilesPrivacy
     /** After explicit confirmation (also used by the isolated lifecycle smoke). */
     public function requestNamedProfileAction(string $id, bool $delete): void
     {
+        if ($this->preview !== null) {
+            throw new \LogicException('No persistent browser profile in preview');
+        }
         $this->profiles->name($id);
         if ($delete && $this->spaces->referencesProfile($id)) {
             throw new \RuntimeException('A space still uses this profile.');
@@ -940,7 +960,7 @@ trait BrowserStateProfilesPrivacy
     /** Save the app catalog first, then acknowledge the native disk result. */
     public function consumeNamedProfileResetResult(): ?NamedProfileResetResult
     {
-        if ($this->isPrivate()) {
+        if ($this->preview !== null || $this->isPrivate()) {
             throw new \LogicException('Private window cannot acknowledge persistent catalog changes');
         }
         $result = Profile::namedResetResult();
@@ -955,7 +975,8 @@ trait BrowserStateProfilesPrivacy
     public function resetProfileAndQuit(): void
     {
         if (
-            $this->isPrivate()
+            $this->preview !== null
+            || $this->isPrivate()
             || $this->window === null
             || $this->window->isDestroyed()
             || Profile::resetPending()
@@ -996,6 +1017,9 @@ trait BrowserStateProfilesPrivacy
 
     public function cancelProfileReset(): void
     {
+        if ($this->preview !== null) {
+            return;
+        }
         try {
             Profile::cancelResetOnQuit();
             App::menu()?->itemById('profile-reset-cancel')?->setEnabled(false);
@@ -1007,7 +1031,7 @@ trait BrowserStateProfilesPrivacy
 
     public function showProfileResetResult(): void
     {
-        if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) {
+        if ($this->preview !== null || $this->isPrivate() || $this->window === null || $this->window->isDestroyed()) {
             return;
         }
         try {

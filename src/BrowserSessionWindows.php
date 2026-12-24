@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor};
-use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
 /** The regular windows saved, Nook's DeviceState.windows: each open window mirrors its record; a window closing while
@@ -27,7 +26,7 @@ final class BrowserSessionWindows
         foreach ($this->context->fetch(new FetchDescriptor(BrowserWindowRecord::class, sortBy: [new SortDescriptor(
             'position',
         )])) as $row) {
-            if (!Profile::validId($row->windowKey) || !is_array(json_decode($row->selections, true))) {
+            if (!BrowserId::valid($row->windowKey) || !is_array(json_decode($row->selections, true))) {
                 throw new RuntimeException('Invalid saved browser window');
             }
             $items[$row->windowKey] = $row;

@@ -72,7 +72,13 @@ trait BrowserStateEcosystem
 
     public function sendAiMessage(?string $overrideReply = null): void
     {
-        if ($this->isPrivate() || $this->closed || !$this->aiAssistantEnabled || $this->aiLoading) {
+        if (
+            $this->preview !== null
+            || $this->isPrivate()
+            || $this->closed
+            || !$this->aiAssistantEnabled
+            || $this->aiLoading
+        ) {
             return;
         }
         $text = trim($this->aiDraft);
@@ -156,7 +162,7 @@ trait BrowserStateEcosystem
 
     public function refreshWebStore(): void
     {
-        if ($this->closed || $this->isPrivate() || !Runtime::webStoreSupported()) {
+        if ($this->preview !== null || $this->closed || $this->isPrivate() || !Runtime::webStoreSupported()) {
             return;
         }
         $profile = $this->activeProfile();
@@ -191,6 +197,7 @@ trait BrowserStateEcosystem
         if (
             $this->closed
             || $this->isPrivate()
+            || $this->preview !== null
             || $profile !== $this->activeProfile()
             || !preg_match('/^[a-p]{32}$/D', $id)
         ) {
@@ -234,6 +241,7 @@ trait BrowserStateEcosystem
         return (
             !$this->closed
             && !$this->isPrivate()
+            && $this->preview === null
             && \MyPHP\Plugins\Chromium\Runtime::webStoreSupported()
             && BrowserExtensions::webStoreId($this->tabs->active()['url'] ?? '') !== null
             && $this->activeView()?->page() !== null
@@ -411,7 +419,7 @@ trait BrowserStateEcosystem
     /** Opens an installed extension's default_popup HTML in a floating popover (ref: Nook Extension toolbar popup). */
     public function openExtensionPopup(string $id): bool
     {
-        if ($this->closed) {
+        if ($this->preview !== null || $this->closed) {
             return false;
         }
         if (($this->activeExtensionPopup['id'] ?? null) === $id) {
@@ -503,6 +511,9 @@ trait BrowserStateEcosystem
     /** Runs a Look It Up multi-page web research digest (ref: Nook v1.7.0 LookupManager). */
     public function runLookItUp(string $query, ?array $mockSources = null): void
     {
+        if ($this->preview !== null) {
+            return;
+        }
         $q = trim($query);
         if ($this->closed || $q === '') {
             return;
@@ -1010,7 +1021,7 @@ trait BrowserStateEcosystem
 
     public function refreshLivePrs(?string $mockJson = null): void
     {
-        if ($this->isPrivate() || $this->closed || $this->liveGithubRepo === '') {
+        if ($this->preview !== null || $this->isPrivate() || $this->closed || $this->liveGithubRepo === '') {
             return;
         }
         if ($mockJson !== null) {

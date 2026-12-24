@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 require (getenv('MYPHP_HOME') ?: throw new RuntimeException('Run with myphp test.')) . '/tests/Headless.php';
-require __DIR__ . '/../src/BrowserTabs.php';
-require __DIR__ . '/../ipad/PreviewState.php';
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../ipad/WebKitPreview.php';
 
-use AgcBrowser\IPad\PreviewState;
+use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
 use MyPHP\{App, Device, DeviceType};
 use MyPHP\Tests\Headless;
 use MyPHP\UI\Content;
@@ -14,12 +14,24 @@ use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
 
 Device::setType(DeviceType::Pad);
-$preview = new PreviewState();
+$preview = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+check(
+    $preview->profiles->inMemory() && !$preview->allowsWebNavigation(),
+    'preview is a volatile workspace, not a Chromium profile',
+);
+$blocked = false;
+try {
+    new BrowserState($preview->profiles, sibling: $preview);
+} catch (LogicException) {
+    $blocked = true;
+}
+check($blocked, 'a desktop window cannot take ownership of WebKit tabs');
 $preview->openTab();
 $tabs = $preview->tabs;
 $view = Content::file(__DIR__ . '/../view.php', $preview)->view;
 $ui = new Headless($view, 1032, 1376);
 $ui->rt->touch = true;
+$ui->theme = MyPHP\UI\Theme::phone(false);
 $now = 1_000_000_000;
 $ui->rt->clock = static function () use (&$now): int {
     return $now;
@@ -37,9 +49,61 @@ $tap = static function (string $label) use ($ui, $settle): void {
 $settle();
 same('tab-1', $tabs->selection, 'first preview tab selected');
 check($ui->byLabel('Hide Sidebar') !== null, 'regular portrait is a split');
+check(
+    $ui->byLabel('Address') !== null && $ui->byLabel('Library') !== null && $ui->byLabel('Actions') !== null,
+    'shared workspace includes the real address control, library and create menu',
+);
+check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
+check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
+$tap('Address');
+check($preview->addressPanelVisible(), 'sidebar opens the shared address editor');
+$preview->address = 'https://example.invalid/';
+$preview->navigate();
+check(
+    $preview->showError && $preview->error === WebKitPreview::LOCAL_ONLY,
+    'address submission reports the native navigation gate',
+);
+$preview->showError = false;
+$settle();
 $tap('New Tab');
 same(['tab-1', 'tab-2'], array_keys($tabs->items), 'toolbar adds a tab in the shared browser model');
 same('tab-2', $tabs->selection, 'new tab selected');
+$preview->openCommandBar();
+App::dispatch();
+$settle();
+check(
+    $preview->commandPalette->isVisible && in_array('tab-1', array_column($preview->addressSuggestions(), 'id'), true),
+    'palette offers existing local tabs',
+);
+$preview->chooseAddressSuggestion('tab-1');
+$settle();
+same('tab-1', $tabs->selection, 'shared command palette chooses a local page');
+$tap('Preview 2');
+same('tab-2', $tabs->selection, 'ordinary row restores second selection');
+$before = $tabs->items;
+$preview->openTab('https://example.invalid/', true);
+$preview->loadInSelectedTab('https://example.invalid/');
+$preview->openNewTabInSplit('https://example.invalid/');
+$preview->openPeek('https://example.invalid/');
+$preview->showLinkPreview('https://example.invalid/');
+$preview->address = 'example search';
+$preview->navigate();
+App::dispatch();
+same($before, $tabs->items, 'no typed, search, background or split URL is added or committed');
+check($preview->peek === null && $preview->linkPreview === null && !$preview->isSplit(), 'no secondary web surface');
+check(
+    !$preview->openExtensionPopup('not-installed') && !$preview->canInstallWebStoreExtension(),
+    'extension UI unavailable',
+);
+$preview->runLookItUp('example search');
+$preview->updateFilterLists();
+check(
+    !$preview->lookupLoading && !$preview->filterLists->updating,
+    'preview does not launch web lookups or filter downloads',
+);
+check(!$preview->unloadTab($tabs->selection), 'no unload of a fixture without a restorable URL');
+$preview->showError = false;
+$settle();
 [$ui->w, $ui->h] = [1376, 1032];
 $settle();
 check($ui->byLabel('Hide Sidebar') !== null, 'regular landscape stays a split');
@@ -55,10 +119,19 @@ same('tab-1', $tabs->selection, 'sidebar selects an existing tab');
 [$ui->w, $ui->h] = [480, 800];
 $settle();
 check($ui->byLabel('Back') !== null && $ui->byLabel('Hide Sidebar') === null, 'compact resize pushes detail');
+$tap('Address');
+$panel = $ui->byLabel('Address Search Panel');
+check(
+    $panel !== null && ($rect = $ui->rect($panel))[0] >= 0 && ($rect[0] + $rect[2]) <= $ui->w,
+    'compact palette fits without reserving the hidden sidebar',
+);
+$preview->dismissAddress();
+$settle();
 $tap('Back');
 same('', $tabs->selection, 'compact Back clears selection without passing null into BrowserTabs');
 same(2, count($tabs->items), 'Back does not close tabs');
 $tap('Preview 1');
+same('tab-1', $tabs->selection, 'compact tagged row pushes its detail');
 $tap('Close Tab');
 same(['tab-2'], array_keys($tabs->items), 'close only the selected tab');
 same('tab-2', $tabs->selection, 'closing selects adjacent tab');
@@ -76,16 +149,41 @@ same('tab-3', $tabs->selection, 'widening shows the active tab');
 $tap('Close Tab');
 same(null, $tabs->active(), 'empty regular split has no active document');
 $tap('New Tab');
-for ($i = 0; $i < PreviewState::TAB_LIMIT; ++$i) {
+$personal = $preview->spaces->selection;
+$work = $preview->spaces->create('Work', null);
+$preview->switchSpace($work);
+$settle();
+same('', $tabs->selection, 'switching to an empty space clears selection');
+$tap('New Tab');
+same($work, $tabs->active()['spaceId'], 'new local page belongs to the selected space');
+$preview->switchSpace($personal);
+$settle();
+same('tab-4', $tabs->selection, 'switching back restores the personal tab');
+$preview->openNewTabInSplit();
+check($preview->isSplit(), 'split uses two local tabs');
+$preview->exitSplit();
+$tap('Library');
+check(
+    $preview->libraryVisible && $ui->byText('History') !== null && $ui->byText('Downloads') !== null,
+    'real library opens',
+);
+$tap('Back');
+check(!$preview->libraryVisible, 'library Back returns to the workspace');
+$settle();
+for ($i = 0; $i < WebKitPreview::TAB_LIMIT; ++$i) {
     $preview->openTab();
 }
-same(PreviewState::TAB_LIMIT, count($tabs->items), 'fixture limit applies to direct opens');
+same(WebKitPreview::TAB_LIMIT, count($tabs->items), 'fixture limit applies to direct opens');
 $preview->closeTab($tabs->selection);
-same(PreviewState::TAB_LIMIT - 1, count($tabs->items), 'closing last row removes only that tab');
+same(WebKitPreview::TAB_LIMIT - 1, count($tabs->items), 'closing last row removes only that tab');
 same(array_key_last($tabs->items), $tabs->selection, 'closing last row selects previous tab');
+check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runtime on workspace path');
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
 Device::setType(DeviceType::Desktop);
 $desktop = new Headless($view, 1100, 760);
 $desktop->frame(2);
 check($desktop->byLabel('Hide Sidebar') !== null && $desktop->byLabel('New Tab') !== null, 'same shell on desktop');
 Device::setType(null);
+$preview->windowClosed();
+$preview->openTab();
+check(!$preview->canOpenTab() && $preview->activeView() === null, 'closed preview cannot create new pages');

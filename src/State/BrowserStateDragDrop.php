@@ -27,7 +27,6 @@ use MyPHP\{
     Shell,
     Window
 };
-use MyPHP\Plugins\Chromium\{NamedProfileResetResult, Profile};
 use MyPHP\UI\Image;
 use Throwable;
 use WeakReference;
@@ -409,7 +408,7 @@ trait BrowserStateDragDrop
             || !$this->isAccessibleSaved($row)
             || $this->window === null
             || $this->window->isDestroyed()
-            || Profile::resetPending()
+            || $this->profileResetPending()
         ) {
             return;
         }
@@ -428,7 +427,7 @@ trait BrowserStateDragDrop
             || $this->closed
             || $this->window === null
             || $this->window->isDestroyed()
-            || Profile::resetPending()
+            || $this->profileResetPending()
         ) {
             return;
         }

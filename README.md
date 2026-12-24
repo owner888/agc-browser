@@ -21,17 +21,22 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-The iPad target shares [view.php](view.php) and [BrowserTabs](src/BrowserTabs.php) with desktop. Only the WebKit fixture session, launch and bundle configuration live in `ipad/`. A single MyPHP `NavigationSplitView` shows the tab sidebar and WebKit test page side by side when space allows, or as single-column navigation in compact windows. The app does not branch on device orientation; turning the iPad keeps the current tab, page and sidebar preference. Public websites are disabled until the MyPHP iOS navigation and security gates pass. It does not use the macOS profile or sync any data.
+Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
 
-With the MyPHP source checkout containing the iOS launcher resize and split-view safe-area fixes (based on v1.218.1) and Xcode, boot an iPad Simulator and run from the repository root:
+Use MyPHP with UI-SPLIT-02 (after v1.218.2). Run the workspace tests without building an app:
+
+```sh
+php ../myphp/bin/myphp test tests/ipad_preview_test.php
+```
+
+For a later packaged simulator run, boot an iPad Simulator in Xcode and run from the repository root:
 
 ```sh
 project=$(sh scripts/stage-ipad.sh)
 php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
-php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-Stage again after source edits: this creates a clean snapshot under `.myphp/` without desktop profile code or Chromium configuration. The preview is for simulator development, not a device or App Store build.
+Stage again after source edits: this creates a clean snapshot under `.myphp/` with the shared PHP sources and catalogs, not the desktop entry, Chromium configuration or user data. The preview is for simulator development, not a device or App Store build.
 
 ## Develop the browser prototype
 

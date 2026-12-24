@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
-use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
 /** Bounded persistent download history for regular windows. */
@@ -30,7 +29,7 @@ final class BrowserDownloadHistory
             'finishedAt',
             SortOrder::reverse,
         )])) as $row) {
-            if (!Profile::validId($row->recordId) || !in_array($row->status, self::STATUSES, true) || $row->size < 0) {
+            if (!BrowserId::valid($row->recordId) || !in_array($row->status, self::STATUSES, true) || $row->size < 0) {
                 throw new RuntimeException('Invalid saved download history entry');
             }
             $items[$row->recordId] = $row;
@@ -63,7 +62,7 @@ final class BrowserDownloadHistory
             throw new \InvalidArgumentException('Invalid download status');
         }
         $row = new BrowserDownloadRecord(
-            Profile::newId(),
+            BrowserId::make(),
             trim($name) === '' ? 'Download' : mb_substr($name, 0, 256),
             mb_substr($path, 0, 2048),
             max(0, $size),

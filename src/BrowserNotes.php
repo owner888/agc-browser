@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
-use MyPHP\Plugins\Chromium\Profile;
 
 /** Per-Space Notes & Easels store backed by MyPHP Data with SQLite FetchDescriptor pushdown. */
 final class BrowserNotes
@@ -42,7 +41,7 @@ final class BrowserNotes
             ? trim($title)
             : ($k === BrowserNoteRecord::EASEL ? 'Untitled Easel' : 'Untitled Note');
         $body = $k === BrowserNoteRecord::EASEL ? '[]' : '';
-        $row = new BrowserNoteRecord(Profile::newId(), $spaceId, $k, $cleanTitle, $body, time());
+        $row = new BrowserNoteRecord(BrowserId::make(), $spaceId, $k, $cleanTitle, $body, time());
         $this->context->insert($row);
         try {
             $this->context->save();
@@ -85,7 +84,7 @@ final class BrowserNotes
             return null;
         }
         $doc = $row->easelDoc();
-        $cid = Profile::newId();
+        $cid = BrowserId::make();
         $idx = count($doc['cards']);
         $doc['cards'][] = [
             'id' => $cid,
@@ -126,7 +125,7 @@ final class BrowserNotes
             return null;
         }
         $doc = $row->easelDoc();
-        $sid = Profile::newId();
+        $sid = BrowserId::make();
         $doc['strokes'][] = [
             'id' => $sid,
             'color' => $color,
@@ -151,7 +150,7 @@ final class BrowserNotes
             return null;
         }
         $doc = $row->easelDoc();
-        $sid = Profile::newId();
+        $sid = BrowserId::make();
         $doc['shapes'][] = [
             'id' => $sid,
             'kind' => $kind === 'arrow' ? 'arrow' : 'box',

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\Data\{FetchDescriptor, ModelContext, SortDescriptor, SortOrder};
-use MyPHP\Plugins\Chromium\Profile;
 use RuntimeException;
 
 /** Per-profile local browsing history; bounded and strictly isolated across profiles. */
@@ -32,8 +31,8 @@ final class BrowserHistory
             SortOrder::reverse,
         )])) as $row) {
             if (
-                !Profile::validId($row->entryId)
-                || $row->profileId !== null && !Profile::validId($row->profileId)
+                !BrowserId::valid($row->entryId)
+                || $row->profileId !== null && !BrowserId::valid($row->profileId)
                 || $row->visitCount < 1
             ) {
                 throw new RuntimeException('Invalid saved browser history entry');
@@ -85,7 +84,7 @@ final class BrowserHistory
             }
         }
         $row = new BrowserHistoryRecord(
-            Profile::newId(),
+            BrowserId::make(),
             $profileId,
             $url,
             $cleanTitle !== '' ? mb_substr($cleanTitle, 0, 512) : $url,
@@ -117,7 +116,7 @@ final class BrowserHistory
             $title = $entry['title'];
             if ($row === null) {
                 $row = new BrowserHistoryRecord(
-                    Profile::newId(),
+                    BrowserId::make(),
                     $profileId,
                     $url,
                     $title !== '' ? $title : $url,
