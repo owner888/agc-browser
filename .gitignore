@@ -1,6 +1,7 @@
 /vendor/
 /.myphp/
 /dist/
+/ipad/dist/
 /dist-*/
 .DS_Store
 *.log

@@ -4,6 +4,8 @@ Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), [docs/architecture.md](do
 
 ## Rules
 
+**One adaptive UI:** share the browser view, tab model and selection across targets. Keep engine startup, permissions and unsupported capabilities separate. Let MyPHP choose the split or compact stack; do not duplicate device breakpoints, orientation preferences or page instances. Check the same view across window sizes before adding custom layout.
+
 1. PHP 8.4+ / 8.5, MyPHP native SwiftUI-style declarative views, Automatic Observation, and MyPHP Data. Use ordinary observed PHP state and stable IDs. Application UI is PHP, not HTML, Electron, Node.js, Qt or Swift helper code.
 2. The desktop browser requires Chromium via the optional MyPHP CEF plugin. Never silently substitute a system WebView. Keep browser-specific business logic here and reusable native engine code in MyPHP.
 3. Do not grant external web content PHP IPC, database, filesystem or native FFI access. Preserve Chromium sandboxing, certificate validation, explicit permissions and profile isolation. Do not ship an unsupported engine.

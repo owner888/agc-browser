@@ -5,6 +5,7 @@
     "entry": "app.php",
     "icon": "assets/icons/gradient.png",
     "myphp": "1.215.0",
+    "exclude": ["ipad"],
     "chromium": true,
     "chromiumLocales": [
         "en",

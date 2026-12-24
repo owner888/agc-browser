@@ -17,7 +17,21 @@ A developing Chromium-based desktop browser with a native PHP user interface, bu
 
 This repository owns the browser product. The reusable Chromium integration, platform hosts, runtime packaging and native integration tests belong to MyPHP. See the [product roadmap](ROADMAP.md) and [framework integration roadmap](https://github.com/owner888/myphp/blob/main/docs/browser-roadmap.md).
 
-macOS Apple Silicon is the first target, followed by Windows and Linux. Mobile companion apps will use their system WebViews if developed. Existing MyPHP applications will not need to bundle Chromium.
+macOS Apple Silicon is the first desktop target, followed by Windows and Linux. iPadOS is a separate target with MyPHP's system WKWebView, not a Chromium fallback on desktop. Existing MyPHP applications will not need to bundle Chromium.
+
+### iPadOS development preview
+
+The iPad target shares [view.php](view.php) and [BrowserTabs](src/BrowserTabs.php) with desktop. Only the WebKit fixture session, launch and bundle configuration live in `ipad/`. A single MyPHP `NavigationSplitView` shows the tab sidebar and WebKit test page side by side when space allows, or as single-column navigation in compact windows. The app does not branch on device orientation; turning the iPad keeps the current tab, page and sidebar preference. Public websites are disabled until the MyPHP iOS navigation and security gates pass. It does not use the macOS profile or sync any data.
+
+With the MyPHP source checkout containing the iOS launcher resize and split-view safe-area fixes (based on v1.218.1) and Xcode, boot an iPad Simulator and run from the repository root:
+
+```sh
+project=$(sh scripts/stage-ipad.sh)
+php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
+php ../myphp/bin/myphp test tests/ipad_preview_test.php
+```
+
+Stage again after source edits: this creates a clean snapshot under `.myphp/` without desktop profile code or Chromium configuration. The preview is for simulator development, not a device or App Store build.
 
 ## Develop the browser prototype
 

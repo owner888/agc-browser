@@ -13,9 +13,9 @@ coupling product workflows to platform-specific browser engine glue.
 - MyPHP Data/SQLite for persistent product models; native engine handles are
   not persisted. Use stable identities for tabs and workspaces.
 - Chromium via optional CEF integration on desktop, not system-WebView fallback.
-  Start with macOS arm64, then Windows and Linux. Mobile companions are later
-  and use their platform WebViews. Arc and Nook are interaction/architecture
-  references, not code or branding to copy.
+  Start with macOS arm64, then Windows and Linux. The separate iPadOS target
+  explicitly uses the platform WKWebView. Arc and Nook are interaction and
+  architecture references, not code or branding to copy.
 - No external web content gains access to PHP IPC, filesystem or FFI. Keep
   renderer sandbox, site permission decisions and profile separation intact.
 - Depend on a verified MyPHP release for product builds. Development uses the
@@ -677,6 +677,106 @@ Follow the Nook installation / import references above and Chromium 158's `Exten
 Registration can trigger a first-install reload. In the signed component a hook after `webRequest.start()` checks both rule counts. A regular profile's fixed background host receives only a bounded, exact-origin settings message. Its title acknowledges a fresh policy generation, not a URL or data from a tab. Wait before navigation, with a deadline; never use a warm-up delay as proof. Keep the existing native protections for Private, which never loads the regular component. Cached native lists and uBO can overlap in regular windows; no unified uBO list editor is claimed.
 
 The registry bridge lists only internal Web Store installations. Only the user-action disable reason may be cleared. Policy, disabled-after-upgrade state and uninstall restrictions remain Chromium's responsibility. Do not allow user changes to component or unpacked extensions through the Store bridge.
+
+### AGC-206 — iPadOS feasibility and engine boundary
+
+Apple's [App Review guideline 2.5.6](https://developer.apple.com/app-store/review/guidelines/#software-requirements)
+requires WebKit by default. Its [alternative-engine program](https://developer.apple.com/support/alternative-browser-engines/)
+has regional entitlements, not a portable path for desktop CEF. `ipad/` has
+its own entry, bundle ID and app container. It explicitly selects WKWebView
+and does not start the desktop app, CEF plugins, or its profiles. The UI and
+session state are PHP; rendering stays in system WebKit through MyPHP. There
+is no parsing or persistence workload to offload in this slice.
+
+Nook [v1.7.0 `RootView+iPad`](https://github.com/nook-browser/Nook/blob/v1.7.0/NookiOS/RootView%2BiPad.swift)
+uses a persistent sidebar and a detail view for the selected session at regular
+width, with browser controls at the bottom of the sidebar. Its
+[`BrowserModel`](https://github.com/nook-browser/Nook/blob/v1.7.0/NookiOS/BrowserModel.swift)
+owns the window/selection and its [`BrowserModel+TabActions`](https://github.com/nook-browser/Nook/blob/v1.7.0/NookiOS/BrowserModel%2BTabActions.swift)
+hides unsupported windowing. [Chrome on iPad](https://support.google.com/chrome/answer/2391819?co=GENIE.Platform%3DiOS&hl=en)
+uses a directly selectable strip and a separate tab switcher; neither desktop
+CEF nor Chrome's chrome is reused. This first fixture tests Nook's split and
+per-tab ownership, not toolbar geometry, address controls, Spaces, or pixel
+parity. Its toolbar only manages fixture tabs.
+
+MyPHP v1.218.1's [`iOS/Page.php`](https://github.com/owner888/myphp/blob/v1.218.1/src/Platform/iOS/Page.php)
+and [iOS launcher](https://github.com/owner888/myphp/blob/v1.218.1/src/Platform/iOS/launcher/main.m)
+do not wire the declared navigation decision, commit and failure hooks to a
+WKNavigationDelegate; history availability and loading queries are stubs.
+The native launcher also registers a message handler, so marking `PageOptions`
+untrusted is not proof of native bridge absence. AGC uses only static synthetic
+HTML under a restrictive CSP, binds no IPC, and has no external URL input.
+Do not replace native navigation decisions with PHP string checks or injected
+script when enabling public websites. The backend must qualify first (M5.5b).
+
+### AGC-207 — iPadOS portrait and landscape (layout policy superseded by AGC-208)
+
+Nook v1.7.0 [`RootView`](https://github.com/nook-browser/Nook/blob/v1.7.0/NookiOS/RootView.swift)
+chooses compact or split chrome from the scene's available size class and
+reuses the selected session's WebView in either layout. AGC uses the available
+window aspect ratio, not the device sensor: landscape opens the tab sidebar,
+portrait defaults to a wider document, and each keeps its own in-memory sidebar
+preference. This is an intentional deviation from Nook's regular-width default.
+MyPHP's `NavigationSplitView` provides the toggle and a single-column tab list
+when the window is compact. The compact tab list also exposes New Tab so closing
+the last page does not strand the user. Rotation does not change tab selection,
+create or reload a WebView, switch engines, or persist anything; WebKit lays out
+the same document in the newly available space. No custom orientation hooks are
+installed and there is no new rendering or data path to offload. The app
+requires MyPHP's iOS launcher to wake its on-demand frame scheduler on native
+bounds and safe-area changes. Without this, UIKit resized a resting window
+while Metal and the embedded WebView retained the old layout until another
+event requested a frame.
+
+### AGC-208 — Let MyPHP own the adaptive sidebar
+
+AGC-207's application-level `GeometryReader`, size thresholds and
+orientation-specific preferences duplicated decisions already made by MyPHP.
+Keep the earlier Nook reference for one browser model, a shared tab outline and
+one WebView per tab. The preview now declares just one `NavigationSplitView`
+with `ListView(id:, selection:)` and one visibility binding. MyPHP owns the
+sidebar toggle, regular split and compact navigation stack. `New Tab` belongs
+to the sidebar's toolbar so the same action is available at the root of the
+compact stack, including after closing the last tab. A full-size portrait iPad
+can use both columns; the user's visibility choice survives rotation without
+an orientation-specific default. The target remains iPad-only; using a shared
+component does not qualify another platform's browser engine or package.
+IOS-RESIZE-01 still applies because the framework must deliver the new bounds.
+A root split revealed a shared framework bug: the sidebar toggle's absolute
+position referenced the parent's padding box and overlapped the status bar.
+UI-SPLIT-01 anchors it inside the split container; the app supplies no wrapper.
+
+### AGC-209 — Share the browser shell, not the engine bootstrap
+
+Nook v1.7.0 (`d4cc502`, `RootView`, `RootView+iPad` and `BrowserModel+TabActions`
+above) preserves one selected session when the layout changes. The shared
+`view.php` now owns one `NavigationSplitView`, `ListView`, stable tagged tab
+label, native page view and open/close actions. `BrowserTabs` owns identity,
+selection, order and adjacent selection on close. Its random session keys keep
+the existing 16-byte hex format without importing a Chromium profile. A
+`Binding` maps compact Back's `null` to the model's empty string. A workspace
+adds the existing mixed Space outline, favorites, page tools and overlays
+through `src/Views/Browser{Workspace,TabRows,WorkspacePage,WorkspaceChrome}.php`.
+The bounded fixture has only ordinary data rows. Neither target tests window
+sizes to decide navigation. Custom desktop drag and palette positioning still
+use geometry; they do not choose the navigation layout.
+
+The MyPHP CLI's Chromium flag applies to an entire project. `stage-ipad.sh`
+creates a fresh project from an explicit allowlist instead of symlinking
+sources or accidentally booting the desktop app. Only the tab model and
+root view are shared with this isolated WKWebView target. No engine fallback,
+new storage or compute-heavy work is needed. The installed app must be
+repackaged after the local MyPHP launcher change; no PHP ABI change.
+
+### AGC-210 — Initialize the command draft in the tab action
+
+Nook v1.7.0 `CommandPalette/CommandPalette.swift` stores the prefill before
+deferring visibility; `CommandPaletteView.swift` observes it. The isolated
+macOS saved-tab test failed on both the baseline and the refactor: after
+Cmd+L → dismiss → Cmd+T the prefill was empty but suggestions still filtered
+on the previous page's URL. Set draft text and prefill in `beginAddress`
+before any frame can query suggestions. Focus still follows the visible
+palette. This is app state, not Chromium navigation or a new UI.
 
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

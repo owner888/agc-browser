@@ -737,6 +737,23 @@ check(
     'dismissing cancels the unused draft',
 );
 
+// A new draft has live-tab suggestions even if the menu actions run before a view frame.
+$draft = new BrowserState(BrowserProfiles::memory());
+$firstLive = $modelTab($draft, 'https://one.example/');
+$modelTab($draft, 'https://two.example/');
+$draft->openCommandBar();
+\MyPHP\App::dispatch();
+same('https://two.example/', $draft->address, 'Cmd+L begins with current URL before drawing');
+$draft->dismissAddress();
+$draft->openTab();
+\MyPHP\App::dispatch();
+same('', $draft->address, 'Cmd+T drops the previous URL before drawing');
+check(
+    in_array($firstLive, array_column($draft->addressSuggestions(), 'id'), true),
+    'new draft suggests other live tabs',
+);
+$draft->dismissAddress();
+
 // New Tab is an explicit address focus action, even if the previous
 // binding was already true and the native request consumed by AppKit.
 $keyboard = new BrowserState(BrowserProfiles::memory());
@@ -1007,7 +1024,10 @@ same(
 );
 same(false, $arcStart->saved->items[$arcFolder]->open, 'Arc\'s launch collapses the folders');
 check(
-    !str_contains((string) file_get_contents(__DIR__ . '/../view.php'), 'height: 20)->opacity($this->savedLoaded'),
+    !str_contains(
+        (string) file_get_contents(__DIR__ . '/../src/Views/BrowserWorkspace.php'),
+        'height: 20)->opacity($this->savedLoaded',
+    ),
     'a Favorite tile looks the same loaded or not, as Arc\'s',
 );
 // ⌘T, then ⌘T again while the page loads: the page finishing its load leaves the palette open.
@@ -3744,7 +3764,7 @@ check(
 $m34->tabs->update($m34T3, ['loading' => false]);
 $m34Capsule();
 check(
-    !str_contains((string) file_get_contents(__DIR__ . '/../view.php'), 'loading-progress')
+    !str_contains((string) file_get_contents(__DIR__ . '/../src/Views/BrowserWorkspacePage.php'), 'loading-progress')
     && $keyed($m34UI, 'loading-progress-bar') === null
     && !property_exists($m34, 'loadingProgress'),
     'the address field carries no progress bar',
@@ -5776,11 +5796,11 @@ same(
 );
 check(
     str_contains(
-        $flatSource(__DIR__ . '/../view.php'),
+        $flatSource(__DIR__ . '/../src/Views/BrowserWorkspacePage.php'),
         '$this->isCurrentPagePdf() ? \AgcBrowser\BrowserPdfControls::view($this) : null',
     )
     && str_contains(
-        $flatSource(__DIR__ . '/../view.php'),
+        $flatSource(__DIR__ . '/../src/Views/BrowserWorkspacePage.php'),
         '->onContinuousHover(function (\MyPHP\UI\Declarative\HoverPhase $phase): void { if ($phase->location !== null) { $this->pointerMovedOverPage(); } })->id(\'page\')',
     ),
     'the window puts the controls over a page that is a PDF, and the page reports the pointer\'s moves',

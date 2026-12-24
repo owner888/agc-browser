@@ -645,6 +645,20 @@ trait BrowserStateDragDrop
         }
     }
 
+    /** A drag may end outside the window. Recheck after event dispatch before cancelling. */
+    private function reconcileDrag(): void
+    {
+        if ($this->draggingRowId === null || $this->window?->runtime?->input->mouseDown !== false) {
+            return;
+        }
+        App::later(function (): void {
+            if ($this->draggingRowId !== null && $this->window?->runtime?->input->mouseDown === false) {
+                $this->cancelDrag();
+                $this->window->runtime->invalidate();
+            }
+        });
+    }
+
     public function cancelDrag(): void
     {
         $this->clearDragIndicators();

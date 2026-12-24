@@ -2870,6 +2870,9 @@ final class BrowserState
             $new
                 ? $this->commandPalette->open()
                 : $this->commandPalette->openWithCurrentURL($this->tabs->displayAddress());
+            // Suggestions can be requested before the next frame (e.g. Cmd+L then Cmd+T).
+            // The draft belongs to this action, not to the view's visibility callback.
+            $this->address = $this->addressPrefill = $this->commandPalette->prefilledText;
             return;
         }
         $this->commandPalette->close();
@@ -2898,8 +2901,6 @@ final class BrowserState
     public function commandPaletteVisibilityChanged(): void
     {
         if ($this->commandPalette->isVisible) {
-            $this->address = $this->addressPrefill = $this->commandPalette->prefilledText;
-            $this->addressChoice = $this->addressHoverChoice = null;
             $this->paletteSearchFocused = true;
             return;
         }

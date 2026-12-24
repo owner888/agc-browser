@@ -1,0 +1,13 @@
+{
+    "name": "AGCBrowserPad",
+    "displayName": "AGC Browser Preview",
+    "identifier": "com.agc.browser.ipad.preview",
+    "version": "0.0.1",
+    "entry": "app.php",
+    "myphp": "1.218.1",
+    "ios": {
+        "infoPlist": {
+            "UIDeviceFamily": [2]
+        }
+    }
+}
