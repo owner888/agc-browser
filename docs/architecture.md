@@ -1000,5 +1000,23 @@ temporary HTTP adapter nor a product allowlist. The preview still has
 no URL argument on its document factory. Certificate success says nothing
 about OS permissions or the packaged browser sandbox.
 
+### AGC-225 — A tab is not a shared website profile
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/Profile.swift` and
+`BrowserConfig.swift` associate a store with a profile and explicitly
+clear ephemeral profile data. Chromium iOS
+[WKWebViewConfigurationProvider](https://chromium.googlesource.com/chromium/src/+/main/ios/web/web_state/ui/wk_web_view_configuration_provider.mm)
+owns an in-memory store per off-the-record browser state. Our preview
+instead scopes one nonpersistent store to each isolated WebView. Reuse
+the view across layout changes. Destroy it on close. Never purge a global
+store or copy cookies between views to emulate a shared login.
+
+The synthetic loopback fixture checks HTTP request cookies, same-origin
+storage and weak object release. The product still renders only local HTML:
+its separate Embed test checks fresh tab state and PHP/native ownership.
+A Cache Storage miss on reload also reproduced in a plain nonpersistent
+WKWebView. Do not promise offline persistence or switch to disk storage.
+Weak references do not establish forensic erasure or process termination.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -260,9 +260,32 @@ App::go(static function () use ($s, $window): void {
     $check($pending->cancelled, 'destroying a view cancels its outstanding evaluation');
     $s->closeTab($otherId);
     $check($second->isDestroyed() && $window->webViewList() === [], 'last view released');
-    $s->windowClosed();
-    $check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'unexpected Chromium runtime');
-    App::later(static function (): void {
+    // Reopen after the workspace has no pages. Do not rely on an empty
+    // window registry alone: the page and view should also be collectible.
+    $fresh = $load();
+    $check(
+        $fresh !== $first
+        && $fresh !== $second
+        && $fresh->page()->zoomFactor() === 1.0
+        && !$fresh->page()->canGoBack()
+        && !$fresh->page()->canGoForward()
+        && $fresh->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 3', false],
+        'new tab starts with a fresh local document after the last tab closes',
+    );
+    $oldView = WeakReference::create($fresh);
+    $oldPage = WeakReference::create($fresh->page());
+    $s->closeTab($s->tabs->selection);
+    unset($fresh);
+    // RunLoop::notify still owns the predicate for the last evaluation while
+    // this Fiber is running. Test collection after it unwinds, with the window open.
+    App::later(static function () use ($oldView, $oldPage, $window, $s, $check): void {
+        gc_collect_cycles();
+        $check(
+            $oldView->get() === null && $oldPage->get() === null && $window->webViewList() === [],
+            'closing the reopened tab releases PHP page and view ownership',
+        );
+        $s->windowClosed();
+        $check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'unexpected Chromium runtime');
         echo "PASS: iOS WebKit Embed fixture\n";
         PhoneHost::stop();
     });

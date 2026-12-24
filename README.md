@@ -29,13 +29,15 @@ Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IO
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-13 and its cached simulator runtime and SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with IOS-WK-14 and its cached simulator runtime and SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
 ```
 
 This runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with immediate departure after scrolling, resized article views, native page zoom, manual opt-out, script denials and app vetoes. It also runs the shared browser zoom commands and compares the tab and page factors with the actual CSS viewport width. The same fixture checks Find in page, including switching tabs, reloading and closing. The touch toolbar opens the shared search bar. The probe does not start the UI or qualify external navigation.
+
+The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all three isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 
 For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation. The iPad browser itself still refuses that URL.
 
