@@ -304,8 +304,28 @@ check(
 $browser->showError = false;
 ($wk->onGone)('terminated');
 check(
-    $browser->showError && !$browser->tabs->active()['loading'],
-    'termination reports failure without a desktop crash retry',
+    !$browser->showError
+    && !$browser->tabs->active()['loading']
+    && !$browser->tabs->active()['loadCommitted']
+    && !$browser->tabs->active()['showWeb']
+    && $browser->activeView() === $embedded,
+    'process loss retains the tab and view, not the document or a global alert',
+);
+foreach ([[1032, 1376], [1376, 1032], [360, 640]] as [$width, $height]) {
+    [$screen->w, $screen->h] = [$width, $height];
+    $screen->frame(3);
+    $retry = $screen->byLabel('Try Again');
+    check($retry !== null && $screen->byText('This page isn’t working') !== null, "recovery at $width");
+    [$x, $y, $w, $h] = $screen->rect($retry);
+    check($x >= 0 && ($x + $w) <= $width && $y >= 0 && ($y + $h) <= $height, "retry stays visible at $width");
+}
+($wk->onCommit)('about:blank');
+$screen->frame(3);
+check(
+    $browser->tabs->active()['showWeb']
+    && $browser->tabs->active()['loadError'] === null
+    && $screen->byLabel('Try Again') === null,
+    'a fresh commit removes the retry state',
 );
 $views->setValue($browser, []);
 ($wk->onTitle)('Late result');

@@ -32,8 +32,8 @@ App::go(static function () use ($s, $window): void {
             throw new RuntimeException($message);
         }
     };
-    $load = static function (bool $reload = false, bool $replace = false) use ($s, $check) {
-        if (!$reload) {
+    $load = static function (string $action = 'open', bool $replace = false) use ($s, $check) {
+        if ($action === 'open') {
             $s->openTab();
         }
         $view = $s->activeView() ?? throw new RuntimeException($s->error);
@@ -56,8 +56,15 @@ App::go(static function () use ($s, $window): void {
             $page->on('didNavigate', static fn() => $events->commits++),
             $page->on('didFinishLoad', static fn() => $events->finished = true),
         ];
-        if ($reload) {
-            $s->reload();
+        match ($action) {
+            'open' => null,
+            'reload' => $s->reload(),
+            'retry' => $s->retryFailedLoad(),
+            'force' => $s->reloadIgnoringCache(),
+        };
+        if ($action === 'retry') {
+            $check($s->tabs->active()['loading'], 'a retry starts loading before the first KVO snapshot');
+            $s->retryFailedLoad(); // A second tap cannot queue another load before the first commits.
         }
         RunLoop::await(static fn() => $events->finished || $s->showError, 4);
         foreach ($off as $remove) {
@@ -200,12 +207,12 @@ App::go(static function () use ($s, $window): void {
         $remove();
     }
     $check(
-        $load(true) === $first && $first->page()->eval("document.querySelector('details').open") === false,
+        $load('reload') === $first && $first->page()->eval("document.querySelector('details').open") === false,
         'reload reissues fixture without replacing WebView',
     );
     $check($first->page()->eval("document.querySelector('details').open = true") === true, 'mark current DOM');
     $check(
-        $load(reload: true, replace: true) === $first
+        $load('reload', replace: true) === $first
         && $first->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 1', false],
         'a second reload replaces the pending request with one fresh copy of the original HTML',
     );
@@ -220,6 +227,73 @@ App::go(static function () use ($s, $window): void {
         && $s->find->matches === 0,
         'closing find cancels its result without injecting a bridge or marks',
     );
+    // Two independent views, one pending evaluation. The simulator host invokes
+    // the delegate without killing a process, then resolves the old promise.
+    $host = FFI::cdef('int fixture_process_loss(int page_id); void fixture_before_commit(int page_id);');
+    $loss = (object) ['reasons' => [], 'commits' => 0, 'results' => []];
+    $gone = $page->on('renderProcessGone', static fn(string $reason) => $loss->reasons[] = $reason);
+    $commit = $page->on('didNavigate', static fn() => $loss->commits++);
+    $second->page()->eval("document.querySelector('details').open = true");
+    $s->showFind();
+    $s->find->query = 'Preview 1';
+    $s->searchFind();
+    $found(1, 1);
+    App::go(static function () use ($page, $loss): void {
+        try {
+            $loss->results[] = $page->eval('new Promise(resolve => window.finishOldCall = resolve)');
+        } catch (RuntimeException $e) {
+            $loss->results[] = $e->getMessage();
+        }
+    });
+    $check($page->eval('typeof window.finishOldCall') === 'function', 'evaluation pending before loss');
+    $check($host->fixture_process_loss($first->native()->page->id) === 1, 'native loss cleanup');
+    RunLoop::await(static fn() => $loss->reasons !== [] && $loss->results !== [], 3);
+    $check(
+        $loss->reasons === ['terminated']
+        && $loss->results === ['myphp: the web content process terminated']
+        && !$s->find->visible
+        && !$s->find->searching
+        && !$s->showError
+        && !$s->tabs->active()['loading']
+        && !$s->tabs->active()['loadCommitted']
+        && $s->tabs->active()['loadError']['kind'] === 'terminated'
+        && $s->activeView() === $first,
+        'process loss cancels pending work and presents a tab-local retry',
+    );
+    $check(
+        $second->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 2', true]
+        && $loss->commits === 0
+        && count($window->webViewList()) === 2,
+        'no automatic reload or disturbance of the adjacent document',
+    );
+    $check(
+        $load('retry') === $first
+        && $loss->commits === 1
+        && $s->tabs->active()['showWeb']
+        && $s->tabs->active()['loadError'] === null
+        && $page->eval('[document.title, typeof window.finishOldCall]') === ['Preview 1', 'undefined']
+        && $loss->results === ['myphp: the web content process terminated'],
+        'one explicit retry restores the original HTML and rejects the old completion',
+    );
+    $gone();
+    $commit();
+    $s->showFind();
+    $s->find->query = 'Preview 1';
+    $s->searchFind();
+    $found(1, 1);
+    $check($host->fixture_process_loss($second->native()->page->id) === 1, 'background loss');
+    RunLoop::await(static fn() => $s->tabs->items[$otherId]['loadError'] !== null, 3);
+    $check(
+        $s->tabs->items[$otherId]['loadError']['kind'] === 'terminated'
+        && $s->activeView() === $first
+        && !$s->showError
+        && $s->tabs->active()['loadError'] === null
+        && $s->find->visible
+        && $s->find->matches === 1
+        && $page->eval('document.title') === 'Preview 1',
+        'a background process ending preserves the selected tab and find session',
+    );
+    $s->closeFind(false);
     $zoomed(1.25);
     $s->zoom(0);
     $zoomed(1.0);
@@ -255,14 +329,32 @@ App::go(static function () use ($s, $window): void {
     });
     $s->closeTab($id);
     $check($first->isDestroyed() && $s->activeView() === $second, 'adjacent selection');
-    $check($second->page()->eval('document.title') === 'Preview 2', 'surviving page still answers');
+    $check(
+        $s->tabs->active()['loadError']['kind'] === 'terminated'
+        && $load('force') === $second
+        && $second->page()->eval('document.title') === 'Preview 2',
+        'selection does not auto-retry; force reload recovers the background page',
+    );
     RunLoop::await(static fn() => $pending->cancelled, 2);
     $check($pending->cancelled, 'destroying a view cancels its outstanding evaluation');
     $s->closeTab($otherId);
     $check($second->isDestroyed() && $window->webViewList() === [], 'last view released');
     // Reopen after the workspace has no pages. Do not rely on an empty
     // window registry alone: the page and view should also be collectible.
-    $fresh = $load();
+    $s->openTab();
+    $initial = $s->activeView();
+    $host->fixture_before_commit($initial->native()->page->id);
+    RunLoop::await(static fn() => $s->tabs->active()['loadError'] !== null, 3);
+    $check(
+        $initial->page()->url() === ''
+        && !$initial->page()->isLoading()
+        && $s->tabs->active()['loadError']['kind'] === 'terminated',
+        'termination before the first commit rejects late navigation callbacks',
+    );
+    $fresh = $load('retry');
+    echo "PASS: WebKit foreground, background and pre-commit loss, cancellation and explicit retry\n";
+    $check($fresh === $initial, 'the preview factory can reissue its initial document in the same view');
+    unset($initial);
     $check(
         $fresh !== $first
         && $fresh !== $second

@@ -1018,5 +1018,25 @@ A Cache Storage miss on reload also reproduced in a plain nonpersistent
 WKWebView. Do not promise offline persistence or switch to disk storage.
 Weak references do not establish forensic erasure or process termination.
 
+### AGC-226 — Keep the tab, not a failed renderer
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+Navigation.swift`
+unloads hidden pages, bounds visible retries and handles missing history.
+Chromium iOS [navigation handler](https://chromium.googlesource.com/chromium/src/+/main/ios/web/navigation/crw_wk_navigation_handler.mm)
+clears frame state; [SadTabTabHelper](https://chromium.googlesource.com/chromium/src/+/main/ios/chrome/browser/web/model/sad_tab_tab_helper.mm)
+defers background reloads and distinguishes repeated failures. Its
+[SadTabView](https://chromium.googlesource.com/chromium/src/+/main/ios/chrome/browser/sad_tab/ui_bundled/sad_tab_view.mm)
+uses 24 pt insets and a 600 pt maximum content width. The gated preview
+uses our existing localized error surface (32 pt padding, 420 pt text
+limit) and split-pane retry action, not a new imitation of Chrome's error
+page. No screenshot or visual parity claim. Desktop crash policy is unchanged.
+
+Do not pop a global alert, discard the store, navigate to a placeholder
+or start a retry loop. Keep the error until a new commit. WebKit has no
+history item to reload after losing a base-less page. MyPHP handles the
+committed source and native cancellation. If no document ever committed,
+the preview factory uses its own number keyed weakly by view, never the
+editable tab title, an address or website data. Only the user initiates retry.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

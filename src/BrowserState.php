@@ -1291,6 +1291,10 @@ final class BrowserState
         if ($tab === null || $err === null) {
             return;
         }
+        if ($this->preview !== null) {
+            $this->reload($id);
+            return;
+        }
         $url = $err['url'] !== '' ? $err['url'] : $tab['url'];
         $this->tabs->update($id, ['loadError' => null]);
         if ($url !== '' && $url !== 'about:blank') {
@@ -3094,6 +3098,10 @@ final class BrowserState
         }
         try {
             $page = $view->page();
+            $retry = $this->preview !== null && ($this->tabs->items[$id]['loadError'] ?? null) !== null;
+            if ($retry && $this->tabs->items[$id]['loading']) {
+                return;
+            }
             if ($action === 'back') {
                 if (!$page->canGoBack()) {
                     return;
@@ -3104,12 +3112,14 @@ final class BrowserState
                     return;
                 }
                 $page->goForward();
+            } elseif ($retry && $page->url() === '') {
+                $this->preview->loadInitial($view);
             } elseif ($action === 'forceReload') {
                 $page->reloadIgnoringCache();
             } else {
                 $page->reload();
             }
-            $this->tabs->update($id, ['loading' => $page->url() !== 'about:blank', 'loadCommitted' => false]);
+            $this->tabs->update($id, ['loading' => $retry || $page->url() !== 'about:blank', 'loadCommitted' => false]);
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }
@@ -3200,7 +3210,7 @@ final class BrowserState
         }
         if ($this->preview !== null) {
             // The fixture is the document, not CEF's transient initial blank.
-            $this->tabs->update($id, ['loadCommitted' => true]);
+            $this->tabs->update($id, ['loadCommitted' => true, 'showWeb' => true, 'loadError' => null]);
             return;
         }
         $url = BrowserTabs::withoutPdfToolbarParameter($url);
@@ -3506,8 +3516,14 @@ final class BrowserState
             $this->closeFind(false);
         }
         if ($this->preview !== null) {
-            $this->tabs->update($id, ['loading' => false]);
-            $this->report('The operation couldn’t be completed.');
+            // A background tab must not interrupt the foreground window.
+            // Keep the view and its store, but only remount it on a new commit.
+            $this->tabs->update($id, [
+                'loading' => false,
+                'loadCommitted' => false,
+                'showWeb' => false,
+                'loadError' => WebKitPreview::PROCESS_ERROR,
+            ]);
             return;
         }
         $last = $this->rendererCrashes[$id] ?? null;

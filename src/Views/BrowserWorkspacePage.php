@@ -85,10 +85,12 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 ->foregroundStyle($loadError['kind'] === 'certificate' ? Color::red : Color::secondary),
             VStack(spacing: 6)(
                 Text($loadError['title'], ...$loadError['words'])->font(Font::title2)->bold(),
-                Text($loadError['message'], ...$loadError['words'])
-                    ->font(Font::body)
-                    ->foregroundStyle(Color::secondary)
-                    ->multilineTextAlignment(TextAlignment::center),
+                $loadError['message'] !== ''
+                    ? Text($loadError['message'], ...$loadError['words'])
+                        ->font(Font::body)
+                        ->foregroundStyle(Color::secondary)
+                        ->multilineTextAlignment(TextAlignment::center)
+                    : null,
                 Text(verbatim: $loadError['name'])
                     ->font(Font::caption)
                     ->foregroundStyle(Color::secondary->opacity(0.75)),
@@ -129,10 +131,12 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                     ? VStack(spacing: 12)(
                         Spacer(),
                         Text($pErr['title'], ...$pErr['words'])->font(Font::headline),
-                        Text($pErr['message'], ...$pErr['words'])
-                            ->font(Font::caption)
-                            ->foregroundStyle(Color::secondary)
-                            ->multilineTextAlignment(TextAlignment::center),
+                        $pErr['message'] !== ''
+                            ? Text($pErr['message'], ...$pErr['words'])
+                                ->font(Font::caption)
+                                ->foregroundStyle(Color::secondary)
+                                ->multilineTextAlignment(TextAlignment::center)
+                            : null,
                         Button('Try Again', action: fn() => App::later(
                             fn() => $this->retryFailedLoad($paneId),
                         ))->buttonStyle(ButtonStyle::borderedProminent),
