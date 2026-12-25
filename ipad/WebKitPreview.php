@@ -57,6 +57,11 @@ final class WebKitPreview
     private ?ContentRules $networkBlock = null;
     private ?string $mode = null;
 
+    public function scriptless(): bool
+    {
+        return $this->mode === 'scriptless';
+    }
+
     public function browsing(): bool
     {
         return $this->mode !== null && $this->networkBlock !== null;

@@ -2073,5 +2073,22 @@ image and then timed out waiting for redraws: the probe window
 reported occluded. Those frames are not evidence. No claim about
 pixel parity with Arc itself or every desktop state.
 
+### AGC-293 — Replace the instruction page with a native command entry
+
+Keep the centered Arc command entry (AGC-125), not an instruction
+document. Nook v1.7.0 `NookiOS/RootView+iPad.swift` separates an empty
+detail from a live page. Chromium iOS `ntp/ui/new_tab_page_view_controller.mm`
+hands a search affordance off to the real omnibox. Here the native
+button hands off to `openCommandBar` and its existing editor, not a
+second text field. No keyboard until tapped. The selected blank tab
+and its existing WebKit session remain allocated for same-tab submit,
+close, Back, capacity and split identity. An inactive split start
+chooses its own pane before editing. While the editor is visible or
+navigation pending, draw only the workspace behind it. Do not cover
+errors, blocked pages, live websites or the offline fixture. The local
+policy document stays isolated underneath; expose the storage state,
+private mode and script restriction on the native surface. No new WebKit
+API, FFI, database query or Mac path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

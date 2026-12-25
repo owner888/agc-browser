@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 use MyPHP\App;
 
+$startPage = require __DIR__ . '/BrowserStartPage.php';
 $findBar = require __DIR__ . '/BrowserFindBar.php';
 
-return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) use ($findBar) {
+return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) use ($findBar, $startPage) {
     // Hover-only row actions are unavailable on touch. Keep the existing detail
     // toolbar there, including the stack's Back button when MyPHP collapses.
     $showToolbar = !$sidebarVisible || \MyPHP\Device::isTouch();
@@ -113,7 +114,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ->cornerRadius(14)
             ->padding(8)
             ->id('load-error-view');
-    $renderPane = function (string $paneId, string $side, float $width) use ($folderTint) {
+    $renderPane = function (string $paneId, string $side, float $width) use ($folderTint, $startPage) {
         $pTab = $this->tabs->items[$paneId] ?? null;
         if ($pTab === null) {
             return RoundedRectangle(cornerRadius: 12)
@@ -147,7 +148,8 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         ->background(Color::systemBackground)
                     : (
                         $pWeb !== null && ($pTab['showWeb'] ?? false)
-                            ? WebView($pWeb)->frame(maxWidth: INF, maxHeight: INF)->id('split-web-' . $paneId)
+                            ? $startPage($pTab) ?? WebView($pWeb)->frame(maxWidth: INF, maxHeight: INF)->id('split-web-'
+                            . $paneId)
                             : VStack(spacing: 8)(
                                 Spacer(),
                                 Text(verbatim: $this->tabLabel($pTab))->font(Font::headline),
@@ -265,6 +267,10 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
         ? null
         : \AgcBrowser\BrowserEaselView::render($this, $activeNote, $folderTint);
     $showSplit = $this->isSplit() && $tab !== null && $this->isInSplit($tab['id']);
+    $start = $showSplit ? null : $startPage($tab);
+    if ($start !== null) {
+        $page = $start;
+    }
     $pageInset = 8.0; // between the page and the edges of its pane
     $detail = ($historyPageView !== null
         ? $historyPageView
@@ -528,7 +534,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ->navigationTitle(Text(
                 verbatim: $this->privateOwner !== null
                     ? String(localized: '[Private] {title}', title: $tab['title'] ?? 'AGC Browser')
-                    : $tab['title'] ?? 'AGC Browser',
+                    : ($start !== null ? String(localized: 'New Tab') : $tab['title'] ?? 'AGC Browser'),
             ))
             ->toolbar(...[
                 ...$navigation(),
@@ -553,7 +559,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         : []
                 ),
                 ...(
-                    \MyPHP\Device::isTouch() && $page !== null && ($tab['showWeb'] ?? false)
+                    \MyPHP\Device::isTouch() && $start === null && $page !== null && ($tab['showWeb'] ?? false)
                         ? [Button(
                             action: fn() => App::later(fn() => $this->showFind()),
                             label: Label('Find in page', systemImage: 'doc.text.magnifyingglass'),

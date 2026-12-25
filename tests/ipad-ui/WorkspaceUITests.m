@@ -6,6 +6,27 @@
     XCTAttachment *shot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
     shot.name = name; shot.lifetime = XCTAttachmentLifetimeKeepAlways; [self addAttachment:shot];
 }
+- (XCUIElement *)startSearch:(XCUIApplication *)app {
+    return [self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"];
+}
+- (void)testStartPalette {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *search = [self startSearch:app];
+    XCTAssertFalse(app.keyboards.firstMatch.exists);
+    XCTAssertTrue(search.hittable);
+    XCTAssertGreaterThanOrEqual(search.frame.size.height, 44);
+    XCTAssertGreaterThan(CGRectGetMidX(search.frame), CGRectGetMidX(app.frame));
+    [self capture:@"Native start"];
+    [search tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([search waitForNonExistenceWithTimeout:5]);
+    [self capture:@"Start palette"];
+    [app typeText:@"example.com"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertFalse(search.exists);
+    [self checkSidebarDock:app];
+}
 - (void)checkSidebarDock:(XCUIApplication *)app {
     XCUIElement *library = [self button:app named:@"Library" chinese:@"资料库"];
     XCUIElement *create = [self button:app named:@"Actions" chinese:@"操作"];
@@ -35,10 +56,8 @@
     device.orientation = UIDeviceOrientationPortrait;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
     [app launch];
-    XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:20]);
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
-    [self checkSidebarDock:app];
     [self capture:@"New tab"];
     XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
     [address tap];
@@ -93,7 +112,7 @@
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
     [app launch];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
     [self capture:@"Dock"];
     XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
@@ -108,9 +127,9 @@
     [self expectationForPredicate:expanded evaluatedWithObject:panel handler:nil];
     [self waitForExpectationsWithTimeout:10 handler:nil];
     [self capture:@"Suggestions"];
-    // Tap the part of the first suggestion that overlaps the native document.
+    // Tap the part of the first suggestion extending beyond the sidebar.
     XCUICoordinate *suggestion = [panel coordinateWithNormalizedOffset:CGVectorMake(.82, .72)];
-    XCTAssertTrue(CGRectContainsPoint(app.webViews.firstMatch.frame, suggestion.screenPoint));
+    XCTAssertGreaterThan(suggestion.screenPoint.x, CGRectGetMaxX(address.frame));
     [suggestion tap];
     XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
     XCTAssertTrue([link waitForExistenceWithTimeout:25]);
@@ -132,7 +151,7 @@
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
     [app launch];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
     [self capture:@"Dock"];
     XCUIElement *actions = [self button:app named:@"Actions" chinese:@"操作"];
@@ -145,7 +164,7 @@
     XCTAssertTrue(folder.hittable && easel.hittable);
     XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 53, .5);
     [self capture:@"Actions"];
-    [[app.webViews.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.35, .35)] tap];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(.8, .3)] tap];
     XCTAssertTrue([start waitForNonExistenceWithTimeout:5]);
     [actions tap];
     XCTAssertTrue([start waitForExistenceWithTimeout:6]);
@@ -162,7 +181,7 @@
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
     [app launch];
-    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:20]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
     return app;
 }
 - (void)navigate:(XCUIApplication *)app to:(NSString *)address {
@@ -218,7 +237,7 @@
     // Only run on a disposable preview with no retained profile.
     [self menu:app choose:@"Clear Site Data…" chinese:@"清除网站数据…"];
     [self press:app named:@"Clear" chinese:@"清除"];
-    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:15]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
     XCTAssertFalse(payload.exists);
 }
 - (void)testDocumentPermissions {
@@ -286,10 +305,13 @@
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([example waitForExistenceWithTimeout:25]);
     [self menu:app choose:@"New Split" chinese:@"新建分屏"];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
     [intro tap];
-    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"www.iana.org/help/example-domains"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:8]);
     XCUIElement *iana = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
     XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
     XCTAssertTrue(example.exists);
@@ -418,10 +440,13 @@
     XCTAssertTrue([example waitForExistenceWithTimeout:25]);
     [self toggleRestore:app from:NO];
     [self menu:app choose:@"New Split" chinese:@"新建分屏"];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
     [intro tap];
-    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"www.iana.org/help/example-domains"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:8]);
     XCUIElement *iana = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
     XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
     [self capture:@"Before background"];
@@ -581,7 +606,7 @@
     [candidate tap];
     XCTAssertEqualObjects(app.textViews.firstMatch.value, @"中文");
     [self capture:@"Pinyin committed"];
-    XCTAssertTrue(app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch.exists);
+    XCTAssertTrue([self startSearch:app].exists);
 }
 
 - (void)testPageGestures {
@@ -691,7 +716,7 @@
     [self press:app named:@"Remove Pin" chinese:@"取消固定"];
     XCTAssertTrue([tab waitForNonExistenceWithTimeout:8]);
     [self backgroundAndRelaunch:app];
-    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:15]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
     XCTAssertFalse(tab.exists || renamed.exists);
 }
 
@@ -840,7 +865,7 @@
     [keyboard.buttons[@"Go"] tap];
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
     [self capture:@"Command T"];
     [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
@@ -915,7 +940,7 @@
     XCTAssertTrue([body waitForExistenceWithTimeout:25]);
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     XCUIElement *close = [self button:app named:@"Close Tab" chinese:@"关闭标签页"];
-    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCUIElement *intro = [self startSearch:app];
     XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
     options.iterationCount = AGC_TEST_TAB_CYCLES;
     __block NSInteger cycles = 0;
@@ -950,15 +975,15 @@
 #if AGC_TEST_NEW_TAB_APPEARANCE
 - (void)testNewTabAppearance {
     XCUIApplication *app = [self openPreview];
-    XCUIElement *page = app.webViews.firstMatch;
-    // Sample the bundled document below its text, not the surrounding chrome.
+    XCUIElement *page = app;
+    // Sample the workspace below the native start button.
     BOOL dark = AGC_TEST_NEW_TAB_APPEARANCE == 2;
     NSPredicate *painted = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *view, NSDictionary *bindings) {
         UIImage *image = view.screenshot.image;
         CGImageRef source = image.CGImage;
         if (!source) return NO;
         size_t w = CGImageGetWidth(source), h = CGImageGetHeight(source);
-        CGImageRef patch = CGImageCreateWithImageInRect(source, CGRectMake(w / 2, h * 3 / 4, 1, 1));
+        CGImageRef patch = CGImageCreateWithImageInRect(source, CGRectMake(w * 3 / 4, h * 3 / 4, 1, 1));
         if (!patch) return NO;
         uint8_t rgba[4] = {};
         CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -970,12 +995,12 @@
         }
         CGImageRelease(patch);
         NSLog(@"New Tab canvas: %d %d %d %d", rgba[0], rgba[1], rgba[2], rgba[3]);
-        return rgba[3] == 255 && (dark ? MAX(MAX(rgba[0], rgba[1]), rgba[2]) < 64
-                                      : MIN(MIN(rgba[0], rgba[1]), rgba[2]) > 220);
+        return rgba[3] == 255 && (dark ? MAX(MAX(rgba[0], rgba[1]), rgba[2]) < 112
+                                      : MIN(MIN(rgba[0], rgba[1]), rgba[2]) > 152);
     }];
     [self expectationForPredicate:painted evaluatedWithObject:page handler:nil];
     [self waitForExpectationsWithTimeout:8 handler:nil];
-    [self capture:@"Local document"];
+    [self capture:@"Start appearance"];
 }
 #endif
 
