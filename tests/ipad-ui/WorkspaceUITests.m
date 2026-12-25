@@ -1179,6 +1179,60 @@
     [handle pressForDuration:0.2 thenDragToCoordinate:
         [handle coordinateWithOffset:CGVectorMake(delta, delta < 0 ? -310 : 310)]];
 }
+- (void)testTabScroll {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:25]);
+    XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
+    for (NSUInteger i = 1; i < 12; ++i) [add tap];
+    XCTAssertFalse(add.enabled);
+    XCUIElement *window = app.windows.firstMatch;
+    CGRect full = window.frame;
+    XCUICoordinate *corner = [[window coordinateWithNormalizedOffset:CGVectorMake(1, 1)]
+                              coordinateWithOffset:CGVectorMake(-9,-9)];
+    [corner pressForDuration:0.2 thenDragToCoordinate:[corner coordinateWithOffset:CGVectorMake(-96,-490)]];
+    @try {
+        NSLog(@"Short window %@ -> %@", NSStringFromCGRect(full), NSStringFromCGRect(window.frame));
+        XCTAssertLessThan(window.frame.size.height, 760);
+        XCTAssertTrue(app.buttons[@"Hide Sidebar"].exists);
+        XCUIElement *dock = [self button:app named:@"Library" chinese:@"资料库"];
+        CGRect fixed = dock.frame;
+        [self capture:@"Short list"];
+        CGRect first = original.frame;
+        NSLog(@"Top %@ dock %@", NSStringFromCGRect(first), NSStringFromCGRect(fixed));
+        XCUICoordinate *point = [[dock coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]
+                                 coordinateWithOffset:CGVectorMake(64,-98)];
+        [point pressForDuration:0.05 thenDragToCoordinate:[point coordinateWithOffset:CGVectorMake(0,-130)]];
+        [self capture:@"Scroll end"];
+        NSLog(@"Scrolled top %@ dock %@", NSStringFromCGRect(original.frame), NSStringFromCGRect(dock.frame));
+        XCTAssertLessThan(CGRectGetMinY(original.frame), CGRectGetMinY(first) - 80);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(fixed), CGRectGetMidY(dock.frame), 2);
+        XCTAssertTrue([self startSearch:app].hittable);
+        XCUICoordinate *back = [point coordinateWithOffset:CGVectorMake(0,-130)];
+        [back pressForDuration:0.05 thenDragToCoordinate:point];
+        // Start in the gap after the third 44 pt row. The split view
+        // receives wheel deltas there too, but must not click the lift row.
+        XCUICoordinate *gap = [[original coordinateWithNormalizedOffset:CGVectorMake(0.4,0.5)]
+                               coordinateWithOffset:CGVectorMake(0,115)];
+        [gap pressForDuration:0.05 thenDragToCoordinate:[gap coordinateWithOffset:CGVectorMake(0,-130)]];
+        XCTAssertTrue([self startSearch:app].hittable);
+        XCTAssertLessThan(CGRectGetMinY(original.frame), CGRectGetMinY(first) - 80);
+        [back pressForDuration:0.05 thenDragToCoordinate:point];
+        [self capture:@"Scroll start"];
+        XCTAssertTrue(original.hittable);
+        XCTAssertGreaterThan(CGRectGetMinY(original.frame), CGRectGetMaxY(add.frame) - 1);
+        [original tap];
+        XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:8]);
+        XCTAssertFalse([self startSearch:app].exists);
+    } @finally {
+        XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
+                                  coordinateWithOffset:CGVectorMake(-9,-9)];
+        [handle pressForDuration:0.2 thenDragToCoordinate:[handle coordinateWithOffset:
+            CGVectorMake(300,560)]];
+    }
+    XCTAssertGreaterThanOrEqual(window.frame.size.height, full.size.height - 2);
+}
 - (void)testWindowResize {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

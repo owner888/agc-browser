@@ -2189,5 +2189,25 @@ diagnostic opt-in and separate from the normal shortcut path. Do
 not take first responder from a website, retry commands, intercept
 system shortcuts or infer physical keyboard behavior from XCTest.
 
+### AGC-300 — Keep tab titles scrollable in short windows
+
+Nook v1.7.0 `SpaceView.swift` separates the source and destination
+of a dragged row; `NookDragSessionManager.swift` tracks that session
+independently of ordinary scrolling. Chromium iOS
+`tab_switcher/tab_strip/ui/tab_strip_view_controller.swift` also
+separates dragging a tab from dragging the scroll view. Neither
+supplies AGC's sidebar. On iPad, use a 44 pt trailing grip on
+ordinary and pinned tab labels, leaving the title for scrolling,
+tap and long-press. Preserve the whole-row desktop gesture, hover
+actions and Arc geometry at bcc3b6f. No timers or per-row pointer
+state for touch. Keep the same source list and 12-tab WebKit cap.
+
+A second problem appeared between rows: the source list's wheel
+handler took the gesture as a control and clicked the release row.
+MyPHP UI-SCROLL-02 lets those gaps pan too. Exercise both origins in
+a vertically shortened iPad window, leaving the selected page and
+dock fixed, then tap the original HTTPS tab. This does not establish
+drop placement, auto-scroll while dragging or folder gestures.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

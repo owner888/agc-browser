@@ -428,6 +428,18 @@ for ($i = 0; $i < WebKitPreview::TAB_LIMIT; ++$i) {
     $preview->openTab();
 }
 same(WebKitPreview::TAB_LIMIT, count($tabs->items), 'fixture limit applies to direct opens');
+$tabs->update($tabs->selection, ['customTitle' => 'Last touch row']);
+$settle();
+[, $y] = $ui->middle($ui->byText('Last touch row'));
+$ui->press(92, $y);
+check(!$ui->rt->isDraggingControl(), 'scrolling over a tab title cannot drag the tab');
+$ui->rt->cancelTouchPress();
+$ui->release(92, $y);
+$ui->press(216, $y);
+check($ui->rt->isDraggingControl(), 'the trailing grip alone can start a tab drag');
+$ui->rt->cancelTouchPress();
+$ui->release(216, $y);
+same(null, $preview->draggingRowId, 'pressing the handle without moving leaves no drag');
 $preview->closeTab($tabs->selection);
 same(WebKitPreview::TAB_LIMIT - 1, count($tabs->items), 'closing last row removes only that tab');
 same(array_key_last($tabs->items), $tabs->selection, 'closing last row selects previous tab');

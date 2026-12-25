@@ -13,6 +13,24 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
         $touch ? 15 : 13,
         $touch && $active ? Weight::semibold : Weight::medium,
     );
+    // On touch the title is a scroll surface. Only the trailing grip
+    // owns a drag; the rest of the row keeps its tap and context menu.
+    $withDrag = static function (\MyPHP\UI\Declarative\Label $row, \MyPHP\UI\Declarative\DragGesture $drag) use (
+        $touch,
+    ) {
+        if (!$touch) {
+            return $row->gesture($drag);
+        }
+        return $row->sidebarTrailing(
+            static fn() => Image(systemName: 'line.3.horizontal')
+                ->font(Font::system(13, Weight::medium))
+                ->foregroundStyle(Color::primary->opacity(0.56))
+                ->frame(width: 44, height: 44)
+                ->background(Color::clear)
+                ->gesture($drag)
+                ->accessibilityHidden(true),
+        );
+    };
     // A folded pinned section still shows its selected tab, as Nook/Arc do; the split pair is one row.
     $pinnedOutline = $this->shownPinnedOutline();
     $folders = $this->isPrivate() ? [] : $this->saved->foldersInSpace($this->spaces->selection);
@@ -262,6 +280,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     }
     $ordSelCount = $this->selectedTabsCount();
     $renderSavedRow = function (array $entry) use (
+        $withDrag,
         $touch,
         $rowHeight,
         $rowFont,
@@ -354,45 +373,46 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
         if ($this->renamingId === $id) {
             return $inlineRename($id, 'globe', Color::secondary, $indent);
         }
-        return Label(
-            Text(verbatim: $title),
-            systemImage: $icon === null ? ($touch ? 'pin.fill' : 'globe') : null,
-            image: $icon,
-        )
-            ->id('saved-row-' . $id)
-            ->tag($this->savedTag($id))
-            ->font($rowFont($touch && $this->savedActive($id)))
-            ->tint($touch ? Color::primary : Color::secondary)
-            ->frame(height: $rowHeight)
-            ->cornerRadius(12)
-            ->padding(Edge::leading, $indent)
-            ->opacity($isDragging ? 0.3 : ($loaded ? 1 : ($touch ? 0.78 : 0.55)))
-            ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
-                if (!$hovered) {
-                    if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) {
-                        $this->hoveredTabAction = null;
+        return $withDrag(
+            Label(
+                Text(verbatim: $title),
+                systemImage: $icon === null ? ($touch ? 'pin.fill' : 'globe') : null,
+                image: $icon,
+            )
+                ->id('saved-row-' . $id)
+                ->tag($this->savedTag($id))
+                ->font($rowFont($touch && $this->savedActive($id)))
+                ->tint($touch ? Color::primary : Color::secondary)
+                ->frame(height: $rowHeight)
+                ->cornerRadius(12)
+                ->padding(Edge::leading, $indent)
+                ->opacity($isDragging ? 0.3 : ($loaded ? 1 : ($touch ? 0.78 : 0.55)))
+                ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
+                    if (!$hovered) {
+                        if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) {
+                            $this->hoveredTabAction = null;
+                        }
+                        return null;
                     }
-                    return null;
-                }
-                return HStack(spacing: 0)(
-                    $this->savedHasLeftHome($id)
-                        ? $rowAction(
-                            'reset-' . $id,
-                            String(localized: 'Reset to Pinned URL: {title}', title: $title),
-                            'arrow.uturn.backward',
-                            fn() => $this->resetSavedHome($id),
-                        ) : null,
-                    $rowAction(
-                        'close-' . $id,
-                        $loaded
-                            ? String(localized: 'Unload: {title}', title: $title)
-                            : String(localized: 'Close: {title}', title: $title),
-                        $loaded ? 'minus' : 'xmark',
-                        fn() => $this->closeSavedRow($id),
-                    ),
-                );
-            })
-            ->gesture(DragGesture(minimumDistance: 4)
+                    return HStack(spacing: 0)(
+                        $this->savedHasLeftHome($id)
+                            ? $rowAction(
+                                'reset-' . $id,
+                                String(localized: 'Reset to Pinned URL: {title}', title: $title),
+                                'arrow.uturn.backward',
+                                fn() => $this->resetSavedHome($id),
+                            ) : null,
+                        $rowAction(
+                            'close-' . $id,
+                            $loaded
+                                ? String(localized: 'Unload: {title}', title: $title)
+                                : String(localized: 'Close: {title}', title: $title),
+                            $loaded ? 'minus' : 'xmark',
+                            fn() => $this->closeSavedRow($id),
+                        ),
+                    );
+                }),
+            DragGesture(minimumDistance: 4)
                 ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow(
                     $id,
                     $v->translation->height,
@@ -402,7 +422,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow(
                     $id,
                     $v->translation->height,
-                )))
+                )),
+        )
             ->contextMenu(...$savedMenu($row));
     };
     $sidebarHovered =
@@ -544,6 +565,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 action: fn() => App::later(fn() => $this->deleteNote($n->noteId)),
             ))),
         Each($this->shownOrdinaryOutline(), id: 'key')(function (array $item) use (
+            $withDrag,
             $renderSavedRow,
             $rowAction,
             $addToFolderMenu,
@@ -574,28 +596,29 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             $selCount = $ordSelCount;
             $batchActive = $multiSelected && $selCount > 1;
             $aboveCount = $ordAboveMap[$id] ?? 0;
-            $rowView = $tabRow($row)
-                ->font($rowFont($id === $this->tabs->selection))
-                ->tint($touch ? Color::primary : Color::secondary)
-                ->frame(height: $rowHeight)
-                ->cornerRadius(12)
-                ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
-                ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
-                    $key = 'close-' . $row['id'];
-                    if (!$hovered) {
-                        if ($this->hoveredTabAction === $key) {
-                            $this->hoveredTabAction = null;
+            $rowView = $withDrag(
+                $tabRow($row)
+                    ->font($rowFont($id === $this->tabs->selection))
+                    ->tint($touch ? Color::primary : Color::secondary)
+                    ->frame(height: $rowHeight)
+                    ->cornerRadius(12)
+                    ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))
+                    ->sidebarTrailing(function (bool $hovered) use ($row, $rowAction) {
+                        $key = 'close-' . $row['id'];
+                        if (!$hovered) {
+                            if ($this->hoveredTabAction === $key) {
+                                $this->hoveredTabAction = null;
+                            }
+                            return null;
                         }
-                        return null;
-                    }
-                    return $rowAction(
-                        $key,
-                        String(localized: 'Close: {title}', title: $row['title']),
-                        'xmark',
-                        fn() => $this->closeTab($row['id']),
-                    );
-                })
-                ->gesture(DragGesture(minimumDistance: 4)
+                        return $rowAction(
+                            $key,
+                            String(localized: 'Close: {title}', title: $row['title']),
+                            'xmark',
+                            fn() => $this->closeTab($row['id']),
+                        );
+                    }),
+                DragGesture(minimumDistance: 4)
                     ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab(
                         $id,
                         $v->translation->height,
@@ -605,7 +628,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab(
                         $id,
                         $v->translation->height,
-                    )))
+                    )),
+            )
                 ->contextMenu(
                     $batchActive && !$this->isPrivate()
                         ? Button(
