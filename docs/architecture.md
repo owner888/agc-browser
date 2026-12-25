@@ -1961,5 +1961,17 @@ all five commands were registered. Neither changing the controller
 registration nor forcing first responder proved a fix. No automatic
 retry, keyboard simulation in the app or hardware claim.
 
+### AGC-286 — Exercise public documents and a same-origin GET form
+
+Revisit Nook v1.7.0 `Profile.swift` and `PageSession+UIDelegate.swift`
+and Chromium iOS `crw_wk_navigation_handler.mm` (AGC-261/263).
+Leave forms to WebKit. Exercise four independent HTTPS documents,
+each in a new tab, checking page content as well as tab chrome.
+Review screenshots separately; a passing accessibility check alone
+does not establish readability. Selenium's public Web form fixture
+receives only synthetic text via GET. Never use an account, file or
+credential here. Keep the POST, login, cookie and repost checks on the
+isolated loopback pair. Not a third-party login, SPA or OAuth claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

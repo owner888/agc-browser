@@ -144,6 +144,10 @@ Use **Actions → New Space**, then **Space Actions → Move to** beside
 the space name. Choose the space whose position you want. The bottom
 dots follow the new order; each space retains its own tabs.
 `testSpaces` creates and deletes Work284 in a clean Personal catalog.
+`testPublicDocuments` also needs docs.python.org, www.php.net,
+developer.mozilla.org and github.com. On a fresh simulator with no
+saved form data, `testPublicForm` sends `agc286` and fixture defaults
+to Selenium’s dedicated GET test page. No credentials or file selected.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

@@ -835,6 +835,45 @@
     [self capture:@"Command R visit"];
 }
 
+- (void)testPublicDocuments {
+    XCUIApplication *app = [self openPreview];
+    NSArray *sites = @[
+        @[@"docs.python.org/3/tutorial/", @"The Python Tutorial", @"Python"],
+        @[@"www.php.net/manual/en/index.php", @"Preface", @"PHP"],
+        @[@"developer.mozilla.org/en-US/docs/Web/HTML", @"HTML", @"HyperText Markup Language"],
+        @[@"github.com/owner888/myphp", @"myphp", @"myphp"],
+    ];
+    for (NSArray *site in sites) {
+        [self navigate:app to:site[0]];
+        XCUIElement *tab = [app.buttons matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label CONTAINS[c] %@", site[1]]].firstMatch;
+        XCTAssertTrue([tab waitForExistenceWithTimeout:35], @"No tab for %@",site[0]);
+        XCUIElement *content = [[app.webViews descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label CONTAINS[c] %@", site[2]]].firstMatch;
+        XCTAssertTrue([content waitForExistenceWithTimeout:20], @"No page text for %@", site[0]);
+        [self capture:site[1]];
+        [self press:app named:@"New Tab" chinese:@"新标签页"];
+    }
+}
+- (void)testPublicForm {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/web-form.html"];
+    XCUIElement *field = app.webViews.textFields.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:25]);
+    [field tap];
+    [field typeText:@"agc286"];
+    [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@", @"agc286"]
+             evaluatedWithObject:field handler:nil];
+    [self waitForExpectationsWithTimeout:6 handler:nil];
+    [self capture:@"Web form"];
+    [app.webViews.buttons[@"Submit"].firstMatch tap];
+    XCTAssertTrue([app.webViews.staticTexts[@"Received!"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([app.buttons[@"Web form - target page"].firstMatch waitForExistenceWithTimeout:8]);
+    [self capture:@"GET received"];
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([field waitForExistenceWithTimeout:12]);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
