@@ -2228,18 +2228,25 @@ final class BrowserState
         return !$this->closed && ($this->preview === null || count($this->tabs->items) < WebKitPreview::TAB_LIMIT);
     }
 
+    /** @var array<string,\MyPHP\Session> Session::detach drops the store with the last view. */
+    private array $webKitSessions = [];
+
     private function openPreviewTab(bool $background): ?string
     {
         if ($this->preview === null || !$this->canOpenTab() || $this->window?->isDestroyed()) {
             return null;
         }
         try {
-            [$title, $view] = $this->preview->create($this->window);
+            $profile = $this->activeProfile();
+            $session = $this->preview->browsing()
+                ? ($this->webKitSessions[$profile ?? ''] ??= \MyPHP\Session::newEphemeralSession())
+                : null;
+            [$title, $view] = $this->preview->create($this->window, $session);
         } catch (Throwable $error) {
             $this->report($error->getMessage());
             return null;
         }
-        $id = $this->tabs->add('about:blank', !$background, spaceId: $this->spaces->selection, title: $title);
+        $id = $this->tabs->add('about:blank', !$background, $profile, spaceId: $this->spaces->selection, title: $title);
         if ($view !== null) {
             $this->views[$id] = $view;
             $this->observePage($view, $id);

@@ -134,7 +134,7 @@ final class WebKitPreview
     }
 
     /** @return array{string, ?WebView} A headless workspace has no native window. */
-    public function create(?Window $window): array
+    public function create(?Window $window, ?\MyPHP\Session $session = null): array
     {
         $number = ++$this->sequence;
         $title = $this->browsing() ? 'New Tab' : "Preview $number";
@@ -152,6 +152,7 @@ final class WebKitPreview
         $view = $window->newWebView(new WebViewOptions(
             page: new PageOptions(
                 untrusted: true,
+                session: $this->browsing() ? $session : null,
                 devTools: DevTools::Disabled,
                 contentRules: [$this->networkBlock],
                 allowsContentJavaScript: $this->mode !== 'scriptless',
@@ -184,7 +185,7 @@ final class WebKitPreview
         if ($this->browsing()) {
             $note = $this->mode === 'scriptless'
                 ? 'Website JavaScript is off on iPadOS 26. Some sites and search results may not work.'
-                : 'Each tab has its own temporary website data.';
+                : 'Tabs in this profile share temporary website data until the last tab closes.';
             $view->page()->loadHTML(<<<HTML
             <!doctype html><html lang="en"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">

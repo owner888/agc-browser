@@ -115,7 +115,25 @@ App::whenReady(static function () use ($window): void {
         'independent tab',
     );
     $check($s->tabs->active()['favicon'] === null, 'no favicon sharing even at the same origin');
+    // No navigation between setting and deleting this synthetic cookie.
+    $page->eval(
+        "document.cookie='agc_fixture=1; Secure; SameSite=Strict'; localStorage.agc='shared'; sessionStorage.agc='source'; true",
+    );
+    $check(
+        $child
+            ->page()
+            ->eval(
+                "document.cookie.includes('agc_fixture=1') && localStorage.agc==='shared' && !sessionStorage.agc && !window.myphp",
+            ) === true,
+        'same workspace cookies and local storage, not per-tab state or an app bridge',
+    );
+    $page->eval("document.cookie='agc_fixture=; Max-Age=0; Secure'; true");
     $s->closeTab($s->tabs->selection);
+    $check(
+        $page->eval("localStorage.agc==='shared' && !document.cookie.includes('agc_fixture=1')") === true,
+        'remaining tab retains its session',
+    );
+    echo "PASS: shared temporary cookie and storage; separate sessionStorage\n";
     $s->reviewLink($offer);
     $check($s->activeView() === $view && !$s->addressPanelVisible(), 'one-shot link review');
     echo "PASS: cancelled target blank, review, explicit new tab and stale action refusal\n";
@@ -236,7 +254,17 @@ App::whenReady(static function () use ($window): void {
         echo "PASS: explicit HTML keyword search returned an IANA result link\n";
         $s->closeTab($s->tabs->selection);
     }
+    $check($page->eval("localStorage.agc==='shared'") === true, 'storage recovered with view');
     $s->closeTab($id);
+    $s->openTab();
+    $fresh = $s->activeView()->page();
+    RunLoop::await(static fn() => $fresh->url() === 'about:blank' && !$fresh->isLoading(), 5);
+    $s->address = 'example.com';
+    $s->navigate();
+    RunLoop::await(static fn() => $fresh->url() === 'https://example.com/' && !$fresh->isLoading(), 10);
+    $check($fresh->eval("localStorage.getItem('agc') === null") === true, 'fresh session after final close');
+    echo "PASS: last tab retired website data\n";
+    $s->closeTab($s->tabs->selection);
     App::later(static function () use ($s, $check, $window): void {
         $check($window->webViewList() === [], 'no surviving pages');
         $s->windowClosed();

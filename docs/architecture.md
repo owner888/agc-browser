@@ -1412,5 +1412,16 @@ with a different provider. Only submit on user action. The separate
 network check uses fixed synthetic terms, not browser data, and looks
 for a real result link rather than a successful page load or a title.
 
+### AGC-243 — Share an explicit temporary website session
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/Profile.swift` owns a
+store per login context and an ephemeral private store. Its cookie
+relaunch fix cfbe2597 is not needed for our temporary sessions.
+Chromium `chrome/browser/profiles/profile.h` separates contexts by
+profile and off-the-record identity. Keep a MyPHP ephemeral Session
+per BrowserState and profile, not per origin or shared by all windows.
+WebKit handles website storage. Only online tabs opt in; offline
+fixtures, desktop CEF and per-tab icons stay independent.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
