@@ -85,6 +85,20 @@ check(
 );
 check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
+$preview->linkOffer = ['tab' => 'tab-1', 'source' => 'about:blank', 'url' => 'https://example.invalid/', 'new' => true];
+$settle();
+check($ui->byLabel('Open Link') !== null, 'uncertain link does not take focus; review is in the toolbar');
+$tap('Open Link');
+check(
+    $preview->addressPanelVisible()
+    && $preview->address === 'https://example.invalid/'
+    && count($tabs->items) === 1
+    && $preview->draftNewTab
+    && $preview->linkOffer === null,
+    'review fills a draft without opening a tab',
+);
+$preview->dismissAddress();
+$settle();
 $tap('Address');
 check($preview->addressPanelVisible(), 'sidebar opens the shared address editor');
 $preview->address = 'https://example.invalid/';

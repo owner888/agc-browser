@@ -13,6 +13,7 @@ final class CommandPaletteState
 {
     /** Whether the command palette is visible. */
     public bool $isVisible = false;
+    public bool $opening = false;
     /** Text to prefill in the command palette. */
     public string $prefilledText = '';
     /** Whether pressing Return should navigate the current tab (vs creating a new tab). */
@@ -25,10 +26,12 @@ final class CommandPaletteState
     {
         $this->prefilledText = $prefill;
         $this->shouldNavigateCurrentTab = $navigateCurrentTab;
+        $this->opening = true;
         $gen = ++$this->generation;
         App::later(function () use ($gen): void {
             if ($this->generation === $gen) {
                 $this->isVisible = true;
+                $this->opening = false;
             }
         });
     }
@@ -43,6 +46,7 @@ final class CommandPaletteState
     public function close(): void
     {
         ++$this->generation;
+        $this->opening = false;
         $this->isVisible = false;
         $this->shouldNavigateCurrentTab = false;
         $this->prefilledText = '';

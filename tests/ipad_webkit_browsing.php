@@ -63,6 +63,61 @@ App::whenReady(static function () use ($window): void {
         'one committed page, secure context without application bridge',
     );
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    // Script clicks intentionally demonstrate that a native action is not
+    // permission. No frame or popup may spend the user’s tab budget.
+    $page->eval(<<<'JS'
+    (() => {
+        const a = document.createElement('a');
+        a.href = 'https://example.com/?review';
+        a.target = '_blank';
+        document.body.append(a);
+        a.click();
+        return true;
+    })()
+    JS);
+    RunLoop::await(static fn() => $s->linkOffer !== null, 4);
+    $offer = $s->linkOffer;
+    $check($offer['new'] && count($s->tabs->items) === 1 && !$s->addressPanelVisible(), 'no automatic popup or focus');
+    $s->reviewLink($offer);
+    RunLoop::await(static fn() => $s->addressPanelVisible(), 3);
+    $check($s->address === $offer['url'] && $s->linkOffer === null && count($s->tabs->items) === 1, 'review only');
+    $s->chooseAddressSuggestion('typed');
+    RunLoop::await(static fn() => $s->tabs->selection !== $id || $s->showError, 4);
+    $child = $s->activeView() ?? throw new RuntimeException($s->error);
+    $child->native()->place([0, 0, 900, 700], null, 700);
+    RunLoop::await(static fn() => $child->page()->url() === $offer['url'] && !$child->page()->isLoading(), 10);
+    $check(
+        $child !== $view && count($s->tabs->items) === 2 && $page->url() === 'https://example.com/',
+        'independent tab',
+    );
+    $s->closeTab($s->tabs->selection);
+    $s->reviewLink($offer);
+    $check($s->activeView() === $view && !$s->addressPanelVisible(), 'one-shot link review');
+    echo "PASS: cancelled target blank, review, explicit new tab and stale action refusal\n";
+    $page->eval(<<<'JS'
+    (() => {
+        const a = document.createElement('a');
+        a.href = 'https://other.invalid/review';
+        document.body.append(a);
+        a.click();
+        return true;
+    })()
+    JS);
+    RunLoop::await(static fn() => $s->linkOffer !== null, 4);
+    $check(
+        !$s->linkOffer['new']
+        && $s->linkOffer['url'] === 'https://other.invalid/review'
+        && $s->tabs->displayAddress() === 'https://example.com/',
+        'cross-origin link still cancelled',
+    );
+    $s->reviewLink($s->linkOffer);
+    RunLoop::await(static fn() => $s->addressPanelVisible(), 3);
+    $check(
+        $s->commandPalette->shouldNavigateCurrentTab && $s->address === 'https://other.invalid/review',
+        'inspect cross-origin address',
+    );
+    $s->dismissAddress();
+    echo "PASS: cross-origin link offered without automatic navigation\n";
     // Verify the actual submit path without sending the query to a provider.
     $deny = MyPHP\ContentRules::compile('agc.test.deny', '[{"trigger":{"url-filter":".*"},"action":{"type":"block"}}]');
     $page->setContentRules($deny);

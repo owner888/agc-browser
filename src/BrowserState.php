@@ -2458,6 +2458,9 @@ final class BrowserState
         if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
             return;
         }
+        if (isset($this->linkOffer['tab']) && $this->linkOffer['tab'] !== $this->tabs->selection) {
+            $this->linkOffer = null;
+        }
         if (isset($this->toast['tabId']) && $this->toast['tabId'] !== $this->tabs->selection) {
             $this->dismissToast();
         }
@@ -2723,8 +2726,9 @@ final class BrowserState
         return $this->addressFocused || $this->commandPalette->isVisible;
     }
 
-    private function beginAddress(bool $new, bool $palette, ?string $folderId = null): void
+    private function beginAddress(bool $new, bool $palette, ?string $folderId = null, ?string $link = null): void
     {
+        $this->linkOffer = null;
         if ($this->themeEditorVisible) {
             $this->closeThemeEditor();
         }
@@ -2736,9 +2740,7 @@ final class BrowserState
         if ($palette) {
             // Nook's URLBarView cancels its editing when the palette opens; the palette shows on the next turn.
             $this->addressFocused = false;
-            $new
-                ? $this->commandPalette->open()
-                : $this->commandPalette->openWithCurrentURL($this->tabs->displayAddress());
+            $this->commandPalette->open($link ?? ($new ? '' : $this->tabs->displayAddress()), !$new);
             // Suggestions can be requested before the next frame (e.g. Cmd+L then Cmd+T).
             // The draft belongs to this action, not to the view's visibility callback.
             $this->address = $this->addressPrefill = $this->commandPalette->prefilledText;
@@ -2769,6 +2771,10 @@ final class BrowserState
     /** Nook's onChange(of: commandPalette.isVisible): shown, the field takes the prefill and the focus; hidden, the draft goes. */
     public function commandPaletteVisibilityChanged(): void
     {
+        // The generation can change a frame before the deferred open.
+        if (!$this->commandPalette->isVisible && $this->commandPalette->opening) {
+            return;
+        }
         if ($this->commandPalette->isVisible) {
             $this->paletteSearchFocused = true;
             return;
@@ -3397,6 +3403,9 @@ final class BrowserState
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
+        if ($loading && ($this->linkOffer['tab'] ?? null) === $id) {
+            $this->linkOffer = null;
+        }
         $changes = ['loading' => $loading, 'back' => $back, 'forward' => $forward];
         if ($loading && !($this->tabs->items[$id]['loading'] ?? true)) {
             $changes['loadCommitted'] = false;
@@ -3542,6 +3551,9 @@ final class BrowserState
      */
     private function rendererGone(string $id, string $reason): void
     {
+        if (($this->linkOffer['tab'] ?? null) === $id) {
+            $this->linkOffer = null;
+        }
         $view = $this->views[$id] ?? null;
         if ($this->closed || $view === null || !isset($this->tabs->items[$id])) {
             return;

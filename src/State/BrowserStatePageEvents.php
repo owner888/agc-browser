@@ -10,6 +10,53 @@ use MyPHP\{LoadError, TitleEvent, WebView};
 /** Document lifecycle shared by the two engines; engine-specific services stay at creation. */
 trait BrowserStatePageEvents
 {
+    /** @var ?array{tab:string,source:string,url:string,new:bool} Never a gesture or permission. */
+    public ?array $linkOffer = null;
+
+    private function blockedLink(string $id, string $url, bool $new): void
+    {
+        $tab = $this->tabs->active();
+        if (
+            !$this->preview?->browsing()
+            || $this->closed
+            || ($tab['id'] ?? null) !== $id
+            || !$tab['showWeb']
+            || $tab['loading']
+            || $this->addressPanelVisible()
+            || $this->linkOffer !== null
+        ) {
+            return;
+        }
+        try {
+            $url = WebKitPreview::destination($url);
+        } catch (\InvalidArgumentException) {
+            return;
+        }
+        $this->linkOffer = ['tab' => $id, 'source' => $tab['url'], 'url' => $url, 'new' => $new];
+        $this->showToast('link', String(localized: 'Open Link'), parse_url($url, PHP_URL_HOST), tabId: $id);
+    }
+
+    /** An anchor can be clicked by script. Let the user inspect/edit it and submit separately. */
+    public function reviewLink(array $offer): void
+    {
+        if ($this->linkOffer !== $offer || $this->closed) {
+            return;
+        }
+        $this->linkOffer = null;
+        $tab = $this->tabs->active();
+        if (
+            ($tab['id'] ?? null) !== $offer['tab']
+            || $tab['url'] !== $offer['source']
+            || $tab['loading']
+            || !$tab['showWeb']
+            || $this->addressPanelVisible()
+        ) {
+            return;
+        }
+        $this->dismissToast();
+        $this->beginAddress($offer['new'], true, link: $offer['url']);
+    }
+
     private function previewLoadFailed(string $id, LoadError $failure): void
     {
         $view = $this->views[$id] ?? null;
@@ -55,6 +102,11 @@ trait BrowserStatePageEvents
     {
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
         $weak = new BrowserPageOwner($this->siblings, $id);
+        if ($this->preview?->browsing()) {
+            $view->page()->on('blockedLink', static function (string $url, bool $new) use ($weak, $id): void {
+                $weak->get()?->blockedLink($id, $url, $new);
+            });
+        }
         $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $id): void {
             $weak->get()?->titled($id, $e->title);
         });

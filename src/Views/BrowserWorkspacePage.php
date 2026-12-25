@@ -517,6 +517,14 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 ...$navigation(),
                 ...$miniAdopt,
                 ...(
+                    ($offer = $this->linkOffer) !== null && $offer['tab'] === ($tab['id'] ?? null)
+                        ? [Button(
+                            action: fn() => $this->reviewLink($offer),
+                            label: Label('Open Link', systemImage: 'link'),
+                        )->help('Open Link')]
+                        : []
+                ),
+                ...(
                     \MyPHP\Device::isTouch() && $page !== null && ($tab['showWeb'] ?? false)
                         ? [Button(
                             action: fn() => App::later(fn() => $this->showFind()),

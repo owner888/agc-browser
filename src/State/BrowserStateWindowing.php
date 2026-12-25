@@ -114,10 +114,22 @@ trait BrowserStateWindowing
             return;
         }
         if ($this->preview !== null) {
-            if ($url !== 'about:blank') {
+            if ($url !== 'about:blank' && !$this->allowsWebNavigation()) {
                 $this->rejectPreviewNavigation();
-            } elseif (($id = $this->openPreviewTab(true)) !== null) {
-                $this->enterSplit($id, $side);
+                return;
+            }
+            try {
+                if ($url !== 'about:blank') {
+                    $url = \AgcBrowser\IPad\WebKitPreview::destination($url);
+                }
+                if (($id = $this->openPreviewTab(true)) !== null) {
+                    if ($url !== 'about:blank') {
+                        $this->navigateTab($id, $url);
+                    }
+                    $this->enterSplit($id, $side);
+                }
+            } catch (Throwable $error) {
+                $this->report($error->getMessage());
             }
             return;
         }

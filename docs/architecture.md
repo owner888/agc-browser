@@ -1360,5 +1360,14 @@ content rules enforce the resource policy natively, not per-request PHP.
 They constrain URLs, not DNS resolution, and do not prove LAN isolation.
 Do not grant website profiles, CEF hooks, persistence or host evaluation.
 
+### AGC-240 — Review cancelled links without granting popups
+
+Nook v1.7.0 `PageSession+Navigation.swift` warns about scripted
+`linkActivated`. Chromium iOS `CRWWKNavigationHandler` distinguishes
+a gesture from a link action. Use a non-modal toolbar action and the
+shared address editor, not automatic focus or new tabs. One outstanding
+offer belongs to the selected tab and its committed document. Navigation
+and selection invalidate it. No new database, IPC or opener relationship.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
