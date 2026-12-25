@@ -249,7 +249,12 @@ trait BrowserStateThemeSwipe
         $title =
             $row['customTitle']
             ?? (
-                ($row['titleIsFallback'] ?? false) && $row['title'] === BrowserTabs::NEW_TAB_TITLE
+                $row['title'] === BrowserTabs::NEW_TAB_TITLE
+                && (
+                    ($row['titleIsFallback'] ?? false)
+                    || ($row['url'] ?? '') === 'about:blank'
+                    && $this->preview?->browsing()
+                )
                     ? String(localized: 'New Tab')
                     : $row['title']
             );

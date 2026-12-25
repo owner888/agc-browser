@@ -165,6 +165,7 @@ For `testNewTabAppearance`, set `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_NEW_TAB_A
 New iPad tabs show one centered native command entry on the Space background, with storage and script status. Tap to open the existing palette for this tab. The isolated local initial document is not browser chrome.
 When Favorites is empty, a committed regular site can be saved with one tap. Blank and private tabs omit the drag tutorial. Long press still opens saved item actions.
 `testWindowResize` verifies the compact More menu, in-page Find, the 44 pt stack Back button, re-selection and expansion. Regular layouts retain the direct web commands.
+The touch sidebar distinguishes blank documents, websites and dormant pins, with semibold selection. Existing site icons and the desktop split-pair treatment are retained.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

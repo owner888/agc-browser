@@ -77,6 +77,7 @@
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([body waitForExistenceWithTimeout:25]);
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:5]);
+    XCTAssertGreaterThanOrEqual(app.buttons[@"Example Domain"].firstMatch.frame.size.height, 44);
     [self capture:@"HTTPS"];
     XCUIElement *hide = app.buttons[@"Hide Sidebar"];
     XCUIElement *show = app.buttons[@"Show Sidebar"];
@@ -97,6 +98,7 @@
     [self capture:@"Portrait return"];
     [[self button:app named:@"New Tab" chinese:@"新标签页"] tap];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
+    [self capture:@"Tab selection"];
     [app.buttons[@"Example Domain"].firstMatch tap];
     XCTAssertTrue([body waitForExistenceWithTimeout:10]);
     [[self button:app named:@"Close Tab" chinese:@"关闭标签页"] tap];
@@ -715,6 +717,7 @@
     [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
     [self backgroundAndRelaunch:app];
     XCTAssertTrue([tab waitForExistenceWithTimeout:12]);
+    XCTAssertGreaterThanOrEqual(tab.frame.size.height, 44);
     [self capture:@"Restored pin"];
     [tab pressForDuration:1.0];
     [self press:app named:@"Remove Pin" chinese:@"取消固定"];

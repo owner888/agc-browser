@@ -207,6 +207,25 @@ $settle();
 $tap('New Tab');
 same(['tab-1', 'tab-2'], array_keys($tabs->items), 'toolbar adds a tab in the shared browser model');
 same('tab-2', $tabs->selection, 'new tab selected');
+$rows = [];
+$collectRows = static function (MyPHP\UI\Node $node) use (&$collectRows, &$rows): void {
+    if ($node->role === MyPHP\UI\Role::TREE_ITEM) {
+        $rows[] = $node;
+        return;
+    }
+    foreach ($node->kids as $child) {
+        $collectRows($child);
+    }
+};
+$collectRows($ui->root);
+same(2, count($rows), 'two tagged tab rows');
+foreach ([500, 600] as $index => $weight) {
+    $row = $rows[$index];
+    $text = $ui->byText('Preview ' . ($index + 1), $row);
+    same([15.0, $weight], [$text?->ts?->size, $text?->ts?->weight], "touch row typography $index");
+    check($ui->rect($row)[3] >= 44, "touch row height $index");
+}
+unset($rows, $collectRows, $row, $text);
 $letters = str_split($ui->rt->commandLetters());
 sort($letters);
 same(['f', 'l', 'r', 't', 'w'], $letters, 'the shared preview advertises just its five command letters');

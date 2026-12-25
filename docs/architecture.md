@@ -2118,5 +2118,18 @@ Back separate from web Back. Address, close, link review and capture
 stop remain outside the overflow; never hide an active permission or
 use the browser's back history to pop the stack.
 
+### AGC-296 — Clarify selected and pinned rows on touch
+
+Use the native tagged sidebar, not a second list. Nook v1.7.0
+`NookiOS/Chrome/TabSheetRows.swift` consumes the shared outline.
+Chromium iOS `tab_grid/grid/grid_cell.mm` treats selection, favicon
+and hit target separately. Keep the AGC desktop typography, pin
+behavior, custom titles and Arc split pair. Touch regular and pinned
+labels use 15 pt medium, 15 pt semibold when selected, in 44 pt rows.
+Keep the native selected fill. Use primary ink, 78% on a dormant pin;
+real icons win over document, pin and globe fallbacks. Localize the
+browser's blank title without translating a website named New Tab.
+No new row gesture, hover invalidation, canvas or model scan.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
