@@ -1318,5 +1318,13 @@ URL was unmarked, but a reload reused the earlier label. It therefore
 cannot replace WebKit's navigation identity. Keep this experiment in
 MyPHP's test host, outside the browser and its security decisions.
 
+### AGC-238e3 — Bind identical requests to a native start
+
+Nook v1.7.0 `PageSession+Navigation.swift` separates history from URL
+rewrites. Chromium iOS `CRWWKNavigationHandler` tracks pending actions
+and contexts for started navigations separately. Keep this distinction
+in the MyPHP delegate, not PHP or the visible address. The native 26
+loopback test does not change the product’s permission boundary.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
