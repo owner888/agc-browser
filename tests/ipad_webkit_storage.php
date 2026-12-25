@@ -98,6 +98,28 @@ App::whenReady(static function () use ($window): void {
         $visit($s);
         $check($cookie($s->activeView()) === 6, 'persistent cookie on restart');
         $check($s->activeView()->page()->eval($has) === true, 'persistent localStorage on restart');
+        $s->websiteData->open($s);
+        $check(
+            array_column($s->websiteData->filtered(), 'hasCookies', 'displayName') === ['example.com' => true],
+            'persistent WebKit record visible',
+        );
+        $s->websiteData->select('example.com');
+        $s->websiteData->refresh($s, 'example.com');
+        $s->websiteData->dismiss();
+        $check(
+            $s->keepsWebsiteData()
+            && $s->activeView()->page()->eval($empty) === true
+            && $cookie($s->activeView()) === 2,
+            'per-site clear without withdrawing persistence',
+        );
+        echo "PASS: named partition website group cleared without disabling retention\n";
+        $s
+            ->activeView()
+            ->page()
+            ->eval(
+                "document.cookie='agc_storage=1; Path=/agc-storage-fixture/; Secure; Max-Age=3600'; localStorage.agc_storage='saved'; true",
+            );
+        $check($cookie($s->activeView()) === 6 && $s->activeView()->page()->eval($has) === true, 'reseed global reset');
         $record = $s->profiles->websiteStorage();
         $old = MyPHP\Session::newSession('agc-ipad:' . $record->token . ':default');
         try {

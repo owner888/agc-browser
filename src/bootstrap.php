@@ -32,6 +32,8 @@ foreach ([
     'BrowserThemeTexture',
     'BrowserPreferences',
     'BrowserWebsiteStorage',
+    'State/BrowserWebsiteData',
+    'Views/BrowserWebsiteDataSheet',
     'BrowserProfileRecord',
     'BrowserSpaceRecord',
     'BrowserSavedRecord',

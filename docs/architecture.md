@@ -1539,5 +1539,18 @@ ProgressView replace Chromium's radial indicator. No overlay on
 the WebKit surface, no ad hoc timer in PHP or second download list.
 A cancel request is not treated as completion. No parity claim.
 
+### AGC-253 — Inspect and remove exact WebKit website groups
+
+Nook v1.7.0 `Nook/Managers/CacheManager/CacheManager.swift`
+distinguishes WebKit site groups from hosts. Chromium iOS
+`ios/web/browsing_data/browsing_data_removing_util.mm` maps data types
+to WebKit and notes cookie removal caveats. List the live store’s own
+DNS groups instead of inferring a registrable domain in PHP. Search
+a cached snapshot with a virtualized ListView; no database or URL log.
+The modal keeps a weak reference to the opening view. Recheck its tab
+and reject stale replies on dismissal or workspace changes. The warning
+explains related hosts and live rewrites. This is not global opt-out,
+nor a way to see a private workspace or another script partition.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

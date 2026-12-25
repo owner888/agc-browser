@@ -39,6 +39,14 @@ final class BrowserCreateMenu
                 ->foregroundStyle(Color::primary),
         )
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
+        if ($s->canStartPrivateBrowsing()) {
+            $button->sheet(isPresented: $s->websiteData->visible, content: fn() => BrowserWebsiteDataSheet::view($s))
+                ->onChange(of: $s->websiteData->visible, action: function () use ($s): void {
+                    if (!$s->websiteData->visible) {
+                        $s->websiteData->dismiss();
+                    }
+                });
+        }
         if ($s->confirmKeepWebKit) {
             return $button->alert(
                 'Keep website data',
@@ -101,6 +109,17 @@ final class BrowserCreateMenu
                     ->accessibilityLabel('Keep website data')
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
+                : null,
+            $s->canStartPrivateBrowsing()
+                ? self::row(
+                    $s,
+                    'website-data',
+                    'Website Data',
+                    'externaldrive',
+                    '',
+                    fn() => App::go(fn() => $s->websiteData->open($s)),
+                    $s->tabs->selection === '',
+                )
                 : null,
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'clear-sites', 'Clear Site Data…', 'trash', '', fn() => $s->confirmClearWebKit = true)

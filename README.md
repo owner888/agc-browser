@@ -29,6 +29,8 @@ Choose **Actions → Restore tabs on startup** to save regular tab titles and co
 
 **Actions → Keep website data** is separate and off by default. Confirming closes regular tabs and starts a fresh profile store. WebKit can then keep persistent cookies and website data across launches. Private tabs remain temporary. A site can still require sign-in, including when moving from scriptless to scripted browsing. Turning this off asks before clearing all regular website data.
 
+Open **Actions → Website Data** to search the current regular profile’s WebKit groups. A Cookies label indicates cookie storage, not its contents. Removing one confirmed group can affect related subdomains but keeps other groups and the retention setting. Live pages can write data again. This applies to the current script partition only.
+
 Choose **Actions → Clear Site Data…** and confirm to close all regular tabs across spaces and remove their cookies and website storage. A new local tab opens. This also turns off **Keep website data**. Saved items and other preferences are kept. If clearing was interrupted it resumes before opening websites.
 
 Choose **Actions → Private Browsing** to open a separate temporary workspace. The regular tabs stay open but do not share website data with it. Use **Close Private Tabs** in the sidebar or close the last private tab to return. In a compact window use Back to reveal the sidebar. Private Browsing does not make you anonymous to websites or networks.
@@ -39,13 +41,13 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-41 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-42 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-41 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-42 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -72,6 +74,8 @@ The smoke test uses PHP streams to bind both loopback families. An older simulat
 This runs native delegate, two-port HTTP redirect and attachment response, loopback TLS rejection and embedded PHP tests, including Stop during reload, replacement of in-flight requests, same-URL retries and same- and cross-origin history restoration with immediate departure after scrolling, resized article views, native page zoom, manual opt-out, script denials and app vetoes. It also runs the shared browser zoom commands and compares the tab and page factors with the actual CSS viewport width. The same fixture checks Find in page, including switching tabs, reloading and closing. The touch toolbar opens the shared search bar. The checks do not start the browser UI or qualify external navigation. A separate simulator-only permission probe attaches a temporary UIKit window and supplies camera and microphone usage strings to its own executable. No OS grants or browser permission changes are required. On 27.2, the Notification API was unavailable, not denied by a tested policy.
 
 The local preview compiles native WebKit rules for HTTP(S) and WebSocket URLs before creating a page. Compilation failure leaves native tabs unavailable rather than starting unfiltered. This is a second layer alongside the restrictive Content Security Policy (CSP). The Embed fixture checks that image, script, frame, Fetch, XHR and WebSocket attempts are blocked on initial load and after recovery. A separate two-port control confirms that navigation policy alone does not prevent cross-origin network requests.
+
+For the per-site test run `tests/ipad_webkit_records.php` in the same online Embed host. It visits example.com and sets an isolated example.org control cookie without a second site request.
 
 For the explicit storage test use the same simulator, a fresh `SIMCTL_CHILD_AGC_TEST_STORAGE` (32 lowercase random hex digits) and `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1`. Run the Embed check with `tests/ipad_webkit_storage.php` four times, setting `SIMCTL_CHILD_MYPHP_TEST_STORE_PHASE` to `seed`, `restart`, `empty`, then `recover`. This uses a disposable catalog and example.com. The synthetic cookie is restricted to a path the test never requests.
 

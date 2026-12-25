@@ -28,6 +28,7 @@ trait BrowserStateWebKit
             : $this->persistentSession($profile);
     }
 
+    public readonly BrowserWebsiteData $websiteData;
     private ?BrowserWebsiteStorage $websiteStorage = null;
     private bool $changingStorage = false;
     public bool $confirmKeepWebKit = false;
@@ -158,6 +159,7 @@ trait BrowserStateWebKit
         ) {
             return;
         }
+        $this->websiteData->dismiss();
         $this->dismissAddress();
         $this->linkOffer = null;
         $this->clearSplit();
@@ -228,6 +230,7 @@ trait BrowserStateWebKit
         }
         $this->dismissAddress();
         $this->createMenuVisible = false;
+        $this->websiteData->dismiss();
         $this->confirmClearWebKit = false;
         $this->confirmKeepWebKit = false;
         $this->linkOffer = null;

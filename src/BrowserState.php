@@ -504,6 +504,7 @@ final class BrowserState
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
         $this->websiteStorage = $profiles->websiteStorage();
+        $this->websiteData = new BrowserWebsiteData();
         $this->startupLoadMode = isset(self::STARTUP_LOAD_MODES[$m = $profiles->startupLoadMode()])
             ? $m
             : 'favoritesAndSpace';
@@ -3723,6 +3724,7 @@ final class BrowserState
      * private state regardless of any callbacks still holding this object. */
     public function windowClosed(): void
     {
+        $this->websiteData->dismiss();
         $this->privateWorkspace?->endPrivateBrowsing();
         $this->saveWebKitWorkspace();
         if ($this->themeEditorVisible) {
