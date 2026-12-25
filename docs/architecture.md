@@ -1326,5 +1326,14 @@ and contexts for started navigations separately. Keep this distinction
 in the MyPHP delegate, not PHP or the visible address. The native 26
 loopback test does not change the product’s permission boundary.
 
+### AGC-238f — Restore the approved iOS 26 history entry
+
+Keep Nook v1.7.0 and Chromium iOS history command ownership in the
+engine. On 26 a real process swap invoked a second item callback after
+the app had approved the first action. Only MyPHP sees these callbacks
+and the WKNavigation returned to the host. Do not reconstruct history in
+PHP, replace the view, or infer a user action from the URL. The adapter
+exercises live documents; product URL admission remains separate.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
