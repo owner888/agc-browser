@@ -407,4 +407,39 @@
     XCTAssertFalse(example.exists || iana.exists);
     [self capture:@"Restore disabled"];
 }
+#if AGC_TEST_LARGE_TRANSFER
+// Dedicated unmetered simulator only. Keep this 100 MiB case out of routine smoke runs.
+- (void)testBackgroundTransfer {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"lil1-rbx.speedtest.network.ovh.net/files/"];
+    XCUIElement *size = [app.webViews.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label CONTAINS '104,857,600'"]].firstMatch;
+    XCTAssertTrue([size waitForExistenceWithTimeout:30]);
+    XCUIElement *link = nil;
+    CGRect label = size.frame;
+    for (XCUIElement *candidate in [app.webViews.links matchingIdentifier:@"Download"].allElementsBoundByIndex) {
+        if (fabs(CGRectGetMidY(candidate.frame) - CGRectGetMidY(label)) <= 5) {
+            XCTAssertNil(link);
+            link = candidate;
+        }
+    }
+    XCTAssertNotNil(link);
+    [link tap];
+    [self press:app named:@"Save Download" chinese:@"保存下载"];
+    XCUIElement *pause = [self button:app named:@"Pause" chinese:@"暂停"];
+    XCTAssertTrue([pause waitForExistenceWithTimeout:25]);
+    [self capture:@"Active download"];
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10]);
+    [app activate];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:12]);
+    XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
+    XCTAssertTrue([save waitForExistenceWithTimeout:120]);
+    [self capture:@"Foreground Files"];
+    [app.buttons[@"Cancel"].firstMatch tap];
+    XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([size waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([pause waitForNonExistenceWithTimeout:6]);
+}
+#endif
 @end

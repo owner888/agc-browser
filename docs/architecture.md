@@ -1810,5 +1810,20 @@ and launches again. Verify both web documents and frames, not just the
 sidebar. Switch off and repeat to ensure no hidden recovery. Do not
 conflate this with website data or a terminated background transfer.
 
+### AGC-275 — Qualify a live download across a short background transition
+
+Keep the AGC-258/260 WebKit lifetime from Nook v1.7.0
+`NookiOS/Downloads.swift` and Chromium iOS `download_task_impl.mm`.
+Only in the opt-in large-transfer target, select the OVH public 100 MiB
+test row by its byte label and aligned link. Wait for Pause (a real
+resumable body), press Home, verify the app enters the background,
+reactivate and cancel the destination in Files. The system log on both
+iPads shows submission followed by scheduler error 1 (unavailable)
+and creation/end of the short UIKit task. In one 27.2 run, between
+WebKit's background and foreground notifications, the staged size
+grew from 3,670,435 to 4,735,117 bytes. Completion at 104,857,600 bytes
+and cancellation of the picker do not prove continued-task admission,
+suspension survival, completion while away or process restart.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

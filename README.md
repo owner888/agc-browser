@@ -39,7 +39,7 @@ On an eligible iPadOS 27+ secure page, **Actions → Site Permissions…** offer
 
 Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. The simulator fixture verified ordinary same-origin multipart POSTs with single and multiple files. This is not a camera capture control. Local Files selection was verified in the installed simulator previews, not on a physical device.
 
-For a same-origin HTTPS link marked for download, choose **Save Download** in a regular tab. Only after that action can WebKit stage a file for export to Files. The active tab shows download progress and a cancel button. After all bytes arrive, confirm the destination in Files; a full bar alone does not create a history entry. The preview accepts unencoded PDF, PNG, JPEG, plain text, ZIP and generic binary downloads of known size up to 256 MiB across active transfers, including paused files. Temporary copies may require additional storage. Pause and resume in the same tab when the server supports byte ranges and supplies a strong ETag. For an approved response over 32 MiB, the iPad target requests continued execution with system progress. Without a grant only brief UIKit time may be available. Signed system admission and duration are unverified. Files waits for the same active scene. Denial or expiry cancels the unfinished download. With Keep website data enabled, pause and choose Resume later to replace the profile’s previous checkpoint. Save the same link again within 24 hours to resume, even after relaunch. The OS can evict it sooner; Clear Site Data removes it. No redirects, private downloads, automatic attachments or persistent background transfers.
+For a same-origin HTTPS link marked for download, choose **Save Download** in a regular tab. Only after that action can WebKit stage a file for export to Files. The active tab shows download progress and a cancel button. After all bytes arrive, confirm the destination in Files; a full bar alone does not create a history entry. The preview accepts unencoded PDF, PNG, JPEG, plain text, ZIP and generic binary downloads of known size up to 256 MiB across active transfers, including paused files. Temporary copies may require additional storage. Pause and resume in the same tab when the server supports byte ranges and supplies a strong ETag. For an approved response over 32 MiB, the iPad target requests continued execution with system progress. Without a grant only brief UIKit time may be available. Both installed simulators reported scheduler unavailable (1); a short UIKit task bridged Home and return. Sustained admission and duration still need a device. Files waits for the same active scene. Denial or expiry cancels the unfinished download. With Keep website data enabled, pause and choose Resume later to replace the profile’s previous checkpoint. Save the same link again within 24 hours to resume, even after relaunch. The OS can evict it sooner; Clear Site Data removes it. No redirects, private downloads, automatic attachments or persistent background transfers.
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
@@ -136,6 +136,20 @@ xcodebuild test -project "$work/ipad-ui/Workspace.xcodeproj" -scheme Workspace \
   -only-testing:WorkspaceUITests/WorkspaceUITests/testFilesImport \
   -derivedDataPath "$work/build" -resultBundlePath "$work/selection.xcresult"
 xcrun xcresulttool export attachments --path "$work/workspace.xcresult" --output-path "$work/screens"
+```
+
+Optional, unmetered network only: the following separate test downloads
+**100 MiB** of public OVH speed-test data, backgrounds the app, returns
+and cancels Files. It requires an already installed disposable preview,
+a visible Download link on the 104,857,600-byte row and a transfer slow
+enough to observe progress. It does not save the file.
+
+```sh
+xcodebuild test -project "$work/ipad-ui/Workspace.xcodeproj" -scheme Workspace \
+  -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
+  -only-testing:WorkspaceUITests/WorkspaceUITests/testBackgroundTransfer \
+  GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_LARGE_TRANSFER=1 \
+  -derivedDataPath "$work/transfer-build" -resultBundlePath "$work/transfer.xcresult"
 ```
 
 Staging rejects location usage keys and background location. For a future built app, also run `php scripts/check-ipad-location.php <path-to-iPad.app>` on macOS to inspect the final Info.plist and localized strings. Before creating a native page the running app also checks for an existing Core Location grant and location declarations. This does not ask for permission, revoke an existing grant, monitor later changes or establish per-site denial.
