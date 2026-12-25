@@ -43,7 +43,7 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-54 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03, UI-POPOVER-01 and IOS-WK-01 through IOS-WK-54 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
@@ -106,7 +106,9 @@ For the installed workspace test, use a dedicated, already booted iPad
 simulator with fresh preview data, English or Simplified Chinese UI,
 the software keyboard enabled and network access to `example.com` and `www.iana.org`.
 This test opens a real HTTPS page, rotates the simulated device and
-changes tabs. It installs only the test runner, not the browser.
+changes tabs. It also exercises Actions, dismissing the menu over a real
+link, and entering and closing private tabs. It installs only the test
+runner, not the browser. Use a fresh test directory for each run.
 
 ```sh
 work=$(mktemp -d)

@@ -1720,5 +1720,18 @@ Tap the suggestion's right edge inside the WebView frame and verify a
 real document link works after dismissal. The previous assertion that
 a link vanished was invalid: IANA includes it on both pages.
 
+### AGC-267 — Actions inside the installed touch window
+
+Nook v1.7.0 `NookiOS/Chrome/BottomBar.swift` routes button actions to
+the active browser presentation. Chromium iOS
+`ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.mm`
+anchors the tools popover to its button. MyPHP's touch runtime already
+knows how to place an anchored in-window panel; keep the shared PHP
+menu and binding, with no browser-specific window. Test a tap outside,
+reopening, private entry and exit, and a dismissal over a live IANA
+link before following it. An initially reused XCTest runner executed
+the earlier test; use fresh derived data and check individual events.
+No native popover arrow or visual parity claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

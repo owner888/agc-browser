@@ -91,8 +91,41 @@
     XCTAssertTrue([link waitForExistenceWithTimeout:25]);
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
     [self capture:@"Document"];
+    // The first tap at this link must only dismiss the popover.
+    [[self button:app named:@"Actions" chinese:@"操作"] tap];
+    XCUIElement *choice = [self button:app named:@"Private Browsing" chinese:@"无痕浏览"];
+    XCTAssertTrue([choice waitForExistenceWithTimeout:6]);
+    [link tap];
+    XCTAssertTrue([choice waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue(app.buttons[@"Example Domains"].firstMatch.exists);
     [link tap];
     XCTAssertTrue([app.buttons[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:18]);
     [self capture:@"Web link"];
+}
+- (void)testActionsDismissAndPrivateTabs {
+    self.continueAfterFailure = NO;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    [app launch];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
+    [self capture:@"Dock"];
+    XCUIElement *actions = [self button:app named:@"Actions" chinese:@"操作"];
+    XCTAssertTrue([actions waitForExistenceWithTimeout:6]);
+    [actions tap];
+    [self capture:@"Actions"];
+    XCUIElement *start = [self button:app named:@"Private Browsing" chinese:@"无痕浏览"];
+    XCTAssertTrue([start waitForExistenceWithTimeout:6]);
+    [[app.webViews.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.35, .35)] tap];
+    XCTAssertTrue([start waitForNonExistenceWithTimeout:5]);
+    [actions tap];
+    XCTAssertTrue([start waitForExistenceWithTimeout:6]);
+    [start tap];
+    XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    XCTAssertTrue([close waitForExistenceWithTimeout:10]);
+    [self capture:@"Private"];
+    [close tap];
+    XCTAssertTrue([actions waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([intro waitForExistenceWithTimeout:8]);
 }
 @end
