@@ -789,6 +789,52 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:10]);
 }
 
+- (void)testCommandKeys {
+    XCUIApplication *app = [self openPreview];
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [app typeKey:@"e" modifierFlags:0];
+    [app typeText:@"xample.com"];
+    XCTAssertEqualObjects(app.textViews.firstMatch.value, @"example.com");
+    [keyboard.buttons[@"Go"] tap];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+    XCUIElement *title = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([title waitForExistenceWithTimeout:25]);
+    [app typeKey:@"l" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.textViews.firstMatch.value containsString:@"example.com"]);
+    [self capture:@"Command L"];
+    [keyboard.buttons[@"Go"] tap];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+    [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
+    [self capture:@"Command T"];
+    [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([intro waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue(title.exists);
+    [app typeKey:@"f" modifierFlags:XCUIKeyModifierCommand];
+    XCUIElement *close = [self button:app named:@"Close Find" chinese:@"关闭查找"];
+    XCTAssertTrue([close waitForExistenceWithTimeout:8]);
+    [self capture:@"Command F"];
+    [close tap];
+    // A visible title alone cannot prove that Command-R issued a fresh navigation.
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCTAssertTrue([title waitForExistenceWithTimeout:8]);
+    [self press:app named:@"Actions" chinese:@"操作"];
+    [self press:app named:@"Remove from History" chinese:@"从历史记录中移除"];
+    XCTAssertTrue([title waitForNonExistenceWithTimeout:8]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([title waitForExistenceWithTimeout:8]);
+    [app typeKey:@"r" modifierFlags:XCUIKeyModifierCommand];
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCTAssertTrue([title waitForExistenceWithTimeout:12]);
+    [self capture:@"Command R visit"];
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

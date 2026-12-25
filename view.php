@@ -38,5 +38,24 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
         $openTab,
         $closeTab,
     );
-    return $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
+    $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
+    if ($this->preview !== null && !$this->libraryVisible && !$this->createMenuVisible) {
+        $commands = [
+            'l' => $this->openCommandBar(...),
+            't' => fn() => $this->canOpenTab() ? $this->openTab() : null,
+            'w' => fn() => $tab !== null ? $this->closeTab($tab['id']) : null,
+            'r' => fn() => $tab !== null && !($tab['loading'] ?? false) ? $this->reload($tab['id']) : null,
+            'f' => $this->showFind(...),
+        ];
+        foreach ($commands as $letter => $action) {
+            $root->onKeyPress($letter, static function (KeyPress $key) use ($action) {
+                if ($key->modifiers !== [EventModifiers::command]) {
+                    return KeyPressResult::ignored;
+                }
+                App::later($action);
+                return KeyPressResult::handled;
+            });
+        }
+    }
+    return $root;
 };

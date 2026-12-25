@@ -1944,5 +1944,22 @@ is a small, explicit catalog write, not a rendering or native engine
 task. Save positions together, then publish the shared order; never
 rewrite tab owners or swap profiles. This is not drag reordering.
 
+### AGC-285 — Route active iPad workspace commands through the responder chain
+
+Nook v1.7.0 `KeyboardShortcutManager.swift` routes tab, address,
+reload and find commands to the selected window. Chromium iOS uses
+responder-chain keyboard commands. Let UIKit resolve conflicts; the
+shared workspace declares handlers only for the preview, not CEF's
+existing menu accelerators. Use the same state actions, current tab
+IDs and tab limits. Do not give web content an application bridge.
+MyPHP IOS-KEY-01 forwards registered Command letters, not global keys.
+Use a plain synthesized keyboard letter with a verified field value
+before the five commands. Verify reload by first removing its visit,
+not by observing a title that was already present. Immediate cold-start
+key synthesis on 26 sometimes produced no UIKit action even though
+all five commands were registered. Neither changing the controller
+registration nor forcing first responder proved a fix. No automatic
+retry, keyboard simulation in the app or hardware claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

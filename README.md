@@ -130,6 +130,9 @@ window, uses compact Back, reselects the page and expands the window.
 `testSavedSites` requires a disposable empty catalog with session
 restore off. It adds and renames a favorite, cancels a further change,
 pins a tab and checks persistence and removal across restarts.
+`testCommandKeys` sends a plain key, then Command-L/T/W/F/R using
+XCTest key events. The first command immediately after cold launch
+is not reliable in the 26 simulator. No physical keyboard was attached.
 `testAddressEditing` replaces the simulator clipboard with example.com;
 use an isolated clipboard. `testPinyinAddress` needs Simplified Chinese
 Pinyin already active and skips without the Chinese keyboard key.
