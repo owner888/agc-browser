@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AgcBrowser\IPad;
 
 use MyPHP\{ContentRules, DevTools, LoadError, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\Native\iOS;
 
 /** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
 final class WebKitPreview
@@ -84,6 +85,11 @@ final class WebKitPreview
         }
         if ($this->networkBlock === null) {
             throw new \LogicException('Preview network rules are not ready');
+        }
+        // A previous install may already have a location grant. Check the
+        // live host as well as the staged metadata before allocating a page.
+        if (!iOS::locationUndeclaredAndUngranted()) {
+            throw new \LogicException('The preview requires an app without location access.');
         }
         $view = $window->newWebView(new WebViewOptions(
             page: new PageOptions(untrusted: true, devTools: DevTools::Disabled, contentRules: [$this->networkBlock]),

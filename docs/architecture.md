@@ -1284,5 +1284,18 @@ when an app is available. This is a build check, not a check of existing
 system grants, a replacement for the iOS 27 denial, or evidence of a web
 API error. No page or UI event work.
 
+### AGC-238d2 — Check the running iPad host before page creation
+
+The metadata test cannot observe a pre-existing app-level grant. The iPad
+factory calls MyPHP's read-only native preflight before allocating a view.
+Require both a clean running bundle and no current Core Location grant.
+Fail closed for unknown authorization. No location updates, permission
+requests, injected scripts, coordinates or database records are involved.
+The call is on tab creation, not layout or scrolling. It is a snapshot,
+not continuous monitoring, and an undecided state is not a website
+denial. Keep the 27+ location delegate and the no-external-sites gate.
+See WebKit's [authorization path](https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/ios/WKGeolocationProviderIOS.mm)
+and the Nook/Chromium comparison above.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

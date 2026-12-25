@@ -25,13 +25,13 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
 
-Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-26 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-27 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-26 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-27 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -74,7 +74,7 @@ project=$(sh scripts/stage-ipad.sh)
 php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 ```
 
-Staging rejects location usage keys and background location. For a future built app, also run `php scripts/check-ipad-location.php <path-to-iPad.app>` on macOS to inspect the final Info.plist and localized strings. This is not a test of OS authorization.
+Staging rejects location usage keys and background location. For a future built app, also run `php scripts/check-ipad-location.php <path-to-iPad.app>` on macOS to inspect the final Info.plist and localized strings. Before creating a native page the running app also checks for an existing Core Location grant and location declarations. This does not ask for permission, revoke an existing grant, monitor later changes or establish per-site denial.
 
 Stage again after source edits: this creates a clean snapshot under `.myphp/` with the shared PHP sources and catalogs, not the desktop entry, Chromium configuration or user data. The preview is for simulator development, not a device or App Store build.
 
