@@ -83,6 +83,15 @@ check(
     $ui->byLabel('Address') !== null && $ui->byLabel('Library') !== null && $ui->byLabel('Actions') !== null,
     'shared workspace includes the real address control, library and create menu',
 );
+$checkDock = static function () use ($ui, $preview): void {
+    [$lx, $ly] = $ui->middle($ui->byLabel('Library'));
+    [$ax, $ay] = $ui->middle($ui->byLabel('Actions'));
+    check(
+        $lx > 0 && $lx < $ax && $ax < $preview->sidebarWidth && $ay === $ly && $ay > ($ui->h - 80),
+        'dock stays at the foot of the sidebar, outside the native page',
+    );
+};
+$checkDock();
 check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
 $search = new WebKitPreview();
@@ -240,12 +249,17 @@ $settle();
 [$ui->w, $ui->h] = [1376, 1032];
 $settle();
 check($ui->byLabel('Hide Sidebar') !== null, 'regular landscape stays a split');
+$checkDock();
 same('tab-2', $tabs->selection, 'rotation preserves selection');
 $tap('Hide Sidebar');
 [$ui->w, $ui->h] = [1032, 1376];
 $settle();
 check($ui->byLabel('Show Sidebar') !== null, 'rotation preserves sidebar preference');
+// The sidebar slides offscreen without destroying its tree.
+$actions = $ui->byLabel('Actions');
+check($actions === null || $ui->middle($actions)[0] < 0, 'dock slides out with the hidden sidebar');
 $tap('Show Sidebar');
+$checkDock();
 check($ui->byLabel('Hide Sidebar') !== null, 'built-in toggle reopens sidebar');
 $tap('Preview 1');
 same('tab-1', $tabs->selection, 'sidebar selects an existing tab');
@@ -264,6 +278,7 @@ $settle();
 $tap('Back');
 same('', $tabs->selection, 'compact Back clears selection without passing null into BrowserTabs');
 same(2, count($tabs->items), 'Back does not close tabs');
+check($ui->byLabel('Library') !== null && $ui->byLabel('Actions') !== null, 'compact list keeps its dock');
 $tap('Preview 1');
 same('tab-1', $tabs->selection, 'compact tagged row pushes its detail');
 $tap('Close Tab');

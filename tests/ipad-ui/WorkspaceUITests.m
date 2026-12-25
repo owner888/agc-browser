@@ -6,6 +6,19 @@
     XCTAttachment *shot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
     shot.name = name; shot.lifetime = XCTAttachmentLifetimeKeepAlways; [self addAttachment:shot];
 }
+- (void)checkSidebarDock:(XCUIApplication *)app {
+    XCUIElement *library = [self button:app named:@"Library" chinese:@"资料库"];
+    XCUIElement *create = [self button:app named:@"Actions" chinese:@"操作"];
+    XCTAssertTrue([create waitForExistenceWithTimeout:5]);
+    CGRect page = app.webViews.firstMatch.frame;
+    XCTAssertTrue(library.hittable && create.hittable);
+    XCTAssertLessThan(CGRectGetMaxX(library.frame), CGRectGetMinX(create.frame));
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(create.frame), CGRectGetMinX(page));
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(library.frame), CGRectGetMidY(create.frame), 1);
+    XCTAssertGreaterThan(CGRectGetMidY(create.frame), CGRectGetMaxY(page) - 84);
+    NSLog(@"Dock %@ / %@ page %@", NSStringFromCGRect(library.frame), NSStringFromCGRect(create.frame),
+          NSStringFromCGRect(page));
+}
 - (void)testWorkspace {
     self.continueAfterFailure = NO;
     XCUIDevice *device = XCUIDevice.sharedDevice;
@@ -15,6 +28,7 @@
     XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:20]);
     XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
+    [self checkSidebarDock:app];
     [self capture:@"New tab"];
     XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
     [address tap];
@@ -41,6 +55,7 @@
     XCTAssertTrue([hide waitForExistenceWithTimeout:10]);
     XCTAssertGreaterThan(app.frame.size.width, app.frame.size.height);
     XCTAssertTrue(body.exists);
+    [self checkSidebarDock:app];
     [self capture:@"Landscape"];
     [hide tap];
     XCTAssertTrue([show waitForExistenceWithTimeout:10]);
@@ -943,6 +958,7 @@
         // iPad window. Back used to be tappable at +10 even when obscured.
         XCTAssertGreaterThanOrEqual(CGRectGetMinY(back.frame) - CGRectGetMinY(window.frame), 44.0);
         [back tap];
+        XCTAssertTrue([self button:app named:@"Actions" chinese:@"操作"].hittable);
         [self capture:@"Compact list"];
         XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:6]);
         [app.buttons[@"Example Domain"].firstMatch tap];

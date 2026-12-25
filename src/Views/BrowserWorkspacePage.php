@@ -503,7 +503,6 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 ),
         )
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
-        // The split view floats Actions over the bottom edge on regular touch screens.
         ->safeAreaInset(Edge::top, content: function () use ($tab) {
             $id = $tab['id'] ?? '';
             if (!isset($this->webKitTransfers[$id])) {

@@ -50,132 +50,142 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             of: ($this->commandPalette->isVisible ? '1:' : '0:') . $this->commandPalette->generation,
             action: fn() => $this->commandPaletteVisibilityChanged(),
         )
-        ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged())
-        ->bottomAccessory(fn() => VStack(spacing: 6)(
-            ($mediaTab = $this->audibleBackgroundTab()) !== null
-                ? HStack(spacing: 4)(
-                    Image(systemName: $mediaTab['muted'] ?? false ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
-                        ->font(Font::system(11, Weight::semibold))
-                        ->foregroundStyle(Color::accentColor)
-                        ->frame(width: 14),
-                    Text(verbatim: $this->tabLabel($mediaTab))
-                        ->font(Font::system(11, Weight::medium))
-                        ->lineLimit(1)
-                        ->frame(maxWidth: INF, alignment: Alignment::leading),
-                    Button(
-                        action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], -1)),
-                        label: Label('Previous Track', systemImage: 'backward.end.fill'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Previous'),
-                    Button(
-                        action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 0)),
-                        label: Label('Play / Pause', systemImage: 'playpause.fill'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Play / Pause'),
-                    Button(
-                        action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 1)),
-                        label: Label('Next Track', systemImage: 'forward.end.fill'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Next'),
-                    Button(
-                        action: fn() => App::later(fn() => $this->toggleTabMute($mediaTab['id'])),
-                        label: Label(
-                            $mediaTab['muted'] ?? false ? 'Unmute Media' : 'Mute Media',
-                            systemImage: $mediaTab['muted'] ?? false ? 'speaker.slash' : 'speaker.wave.2',
-                        ),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help($mediaTab['muted'] ?? false ? 'Unmute' : 'Mute'),
-                    Button(
-                        action: fn() => App::later(fn() => $this->returnToMediaTab($mediaTab['id'])),
-                        label: Label('Return to Tab', systemImage: 'arrow.uturn.backward'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Return to Tab'),
+        ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged());
+    $dock = fn() => VStack(spacing: 6)(
+        ($mediaTab = $this->audibleBackgroundTab()) !== null
+            ? HStack(spacing: 4)(
+                Image(systemName: $mediaTab['muted'] ?? false ? 'speaker.slash.fill' : 'speaker.wave.2.fill')
+                    ->font(Font::system(11, Weight::semibold))
+                    ->foregroundStyle(Color::accentColor)
+                    ->frame(width: 14),
+                Text(verbatim: $this->tabLabel($mediaTab))
+                    ->font(Font::system(11, Weight::medium))
+                    ->lineLimit(1)
+                    ->frame(maxWidth: INF, alignment: Alignment::leading),
+                Button(
+                    action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], -1)),
+                    label: Label('Previous Track', systemImage: 'backward.end.fill'),
                 )
-                    ->padding(Edge::horizontal, 8)
-                    ->padding(Edge::vertical, 6)
-                    ->background(Color::primary->opacity(0.08))
-                    ->cornerRadius(10)
-                    ->id('media-controls-bar')
-                : null,
-            $this->updateVersion !== '' && !$this->isPrivate()
-                ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(
-                    fn() => $this->checkForUpdates(),
-                ))
-                : null,
-            // Nook's SidebarBottomBar: the Library button (its download ring on it) and New Space at the sides, the space
-            // dots on the bar's center line whatever the sides hold, the wider side (a 30 pt button) and a 2 pt gap kept clear.
-            ZStack()(
-                $this->isPrivate()
-                    ? (
-                        $this->privateOwner !== null
-                            ? Button('Close Private Tabs', action: fn() => App::later(
-                                fn() => $this->endPrivateBrowsing(),
-                            ))
-                                ->frame(maxWidth: INF)
-                                ->accessibilityLabel('Close Private Tabs')
-                            : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
-                    )
-                    : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
-                        // Nook dock geometry: 4pt gaps, 8...24pt icons,
-                        // scroll horizontally once the floor no longer fits.
-                        $count = count($this->spaces->items);
-                        $width = max(0.0, $g->size[0]);
-                        $size = min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)));
-                        $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - ($size * $count)) / ($count - 1)));
-                        $row = HStack(spacing: $gap)(Each(
-                            array_values($this->spaces->items),
-                            id: 'spaceId',
-                        )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
-                            $selected = $this->spaces->selection === $space->spaceId;
-                            $p = $this->spaceDotProgress($space->spaceId);
-                            $theme = $selected ? $spaceTheme : $space->theme();
-                            $color = $theme !== null
-                                ? Color::rgb($theme->accent())
-                                : ($selected ? Color::accentColor : Color::secondary);
-                            $dot = 6.0 + (2.0 * $p);
-                            $dotColor = $p > 0.5
-                                ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
-                                : Color::secondary->opacity(0.55 + (0.35 * $p));
-                            return Button(
-                                action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
-                                label: $size < 22 || $space->icon === 'circle.fill'
-                                    ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
-                                    : Image(systemName: $space->icon)
-                                        ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
-                                        ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p)),
-                            )
-                                ->frame(width: $size, height: 28)
-                                ->background(Color::clear)
-                                ->accessibilityLabel(Text(verbatim: $space->name))
-                                ->help(Text(verbatim: $space->name));
-                        }))
-                            ->buttonStyle(ButtonStyle::borderless);
-                        return ($size * $count) > $width
-                            ? ScrollView(Axis::horizontal)($row)->frame(height: 28)
-                            : $row->frame(maxWidth: INF, height: 28);
-                    })
-                        ->frame(height: 28)
-                        ->frame(maxWidth: INF)
-                        ->padding(Edge::horizontal, 32),
-                HStack(spacing: 2)(
-                    \AgcBrowser\BrowserSidebarLibraryButton::view($this),
-                    Spacer(minLength: 0),
-                    $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
-                ),
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->help('Previous'),
+                Button(
+                    action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 0)),
+                    label: Label('Play / Pause', systemImage: 'playpause.fill'),
+                )
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->help('Play / Pause'),
+                Button(
+                    action: fn() => App::later(fn() => $this->mediaControl($mediaTab['id'], 1)),
+                    label: Label('Next Track', systemImage: 'forward.end.fill'),
+                )
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->help('Next'),
+                Button(
+                    action: fn() => App::later(fn() => $this->toggleTabMute($mediaTab['id'])),
+                    label: Label(
+                        $mediaTab['muted'] ?? false ? 'Unmute Media' : 'Mute Media',
+                        systemImage: $mediaTab['muted'] ?? false ? 'speaker.slash' : 'speaker.wave.2',
+                    ),
+                )
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->help($mediaTab['muted'] ?? false ? 'Unmute' : 'Mute'),
+                Button(
+                    action: fn() => App::later(fn() => $this->returnToMediaTab($mediaTab['id'])),
+                    label: Label('Return to Tab', systemImage: 'arrow.uturn.backward'),
+                )
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->buttonStyle(ButtonStyle::borderless)
+                    ->help('Return to Tab'),
             )
-                ->frame(height: 32)
-                ->buttonStyle(ButtonStyle::borderless),
-        ));
+                ->padding(Edge::horizontal, 8)
+                ->padding(Edge::vertical, 6)
+                ->background(Color::primary->opacity(0.08))
+                ->cornerRadius(10)
+                ->id('media-controls-bar')
+            : null,
+        $this->updateVersion !== '' && !$this->isPrivate()
+            ? UpdateCapsule(version: $this->updateVersion, status: 'available', onAction: fn() => App::later(
+                fn() => $this->checkForUpdates(),
+            ))
+            : null,
+        // Nook's SidebarBottomBar: the Library button (its download ring on it) and New Space at the sides, the space
+        // dots on the bar's center line whatever the sides hold, the wider side (a 30 pt button) and a 2 pt gap kept clear.
+        ZStack()(
+            $this->isPrivate()
+                ? (
+                    $this->privateOwner !== null
+                        ? Button('Close Private Tabs', action: fn() => App::later(
+                            fn() => $this->endPrivateBrowsing(),
+                        ))
+                            ->frame(maxWidth: INF)
+                            ->accessibilityLabel('Close Private Tabs')
+                        : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
+                )
+                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
+                    // Nook dock geometry: 4pt gaps, 8...24pt icons,
+                    // scroll horizontally once the floor no longer fits.
+                    $count = count($this->spaces->items);
+                    $width = max(0.0, $g->size[0]);
+                    $size = min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)));
+                    $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - ($size * $count)) / ($count - 1)));
+                    $row = HStack(spacing: $gap)(Each(
+                        array_values($this->spaces->items),
+                        id: 'spaceId',
+                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
+                        $selected = $this->spaces->selection === $space->spaceId;
+                        $p = $this->spaceDotProgress($space->spaceId);
+                        $theme = $selected ? $spaceTheme : $space->theme();
+                        $color = $theme !== null
+                            ? Color::rgb($theme->accent())
+                            : ($selected ? Color::accentColor : Color::secondary);
+                        $dot = 6.0 + (2.0 * $p);
+                        $dotColor = $p > 0.5
+                            ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
+                            : Color::secondary->opacity(0.55 + (0.35 * $p));
+                        return Button(
+                            action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
+                            label: $size < 22 || $space->icon === 'circle.fill'
+                                ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
+                                : Image(systemName: $space->icon)
+                                    ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
+                                    ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p)),
+                        )
+                            ->frame(width: $size, height: 28)
+                            ->background(Color::clear)
+                            ->accessibilityLabel(Text(verbatim: $space->name))
+                            ->help(Text(verbatim: $space->name));
+                    }))
+                        ->buttonStyle(ButtonStyle::borderless);
+                    return ($size * $count) > $width
+                        ? ScrollView(Axis::horizontal)($row)->frame(height: 28)
+                        : $row->frame(maxWidth: INF, height: 28);
+                })
+                    ->frame(height: 28)
+                    ->frame(maxWidth: INF)
+                    ->padding(Edge::horizontal, 32),
+            HStack(spacing: 2)(
+                \AgcBrowser\BrowserSidebarLibraryButton::view($this),
+                Spacer(minLength: 0),
+                $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
+            ),
+        )
+            ->frame(height: 32)
+            ->buttonStyle(ButtonStyle::borderless),
+    );
+    // Library, Spaces and Create belong to the sidebar. A split's generic
+    // touch accessory floats above the document instead, even in a split pair.
+    if (\MyPHP\Device::isTouch()) {
+        $sidebar->safeAreaInset(Edge::bottom, content: fn() => $dock()
+            ->padding(Edge::horizontal, 8)
+            ->padding(Edge::top, 4)
+            ->padding(Edge::bottom, 16));
+    } else {
+        $shell->bottomAccessory($dock);
+    }
     $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);
     // Unified window chrome across both sidebar and page gutter (like Nook/Arc): the split view draws none of its
     // own, which suppresses the 1pt split seam so the rounded page corner has no dark notch.

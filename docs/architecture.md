@@ -1994,5 +1994,27 @@ despite 24 completions. MyPHP IOS-WK-57 takes an additional weak sample
 before each teardown and requires 12 then 24 unique identities, without
 changing WebKit policy or extending the host's timeout.
 
+### AGC-288 — Keep the Arc workspace dock in its sidebar
+
+Developer clarification: the current AGC macOS workspace and its Arc
+measurements supersede the visual priority of M2.1 / M2.2b. Preserve
+the Favorite tiles (AGC-126), split geometry, states and grip (133–160),
+Create popover (187) and saved-item menus (182–191). Use Nook for
+behavior and lifecycle, not to roll these measurements back. There is
+no new Arc screenshot here, so no claim of pixel parity.
+
+Nook v1.7.0 d4cc502a `Navigation/Sidebar/SidebarBottomBar.swift`
+keeps actions beside the centered space switcher. Chromium iOS
+`toolbar/ui/vertical_sidebar_view_controller.mm` owns actions in its
+column, but has no equivalent AGC Library / Spaces / Create group.
+Use our existing dock, not a port of either toolbar. The generic
+`bottomAccessory` floats over regular touch detail, placing buttons
+on the webpage and split pane. On touch use the sidebar's bottom
+safe-area inset instead. Its list, not the document, reserves the
+space. Keep the desktop accessory and the 15 pt symbols, 30 pt button
+visuals, 32 pt bar and 8 pt side insets. The split still owns the
+visibility animation and compact stack. No new resize observer,
+page or native work.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
