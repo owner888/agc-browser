@@ -2241,5 +2241,22 @@ Keep long press menus; never turn a missed grid drop into a website,
 split or Pin. Preserve 4a2edd6 desktop behavior. No new table or
 native renderer. Large overflowing grids and device input remain open.
 
+### AGC-303 — Open restored Favorites and pins in isolated WebKit
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/TabsController.swift`
+distinguishes live pages from a pin's home and clears `openPages`
+at quit. Chromium iOS `bookmarks_home_view_controller.mm` resolves
+the bookmarked node before opening a URL. AGC's existing open path
+called desktop-only `addTab`, so restoring a tile did not mean it
+could navigate. Leave that guard in place. Reuse a live saved tab;
+otherwise validate membership and the saved home itself, require
+the isolated browsing capability and apply `WebKitPreview::destination`
+before allocating. Use the normal bounded tab factory with the saved
+ID already attached, the current profile session and `navigateTab`.
+A saved copy starts at home as an ordinary tab. No CEF back list,
+new network permission, bridge, script or storage exception. Retain
+the previous active tab when a saved tag is rejected. The regular
+session continues omitting saved rows; startup does not fetch them.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

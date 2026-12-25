@@ -490,6 +490,20 @@ $tiles = [];
 foreach (range(1, 5) as $i) {
     $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
 }
+$beforeOpening = $regular->tabs->items;
+$previousID = $regular->tabs->selection;
+$regular->openSaved($tiles[0]);
+same(WebKitPreview::LOCAL_ONLY, $regular->error, 'an offline preview cannot reopen a saved site');
+$regular->showError = false;
+$regular->tabs->selection = $regular->savedTag($tiles[0]);
+$regular->selectionChanged(true);
+same($previousID, $regular->tabs->selection, 'a rejected saved tag keeps the previous page');
+$regular->showError = false;
+$regular->duplicateSaved($tiles[0]);
+$regular->splitWithSaved($tiles[0]);
+same($beforeOpening, $regular->tabs->items, 'saved copies and splits cannot bypass the offline gate');
+check(!$regular->isSplit(), 'a rejected saved website cannot start a split');
+$regular->showError = false;
 $tileOrder = static fn() => array_column($regular->profileFavorites(), 'savedId');
 $regular->dragFavoriteTile($tiles[0], 4, 63, 0, 56, false);
 same($tiles, $tileOrder(), 'the live preview does not write the order');

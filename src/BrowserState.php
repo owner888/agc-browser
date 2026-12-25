@@ -2276,7 +2276,7 @@ final class BrowserState
     /** @var array<string,\MyPHP\Session> Session::detach drops the store with the last view. */
     private array $webKitSessions = [];
 
-    private function openPreviewTab(bool $background): ?string
+    private function openPreviewTab(bool $background, ?string $savedId = null): ?string
     {
         if ($this->preview === null || !$this->canOpenTab() || $this->window?->isDestroyed()) {
             return null;
@@ -2292,7 +2292,14 @@ final class BrowserState
             $this->report($error->getMessage());
             return null;
         }
-        $id = $this->tabs->add('about:blank', !$background, $profile, spaceId: $this->spaces->selection, title: $title);
+        $id = $this->tabs->add(
+            'about:blank',
+            !$background,
+            $profile,
+            spaceId: $this->spaces->selection,
+            savedId: $savedId,
+            title: $title,
+        );
         if ($view !== null) {
             $this->views[$id] = $view;
             $this->observePage($view, $id);
@@ -2553,7 +2560,11 @@ final class BrowserState
         }
         if (str_starts_with($this->tabs->selection, 'saved:')) {
             $id = substr($this->tabs->selection, 6);
-            $this->tabs->selection = '';
+            // A saved tag is a request, not a tab. Retain the live page
+            // when policy or capacity prevents opening the destination.
+            $this->tabs->selection = $this->preview !== null && isset($this->tabs->items[$this->handledSelection])
+                ? $this->handledSelection
+                : '';
             $this->openSaved($id);
             return;
         }

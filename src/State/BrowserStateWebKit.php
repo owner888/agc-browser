@@ -59,6 +59,39 @@ trait BrowserStateWebKit
         }
     }
 
+    /** Reopen a saved home in this profile's WebKit session, never a
+     * serialized Chromium history entry. A copy is an ordinary tab. */
+    private function openWebKitSaved(BrowserSavedRecord $row, bool $background, bool $copy = false): ?string
+    {
+        if ($this->isPrivate() || !$this->isAccessibleSaved($row) || BrowserSavedItems::isFolder($row->kind)) {
+            return null;
+        }
+        if (!$this->preview?->browsing()) {
+            $this->rejectPreviewNavigation();
+            return null;
+        }
+        $id = null;
+        try {
+            $url = WebKitPreview::destination($row->url);
+            $id = $this->openPreviewTab($background, $copy ? null : $row->savedId);
+            if ($id === null) {
+                return null;
+            }
+            if ($this->navigateTab($id, $url) === null) {
+                $this->closeTab($id);
+                return null;
+            }
+            $this->syncAddress($id);
+            return $id;
+        } catch (\Throwable $error) {
+            if ($id !== null) {
+                $this->closeTab($id);
+            }
+            $this->report($error->getMessage());
+            return null;
+        }
+    }
+
     /** No CEF history or native view handles are carried across launches. */
     public function startWebKitWorkspace(): void
     {

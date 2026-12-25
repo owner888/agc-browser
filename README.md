@@ -172,6 +172,7 @@ Set `AGC_TEST_COLD_COMMAND=3` in the UI test target’s preprocessor definitions
 In regular-width touch sidebars drag over a tab title to scroll; a separate trailing grip is the drag source. With the window resize flag, `testTabScroll` creates twelve tabs and pans from a row and from a gap, then reselects the first document. Requires MyPHP UI-SCROLL-02.
 `testTabReorder` swaps two ordinary rows in both directions without changing the selected website. `testPinReorder` moves two test pins, checks the order after relaunch and removes them. Use an empty simulator profile. The grip reorders within a section; edge auto-scroll and mixed folder heights are not verified.
 `testFavoriteReorder` exchanges two 48 pt Favorite tiles, checks relaunch, cancels a drop over the page, checks again and removes both. It asserts positions by accessible name even when both icons are generic.
+After relaunch tap a Favorite or a pin to open its saved HTTPS home. Selecting a live pin retains its current page. `testFavoriteReorder` checks the actual document after relaunch; `testPinReorder` navigates inside the pin, switches to another, returns and goes Back. This does not enable automatic browsing on startup or importing CEF history.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

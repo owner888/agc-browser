@@ -748,6 +748,23 @@
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self capture:@"Pins restored"];
     XCTAssertEqualWithAccuracy(CGRectGetMidY(a.frame) - CGRectGetMidY(b.frame), delta, 1);
+    [b tap];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [self capture:@"Pin opened"];
+    [link tap];
+    XCUIElement *detail = app.buttons[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([detail waitForExistenceWithTimeout:25]);
+    [a tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [detail tap];
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:10]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:15]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
 }
 - (void)testFavoriteReorder {
@@ -772,6 +789,13 @@
     [self backgroundAndRelaunch:app];
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     XCTAssertEqualWithAccuracy(CGRectGetMidX(a.frame) - CGRectGetMidX(b.frame), moved, 1);
+    [a tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Favorite opened"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self removePair:app action:@"Remove Favorite" chinese:@"移除收藏"];
     XCTAssertEqualWithAccuracy(moved, delta, 1);
 }

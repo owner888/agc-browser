@@ -116,6 +116,9 @@ trait BrowserStateDragDrop
         if ($row === null || BrowserSavedItems::isFolder($row->kind) || !$this->isAccessibleSaved($row)) {
             return null;
         }
+        if ($this->preview !== null) {
+            return $this->openWebKitSaved($row, true);
+        }
         $h = self::sessionHistory($row->history);
         $this->addTab(
             $h === null ? $row->url : $h['entries'][$h['index']]['url'],
@@ -133,6 +136,9 @@ trait BrowserStateDragDrop
         $row = $this->saved->items[$id] ?? null;
         if ($row === null || !$this->isAccessibleSaved($row)) {
             return null;
+        }
+        if ($this->preview !== null) {
+            return $this->openWebKitSaved($row, true, copy: true);
         }
         $live = $this->savedTab($id);
         $h = self::sessionHistory($live !== null ? $this->tabHistory[$live] ?? '' : $row->history);
@@ -364,6 +370,10 @@ trait BrowserStateDragDrop
             if ($live !== null) {
                 $this->tabs->selection = $live;
                 $this->selectionChanged();
+                return;
+            }
+            if ($this->preview !== null) {
+                $this->openWebKitSaved($row, false);
                 return;
             }
             // Nook's openPages: it opens at the page it last showed, its back list put back; else at its own URL.
