@@ -160,6 +160,7 @@ to Selenium’s dedicated GET test page. No credentials or file selected.
 The visual baseline is the Arc-calibrated macOS workspace. On iPad the Library, Space switcher and Create popover belong to the sidebar, not the webpage. `testWorkspace` checks the dock against the actual WebView in both orientations.
 `testWorkspace` verifies 44 pt touch targets and centered Space indicators. `testSpaces` switches and reorders via the actual dock, not the identically named heading.
 The iPad sidebar address uses a 44 pt touch area and theme-aware text. `testWorkspace` verifies portrait and landscape geometry; run in light and dark appearances.
+`testActionsDismissAndPrivateTabs` checks the 40 pt Create rows across a 1 pt separator with 6 pt gaps on both sides.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

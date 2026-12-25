@@ -77,6 +77,15 @@ final class BrowserCreateMenu
         );
     }
 
+    private static function separator(): View
+    {
+        // Keep the touch group's breathing room outside the painted rule.
+        $rule = Divider();
+        return (\MyPHP\Device::isTouch() ? VStack(spacing: 0)($rule) : $rule)
+            ->padding(Edge::vertical, 6)
+            ->padding(Edge::horizontal, 10);
+    }
+
     private static function menu(BrowserState $s): View
     {
         $shortcut = fn(string $action): string => DrawnMenu::shortcutText(str_replace(
@@ -142,7 +151,7 @@ final class BrowserCreateMenu
                     ), $profiles),
                 ),
             self::row($s, 'new-folder', 'New Folder', 'folder', '', fn() => $s->createFolder()),
-            Divider()->padding(Edge::vertical, 6)->padding(Edge::horizontal, 10),
+            self::separator(),
             self::row($s, 'new-easel', 'New Easel', 'scribble', $shortcut('new_easel'), fn() => $s->createEasel()),
             self::row(
                 $s,
@@ -153,7 +162,7 @@ final class BrowserCreateMenu
                 fn() => $s->openBoostEditor(),
                 $s->currentHost() === '',
             ),
-            Divider()->padding(Edge::vertical, 6)->padding(Edge::horizontal, 10),
+            self::separator(),
             self::row(
                 $s,
                 'new-split',

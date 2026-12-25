@@ -2042,5 +2042,15 @@ of a fixed gray for secondary elements. Keep the host fully emphasized.
 Use the same height for drop tracking. No title, TLS, command palette,
 input method or page lifecycle change.
 
+### AGC-291 — Separate Create groups with inset rules
+
+Keep the AGC-187 Arc Create menu, order, glyphs and 40 pt rows.
+Nook v1.7.0 `SidebarBottomBar.swift` also separates creation groups;
+Chromium iOS `popup_menu/coordinator/popup_menu_coordinator.mm` has
+its own overflow actions, not this menu. Applying spacing directly
+to a divider's box painted the gap. Give the iPad group its padding
+on a stack around the native rule, not a custom drawing or global
+change to MyPHP's box model. Keep desktop's presentation unchanged.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

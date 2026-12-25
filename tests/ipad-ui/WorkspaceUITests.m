@@ -138,9 +138,13 @@
     XCUIElement *actions = [self button:app named:@"Actions" chinese:@"操作"];
     XCTAssertTrue([actions waitForExistenceWithTimeout:6]);
     [actions tap];
-    [self capture:@"Actions"];
     XCUIElement *start = [self button:app named:@"Private Browsing" chinese:@"无痕浏览"];
     XCTAssertTrue([start waitForExistenceWithTimeout:6]);
+    XCUIElement *folder = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *easel = [self button:app named:@"New Easel" chinese:@"新建画板"];
+    XCTAssertTrue(folder.hittable && easel.hittable);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 53, .5);
+    [self capture:@"Actions"];
     [[app.webViews.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.35, .35)] tap];
     XCTAssertTrue([start waitForNonExistenceWithTimeout:5]);
     [actions tap];
