@@ -26,7 +26,7 @@ final class BrowserCreateMenu
     public static function button(BrowserState $s): View
     {
         $open = $s->createMenuVisible;
-        return BrowserSidebarMenu::iconButton(
+        $button = BrowserSidebarMenu::iconButton(
             $s,
             'sidebar-create',
             'Actions',
@@ -39,6 +39,20 @@ final class BrowserCreateMenu
                 ->foregroundStyle(Color::primary),
         )
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
+        if (!$s->confirmClearWebKit) {
+            return $button;
+        }
+        return $button->alert(
+            'Clear Site Data',
+            isPresented: $s->confirmClearWebKit,
+            actions: [
+                Button('Cancel', role: \ButtonRole::cancel),
+                Button('Clear', action: $s->clearWebKitData(...), role: \ButtonRole::destructive),
+            ],
+            message: String(
+                localized: 'All regular tabs will close. Cookies and website data will be removed. You’ll need to sign in again.',
+            ),
+        );
     }
 
     private static function menu(BrowserState $s): View
@@ -59,6 +73,9 @@ final class BrowserCreateMenu
                     ->accessibilityLabel('Restore tabs on startup')
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
+                : null,
+            $s->canStartPrivateBrowsing()
+                ? self::row($s, 'clear-sites', 'Clear Site Data…', 'trash', '', fn() => $s->confirmClearWebKit = true)
                 : null,
             $profiles === []
                 ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(

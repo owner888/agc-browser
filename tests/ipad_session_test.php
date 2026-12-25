@@ -97,6 +97,35 @@ try {
         && $disabled->profiles->sessionWindows()->items === [],
         'opt-out removes both tab and window rows',
     );
+    $disabled->setRestoreSession(true);
+    $disabled->openTab();
+    $disabled->tabs->commit($disabled->tabs->selection, 'https://example.com/reset');
+    $disabled->openTab();
+    $disabled->tabs->commit($disabled->tabs->selection, 'https://example.com/paired');
+    $disabled->enterSplit('tab-1');
+    $disabled->saveWebKitWorkspace();
+    $reset = $open();
+    $before = $reset->tabs->items;
+    check($reset->isSplit() && count($before) === 2, 'reset starts with a restored split');
+    $panel = new Headless(Content::file(__DIR__ . '/../view.php', $reset)->view, 1032, 1376);
+    $panel->rt->touch = true;
+    $panel->theme = MyPHP\UI\Theme::phone(false);
+    $panel->frame(3);
+    foreach (['Cancel', 'Clear'] as $action) {
+        $panel->clickLabel('Actions');
+        $panel->frame(3);
+        $panel->clickLabel('Clear Site Data…');
+        App::dispatch();
+        $panel->frame(3);
+        check($reset->confirmClearWebKit && $reset->tabs->items === $before, 'confirmation before closing tabs');
+        $panel->clickText($action);
+        $panel->frame(3);
+        if ($action === 'Cancel') {
+            same($before, $reset->tabs->items, 'cancel preserves the visible split and saved tabs');
+        }
+    }
+    same(['about:blank'], array_column($reset->tabs->items, 'url'), 'reset replaces tabs with one local page');
+    check(!$reset->isSplit() && $reset->restoreSession && $open()->tabs->items === [], 'no split or restore replay');
 } finally {
     foreach (glob($dir . '/*') as $file) {
         unlink($file);

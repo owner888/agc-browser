@@ -76,6 +76,7 @@
     "Permissions": "アクセス権",
     "Boost…": "Boost…",
     "Cookies…": "Cookie…",
+    "All regular tabs will close. Cookies and website data will be removed. You’ll need to sign in again.": "通常のタブをすべて閉じ、Cookie とサイトデータを削除します。再度ログインが必要です。",
     "Clear Site Data…": "サイトデータを消去…",
     "Switch Tab": "タブを切り替える",
     "Close Peek (Esc)": "ピークを閉じる（Esc）",

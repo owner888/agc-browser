@@ -27,6 +27,8 @@ Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) 
 
 Choose **Actions → Restore tabs on startup** to save regular tab titles and committed HTTPS addresses (including queries and fragments) when the app becomes inactive or closes normally. The selected tab or split pair reloads on startup; other tabs wait for selection. Turning it off removes the saved tab and window records. Cookies, page history and form state do not come back.
 
+Choose **Actions → Clear Site Data…** and confirm to close all regular tabs across spaces and remove their cookies and website storage. A new local tab opens. Saved items and preferences are kept.
+
 Choose **Actions → Private Browsing** to open a separate temporary workspace. The regular tabs stay open but do not share website data with it. Use **Close Private Tabs** in the sidebar or close the last private tab to return. In a compact window use Back to reveal the sidebar. Private Browsing does not make you anonymous to websites or networks.
 
 Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. This does not enable form navigation by POST or camera capture. Actual picker presentation still requires device verification.

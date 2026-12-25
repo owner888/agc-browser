@@ -307,6 +307,14 @@ App::whenReady(static function () use ($window): void {
         MyPHP\Platform\iOS\Page::dispatch($privateView->native()->page->id, true, $candidate);
         $check($private->linkOffer === null, 'private file export remains disabled');
         $secret->eval("localStorage.agc = 'private'; true");
+        $s->clearWebKitData();
+        $private->clearWebKitData();
+        $check(
+            !$privateView->isDestroyed()
+            && $secret->eval("localStorage.agc === 'private'") === true
+            && $page->eval("localStorage.agc === 'shared'") === true,
+            'private workspace prevents stale reset',
+        );
         $check($page->eval("localStorage.agc==='shared'") === true, 'no changes to regular session');
         if ($round === 1) {
             $private->openTab();
@@ -329,6 +337,25 @@ App::whenReady(static function () use ($window): void {
     RunLoop::await(static fn() => $fresh->url() === 'https://example.com/' && !$fresh->isLoading(), 10);
     $check($fresh->eval("localStorage.getItem('agc') === null") === true, 'fresh session after final close');
     echo "PASS: last tab retired website data\n";
+    $fresh->eval("document.cookie='agc_reset=1; Secure; SameSite=Strict'; localStorage.agc='discard'; true");
+    $check(
+        $fresh->eval("document.cookie.includes('agc_reset=1') && localStorage.agc === 'discard'") === true,
+        'reset fixture seeded',
+    );
+    $old = $s->activeView();
+    $s->openTab(background: true);
+    $s->clearWebKitData();
+    $check($old->isDestroyed() && count($s->tabs->items) === 1, 'regular reset also releases hidden views');
+    $clean = $s->activeView()->page();
+    RunLoop::await(static fn() => $clean->url() === 'about:blank' && !$clean->isLoading(), 5);
+    $s->address = 'example.com';
+    $s->navigate();
+    RunLoop::await(static fn() => $clean->url() === 'https://example.com/' && !$clean->isLoading(), 10);
+    $check(
+        $clean->eval("!document.cookie.includes('agc_reset=1') && localStorage.getItem('agc') === null") === true,
+        'fresh website store after reset',
+    );
+    echo "PASS: explicit reset retired regular tabs, cookies and localStorage\n";
     $s->closeTab($s->tabs->selection);
     App::later(static function () use ($s, $check, $window): void {
         $check($window->webViewList() === [], 'no surviving pages');

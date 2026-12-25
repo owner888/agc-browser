@@ -1484,5 +1484,18 @@ platform still chooses the keyboard and input method. No custom
 keyboard, device width test or second editor. Headless editor input
 is not physical IME testing.
 
+### AGC-249 — Clear regular website data
+
+Nook v1.7.0 `Nook/Components/Settings/PrivacySettingsView.swift`
+clears website stores separately from history. Chromium iOS
+`ios/chrome/browser/browsing_data/model/browsing_data_remover_impl.mm`
+distinguishes closing tabs from removing cookies. Neither supplies an
+embeddable panel for this shell. Warn about both before confirming.
+Retire the regular workspace's ephemeral WebKit generations rather than
+enumerating cookies or executing page script. Clear selection before
+closing pages so a lazy restored URL cannot run during the reset.
+Keep the catalog, saved items and settings, checkpoint an empty tab
+snapshot and open a local tab. This isn't per-domain deletion.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -115,6 +115,35 @@ trait BrowserStateWebKit
         }
     }
 
+    public bool $confirmClearWebKit = false;
+
+    /** Retire every regular website store. A hidden page could otherwise write its cookies straight back. */
+    public function clearWebKitData(): void
+    {
+        if (!$this->canStartPrivateBrowsing() || $this->window?->isDestroyed()) {
+            return;
+        }
+        $this->dismissAddress();
+        $this->linkOffer = null;
+        $this->clearSplit();
+        // No successor selection: a restored background tab must not start loading during a reset.
+        $this->tabs->selection = '';
+        foreach (array_keys($this->tabs->items) as $id) {
+            $this->closeTab($id);
+        }
+        if ($this->views !== [] || $this->tabs->items !== []) {
+            $this->report('Site data clearing was not confirmed.');
+            return;
+        }
+        $this->webKitSessions = [];
+        $this->selectedBySpace = [];
+        $this->closedTabs = [];
+        $this->updateClosedMenu();
+        $this->saveWebKitWorkspace();
+        $this->openTab();
+        $this->showToast('checkmark.circle', String(localized: 'Site Data Cleared'));
+    }
+
     public function canStartPrivateBrowsing(): bool
     {
         return $this->preview !== null && !$this->closed && !$this->isPrivate() && $this->privateWorkspace === null;
@@ -136,6 +165,7 @@ trait BrowserStateWebKit
         }
         $this->dismissAddress();
         $this->createMenuVisible = false;
+        $this->confirmClearWebKit = false;
         $this->linkOffer = null;
         // Bind the same composition root before switching. Do not put this
         // short-lived state in a window's long-lived view-file cache.
