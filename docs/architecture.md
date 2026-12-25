@@ -1893,5 +1893,18 @@ an injected script. Read the live count and require the same total
 after Next. Compare screenshots for active emphasis, not just the
 counter. Closing must also dismiss input and retain the document.
 
+### AGC-282 — Use native application prompts for the shared saved-site lifecycle
+
+Nook v1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` attaches actions to
+a stable item in `TabContextMenu.swift`. Chromium's bookmarks model
+separates persistent entries from WebContents. AGC already stores
+favorites by profile and pins by space in MyPHP Data, independently
+of optional browser sessions. Use the existing desktop commands;
+resolve the missing application prompt in MyPHP, not a page bridge
+or an iPad-only editor. Disposable catalog only. Close the process to
+distinguish an unloaded item from a still-running web page. Changing
+the URL through Edit Pinned Page requires a nested touch menu: it
+was disabled and needs separate qualification.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

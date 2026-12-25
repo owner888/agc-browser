@@ -618,6 +618,54 @@
     [self capture:@"Find closed"];
 }
 
+- (void)testSavedSites {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;
+    XCUIElement *renamed = app.buttons[@"Example Domain 282"].firstMatch;
+    XCTAssertFalse(tab.exists || renamed.exists, @"Use an empty saved-items catalog");
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
+    [tab pressForDuration:1.0];
+    [self press:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([tab waitForExistenceWithTimeout:12]);
+    [tab pressForDuration:1.0];
+    [self press:app named:@"Rename…" chinese:@"重命名…"];
+    XCUIElement *field = app.alerts.textFields.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:6]);
+    XCTAssertEqualObjects(field.value, @"Example Domain");
+    [field typeText:@" 282"];
+    [self capture:@"Rename favorite"];
+    [self press:app named:@"OK" chinese:@"好"];
+    XCTAssertTrue([renamed waitForExistenceWithTimeout:8]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([renamed waitForExistenceWithTimeout:12]);
+    [self capture:@"Restored favorite"];
+    [renamed pressForDuration:1.0];
+    [self press:app named:@"Rename…" chinese:@"重命名…"];
+    XCTAssertTrue([field waitForExistenceWithTimeout:6]);
+    [field typeText:@" cancelled"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([field waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue(renamed.exists);
+    [renamed pressForDuration:1.0];
+    [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertTrue([renamed waitForNonExistenceWithTimeout:8]);
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
+    [tab pressForDuration:1.0];
+    [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([tab waitForExistenceWithTimeout:12]);
+    [self capture:@"Restored pin"];
+    [tab pressForDuration:1.0];
+    [self press:app named:@"Remove Pin" chinese:@"取消固定"];
+    XCTAssertTrue([tab waitForNonExistenceWithTimeout:8]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:15]);
+    XCTAssertFalse(tab.exists || renamed.exists);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
