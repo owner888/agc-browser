@@ -295,4 +295,31 @@
     XCTAssertTrue(iana.exists);
     [self capture:@"Split survivor"];
 }
+- (void)testFilesExport {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/downloads/download.html"];
+    XCUIElement *file = app.webViews.links[@"File 1"].firstMatch;
+    XCTAssertTrue([file waitForExistenceWithTimeout:25]);
+    [file tap];
+    [self press:app named:@"Save Download" chinese:@"保存下载"];
+    XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
+    XCTAssertTrue([save waitForExistenceWithTimeout:20]);
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([file waitForExistenceWithTimeout:10]);
+    [file tap];
+    [self press:app named:@"Save Download" chinese:@"保存下载"];
+    XCTAssertTrue([save waitForExistenceWithTimeout:20]);
+    // Never save to a cloud provider or accept an overwrite prompt.
+    XCUIElement *local = [app.otherElements matchingPredicate:[NSPredicate predicateWithFormat:
+        @"identifier BEGINSWITH 'DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage,'"]].firstMatch;
+    XCTAssertTrue([local waitForExistenceWithTimeout:10]);
+    [self capture:@"Local Files export"];
+    [save tap];
+    XCTAssertTrue([save waitForNonExistenceWithTimeout:12]);
+    XCTAssertTrue([local waitForNonExistenceWithTimeout:12]);
+    XCTAssertFalse(app.alerts.firstMatch.exists);
+    XCTAssertTrue([file waitForExistenceWithTimeout:12]);
+    [self capture:@"Returned to website"];
+}
 @end

@@ -1777,5 +1777,17 @@ Derive the divider from the two live WebViews, drag by 100pt and assert
 the displacement to within 3pt. A round trip through landscape must
 preserve the ratio to .015 and the returned width to 2pt.
 
+### AGC-272 — Wait for asynchronous Files export presentation
+
+Nook v1.7.0 `NookiOS/Downloads.swift` keeps the native transfer alive;
+Chromium iOS `download_manager_tab_helper.h` treats the source tab as
+owner. Keep AGC-247's confirmation and strict response policy. Installed
+tests use Selenium's public `downloads/download.html` fixture. The
+original check could pass while UIKit displayed an error. The provider
+reported a missing file; instrumentation showed `present` returned
+before remote attachment and the failure deleted staging. Check a
+disposable local Files provider and a path-free SQLite receipt, not
+the appearance of the underlying web page. No cloud writes.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

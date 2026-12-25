@@ -43,13 +43,13 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03, UI-POPOVER-01 and IOS-WK-01 through IOS-WK-54 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03, UI-POPOVER-01 and IOS-WK-01 through IOS-WK-55 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-54 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-55 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -113,13 +113,18 @@ This test opens a real HTTPS page, rotates the simulated device and
 changes tabs. It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
+`testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
+location. It cancels then saves a 14-byte `Download.txt`. Use a
+dedicated simulator. Never replace a pre-existing file.
 
 ```sh
+sh scripts/check-ipad-files.sh "$UDID" before
 work=$(mktemp -d)
 cp -R tests/ipad-ui "$work/"
 xcodebuild test -project "$work/ipad-ui/Workspace.xcodeproj" -scheme Workspace \
   -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
   -derivedDataPath "$work/build" -resultBundlePath "$work/workspace.xcresult"
+sh scripts/check-ipad-files.sh "$UDID" after
 xcrun xcresulttool export attachments --path "$work/workspace.xcresult" --output-path "$work/screens"
 ```
 
