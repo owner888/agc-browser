@@ -1861,5 +1861,17 @@ keyboard dismissal and the destination. Independently tap the eight
 Pinyin keys and a candidate without submitting any query. The headless
 path replaces a marked suffix, not just an already composed string.
 
+### AGC-279 — Keep compact Back clear of floating iPad controls
+
+Nook v1.7.0 `NookiOS/RootView+iPad.swift` leaves adaptation to the
+system split. Chromium's iOS browser view controller uses UIKit
+layout, not CEF desktop chrome. Our custom Metal toolbar was drawn
+under the traffic lights, despite a passing Back tap. Follow UIKit's
+[window controls](https://developer.apple.com/videos/play/wwdc2025/208/)
+and public `UIViewLayoutRegion` rather than introducing breakpoints.
+MyPHP UI-INSETS-01 supplies the top inset. Exercise the real system
+corner handle, not just portrait/landscape. Restrict the test to a
+dedicated full-size window and restore its width in a finally block.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

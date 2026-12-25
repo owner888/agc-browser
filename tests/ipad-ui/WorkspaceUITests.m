@@ -554,4 +554,46 @@
     [self capture:@"Pinyin committed"];
     XCTAssertTrue(app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch.exists);
 }
+
+#if AGC_TEST_WINDOW_RESIZE
+- (void)resize:(XCUIElement *)window by:(CGFloat)delta {
+    XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
+                              coordinateWithOffset:CGVectorMake(-9,-9)];
+    [handle pressForDuration:0.2 thenDragToCoordinate:
+        [handle coordinateWithOffset:CGVectorMake(delta, delta < 0 ? -310 : 310)]];
+}
+- (void)testWindowResize {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    XCUIElement *window = app.windows.firstMatch;
+    CGFloat width = window.frame.size.width;
+    [self resize:window by:-560];
+    [self capture:@"Smaller window"];
+    NSLog(@"Window width %g -> %g", width, window.frame.size.width);
+    @try {
+        XCTAssertLessThan(window.frame.size.width, width - 200);
+        XCTAssertTrue(body.exists);
+        XCTAssertFalse(app.buttons[@"Hide Sidebar"].exists);
+        XCUIElement *back = [self button:app named:@"Back" chinese:@"返回"];
+        XCTAssertTrue([back waitForExistenceWithTimeout:8]);
+        // The system control capsule occupies the first row of this floating
+        // iPad window. Back used to be tappable at +10 even when obscured.
+        XCTAssertGreaterThanOrEqual(CGRectGetMinY(back.frame) - CGRectGetMinY(window.frame), 44.0);
+        [back tap];
+        [self capture:@"Compact list"];
+        XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:6]);
+        [app.buttons[@"Example Domain"].firstMatch tap];
+        XCTAssertTrue([body waitForExistenceWithTimeout:8]);
+    } @finally {
+        [self resize:window by:560];
+    }
+    XCTAssertTrue([app.buttons[@"Hide Sidebar"] waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(body.exists);
+    XCTAssertEqualWithAccuracy(window.frame.size.width, width, 2.0);
+    [self capture:@"Expanded window"];
+}
+#endif
 @end

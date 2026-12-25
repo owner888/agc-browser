@@ -116,6 +116,10 @@ terminates the preview twice and verifies opt-in and opt-out after launch.
 It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
+`testWindowResize` is opt-in: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_WINDOW_RESIZE=1`
+to xcodebuild on a dedicated 13-inch iPad in Windowed Apps mode, starting
+full-screen in portrait with the lower-right resize handle. It shrinks the
+window, uses compact Back, reselects the page and expands the window.
 `testAddressEditing` replaces the simulator clipboard with example.com;
 use an isolated clipboard. `testPinyinAddress` needs Simplified Chinese
 Pinyin already active and skips without the Chinese keyboard key.
