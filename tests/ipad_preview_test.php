@@ -158,7 +158,13 @@ $checkKeyboard = static function () use ($ui): void {
     );
 };
 $checkKeyboard();
-$ui->type('https://example.invalid/AbC?q=中文');
+$ui->type('https://example.invalid/AbC?q=');
+$ui->compose('zhong', 5);
+$settle();
+$ui->compose('zhongwen', 8);
+$settle();
+check($preview->addressPanelVisible() && !$preview->showError, 'preedit does not submit the address');
+$ui->type('中文');
 $settle();
 same('https://example.invalid/AbC?q=中文', $preview->address, 'case-sensitive path and search terms stay intact');
 $ui->enter();

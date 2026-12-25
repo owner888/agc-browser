@@ -508,4 +508,50 @@
     XCTAssertFalse((scriptless ? after : before).exists);
     [self capture:@"Website script policy"];
 }
+
+- (void)editCommand:(XCUIApplication *)app en:(NSString *)en zh:(NSString *)zh {
+    XCUIElement *item = [app.menuItems matchingPredicate:[NSPredicate predicateWithFormat:@"label IN %@", @[en, zh]]].firstMatch;
+    XCTAssertTrue([item waitForExistenceWithTimeout:5], @"Missing %@", en);
+    [item tap];
+}
+- (void)testAddressEditing {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    [address tap];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [app typeText:@"example.com"];
+    [address pressForDuration:0.9];
+    [self capture:@"Address editing"];
+    [self editCommand:app en:@"Select All" zh:@"全选"];
+    [self editCommand:app en:@"Copy" zh:@"复制"];
+    [address pressForDuration:0.9];
+    [self editCommand:app en:@"Select All" zh:@"全选"];
+    [app typeText:@"draft"];
+    XCUIElement *editor = app.textViews.firstMatch;
+    XCTAssertEqualObjects(editor.value, @"draft");
+    [address pressForDuration:0.9];
+    [self editCommand:app en:@"Paste" zh:@"粘贴"];
+    XCTAssertEqualObjects(editor.value, @"example.com");
+    [self capture:@"Address pasted"];
+    [keyboard.buttons[@"Go"] tap];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+}
+
+- (void)testPinyinAddress {
+    XCUIApplication *app = [self openPreview];
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    XCTSkipUnless(keyboard.keys[@"数字"].exists, @"Select Simplified Chinese Pinyin before running");
+    for (NSString *key in @[@"z",@"h",@"o",@"n",@"g",@"w",@"e",@"n"]) [keyboard.keys[key] tap];
+    [self capture:@"Pinyin preedit"];
+    XCUIElement *candidate = [app descendantsMatchingType:XCUIElementTypeAny][@"中文"].firstMatch;
+    XCTAssertTrue([candidate waitForExistenceWithTimeout:4]);
+    [candidate tap];
+    XCTAssertEqualObjects(app.textViews.firstMatch.value, @"中文");
+    [self capture:@"Pinyin committed"];
+    XCTAssertTrue(app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch.exists);
+}
 @end

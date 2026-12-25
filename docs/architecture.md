@@ -1851,5 +1851,15 @@ the same two page-authored synchronous handlers on Selenium's HTTPS
 test page. Check the positive old and new title and DOM text, without
 host evaluation, a location request or changes to system grants.
 
+### AGC-278 — Exercise address selection, paste and Chinese composition
+
+Keep the AGC-248 Nook v1.7.0 `NookiOS/Chrome/AddressField.swift` and
+Chromium iOS `omnibox_text_field_ios.mm` focus/submit model. UIKit owns
+preedit and the edit menu. Exercise actual selection and paste over a
+different word, verify the full editor value before Go, and require
+keyboard dismissal and the destination. Independently tap the eight
+Pinyin keys and a candidate without submitting any query. The headless
+path replaces a marked suffix, not just an already composed string.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
