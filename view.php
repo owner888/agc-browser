@@ -59,5 +59,14 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
             });
         }
     }
+    // One active Space owns the iPad scene's appearance. Return to the
+    // system preference for private browsing, reset or an unthemed Space.
+    if ($this->preview !== null) {
+        $root->preferredColorScheme(match ($this->activeTheme()?->appearance) {
+            'dark' => ColorScheme::dark,
+            'light' => ColorScheme::light,
+            default => null,
+        });
+    }
     return $root;
 };

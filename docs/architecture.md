@@ -2131,5 +2131,27 @@ real icons win over document, pin and globe fallbacks. Localize the
 browser's blank title without translating a website named New Tab.
 No new row gesture, hover invalidation, canvas or model scan.
 
+### AGC-297 — Match the active iPad Space appearance and animate its mark
+
+Nook v1.7.0 `SpaceThemeBackground.swift` couples appearance to the
+material; `SpacesListItem.swift` distinguishes a selected mark from
+the hit area. Chromium iOS `ntp/ui/new_tab_page_view_controller.mm`
+updates background and palette with interface style. AGC's custom
+Space used to recolor just the gradient. In the single iPad scene,
+let the active Space alone set `preferredColorScheme`; restore system
+traits for private, reset and unthemed Spaces. A library preview column
+cannot override that scene. UIKit views, including WebKit, may see
+that appearance normally. No OS preference mutation, script, forced
+website styles or change to desktop appearance. Keep the theme panel's
+dismissal shield behind touch controls instead of merging them into one
+accessibility button. Reuse MyPHP's animation clock and Reduce Motion:
+scale the Space mark inside the fixed 44 pt button over 180 ms, preserve
+the split's own 250 ms sidebar transition. No timer, page copy or PHP
+per-frame store mutation.
+
+The signed saved fixture's 2400×1440 empty macOS first frame matches
+the pre-round 2f10ac4 baseline recorded in AGC-292 byte for byte.
+Later desktop states and hardware refresh rate aren't measured here.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

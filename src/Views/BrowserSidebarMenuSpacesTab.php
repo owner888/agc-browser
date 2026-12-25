@@ -141,7 +141,7 @@ final class BrowserSidebarMenuSpacesTab
     {
         $id = 'library-space-' . $space['id'];
         $isHovering = $s->libraryHover === $id || $s->libraryHover === $id . '-theme';
-        return VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
+        $column = VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
             self::header($s, $space, $id)->padding(Edge::bottom, 8),
             ScrollView()(VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
                 Each($space['pinned'], id: 'id')(fn(array $item) => self::row($item)),
@@ -176,13 +176,14 @@ final class BrowserSidebarMenuSpacesTab
                     ->stroke($space['current'] ? Color::white->opacity(0.35) : Color::clear, lineWidth: 1.5)
                     ->allowsHitTesting(false),
             )
-            ->preferredColorScheme($space['scheme'])
             ->scaleEffect($isHovering ? 1.005 : 1.0)
             ->animation($isHovering ? null : Animation::easeOut(0.12), value: $isHovering)
             ->onTapGesture($onOpen)
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
             ->accessibilityLabel(Text(verbatim: $space['name']))
             ->id($id);
+        // A preview column is not a second scene owner.
+        return \MyPHP\Device::isTouch() ? $column : $column->preferredColorScheme($space['scheme']);
     }
 
     /**

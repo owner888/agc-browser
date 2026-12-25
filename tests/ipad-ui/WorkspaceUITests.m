@@ -811,6 +811,65 @@
 - (CGFloat)dockX:(XCUIApplication *)app named:(NSString *)name {
     return CGRectGetMidX([self dockItem:app named:name].frame);
 }
+- (void)editTheme:(XCUIApplication *)app {
+    [self press:app named:@"Space Actions" chinese:@"空间操作"];
+    [self press:app named:@"Edit Theme Color…" chinese:@"编辑主题颜色…"];
+}
+- (void)testSpaceAppearance {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *space = app.buttons[@"Tint297"].firstMatch;
+    XCTAssertFalse(space.exists);
+    [self menu:app choose:@"New Space" chinese:@"新建空间"];
+    XCUIElement *field = app.alerts.textFields.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:8]);
+    [field typeText:@"Tint297"];
+    [self press:app named:@"OK" chinese:@"好"];
+    XCTAssertTrue([space waitForExistenceWithTimeout:8]);
+    @try {
+        [self press:app named:@"New Tab" chinese:@"新标签页"];
+        XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
+        [self editTheme:app];
+        [self capture:@"Theme editor"];
+        [self press:app named:@"Theme preset 7" chinese:@"主题预设 7"];
+        [self press:app named:@"Dark" chinese:@"深色"];
+        [self press:app named:@"Done" chinese:@"完成"];
+        XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
+        [self expectSurface:app dark:YES];
+        [self expectSurface:[self startSearch:app] dark:YES];
+        [self capture:@"Dark space"];
+        [[self dockItem:app named:@"Personal"] tap];
+        [self capture:@"Original space"];
+        [[self dockItem:app named:@"Tint297"] tap];
+        [self expectSurface:app dark:YES];
+        [self expectSurface:[self startSearch:app] dark:YES];
+        [self capture:@"Returned space"];
+        [app.buttons[@"Hide Sidebar"] tap];
+        XCTAssertTrue([app.buttons[@"Show Sidebar"] waitForExistenceWithTimeout:8]);
+        [self capture:@"Hidden sidebar"];
+        [app.buttons[@"Show Sidebar"] tap];
+        XCTAssertTrue([app.buttons[@"Hide Sidebar"] waitForExistenceWithTimeout:8]);
+        [self editTheme:app];
+        [self press:app named:@"Light" chinese:@"浅色"];
+        [self press:app named:@"Done" chinese:@"完成"];
+        [self expectSurface:app dark:NO];
+        [self expectSurface:[self startSearch:app] dark:NO];
+        [self capture:@"Light space"];
+        [self editTheme:app];
+        [self press:app named:@"Reset" chinese:@"重置"];
+        [self capture:@"Reset space"];
+    } @finally {
+        [[app coordinateWithNormalizedOffset:CGVectorMake(.9,.25)] tap];
+        if (space.exists) {
+            [[self dockItem:app named:@"Tint297"] tap];
+            // Require the active heading as well as the dock item before deletion.
+            XCTAssertGreaterThanOrEqual([app.buttons matchingIdentifier:@"Tint297"].count, 2);
+            [self press:app named:@"Space Actions" chinese:@"空间操作"];
+            [self press:app named:@"Delete Space…" chinese:@"删除空间…"];
+            [self press:app named:@"Delete Space" chinese:@"删除空间"];
+            XCTAssertTrue([space waitForNonExistenceWithTimeout:8]);
+        }
+    }
+}
 - (void)testSpaces {
     XCUIApplication *app = [self openPreview];
     XCUIElement *personal = app.buttons[@"Personal"].firstMatch;
@@ -982,9 +1041,13 @@
 #if AGC_TEST_NEW_TAB_APPEARANCE
 - (void)testNewTabAppearance {
     XCUIApplication *app = [self openPreview];
-    XCUIElement *page = app;
-    // Sample the workspace below the native start button.
-    BOOL dark = AGC_TEST_NEW_TAB_APPEARANCE == 2;
+    [self expectSurface:app dark:AGC_TEST_NEW_TAB_APPEARANCE == 2];
+    [self capture:@"Start appearance"];
+}
+#endif
+// The lower trailing quadrant samples ink-free fill on either the
+// workspace or its native command button, after UIKit updates traits.
+- (void)expectSurface:(XCUIElement *)page dark:(BOOL)dark {
     NSPredicate *painted = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *view, NSDictionary *bindings) {
         UIImage *image = view.screenshot.image;
         CGImageRef source = image.CGImage;
@@ -1007,9 +1070,7 @@
     }];
     [self expectationForPredicate:painted evaluatedWithObject:page handler:nil];
     [self waitForExpectationsWithTimeout:8 handler:nil];
-    [self capture:@"Start appearance"];
 }
-#endif
 
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {

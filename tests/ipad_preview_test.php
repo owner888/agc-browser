@@ -289,7 +289,13 @@ $settle();
 check($ui->byLabel('Hide Sidebar') !== null, 'regular landscape stays a split');
 $checkDock();
 same('tab-2', $tabs->selection, 'rotation preserves selection');
-$tap('Hide Sidebar');
+$ui->clickLabel('Hide Sidebar');
+$ui->frame(2);
+$now += 125_000_000;
+$ui->frame(2);
+$midX = $ui->middle($ui->byLabel('Actions'))[0];
+check($midX > -30 && $midX < 230, 'dock slides with the sidebar at 125 ms');
+$settle();
 [$ui->w, $ui->h] = [1032, 1376];
 $settle();
 check($ui->byLabel('Show Sidebar') !== null, 'rotation preserves sidebar preference');
@@ -340,12 +346,38 @@ same(null, $tabs->active(), 'empty regular split has no active document');
 $tap('New Tab');
 $personal = $preview->spaces->selection;
 $work = $preview->spaces->create('Work', null);
-$preview->switchSpace($work);
+$markScale = static function (string $space) use ($ui): float {
+    $todo = [$ui->root];
+    while ($todo !== []) {
+        $node = array_pop($todo);
+        if ($node->key === 'space-mark-' . $space) {
+            // The 44 pt outer hit area does not move. Its child is the glyph.
+            return $node->kids[0]->poseM->a;
+        }
+        array_push($todo, ...$node->kids);
+    }
+    throw new RuntimeException('Missing Space mark');
+};
 $settle();
+same([1.0, 0.75], [$markScale($personal), $markScale($work)], 'active and resting Space marks');
+$preview->switchSpace($work);
+$ui->frame(2);
+$now += 90_000_000;
+$ui->frame(2);
+check(
+    abs($markScale($personal) - 0.875) < 0.01 && abs($markScale($work) - 0.875) < 0.01,
+    'Space marks cross at the midpoint, without moving hit targets',
+);
+$settle();
+same([0.75, 1.0], [$markScale($personal), $markScale($work)], 'Space switch settles');
 same('', $tabs->selection, 'switching to an empty space clears selection');
 $tap('New Tab');
 same($work, $tabs->active()['spaceId'], 'new local page belongs to the selected space');
+$ui->rt->reduceMotion = true;
 $preview->switchSpace($personal);
+$ui->frame(2);
+same([1.0, 0.75], [$markScale($personal), $markScale($work)], 'Reduce Motion snaps to the new Space');
+$ui->rt->reduceMotion = false;
 $settle();
 same('tab-4', $tabs->selection, 'switching back restores the personal tab');
 $preview->openNewTabInSplit();

@@ -37,7 +37,8 @@ final class BrowserThemeEditorView
             $draft->intensity = $v;
             $s->themePreview = true;
         });
-        return VStack(spacing: 12)(
+        $touch = \MyPHP\Device::isTouch();
+        $panel = VStack(spacing: 12)(
             ZStack(alignment: Alignment::topLeading)(
                 RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.045))->frame(width: $w, height: $h),
                 Canvas(static function (GraphicsContext $g, CGSize $s): void {
@@ -201,15 +202,22 @@ final class BrowserThemeEditorView
         )
             ->padding(12)
             ->frame(width: 300)
-            ->background(Color::secondarySystemBackground)
+            // On touch, put the tap shield behind the controls. A tap on
+            // the panel itself would merge its children into one AX button.
+            ->background(
+                $touch
+                    ? Color(Color::secondarySystemBackground)
+                        ->onTapGesture(static function () {})
+                        ->accessibilityHidden(true)
+                    : Color::secondarySystemBackground,
+            )
             ->cornerRadius(16)
             ->overlay(
                 RoundedRectangle(cornerRadius: 16)
                     ->stroke(Color::primary->opacity(0.08), lineWidth: 1)
                     ->allowsHitTesting(false),
             )
-            ->shadow(Color::black->opacity(0.16), radius: 32, y: 12)
-            ->onTapGesture(static function () {})
-            ->accessibilityLabel('Edit Theme Color');
+            ->shadow(Color::black->opacity(0.16), radius: 32, y: 12);
+        return $touch ? $panel : $panel->onTapGesture(static function () {})->accessibilityLabel('Edit Theme Color');
     }
 }

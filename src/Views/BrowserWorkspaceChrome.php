@@ -145,7 +145,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         $color = $theme !== null
                             ? Color::rgb($theme->accent())
                             : ($selected ? Color::accentColor : Color::secondary);
-                        $dot = 6.0 + (2.0 * $p);
+                        $dot = $touch ? 8.0 : 6.0 + (2.0 * $p);
                         $dotColor = $p > 0.5
                             ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
                             : Color::secondary->opacity(0.55 + (0.35 * $p));
@@ -155,6 +155,14 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                                 : Image(systemName: $space->icon)
                                     ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
                                     ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p));
+                        if ($touch) {
+                            // Animate the mark alone. Its 44 pt button and the
+                            // other Space hit targets stay still throughout.
+                            $mark
+                                ->scaleEffect(0.75 + (0.25 * $p))
+                                ->animation(\MyPHP\UI\Animation::easeInOut(0.18), value: $selected)
+                                ->id('space-mark-' . $space->spaceId);
+                        }
                         return Button(
                             action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
                             label: $touch ? $mark->frame(width: $size, height: $spaceHeight) : $mark,
