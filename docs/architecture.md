@@ -2028,5 +2028,19 @@ dots with overlapping hit regions. Do not change desktop measurements.
 Hit-test the center and opposite corners, not just a label: the Space
 heading exposes the same name.
 
+### AGC-290 — Make the sidebar address legible on tinted Spaces
+
+Nook v1.7.0 `NookiOS/Chrome/AddressField.swift` and
+`Nook/Components/Sidebar/URLBarView.swift` separate idle presentation
+from full URL editing. Chromium iOS `omnibox/ui/omnibox_text_field_ios.mm`
+separates placeholder, trait colors and edit font. Preserve the AGC
+desktop 36 pt field and 12 pt medium text, 12 pt radius and host-first
+truncation. Use the same binding, URL identity and Go behavior on iPad.
+On touch, use a 44 pt hit region, 15 pt medium text both before and
+during editing, a 14 pt search symbol and primary ink at 82% instead
+of a fixed gray for secondary elements. Keep the host fully emphasized.
+Use the same height for drop tracking. No title, TLS, command palette,
+input method or page lifecycle change.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

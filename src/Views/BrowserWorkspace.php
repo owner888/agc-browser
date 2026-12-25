@@ -345,6 +345,11 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
         return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {
+        // A neutral secondary gray disappears against a tinted Space.
+        // Keep the host primary, with the path and hint one step below it.
+        $touch = \MyPHP\Device::isTouch();
+        $addressHint = $touch ? Color::primary->opacity(0.82) : Color::secondary;
+        $addressHeight = $touch ? 44.0 : 36.0;
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
         $hasPinned = $allPinnedOutline !== [];
         $spaceDotColor = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
@@ -366,16 +371,16 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                 Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
                     $displayAddress['host'] === ''
                         ? Image(systemName: 'magnifyingglass')
-                            ->font(Font::system(11.5, Weight::regular))
-                            ->foregroundStyle(Color::secondary)
+                            ->font(Font::system($touch ? 14 : 11.5, Weight::regular))
+                            ->foregroundStyle($addressHint)
                         : null,
                     ($security = $this->webKitSecuritySymbol()) !== null || $displayAddress['insecure']
                         ? Image(systemName: $security ?? 'lock.open.fill')
-                            ->foregroundStyle(Color::secondary)
+                            ->foregroundStyle($addressHint)
                             ->frame(width: 13, height: 13)
                         : null,
                     $displayAddress['host'] === ''
-                        ? Text('Search or Enter URL…')->foregroundStyle(Color::secondary)->lineLimit(1)
+                        ? Text('Search or Enter URL…')->foregroundStyle($addressHint)->lineLimit(1)
                         : HStack(spacing: 0)(
                             Text(verbatim: $displayAddress['host'])
                                 ->lineLimit(1)
@@ -385,14 +390,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                                 ? null
                                 : Text(verbatim: $displayAddress['path'])
                                     ->lineLimit(1)
-                                    ->foregroundStyle(Color::secondary),
+                                    ->foregroundStyle($addressHint),
                         ),
                     Spacer(),
                 ))
-                    ->font(Font::system(12, Weight::medium))
+                    ->font(Font::system($touch ? 15 : 12, Weight::medium))
                     ->buttonStyle(ButtonStyle::plain)
                     ->pointerStyle(\MyPHP\UI\Cursor::Text)
-                    ->frame(maxWidth: INF, height: 32, alignment: Alignment::leading)
+                    ->frame(maxWidth: INF, height: $touch ? 44 : 32, alignment: Alignment::leading)
                     ->accessibilityLabel('Address')
                     ->help('Search or enter address'),
                 !$this->addressPanelVisible()
@@ -432,10 +437,10 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                         ->buttonStyle(ButtonStyle::borderless)
                         ->help('Copy Link')
                     : null,
-                $trackPin('address-bar', 36.0),
+                $trackPin('address-bar', $addressHeight),
             )
                 ->padding(Edge::horizontal, 10)
-                ->frame(height: 36)
+                ->frame(height: $addressHeight)
                 ->background($addrFill)
                 ->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)

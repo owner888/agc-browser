@@ -11,6 +11,9 @@
     XCUIElement *create = [self button:app named:@"Actions" chinese:@"操作"];
     XCTAssertTrue([create waitForExistenceWithTimeout:5]);
     CGRect page = app.webViews.firstMatch.frame;
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(address.frame), CGRectGetMinX(page));
+    XCTAssertGreaterThanOrEqual(CGRectGetHeight(address.frame), 44);
     XCUIElement *space = [self dockItem:app named:@"Personal"];
     for (XCUIElement *item in @[library, space, create]) {
         XCTAssertTrue(item.hittable);

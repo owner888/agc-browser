@@ -9,7 +9,8 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     // Nook v1.7 has two distinct editors: heading font in its global
     // command bar, secondary font in the clicked sidebar address panel.
     $palette = $this->commandPalette->isVisible;
-    $address = function () use ($palette) {
+    $touch = \MyPHP\Device::isTouch();
+    $address = function () use ($palette, $touch) {
         $field = TextField(
             'Search or Enter URL',
             text: $this->address,
@@ -21,7 +22,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             ->textInputAutocapitalization(TextInputAutocapitalization::never)
             ->autocorrectionDisabled()
             ->submitLabel(SubmitLabel::go)
-            ->font($palette ? Font::system(17, Weight::semibold) : Font::system(12, Weight::medium))
+            ->font($palette ? Font::system(17, Weight::semibold) : Font::system($touch ? 15 : 12, Weight::medium))
             ->selectAllOnAppear()
             ->id($this->addressFieldId())
             ->onChange(of: $this->address, action: fn() => $this->addressChoice = null)
@@ -51,7 +52,6 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             action: fn() => $this->commandPaletteVisibilityChanged(),
         )
         ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged());
-    $touch = \MyPHP\Device::isTouch();
     $spaceHeight = $touch ? 44 : 28;
     $dock = fn() => VStack(spacing: 6)(
         ($mediaTab = $this->audibleBackgroundTab()) !== null

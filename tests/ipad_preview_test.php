@@ -83,6 +83,9 @@ check(
     $ui->byLabel('Address') !== null && $ui->byLabel('Library') !== null && $ui->byLabel('Actions') !== null,
     'shared workspace includes the real address control, library and create menu',
 );
+$addressButton = $ui->byLabel('Address');
+[$barX, , $barW, $barH] = $ui->rect($addressButton);
+check(($barX + $barW) <= $preview->sidebarWidth && $barH >= 44, 'sidebar address has a full touch target');
 $checkDock = static function () use ($ui, $preview): void {
     foreach (['Library', 'Actions'] as $label) {
         [, , $width, $height] = $ui->rect($ui->byLabel($label));
