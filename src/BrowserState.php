@@ -462,14 +462,18 @@ final class BrowserState
             $preview !== null
             && (
                 !$profiles->inMemory()
+                && (!$profiles->webKitWorkspace || $privateOwner !== null)
                 || $private !== null
                 || $sibling !== null
                 || $bundledBlocker !== null
                 || $filterLists !== null
             )
+            || $profiles->webKitWorkspace && $preview === null
             || $sibling?->preview !== null
         ) {
-            throw new \LogicException('WebKit previews require an isolated in-memory workspace');
+            throw new \LogicException(
+                'WebKit requires a separate workspace; private browsing requires memory-only storage',
+            );
         }
         if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) {
             throw new \LogicException('Only regular windows of one store share their tabs');
@@ -549,6 +553,14 @@ final class BrowserState
                 if ($row->savedId !== '' && ($saved === null || BrowserSavedItems::isFolder($saved->kind))) {
                     continue;
                 } // a Favorite since removed
+                if ($preview !== null) {
+                    if (count($this->tabs->items) >= WebKitPreview::TAB_LIMIT) {
+                        break;
+                    }
+                    if ($saved !== null || !self::restorableWebKitURL($row->url)) {
+                        continue;
+                    }
+                }
                 $profileId = $this->spaces->items[$row->spaceId]->profileId;
                 $id = $this->tabs->add(
                     $row->url,
@@ -568,7 +580,7 @@ final class BrowserState
                     $this->selectedBySpace[$row->spaceId] = $id;
                 }
                 $history = $saved?->history ?? $row->history;
-                if (($h = self::sessionHistory($history)) !== null) {
+                if ($preview === null && ($h = self::sessionHistory($history)) !== null) {
                     $this->pendingHistory[$id] = $h;
                     $this->tabHistory[$id] = $history;
                 }
@@ -669,7 +681,12 @@ final class BrowserState
      * record's. Returns whether it had a record. */
     public function claimWindowRecord(): bool
     {
-        if ($this->preview !== null || $this->isPrivate() || $this->miniMode || $this->windowKey !== '') {
+        if (
+            $this->preview !== null && !$this->profiles->webKitWorkspace
+            || $this->isPrivate()
+            || $this->miniMode
+            || $this->windowKey !== ''
+        ) {
             return false;
         }
         $windows = $this->profiles->sessionWindows();
@@ -731,7 +748,7 @@ final class BrowserState
     /** Nook's TabsController.mirror: the window's record as it is now, its frame unless in full screen (that keeps the last). */
     public function mirrorWindow(): void
     {
-        if ($this->windowKey === '' || $this->closed) {
+        if ($this->windowKey === '' || $this->closed || $this->preview !== null && !$this->restoreSession) {
             return;
         }
         $keyOf = fn(?string $id): string => $id === null ? '' : (string) ($this->tabs->items[$id]['sessionKey'] ?? '');
@@ -742,7 +759,12 @@ final class BrowserState
             }
         }
         $frame = '';
-        if ($this->window !== null && !$this->window->isDestroyed() && !$this->window->isFullScreen()) {
+        if (
+            $this->preview === null
+            && $this->window !== null
+            && !$this->window->isDestroyed()
+            && !$this->window->isFullScreen()
+        ) {
             $b = $this->window->bounds();
             $frame = "{$b->x},{$b->y},{$b->width},{$b->height}";
         }
@@ -2212,11 +2234,14 @@ final class BrowserState
                 $this->rejectPreviewNavigation();
                 return null;
             }
-            $view = $this->views[$id] ?? null;
-            if ($this->closed || $view === null || $view->isDestroyed() || $url === 'about:blank') {
+            if ($this->closed || !isset($this->tabs->items[$id]) || $url === 'about:blank') {
                 return null;
             }
             $url = WebKitPreview::destination($url);
+            $view = $this->views[$id] ?? $this->mountRestoredWebKitPage($id);
+            if ($view === null || $view->isDestroyed()) {
+                return null;
+            }
             $view->page()->loadURL($url);
             $this->tabs->beginNavigation($id, $url);
             return $view;
@@ -2251,10 +2276,7 @@ final class BrowserState
         }
         try {
             $profile = $this->activeProfile();
-            $session = $this->preview->browsing()
-                ? ($this->webKitSessions[$profile ?? ''] ??= \MyPHP\Session::newEphemeralSession())
-                : null;
-            [$title, $view] = $this->preview->create($this->window, $session);
+            [$title, $view] = $this->preview->create($this->window, $this->webKitSession($profile));
         } catch (Throwable $error) {
             $this->report($error->getMessage());
             return null;
@@ -3245,7 +3267,7 @@ final class BrowserState
                     array_shift($this->closedTabs);
                 }
                 $this->updateClosedMenu();
-                if (!$this->isPrivate()) {
+                if ($this->preview === null && !$this->isPrivate()) {
                     try {
                         $this->archive->record(
                             $closing['profileId'],
@@ -3689,6 +3711,7 @@ final class BrowserState
     public function windowClosed(): void
     {
         $this->privateWorkspace?->endPrivateBrowsing();
+        $this->saveWebKitWorkspace();
         if ($this->themeEditorVisible) {
             $this->closeThemeEditor();
         }

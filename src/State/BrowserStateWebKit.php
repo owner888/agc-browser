@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use AgcBrowser\IPad\WebKitPreview;
+use MyPHP\{Session, WebView};
 use WeakReference;
 
 /** The iPad window can present a private workspace, never a second native window. */
@@ -12,6 +14,101 @@ trait BrowserStateWebKit
     private ?WeakReference $privateOwner = null;
     private ?self $privateWorkspace = null;
     private ?\Closure $privateBody = null;
+
+    private function webKitSession(?string $profile): ?Session
+    {
+        return $this->preview?->browsing()
+            ? ($this->webKitSessions[$profile ?? ''] ??= Session::newEphemeralSession())
+            : null;
+    }
+
+    private static function restorableWebKitURL(string $url): bool
+    {
+        try {
+            return str_starts_with($url, 'https://') && WebKitPreview::destination($url) === $url;
+        } catch (\InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /** No CEF history or native view handles are carried across launches. */
+    public function startWebKitWorkspace(): void
+    {
+        if ($this->preview === null || $this->closed || $this->isPrivate()) {
+            return;
+        }
+        if ($this->tabs->items === []) {
+            $this->openTab();
+            return;
+        }
+        if ($this->preview->browsing()) {
+            $this->ensureActiveLoaded();
+        } elseif ($this->window !== null) {
+            $this->error = WebKitPreview::LOCAL_ONLY;
+            $this->showError = true;
+        }
+    }
+
+    private function mountRestoredWebKitPage(string $id): ?WebView
+    {
+        $tab = $this->tabs->items[$id] ?? null;
+        if (
+            !$this->profiles->webKitWorkspace
+            || $this->window === null
+            || $this->window->isDestroyed()
+            || !$this->preview?->browsing()
+            || !$tab
+            || !self::restorableWebKitURL($tab['url'])
+        ) {
+            return null;
+        }
+        [, $view] = $this->preview->create($this->window, $this->webKitSession($tab['profileId']), initial: false);
+        if ($view !== null) {
+            $this->views[$id] = $view;
+            $this->observePage($view, $id);
+        }
+        return $view;
+    }
+
+    /** Save only on consent, scene deactivation and orderly close, never from scrolling or WebKit callbacks. */
+    public function saveWebKitWorkspace(): void
+    {
+        if (!$this->profiles->webKitWorkspace || $this->isPrivate() || $this->closed || $this->windowKey === '') {
+            return;
+        }
+        try {
+            if (!$this->restoreSession) {
+                if ($this->sessionTabs->items !== []) {
+                    $this->sessionTabs->sync([], [], '', '');
+                }
+                $this->profiles->sessionWindows()->remove($this->windowKey);
+                return;
+            }
+            $tabs = [];
+            foreach ($this->tabs->items as $id => $tab) {
+                if ($tab['savedId'] !== null || !self::restorableWebKitURL($tab['url'])) {
+                    continue;
+                }
+                // The desktop snapshot intentionally saves pending destinations.
+                // An iPad snapshot must not replay a failed or unfinished request.
+                if ($tab['pendingUrl'] !== null) {
+                    $tab['title'] = $tab['url'];
+                    $tab['pendingUrl'] = null;
+                }
+                $tabs[$id] = $tab;
+            }
+            $this->sessionTabs->sync(
+                $tabs,
+                $this->selectedBySpace,
+                $this->spaces->selection,
+                $this->tabs->selection,
+                recent: $this->recentTabIds,
+            );
+            $this->mirrorWindow();
+        } catch (\Throwable) {
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
 
     public function canStartPrivateBrowsing(): bool
     {

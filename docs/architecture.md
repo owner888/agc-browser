@@ -1437,5 +1437,20 @@ late events cannot close a replacement. The shared compact stack needed
 UI-SPLIT-03 to retain the bottom actions on Back. Existing sidebar and
 title styles retained; no touch or screenshot parity claim.
 
+### AGC-245 — Opt-in regular iPad session recovery
+
+Nook v1.7.0 `Packages/NookTabsCore/Sources/NookTabsCore/DeviceState.swift`
+keeps window selections by space and prunes incomplete splits. Chromium
+`chrome/browser/sessions/session_restore.h` distinguishes startup restore
+from an ordinary navigation. Use the shared MyPHP Data session and window
+records in a dedicated iPad catalog. Keep spaces and preferences; saving
+open ordinary tabs is off on first launch. When enabled, checkpoint up
+to twelve admitted HTTPS rows on deactivation and orderly close. Do not
+archive closed URLs, replay pending targets, import CEF history or save
+WebKit storage. Recheck on read and load only the selected tab or pair.
+No platform frame restoration: iPadOS owns geometry. Clearing the setting
+removes the saved rows, not secure erasure of SQLite or backups.
+A broken catalog is not replaced; show an explicit temporary-mode notice.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

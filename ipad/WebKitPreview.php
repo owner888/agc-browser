@@ -134,7 +134,7 @@ final class WebKitPreview
     }
 
     /** @return array{string, ?WebView} A headless workspace has no native window. */
-    public function create(?Window $window, ?\MyPHP\Session $session = null): array
+    public function create(?Window $window, ?\MyPHP\Session $session = null, bool $initial = true): array
     {
         $number = ++$this->sequence;
         $title = $this->browsing() ? 'New Tab' : "Preview $number";
@@ -172,7 +172,9 @@ final class WebKitPreview
                 $event->preventDefault();
             });
             $this->numbers[$view] = $number;
-            $this->loadInitial($view);
+            if ($initial || !$this->browsing()) {
+                $this->loadInitial($view);
+            }
         } catch (\Throwable $error) {
             $view->destroy();
             throw $error;

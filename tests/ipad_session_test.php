@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+require (getenv('MYPHP_HOME') ?: throw new RuntimeException('Run with myphp test.')) . '/tests/Headless.php';
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../ipad/WebKitPreview.php';
+
+use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
+use MyPHP\{App, Device, DeviceType};
+use MyPHP\Tests\Headless;
+use MyPHP\UI\Content;
+
+use function MyPHP\Tests\{check, same};
+
+Device::setType(DeviceType::Pad);
+$dir = sys_get_temp_dir() . '/agc-session-' . bin2hex(random_bytes(8));
+mkdir($dir, 0700);
+$open = static function () use ($dir): BrowserState {
+    $state = new BrowserState(BrowserProfiles::iPad($dir), preview: new WebKitPreview());
+    $state->claimWindowRecord();
+    return $state;
+};
+try {
+    $s = $open();
+    check(!$s->restoreSession && !$s->isPrivate(), 'fresh regular catalog does not opt into restoring addresses');
+    try {
+        new BrowserState(BrowserProfiles::open($dir . '/desktop.store'), preview: new WebKitPreview());
+        check(false, 'desktop catalog must not be accepted');
+    } catch (LogicException) {
+        check(true, 'desktop profile rejected');
+    }
+    $s->openTab();
+    $s->tabs->commit('tab-1', 'https://example.com/first');
+    $s->saveWebKitWorkspace();
+    same([], $open()->tabs->items, 'no session without opt-in');
+
+    $ui = new Headless(Content::file(__DIR__ . '/../view.php', $s)->view, 1032, 1376);
+    $ui->rt->touch = true;
+    $ui->theme = MyPHP\UI\Theme::phone(false);
+    $ui->frame(3);
+    $ui->clickLabel('Actions');
+    $ui->frame(3);
+    $ui->clickLabel('Restore tabs on startup');
+    $ui->frame(2);
+    App::dispatch();
+    check($s->restoreSession, 'iPad Actions switch enables restore');
+    $s->openTab();
+    $s->tabs->commit('tab-2', 'https://example.com/second#section');
+    $s->tabs->beginNavigation('tab-2', 'https://example.com/pending');
+    $s->openTab(background: true);
+    $s->tabs->beginNavigation('tab-3', 'https://example.com/unfinished');
+    $s->openTab(background: true);
+    $s->tabs->commit('tab-4', 'http://localhost/unsafe');
+    $s->enterSplit('tab-1');
+    $s->splitFraction = 0.65;
+    $private = $s->startPrivateBrowsing();
+    $private->tabs->commit('tab-1', 'https://example.com/private');
+    $private->saveWebKitWorkspace();
+    $off = App::onDidResignActive($s->saveWebKitWorkspace(...));
+    App::activeChanged(false);
+    $off();
+    $r = $open();
+    same(
+        ['https://example.com/first', 'https://example.com/second#section'],
+        array_column($r->tabs->items, 'url'),
+        'only regular committed and admissible destinations',
+    );
+    same('tab-2', $r->tabs->selection, 'active tab recovered by stable key');
+    same(['tab-2', 'tab-1', 0.65], [$r->splitLeftId, $r->splitRightId, $r->splitFraction], 'paired window metadata');
+    check($r->activeView() === null && !$r->tabs->active()['showWeb'], 'no renderer from opening the database');
+    check(
+        !str_contains(serialize($r->tabs->items), 'https://example.com/pending'),
+        'pending URL not kept as title',
+    );
+    same(null, $r->tabs->active()['pendingUrl'], 'pending navigation not replayed');
+    $private->endPrivateBrowsing();
+    $primary = $r->spaces->selection;
+    $second = $r->spaces->create('Second', null);
+    $r->switchSpace($second);
+    $r->openTab();
+    $r->tabs->commit('tab-3', 'https://example.com/other-space');
+    $r->saveWebKitWorkspace();
+    $r = $open();
+    same($second, $r->spaces->selection, 'preserve selected space');
+    same('https://example.com/other-space', $r->tabs->displayAddress(), 'restore active tab in other space');
+    $r->switchSpace($primary);
+    same('https://example.com/second#section', $r->tabs->displayAddress(), 'previous space selection retained');
+    $r->closeTab($r->tabs->selection);
+    same([], $r->archive->items, 'closing a restored page does not archive it to disk');
+    $r->setRestoreSession(false);
+    $r->saveWebKitWorkspace();
+    $disabled = $open();
+    check(
+        !$disabled->restoreSession
+        && $disabled->tabs->items === []
+        && $disabled->profiles->sessionWindows()->items === [],
+        'opt-out removes both tab and window rows',
+    );
+} finally {
+    foreach (glob($dir . '/*') as $file) {
+        unlink($file);
+    }
+    rmdir($dir);
+}

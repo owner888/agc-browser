@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+// Explicit online restore test. Only the synthetic example.com URLs below are loaded.
+// Only the host window/surface is headless. The phone loop, BrowserState, SQLite,
+// native WebViews, IPC boundary and document events are the production paths.
+use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
+use MyPHP\{App, RunLoop, Window};
+use MyPHP\Platform\PhoneHost;
+
+if (!App::isIOS() || getenv('AGC_TEST_IPAD_HTTPS') !== '1') {
+    throw new RuntimeException('Requires the iOS simulator WebKit test host.');
+}
+require __DIR__ . '/../src/bootstrap.php';
+require __DIR__ . '/../ipad/WebKitPreview.php';
+
+$window = new ReflectionClass(Window::class)->newInstanceWithoutConstructor();
+foreach ([
+    'id' => 1,
+    'native' => new ReflectionClass(MyPHP\Platform\iOS\Window::class)->newInstanceWithoutConstructor(),
+    'runtime' => new ReflectionClass(MyPHP\UI\Runtime::class)->newInstanceWithoutConstructor(),
+] as $field => $value) {
+    new ReflectionProperty($window, $field)->setValue($window, $value);
+}
+App::whenReady(static function () use ($window): void {
+    $preview = new WebKitPreview(online: true);
+    $preview->prepare();
+    $dir = sys_get_temp_dir() . '/agc-restore-' . bin2hex(random_bytes(8));
+    mkdir($dir, 0700);
+    $open = static function () use ($window, $preview, $dir): BrowserState {
+        $s = new BrowserState(BrowserProfiles::iPad($dir), preview: $preview);
+        $s->claimWindowRecord();
+        $s->window = $window;
+        return $s;
+    };
+    $check = static function (bool $pass, string $message): void {
+        if (!$pass) {
+            throw new RuntimeException($message);
+        }
+    };
+
+    $s = $open();
+    $s->setRestoreSession(true);
+    $urls = ['https://example.com/', 'https://example.com/?second', 'https://example.com/?background'];
+    foreach ($urls as $url) {
+        $s->openTab($url);
+        $page = $s->activeView()->page();
+        RunLoop::await(static fn() => $page->url() === $url && !$page->isLoading(), 10);
+    }
+    $s->tabs->selection = 'tab-1';
+    $s->selectionChanged();
+    $s->enterSplit('tab-2');
+    $s->splitFraction = 0.6;
+    $page->eval("localStorage.restoreProbe='temporary'; true");
+    $s->saveWebKitWorkspace();
+    foreach ($window->webViewList() as $view) {
+        $view->destroy();
+    }
+    $s->windowClosed();
+    $s = $open();
+    $check($window->webViewList() === [] && $s->isSplit() && $s->splitFraction === 0.6, 'lazy split metadata');
+    $s->startWebKitWorkspace();
+    RunLoop::await(
+        static fn() => (
+            count($window->webViewList()) === 2
+            && $s->tabs->items['tab-1']['loadCommitted']
+            && $s->tabs->items['tab-2']['loadCommitted']
+            && !$s->tabs->items['tab-1']['loading']
+            && !$s->tabs->items['tab-2']['loading']
+        ),
+        10,
+    );
+    $check(
+        $s->activeView()->page()->url() === $urls[0] && !$s->tabs->items['tab-3']['showWeb'],
+        'only visible pair restored',
+    );
+    $check(
+        $s->activeView()->page()->eval("localStorage.getItem('restoreProbe') === null && !window.myphp") === true,
+        'no website data restored',
+    );
+    $s->tabs->selection = 'tab-3';
+    $s->selectionChanged();
+    RunLoop::await(
+        static fn() => $s->tabs->items['tab-3']['loadCommitted'] && !$s->tabs->items['tab-3']['loading'],
+        10,
+    );
+    $check(count($window->webViewList()) === 3 && $s->activeView()->page()->url() === $urls[2], 'lazy background tab');
+    $s->setRestoreSession(false);
+    foreach ($window->webViewList() as $view) {
+        $view->destroy();
+    }
+    $s->windowClosed();
+    $check($open()->tabs->items === [], 'opt-out persisted');
+    foreach (glob($dir . '/*') as $file) {
+        unlink($file);
+    }
+    rmdir($dir);
+    echo "PASS: regular split and lazy third tab recovered without restoring website data; opt-out cleared records\n";
+    echo "PASS: iOS WebKit Embed fixture\n";
+    // Drain queued close notifications before ending the launcher loop.
+    App::later(PhoneHost::stop(...));
+});
+App::run();

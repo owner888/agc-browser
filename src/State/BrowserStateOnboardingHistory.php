@@ -583,6 +583,7 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->profiles->setRestoreSession($on);
+            $this->saveWebKitWorkspace();
         } catch (Throwable $e) {
             $this->restoreSession = $this->profiles->restoreSession();
             $this->report($e->getMessage());

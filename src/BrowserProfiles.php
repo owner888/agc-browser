@@ -27,6 +27,7 @@ final class BrowserProfiles
 
     public function __construct(
         private readonly ModelContext $context,
+        public readonly bool $webKitWorkspace = false,
     ) {
         foreach ($context->fetch(new FetchDescriptor(BrowserProfileRecord::class, sortBy: [new SortDescriptor(
             'name',
@@ -62,6 +63,17 @@ final class BrowserProfiles
 
     public static function open(string $path): self
     {
+        return self::disk($path, false);
+    }
+
+    /** Isolated from the desktop catalog. Never use this for private tabs or website storage. */
+    public static function iPad(string $appDataDirectory): self
+    {
+        return self::disk($appDataDirectory . '/ipad-workspace.store', true);
+    }
+
+    private static function disk(string $path, bool $webKit): self
+    {
         return new self(new ModelContext(new ModelContainer(for: [
             BrowserProfileRecord::class,
             BrowserSpaceRecord::class,
@@ -73,7 +85,7 @@ final class BrowserProfiles
             BrowserArchiveRecord::class,
             BrowserNoteRecord::class,
             BrowserPreferences::class,
-        ], configuration: new ModelConfiguration(url: $path))));
+        ], configuration: new ModelConfiguration(url: $path))), $webKit);
     }
 
     private function preferences(): BrowserPreferences
@@ -84,6 +96,9 @@ final class BrowserProfiles
         $rows = $this->context->fetch(new FetchDescriptor(BrowserPreferences::class));
         if ($rows === []) {
             $row = new BrowserPreferences();
+            if ($this->webKitWorkspace) {
+                $row->restoreSession = false;
+            }
             $this->context->insert($row);
             try {
                 $this->context->save();

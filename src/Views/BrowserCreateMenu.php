@@ -49,9 +49,16 @@ final class BrowserCreateMenu
             $s->shortcutFor($action),
         ));
         $profiles = $s->namedProfiles();
+        $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
         return VStack(spacing: 0)(
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
+                : null,
+            $s->profiles->webKitWorkspace
+                ? Toggle('Restore tabs on startup', isOn: $restore)
+                    ->accessibilityLabel('Restore tabs on startup')
+                    ->frame(height: self::ROW)
+                    ->padding(Edge::horizontal, 10)
                 : null,
             $profiles === []
                 ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
@@ -99,7 +106,7 @@ final class BrowserCreateMenu
             ),
         )
             ->padding(8)
-            ->frame(width: self::WIDTH)
+            ->frame(width: $s->profiles->webKitWorkspace ? 284 : self::WIDTH)
             ->id('create-menu');
     }
 

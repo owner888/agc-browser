@@ -17,8 +17,19 @@ require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/WebKitPreview.php';
 
 $preview = new WebKitPreview(online: true);
-$state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
 App::setName('AGC Browser Preview');
+try {
+    $profiles = BrowserProfiles::iPad(App::path(MyPHP\PathName::UserData));
+    $state = new BrowserState($profiles, preview: $preview);
+    $state->claimWindowRecord();
+    App::onDidResignActive($state->saveWebKitWorkspace(...));
+} catch (Throwable) {
+    // Do not overwrite an unreadable catalog or log its URLs and paths.
+    MyPHP\Logger::error('Cannot open the iPad workspace. Using temporary storage.', 'browser');
+    $state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+    $state->error = 'Cannot open the saved workspace. This session is temporary.';
+    $state->showError = true;
+}
 App::whenReady(static function () use ($state, $preview): void {
     try {
         $preview->prepare();
@@ -33,6 +44,6 @@ App::whenReady(static function () use ($state, $preview): void {
         page: new PageOptions(devTools: DevTools::Disabled),
     ));
     $state->window->on('closed', static fn() => $state->windowClosed());
-    $state->openTab();
+    $state->startWebKitWorkspace();
 });
 App::run();
