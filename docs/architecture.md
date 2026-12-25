@@ -1473,5 +1473,16 @@ cross-origin offers. MyPHP controls the native transfer, filename,
 temporary destination and export sheet. This first step deliberately
 excludes automatic attachment responses, blob URLs and resume.
 
+### AGC-248 — Address keyboard traits
+
+Nook v1.7.0 `NookiOS/Chrome/AddressField.swift` and Chromium
+`ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.mm` both use
+web search, Go, no sentence capitalization and no autocorrection.
+Apply the existing MyPHP TextField modifiers to the shared field;
+retain its focus, selection, suggestions and submit handler. The
+platform still chooses the keyboard and input method. No custom
+keyboard, device width test or second editor. Headless editor input
+is not physical IME testing.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

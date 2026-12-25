@@ -149,8 +149,21 @@ $preview->dismissAddress();
 $settle();
 $tap('Address');
 check($preview->addressPanelVisible(), 'sidebar opens the shared address editor');
-$preview->address = 'https://example.invalid/';
-$preview->navigate();
+$checkKeyboard = static function () use ($ui): void {
+    $field = $ui->focused()?->edit;
+    same(
+        [10, 1, 0, 0, null, 1],
+        MyPHP\Platform\iOS\Window::keyboardTraits($field),
+        'focused address editor requests UIKit web search, Go, no capitalization or correction',
+    );
+};
+$checkKeyboard();
+$ui->type('https://example.invalid/AbC?q=中文');
+$settle();
+same('https://example.invalid/AbC?q=中文', $preview->address, 'case-sensitive path and search terms stay intact');
+$ui->enter();
+App::dispatch();
+$settle();
 check(
     $preview->showError && $preview->error === WebKitPreview::LOCAL_ONLY,
     'address submission reports the native navigation gate',
@@ -163,6 +176,7 @@ same('tab-2', $tabs->selection, 'new tab selected');
 $preview->openCommandBar();
 App::dispatch();
 $settle();
+$checkKeyboard();
 check(
     $preview->commandPalette->isVisible && in_array('tab-1', array_column($preview->addressSuggestions(), 'id'), true),
     'palette offers existing local tabs',
@@ -227,6 +241,7 @@ same('tab-1', $tabs->selection, 'sidebar selects an existing tab');
 $settle();
 check($ui->byLabel('Back') !== null && $ui->byLabel('Hide Sidebar') === null, 'compact resize pushes detail');
 $tap('Address');
+$checkKeyboard();
 $panel = $ui->byLabel('Address Search Panel');
 check(
     $panel !== null && ($rect = $ui->rect($panel))[0] >= 0 && ($rect[0] + $rect[2]) <= $ui->w,
