@@ -1884,5 +1884,14 @@ must stay on this document. Use WebKit's own text selection and pinch,
 not PHP gesture recognition above the page. Check visible text growth
 rather than inferring zoom from the test driver accepting two touches.
 
+### AGC-281 — Verify native find highlights and traversal on a live page
+
+Recheck the Nook v1.7.0 `FindManager.swift` show/next/previous/hide
+lifecycle and Chromium iOS `find_in_page_manager_impl.mm` described
+above. Test the existing UIKit search path, not a substituted DOM or
+an injected script. Read the live count and require the same total
+after Next. Compare screenshots for active emphasis, not just the
+counter. Closing must also dismiss input and retain the document.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -591,6 +591,33 @@
     XCTAssertGreaterThan(heading.frame.size.height, original * 1.2);
 }
 
+- (void)testFindInPage {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Find in page" chinese:@"在页面中查找"];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:8]);
+    [app typeText:@"domain"];
+    XCUIElement *first = [app.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label MATCHES '1 / [0-9]+'"]].firstMatch;
+    XCTAssertTrue([first waitForExistenceWithTimeout:10]);
+    NSString *count = [first.label componentsSeparatedByString:@" / "].lastObject;
+    XCTAssertGreaterThan(count.integerValue, 1);
+    [self capture:@"First match"];
+    [self press:app named:@"Next Match" chinese:@"下一个匹配项"];
+    XCTAssertTrue([app.staticTexts[[@"2 / " stringByAppendingString:count]].firstMatch waitForExistenceWithTimeout:8]);
+    [self capture:@"Next match"];
+    [self press:app named:@"Previous Match" chinese:@"上一个匹配项"];
+    XCTAssertTrue([first waitForExistenceWithTimeout:8]);
+    [self press:app named:@"Close Find" chinese:@"关闭查找"];
+    XCTAssertTrue([first waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue(link.exists);
+    [self capture:@"Find closed"];
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
