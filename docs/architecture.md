@@ -1683,5 +1683,17 @@ The online product fixture additionally checks both restored split
 panes and the lazily mounted regular tab. Picker responses remain
 synthetic. Correct the old README's overly broad POST limitation.
 
+### AGC-264 — Respect WebKit document opacity
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession.swift`
+enables page backgrounds; `Platform.swift` maps this to UIKit opacity.
+Chromium iOS `ios/web/web_state/ui/crw_web_controller.mm` observes
+WebKit's under-page color. Keep WebKit in charge instead of styling a
+single fixture. Both simulator bundles were installed with the same
+ad hoc signed executable. The new tab's accessibility tree included
+the instructions even when both screens were black. Recheck actual
+window screenshots and assert the live view's opacity in the online
+Embed fixture. No claim of visual parity or device signing.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

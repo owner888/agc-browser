@@ -41,6 +41,8 @@ App::whenReady(static function () use ($window): void {
     $page = $view->page();
     $id = $s->tabs->selection;
     RunLoop::await(static fn() => $page->url() === 'about:blank' && !$page->isLoading(), 5);
+    $canvas = FFI::cdef('int fixture_opaque(int page_id);');
+    $check($canvas->fixture_opaque($view->native()->page->id) === 1, 'WebKit paints the new tab canvas');
     $uploads = FFI::cdef('int fixture_uploads(int page_id);');
     $check(
         $uploads->fixture_uploads($view->native()->page->id) === 1,
