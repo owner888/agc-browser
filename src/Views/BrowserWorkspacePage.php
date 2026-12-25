@@ -189,6 +189,16 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
         $buttons = $focused ? 4 : 3;
         $gap = max(0, min(8, ($width - 15 - (28 * $buttons)) / $buttons));
         $header = ZStack()(
+            // A tappable parent merges its child buttons into one accessibility
+            // element. Keep selection behind the independent navigation actions.
+            Rectangle()
+                ->fill(Color::clear)
+                ->frame(maxWidth: INF, maxHeight: INF)
+                ->onTapGesture(function () use ($paneId): void {
+                    $this->tabs->selection = $paneId;
+                    $this->selectionChanged();
+                })
+                ->accessibilityLabel(Text(verbatim: $pDomain ?: $this->tabLabel($pTab))),
             HStack(spacing: $gap)(
                 $paneButton('Back', 'arrow.left', fn() => $this->back($paneId), $pTab['back'] ?? false),
                 $paneButton('Forward', 'arrow.right', fn() => $this->forward($paneId), $pTab['forward'] ?? false),
@@ -229,10 +239,6 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 Rectangle()->fill(Color::primary->opacity(0.08))->frame(height: 1)->allowsHitTesting(false),
                 Alignment::bottom,
             )
-            ->onTapGesture(function () use ($paneId): void {
-                $this->tabs->selection = $paneId;
-                $this->selectionChanged();
-            })
             ->id('split-toolbar-' . $side);
         return VStack(spacing: 0)(
             $header,

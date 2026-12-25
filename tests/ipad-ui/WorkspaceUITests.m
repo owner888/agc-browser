@@ -240,4 +240,52 @@
     [done tap];
     XCTAssertTrue([body waitForExistenceWithTimeout:6]);
 }
+- (NSArray<NSValue *> *)paneFrames:(XCUIApplication *)app {
+    // UIKit can expose nested WebView elements for the same native frame.
+    NSMutableOrderedSet *frames = [NSMutableOrderedSet orderedSet];
+    for (XCUIElement *web in app.webViews.allElementsBoundByIndex) {
+        [frames addObject:[NSValue valueWithCGRect:web.frame]];
+    }
+    XCTAssertEqual(frames.count, 2);
+    NSValue *a = frames.firstObject, *b = frames.lastObject;
+    return CGRectGetMinX(a.CGRectValue) < CGRectGetMinX(b.CGRectValue) ? @[a,b] : @[b,a];
+}
+- (void)testSplitPanes {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"New Split" chinese:@"新建分屏"];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+    [intro tap];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *iana = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(example.exists);
+    NSArray *frames = [self paneFrames:app];
+    CGRect left = [frames[0] CGRectValue], right = [frames[1] CGRectValue];
+    XCTAssertEqualWithAccuracy(left.size.width, right.size.width, 2);
+    XCTAssertGreaterThan(CGRectGetMinX(right), CGRectGetMaxX(left));
+    [self capture:@"Split before"];
+    CGFloat width = left.size.width;
+    CGFloat ratio = .5;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
+    XCTAssertTrue([iana waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(example.exists);
+    frames = [self paneFrames:app];
+    CGFloat wide = [frames[0] CGRectValue].size.width;
+    XCTAssertGreaterThan(wide, width);
+    XCTAssertEqualWithAccuracy(wide / (wide + [frames[1] CGRectValue].size.width), ratio, .015);
+    [self capture:@"Split landscape"];
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
+    XCTAssertTrue([example waitForExistenceWithTimeout:8]);
+    frames = [self paneFrames:app];
+    XCTAssertEqualWithAccuracy([frames[0] CGRectValue].size.width, width, 2);
+    [self press:app named:@"Close Split Pane" chinese:@"关闭这一侧"];
+    XCTAssertTrue([example waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(iana.exists);
+    [self capture:@"Split survivor"];
+}
 @end

@@ -662,6 +662,13 @@ $browser->selectionChanged();
 same('', $browser->tabs->selection, 'a press after Back cannot reopen the pair');
 $browser->tabs->selection = 'tab-1';
 $browser->selectionChanged();
+$screen->input->push(['accessOn']);
+$screen->frame(2);
+$closeActions = array_filter(
+    $screen->rt->accessTree->nodes,
+    static fn($node) => $node->role === MyPHP\UI\Role::BUTTON && $node->label === 'Close Split Pane',
+);
+same(2, count($closeActions), 'assistive technology can address each split Close independently');
 // Drag to both limits on a roomy surface, shrink the workspace, then
 // recover the preferred fraction. No hand-coded device thresholds.
 foreach ([0.2, 0.8] as $fraction) {

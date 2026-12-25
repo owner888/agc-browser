@@ -1755,5 +1755,17 @@ without tab persistence. Reopening reads the actual browser policy.
 This is not an OS permission change. The installed test only changes
 the browser's prompt preference on example.com; it never grants media.
 
+### AGC-270 — Keep split toolbar controls separately addressable
+
+Nook v1.7.0 `WebsiteView.swift` keeps the split divider independent of
+the two page views. Keep the AGC-236 Chromium `MultiContentsView`
+minimum-size policy and the existing toolbar dimensions. A tap gesture
+on the entire toolbar instead combined its children into a single
+accessibility button. Place the pane-selection gesture on a transparent
+sibling behind the buttons. Verify two separate Close actions in the
+headless accessibility tree and drive the installed split with two live
+sites. Measure the gap from the native frames rather than assuming an
+iPad width. This concerns browser panes, not Stage Manager.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
