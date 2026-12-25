@@ -1177,5 +1177,27 @@ handler as the workspace. The preview never uses a rejected address,
 CEF automatic retries or certificate overrides. Only a commit restores
 the page. No per-request callbacks or database queries were added.
 
+### AGC-235 — Split ownership through resize and recovery
+
+Nook v1.7.0 `Nook/Managers/SplitViewManager/SplitViewManager.swift`
+loads both panes, selects the current item on entry and keeps the other
+item on separation. `Nook/Components/Browser/Window/SplitPaneView.swift`
+attaches the error overlay to the session. Chromium's
+[MultiContentsView](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/ui/views/frame/multi_contents_view.cc)
+separates the active contents from the arrangement and resize ratio.
+CEF and WKWebView do not provide that browser shell. Keep the existing
+shared two-pane layout and stable tab IDs. No new storage or rendering
+work in PHP: WebKit still owns each document, zoom, layout and search.
+
+A pane's toolbar close is deferred. Verify both sides and the current
+selection before acting; never separate a replacement pair. All paths
+that discard a pair retire its hover, selection memory and drag origin.
+A new pair remembers its selected tab immediately. From another tab it
+resumes that pane; from an empty selection use the half actually chosen.
+On iPad, finish the find handoff before the next WebKit event. Preserve
+desktop deferred dispatch. Exercise the PHP tree and native placement
+separately: the offscreen fixture does not prove UIKit hit testing or
+actual window composition.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

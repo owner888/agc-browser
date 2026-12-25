@@ -181,6 +181,9 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ->disabled(!$enabled)
             ->accessibilityLabel(Text($label))
             ->help($label);
+        // The toolbar action runs on the next turn. Both tabs must still
+        // occupy these sides and the pair must still be on screen.
+        $opposite = $side === 'left' ? $this->splitRightId : $this->splitLeftId;
         $loading = $pTab['loading'] ?? false;
         $header = ZStack()(
             HStack(spacing: 8)(
@@ -192,7 +195,15 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         : $this->reload($paneId))
                     : null,
                 Spacer(),
-                $paneButton('Close Split Pane', 'xmark', fn() => $this->exitSplit($side === 'left' ? 'right' : 'left')),
+                $paneButton('Close Split Pane', 'xmark', function () use ($paneId, $side, $opposite): void {
+                    if (
+                        $this->isInSplit($this->tabs->selection)
+                        && $this->splitSideOf($paneId) === $side
+                        && $this->isInSplit($opposite)
+                    ) {
+                        $this->exitSplit($side === 'left' ? 'right' : 'left');
+                    }
+                }),
             ),
             $pDomain !== ''
                 ? HStack(spacing: 6)(

@@ -102,6 +102,7 @@ trait BrowserStateWindowing
         $this->splitLeftId = $side === 'left' ? $tabId : $current;
         $this->splitRightId = $side === 'left' ? $current : $tabId;
         $this->splitFraction = 0.5;
+        $this->splitLastActive = $current;
         $this->ensureTabLoaded($this->splitLeftId);
         $this->ensureTabLoaded($this->splitRightId);
         $this->showToast('rectangle.split.2x1', String(localized: 'Split View active'));
@@ -140,6 +141,14 @@ trait BrowserStateWindowing
         [$this->splitLeftId, $this->splitRightId] = [$this->splitRightId, $this->splitLeftId];
     }
 
+    private function clearSplit(): void
+    {
+        $this->splitLeftId = $this->splitRightId = null;
+        $this->splitLastActive = $this->hoveredSplitHalf = null;
+        $this->splitDragStart = null;
+        $this->splitDividerHovered = $this->hoveredSplitRow = false;
+    }
+
     public function exitSplit(string $keep = 'active'): void
     {
         if ($this->splitLeftId === null && $this->splitRightId === null) {
@@ -147,8 +156,7 @@ trait BrowserStateWindowing
         }
         $left = $this->splitLeftId;
         $right = $this->splitRightId;
-        $this->splitLeftId = $this->splitRightId = null;
-        $this->splitDragStart = null;
+        $this->clearSplit();
         $target = match ($keep) {
             'left' => $left,
             'right' => $right,

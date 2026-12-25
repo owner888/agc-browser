@@ -777,7 +777,7 @@ final class BrowserState
             $this->splitLeftId !== null && !isset($items[$this->splitLeftId])
             || $this->splitRightId !== null && !isset($items[$this->splitRightId])
         ) {
-            $this->splitLeftId = $this->splitRightId = null;
+            $this->clearSplit();
         }
         $sel = $this->tabs->selection;
         if (
@@ -2523,7 +2523,13 @@ final class BrowserState
         $this->ensureActiveLoaded();
         $this->persistSession();
         if ($this->find->visible && $this->find->tab !== $this->tabs->selection) {
-            App::later($this->findTabChanged(...));
+            // On iPad the outgoing pane may still be visible and delivering
+            // results. Retire its native search before returning to WebKit.
+            if ($this->preview !== null) {
+                $this->findTabChanged();
+            } else {
+                App::later($this->findTabChanged(...));
+            }
         }
     }
 
@@ -3160,7 +3166,7 @@ final class BrowserState
             $this->recentTabIds = array_values(array_filter($this->recentTabIds, static fn(string $x) => $x !== $id));
             if ($this->splitLeftId === $id || $this->splitRightId === $id) {
                 $survivor = $this->splitLeftId === $id ? $this->splitRightId : $this->splitLeftId;
-                $this->splitLeftId = $this->splitRightId = null;
+                $this->clearSplit();
                 if ($wasSelected && $survivor !== null && isset($this->tabs->items[$survivor])) {
                     $this->tabs->selection = $survivor;
                 }
@@ -3648,7 +3654,7 @@ final class BrowserState
         $this->siteSettingsVisible = false;
         $this->siteSettingsPermissions = [];
         $this->privateZoomLevels = [];
-        $this->splitLeftId = $this->splitRightId = null;
+        $this->clearSplit();
         $this->dismissPeek();
         $this->sessionBlockedBypass = [];
         $this->boostEditorVisible = false;

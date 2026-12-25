@@ -606,6 +606,7 @@ App::whenReady(static function () use ($window): void {
     $s->closeTab($s->tabs->selection);
     unset($empty);
     echo "PASS: first load failure, one manual local retry, no URL replay or global alert\n";
+    (require __DIR__ . '/ipad_webkit_split.php')($s, $window, $host, $check);
     // RunLoop::notify still owns the predicate for the last evaluation while
     // this Fiber is running. Test collection after it unwinds, with the window open.
     App::later(static function () use ($oldView, $oldPage, $window, $s, $check): void {

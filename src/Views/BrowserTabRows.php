@@ -160,7 +160,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             })
             // Arc's: back to the pair from another tab, either half brings back the pane last in use; with the pair chosen, a half chooses itself.
             ->onTapGesture(function () use ($id, $tile): void {
-                $last = $this->splitLastActive;
+                // With no selection (launch or compact Back), open the half actually tapped.
+                $last = $this->tabs->selection === '' ? null : $this->splitLastActive;
                 $this->tabs->selection = !$tile && $last !== null && $this->isInSplit($last) ? $last : $id;
                 $this->selectionChanged();
             })

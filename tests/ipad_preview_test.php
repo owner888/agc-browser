@@ -423,6 +423,99 @@ check(
     && $screen->byLabel('Try Again') === null,
     'a fresh commit removes the retry state',
 );
+// Keep two real WebView identities in the shared workspace. The host is
+// headless here; the Embed fixture separately checks live WebKit layouts.
+$peer = $wv->newInstanceWithoutConstructor();
+$wv->getProperty('host')->setValue($peer, $window);
+$otherBackend = $backend->newInstanceWithoutConstructor();
+$backend->getProperty('isolated')->setValue($otherBackend, true);
+$otherPage = new MyPHP\Page(
+    $window,
+    $peer,
+    0,
+    0,
+    new MyPHP\PageOptions(untrusted: true, devTools: MyPHP\DevTools::Disabled),
+    backendPage: $otherBackend,
+);
+$wv->getProperty('page')->setValue($peer, $otherPage);
+$views->setValue($browser, ['tab-1' => $embedded, $other => $peer]);
+new ReflectionMethod($browser, 'observePage')->invoke($browser, $peer, $other);
+$browser->enterSplit($other);
+$browser->dismissToast();
+same('tab-1', $browser->splitLastActive, 'new split remembers its initially selected page');
+($otherBackend->onLoading)(true, false, false);
+check(!$browser->tabs->active()['loading'] && $browser->tabs->items[$other]['loading'], 'separate load state');
+($otherBackend->onCommit)('about:blank');
+($otherBackend->onLoading)(false, false, false);
+$placed = static function () use ($screen): array {
+    $nodes = [$screen->root];
+    $frames = [];
+    while ($node = array_pop($nodes)) {
+        if ($node->inert) {
+            continue;
+        }
+        if ($node->webView !== null) {
+            $frames[] = [$node->webView, ...$screen->rect($node)];
+        }
+        array_push($nodes, ...$node->kids);
+    }
+    usort($frames, static fn($a, $b) => $a[1] <=> $b[1]);
+    return $frames;
+};
+$browser->resizeSplit(-50, 1000);
+$browser->finishSplitResize();
+foreach ([[1032, 1376], [1376, 1032], [480, 800], [360, 640], [1032, 1376]] as [$width, $height]) {
+    [$screen->w, $screen->h] = [$width, $height];
+    $screen->frame(4);
+    $frames = $placed();
+    check(count($frames) === 2 && $frames[0][0] === $embedded && $frames[1][0] === $peer, "same pair at $width");
+    [[, $x, $y, $w, $h], [, $rx, $ry, $rw, $rh]] = $frames;
+    check(
+        $x >= 0
+        && $y >= 0
+        && $w > 0
+        && $rw > 0
+        && $h > 0
+        && ($x + $w) < $rx
+        && ($rx + $rw) <= $width
+        && $ry === $y
+        && $rh === $h
+        && ($y + $h) <= $height,
+        "nonoverlapping visible panes at $width",
+    );
+    check($browser->tabs->selection === 'tab-1' && $browser->splitFraction === 0.45, "split retained at $width");
+}
+$browser->swapSplitPanes();
+$screen->frame(3);
+check(array_column($placed(), 0) === [$peer, $embedded], 'swap moves both existing pages');
+($otherBackend->onGone)('terminated');
+$screen->frame(3);
+check(
+    array_column($placed(), 0) === [$embedded] && $screen->byLabel('Try Again') !== null,
+    'only failed pane unmounts',
+);
+($otherBackend->onCommit)('about:blank');
+$screen->frame(3);
+check(array_column($placed(), 0) === [$peer, $embedded], 'recovery remounts the same pair');
+// The button dispatches later: by then another tab can have taken its place.
+$screen->clickLabel('Close Split Pane');
+$browser->exitSplit();
+$third = $browser->tabs->add('about:blank', false, spaceId: $browser->spaces->selection);
+$browser->enterSplit($third);
+App::dispatch();
+same('tab-1', $browser->tabs->selection, 'a queued close never selects the replacement pane');
+check($browser->isInSplit($third), 'a queued close cannot tear down a replacement pair');
+$browser->exitSplit();
+$browser->enterSplit($third);
+$browser->resizeSplit(100, 1000);
+$browser->finishSplitResize();
+$browser->resizeSplit(50, 1000);
+$browser->closeTab($third);
+same(null, $browser->splitLastActive, 'closing a pane clears its last-active marker');
+$browser->enterSplit($other);
+$browser->resizeSplit(50, 1000);
+same(0.55, $browser->splitFraction, 'a new split never inherits an interrupted resize');
+$browser->exitSplit();
 $views->setValue($browser, []);
 ($wk->onTitle)('Late result');
 same('Local fixture', $browser->tabs->active()['title'], 'released view cannot mutate the tab');

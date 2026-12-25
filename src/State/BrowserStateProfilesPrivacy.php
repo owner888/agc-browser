@@ -176,7 +176,7 @@ trait BrowserStateProfilesPrivacy
             $this->closeHistory(restoreTab: false);
             $this->dismissPeek();
             if (!$this->isSplit()) {
-                $this->splitLeftId = $this->splitRightId = null;
+                $this->clearSplit();
             }
             $this->selectionChanged();
         } catch (Throwable $e) {
