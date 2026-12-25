@@ -1462,5 +1462,16 @@ Only regular online pages opt in, including lazily restored pages.
 No file paths in PHP or website bridge. No policy change for document
 POSTs. No claim of camera, private upload or picker UI acceptance.
 
+### AGC-247 — Explicit same-origin file export
+
+Nook v1.7.0 `NookiOS/Downloads.swift` retains a WKDownload delegate
+until completion and avoids collisions. Chromium iOS
+`download_manager_tab_helper.h` ties a download to its source tab.
+Avoid exposing Documents through file sharing. Reuse the link-review
+slot, not a second UI or a desktop path prompt. Reject private and
+cross-origin offers. MyPHP controls the native transfer, filename,
+temporary destination and export sheet. This first step deliberately
+excludes automatic attachment responses, blob URLs and resume.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

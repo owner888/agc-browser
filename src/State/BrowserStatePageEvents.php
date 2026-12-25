@@ -10,10 +10,10 @@ use MyPHP\{LoadError, TitleEvent, WebView};
 /** Document lifecycle shared by the two engines; engine-specific services stay at creation. */
 trait BrowserStatePageEvents
 {
-    /** @var ?array{tab:string,source:string,url:string,new:bool} Never a gesture or permission. */
+    /** @var ?array{tab:string,source:string,url:string,new:bool,download?:bool} Never a gesture or permission. */
     public ?array $linkOffer = null;
 
-    private function blockedLink(string $id, string $url, bool $new): void
+    private function blockedLink(string $id, string $url, bool $new, bool $download = false): void
     {
         $tab = $this->tabs->active();
         if (
@@ -24,6 +24,8 @@ trait BrowserStatePageEvents
             || $tab['loading']
             || $this->addressPanelVisible()
             || $this->linkOffer !== null
+            || $this->privateWorkspace !== null
+            || $download && ($this->isPrivate() || ($tab['secureContent'] ?? false) !== true)
         ) {
             return;
         }
@@ -32,7 +34,20 @@ trait BrowserStatePageEvents
         } catch (\InvalidArgumentException) {
             return;
         }
+        if ($download && FaviconCache::origin($url) !== FaviconCache::origin($tab['url'])) {
+            return;
+        }
         $this->linkOffer = ['tab' => $id, 'source' => $tab['url'], 'url' => $url, 'new' => $new];
+        if ($download) {
+            $this->linkOffer['download'] = true;
+            $this->showToast(
+                'arrow.down.circle',
+                String(localized: 'Save Download'),
+                parse_url($url, PHP_URL_HOST),
+                tabId: $id,
+            );
+            return;
+        }
         $this->showToast('link', String(localized: 'Open Link'), parse_url($url, PHP_URL_HOST), tabId: $id);
     }
 
@@ -54,6 +69,22 @@ trait BrowserStatePageEvents
             return;
         }
         $this->dismissToast();
+        if ($offer['download'] ?? false) {
+            if ($this->privateWorkspace !== null || $this->isPrivate() || ($tab['secureContent'] ?? false) !== true) {
+                return;
+            }
+            $view = $this->activeView();
+            if ($view === null || $view->isDestroyed()) {
+                return;
+            }
+            try {
+                $view->page()->downloadURL(WebKitPreview::destination($offer['url']));
+                $this->showToast('arrow.down.circle', String(localized: 'Downloading'), tabId: $offer['tab']);
+            } catch (\Throwable) {
+                $this->report('The operation couldn’t be completed.');
+            }
+            return;
+        }
         $this->beginAddress($offer['new'], true, link: $offer['url']);
     }
 
@@ -131,6 +162,24 @@ trait BrowserStatePageEvents
             });
             $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->addressChanged($id, $url);
+            });
+            $view->page()->on('downloadLink', static function (string $url) use ($weak, $id): void {
+                $weak->get()?->blockedLink($id, $url, false, true);
+            });
+            $view->page()->on('downloadExported', static function (string $result) use ($weak, $id): void {
+                $s = $weak->get();
+                if ($s === null || $s->tabs->selection !== $id || $s->privateWorkspace !== null) {
+                    return;
+                }
+                $s->showToast(
+                    'arrow.down.circle',
+                    match ($result) {
+                        'saved' => String(localized: 'Done'),
+                        'cancel' => String(localized: 'Canceled'),
+                        default => String(localized: 'The operation couldn’t be completed.'),
+                    },
+                    tabId: $id,
+                );
             });
             $view->page()->on('blockedLink', static function (string $url, bool $new) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, $new);

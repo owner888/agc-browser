@@ -115,6 +115,23 @@ $tabs->update('tab-1', ['pendingUrl' => 'https://other.invalid/']);
 same('globe', $preview->webKitSecuritySymbol(), 'new address cannot inherit the previous lock');
 $tabs->update('tab-1', ['pendingUrl' => null, 'secureContent' => false]);
 same('lock.open.fill', $preview->webKitSecuritySymbol(), 'insecure content warning');
+$preview->linkOffer = [
+    'tab' => 'tab-1',
+    'source' => 'https://example.invalid/',
+    'url' => 'https://example.invalid/test.pdf',
+    'new' => false,
+    'download' => true,
+];
+$settle();
+check(
+    $ui->byLabel('Save Download') !== null && $ui->byLabel('Open Link') === null,
+    'separate explicit download action',
+);
+$tap('Save Download');
+check(
+    $preview->linkOffer === null && !$preview->addressPanelVisible() && count($tabs->items) === 1,
+    'security downgrade rejects export without opening a tab',
+);
 $tabs->update('tab-1', $beforeSecurity + ['secureContent' => null]);
 $preview->linkOffer = ['tab' => 'tab-1', 'source' => 'about:blank', 'url' => 'https://example.invalid/', 'new' => true];
 $settle();

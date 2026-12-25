@@ -524,8 +524,10 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                     ($offer = $this->linkOffer) !== null && $offer['tab'] === ($tab['id'] ?? null)
                         ? [Button(
                             action: fn() => $this->reviewLink($offer),
-                            label: Label('Open Link', systemImage: 'link'),
-                        )->help('Open Link')]
+                            label: $offer['download'] ?? false
+                                ? Label('Save Download', systemImage: 'arrow.down.circle')
+                                : Label('Open Link', systemImage: 'link'),
+                        )->help($offer['download'] ?? false ? 'Save Download' : 'Open Link')]
                         : []
                 ),
                 ...(

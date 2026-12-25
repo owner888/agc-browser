@@ -73,6 +73,33 @@ App::whenReady(static function () use ($window): void {
     );
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    // This fixture has no key scene. Feed the product a current offer;
+    // even explicit review must fail without a native one-shot candidate.
+    $outcomes = new ArrayObject();
+    $offExport = $page->on('downloadExported', static function (string $outcome) use ($outcomes): void {
+        $outcomes[] = $outcome;
+    });
+    $candidate = json_encode(['downloadLink', $page->url(), $page->url() . 'test.pdf'], JSON_THROW_ON_ERROR);
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $candidate);
+    $check($s->linkOffer === null, 'untrusted content cannot offer a file');
+    MyPHP\Platform\iOS\Page::dispatch(
+        $view->native()->page->id,
+        true,
+        json_encode(['downloadLink', $page->url(), 'https://other.invalid/test.pdf'], JSON_THROW_ON_ERROR),
+    );
+    $check($s->linkOffer === null, 'cross-origin file offers are not actionable');
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $candidate);
+    $download = $s->linkOffer;
+    $check(($download['download'] ?? false) && count($outcomes) === 0, 'review is required before a download');
+    $s->reviewLink($download);
+    $s->reviewLink($download);
+    RunLoop::await(static fn() => count($outcomes) > 0, 3);
+    $check(
+        $outcomes->getArrayCopy() === ['fail'] && $s->linkOffer === null && $page->url() === 'https://example.com/',
+        'native candidate missing, one refusal and no navigation',
+    );
+    $offExport();
+    echo "PASS: download review needs a live native offer and rejects replay\n";
     // Declare a synthetic in-document raster. Do not send any request to
     // a favicon service or rely on the live example site having an icon.
     $page->eval(<<<'JS'
@@ -277,6 +304,8 @@ App::whenReady(static function () use ($window): void {
             $secret->eval("localStorage.getItem('agc') === null && !window.myphp") === true,
             'no regular or prior private data',
         );
+        MyPHP\Platform\iOS\Page::dispatch($privateView->native()->page->id, true, $candidate);
+        $check($private->linkOffer === null, 'private file export remains disabled');
         $secret->eval("localStorage.agc = 'private'; true");
         $check($page->eval("localStorage.agc==='shared'") === true, 'no changes to regular session');
         if ($round === 1) {
