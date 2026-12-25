@@ -442,4 +442,50 @@
     XCTAssertTrue([pause waitForNonExistenceWithTimeout:6]);
 }
 #endif
+// WebKit's website decision, not a system privacy grant. Exercise only
+// denial on these public local-preview samples, never Allow.
+- (void)denyMedia:(BOOL)video {
+    XCTSkipIf(NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27, @"26 disables document scripts");
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:video ? @"webrtc.github.io/samples/src/content/getusermedia/gum/"
+                               : @"webrtc.github.io/samples/src/content/getusermedia/volume/"];
+    XCUIElement *request = app.webViews.buttons[video ? @"Open camera" : @"Start"].firstMatch;
+    XCTAssertTrue([request waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+    XCUIElementQuery *asks = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Ask','询问'}"]];
+    XCUIElement *ask = [asks elementBoundByIndex:video ? 0 : 1];
+    NSPredicate *shown = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && item.hittable && item.enabled;
+    }];
+    [self expectationForPredicate:shown evaluatedWithObject:ask handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+    [ask tap];
+    XCTAssertTrue(ask.selected);
+    XCTAssertFalse([asks elementBoundByIndex:video ? 1 : 0].selected);
+    [self press:app named:@"Done" chinese:@"完成"];
+    [request tap];
+    XCUIElement *alert = app.alerts.firstMatch;
+    XCTAssertTrue([alert waitForExistenceWithTimeout:12]);
+    XCTAssertTrue([alert.label containsString:@"webrtc.github.io"]);
+    XCTAssertTrue([alert.label containsString:video ? @"camera" : @"microphone"] ||
+                  [alert.label containsString:video ? @"摄像头" : @"麦克风"]);
+    [self capture:video ? @"Camera request" : @"Microphone request"];
+    XCUIElement *deny = [alert.buttons matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {\"Don't Allow\",'Don’t Allow','不允许'}"]].firstMatch;
+    XCTAssertTrue([deny waitForExistenceWithTimeout:6]);
+    [deny tap];
+    XCTAssertTrue([alert waitForNonExistenceWithTimeout:8]);
+    if (video) {
+        XCUIElement *denied = [app.webViews.staticTexts matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label CONTAINS 'NotAllowedError'"]].firstMatch;
+        XCTAssertTrue([denied waitForExistenceWithTimeout:10]);
+        [self capture:@"Camera refused"];
+    }
+}
+- (void)testWebKitCameraDecision {
+    [self denyMedia:YES];
+}
+- (void)testWebKitMicrophoneDecision {
+    [self denyMedia:NO];
+}
 @end

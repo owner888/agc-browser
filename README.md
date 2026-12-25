@@ -35,7 +35,7 @@ Choose **Actions → Clear Site Data…** and confirm to close all regular tabs 
 
 Choose **Actions → Private Browsing** to open a separate temporary workspace. The regular tabs stay open but do not share website data with it. Use **Close Private Tabs** in the sidebar or close the last private tab to return. In a compact window use Back to reveal the sidebar. Private Browsing does not make you anonymous to websites or networks.
 
-On an eligible iPadOS 27+ secure page, **Actions → Site Permissions…** offers separate **Block** (default) and **Ask** choices for camera and microphone. Ask lets the site request access through WebKit and the system, not an automatic grant. Retry the website action after changing a choice. Leaving the document or entering the background resets it. The sheet closes when the app loses focus; reopen it to read the current policy. Camera and microphone stay blocked in private browsing and on 26. Location stays blocked. Actual OS consent and capture have not been verified.
+On an eligible iPadOS 27+ secure page, **Actions → Site Permissions…** offers separate **Block** (default) and **Ask** choices for camera and microphone. Ask lets the site request access through WebKit and the system, not an automatic grant. Retry the website action after changing a choice. Leaving the document or entering the background resets it. The sheet closes when the app loses focus; reopen it to read the current policy. Camera and microphone stay blocked in private browsing and on 26. Location stays blocked. The 27.2 simulator showed the real WebKit site prompts on `webrtc.github.io` and the tests denied both. App-level OS consent and capture have not been verified.
 
 Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. The simulator fixture verified ordinary same-origin multipart POSTs with single and multiple files. This is not a camera capture control. Local Files selection was verified in the installed simulator previews, not on a physical device.
 
@@ -105,7 +105,8 @@ php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 For the installed workspace test, use a dedicated, already booted iPad
 simulator with fresh preview data, English or Simplified Chinese UI,
 the software keyboard enabled and network access to `example.com`,
-`www.iana.org` and `httpbingo.org`. **Use only disposable preview data**:
+`www.iana.org`, `httpbingo.org` and `webrtc.github.io` (27+). The two
+WebRTC tests check site prompts and only select Don’t Allow. **Use only disposable preview data**:
 `testWebsiteData` sets a synthetic cookie, removes that site group and
 confirms Clear Site Data, closing all regular tabs. Do not run two
 test sessions against the same simulator at once.

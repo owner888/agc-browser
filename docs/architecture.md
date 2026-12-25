@@ -1825,5 +1825,18 @@ grew from 3,670,435 to 4,735,117 bytes. Completion at 104,857,600 bytes
 and cancellation of the picker do not prove continued-task admission,
 suspension survival, completion while away or process restart.
 
+### AGC-276 — Observe the actual WebKit site prompt
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` evaluates each requested
+kind. Chromium iOS `permissions.mm` distinguishes device decisions.
+In addition to AGC-269's UI state checks, run the WebRTC project's
+public video and volume examples on 27.x. Select Ask for only the
+requested kind, check the WebKit alert's origin and kind, and press
+only Don't Allow. Camera refusal is visible to the page as
+`NotAllowedError`. The volume sample logs errors rather than displaying
+them. This is not an app-level privacy grant or proof of hardware
+capture. AVFoundation discovery on both simulators found a default
+audio device but no video device; no recording was started.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
