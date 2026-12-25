@@ -171,6 +171,30 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             if ($this->isPrivate()) {
                 return null;
             }
+            if (\MyPHP\Device::isTouch() && !$anyDrag) {
+                $candidate = $this->firstFavoriteCandidate();
+                if ($candidate === null) {
+                    return null;
+                }
+                return Button(
+                    action: fn() => App::later(function () use ($candidate): void {
+                        if ($candidate === $this->firstFavoriteCandidate() && $this->profileFavorites() === []) {
+                            $this->pinTab($candidate[0], BrowserSavedItems::FAVORITE);
+                        }
+                    }),
+                    label: HStack(spacing: 8)(
+                        Image(systemName: 'star')->font(Font::system(16, Weight::medium)),
+                        Text('Add to Favorites')->font(Font::system(14, Weight::medium))->lineLimit(1),
+                    )
+                        ->foregroundStyle(Color::primary->opacity(0.85))
+                        ->frame(maxWidth: INF, height: 48)
+                        ->background(Color::primary->opacity(0.06))
+                        ->cornerRadius(12),
+                )
+                    ->buttonStyle(ButtonStyle::plain)
+                    ->accessibilityLabel('Add to Favorites')
+                    ->id('first-favorite');
+            }
             return VStack(spacing: 8)(
                 Image(systemName: 'star.circle.fill')
                     ->font(Font::system(20, Weight::regular))

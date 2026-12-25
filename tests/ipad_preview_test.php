@@ -107,7 +107,11 @@ $checkDock = static function () use ($ui, $preview): void {
     );
 };
 $checkDock();
-check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
+check(
+    $ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') === null,
+    'no pointer tutorial on touch',
+);
+check($ui->byLabel('Add to Favorites') === null, 'a blank page cannot be a Favorite');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
 $search = new WebKitPreview();
 $staticQuery = 'https://html.duckduckgo.com/html/?q=IANA%20example%20domains';
@@ -353,6 +357,13 @@ $workspace->rt->touch = true;
 $workspace->theme = MyPHP\UI\Theme::phone(false);
 $workspace->rt->clock = $ui->rt->clock;
 $workspace->frame(3);
+$regular->tabs->commit('tab-1', 'https://example.com/');
+$workspace->frame(3);
+$workspace->clickLabel('Add to Favorites');
+$regular->tabs->commit('tab-1', 'https://example.org/');
+App::dispatch();
+$workspace->frame(3);
+same([], $regular->profileFavorites(), 'navigation before deferred Add cannot save the wrong address');
 $workspace->clickLabel('Actions');
 $workspace->frame(3);
 check($workspace->byLabel('Private Browsing') !== null, 'iPad create menu offers private mode');

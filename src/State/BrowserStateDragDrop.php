@@ -261,6 +261,28 @@ trait BrowserStateDragDrop
         }
     }
 
+    /** @return array{string,string}|null Exact document for the empty Favorites button. */
+    private function firstFavoriteCandidate(): ?array
+    {
+        $tab = $this->tabs->active();
+        if (
+            $this->closed
+            || $this->isPrivate()
+            || $tab === null
+            || $tab['spaceId'] !== $this->spaces->selection
+            || $tab['savedId'] !== null
+            || !$tab['loadCommitted']
+            || $tab['pendingUrl'] !== null
+            || $tab['loadError'] !== null
+            || $tab['blockedUrl'] !== null
+            || !$tab['showWeb']
+            || !str_starts_with($tab['url'], 'https://')
+        ) {
+            return null;
+        }
+        return [$tab['id'], $tab['url']];
+    }
+
     public function togglePinCurrentTab(): void
     {
         if ($this->isPrivate() || ($row = $this->tabs->active()) === null) {

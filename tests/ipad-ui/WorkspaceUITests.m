@@ -679,8 +679,12 @@
     XCTAssertFalse(tab.exists || renamed.exists, @"Use an empty saved-items catalog");
     [self navigate:app to:@"example.com"];
     XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
-    [tab pressForDuration:1.0];
-    [self press:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCUIElement *add = [self button:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCTAssertTrue([add waitForExistenceWithTimeout:8]);
+    XCTAssertGreaterThanOrEqual(add.frame.size.height, 44);
+    [self capture:@"Add favorite"];
+    [add tap];
+    XCTAssertTrue([add waitForNonExistenceWithTimeout:6]);
     [self backgroundAndRelaunch:app];
     XCTAssertTrue([tab waitForExistenceWithTimeout:12]);
     [tab pressForDuration:1.0];

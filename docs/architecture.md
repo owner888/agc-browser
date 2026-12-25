@@ -2090,5 +2090,18 @@ policy document stays isolated underneath; expose the storage state,
 private mode and script restriction on the native surface. No new WebKit
 API, FFI, database query or Mac path.
 
+### AGC-294 — Make the first Favorite a touch action
+
+AGC-126's measured Favorite tiles remain the visual baseline.
+Nook v1.7.0 `PinnedGrid.swift` uses an empty drop zone;
+`NookiOS/Chrome/FavoritesGrid.swift` omits an empty grid. Chromium iOS
+`bookmarks/ui_bundled/bookmark_mediator.mm` bookmarks a URL and title.
+On touch with no Favorites, reserve no placeholder for a blank tab.
+Offer an explicit first save on a committed regular HTTPS tab; don't
+turn a pending URL, pin, private tab or error into a saved record.
+Recheck the selected tab and URL on dispatch; use the existing saved
+item lifecycle and keep drag targets and context menus. No store scan
+on pointer motion or separate saved model.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
