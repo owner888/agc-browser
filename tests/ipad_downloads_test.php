@@ -54,7 +54,37 @@ try {
     );
     $shell->frame(3);
     check($shell->byText('128 B / 512 B') !== null, 'current tab shows partial progress');
-    check(!$s->cancelWebKitDownload($tab, 12), 'stale control cannot cancel a newer export');
+    check(!$s->controlWebKitDownload($tab, 12, 'cancel'), 'stale control cannot cancel a newer export');
+    check($shell->byLabel('Pause') === null, 'no pause for non-range response');
+    $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
+        13,
+        MyPHP\DownloadStatus::Downloading,
+        '',
+        received: 128,
+        total: 512,
+        canPause: true,
+    );
+    $shell->frame(3);
+    $shell->clickLabel('Pause');
+    App::dispatch();
+    $shell->frame(2);
+    check($shell->byText('Paused') === null, 'wait for native checkpoint');
+    $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
+        13,
+        MyPHP\DownloadStatus::Paused,
+        '',
+        received: 128,
+        total: 512,
+    );
+    $shell->frame(3);
+    check($shell->byText('Paused') !== null && $shell->byLabel('Pause') === null, 'paused UI');
+    $shell->clickLabel('Resume');
+    App::dispatch();
+    $shell->frame(2);
+    check(
+        $shell->byText('Paused') !== null && !$s->controlWebKitDownload($tab, 12, 'resume'),
+        'resume requires live token',
+    );
     $shell->clickLabel('Cancel');
     App::dispatch();
     $shell->frame(2);

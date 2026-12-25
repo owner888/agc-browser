@@ -17,7 +17,7 @@ trait BrowserStatePageEvents
     /** @var array<string,DownloadProgress> Native transfer tokens are scoped to the owning tab. */
     public array $webKitTransfers = [];
 
-    public function cancelWebKitDownload(string $id, int $token): bool
+    public function controlWebKitDownload(string $id, int $token, string $action): bool
     {
         if (
             $this->closed
@@ -29,7 +29,16 @@ trait BrowserStatePageEvents
             return false;
         }
         $view = $this->activeView();
-        return $view !== null && !$view->isDestroyed() && $view->page()->cancelDownload($token);
+        if ($view === null || $view->isDestroyed()) {
+            return false;
+        }
+        $snapshot = $this->webKitTransfers[$id];
+        return match ($action) {
+            'cancel' => $view->page()->cancelDownload($token),
+            'pause' => $snapshot->canPause && $view->page()->pauseDownload($token),
+            'resume' => $snapshot->status === \MyPHP\DownloadStatus::Paused && $view->page()->resumeDownload($token),
+            default => false,
+        };
     }
 
     private function blockedLink(string $id, string $url, bool $new, bool $download = false): void

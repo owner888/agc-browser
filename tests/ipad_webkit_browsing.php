@@ -141,11 +141,22 @@ App::whenReady(static function () use ($window): void {
     $progress(false, ['transfer', 45, 0, -1, 1]);
     $check($s->webKitTransfers === [], 'no page-supplied progress');
     $progress(true, ['transfer', 45, 0, -1, 1]);
-    $progress(true, ['transfer', 45, 3, 7, 1]);
+    $progress(true, ['transfer', 45, 3, 7, 1, true]);
     $check(
-        $s->webKitTransfers[$id]->received === 3 && !$s->cancelWebKitDownload($id, 45),
+        $s->webKitTransfers[$id]->received === 3 && !$s->controlWebKitDownload($id, 45, 'cancel'),
         'native token checked even for a displayed transfer',
     );
+    $check(
+        $s->webKitTransfers[$id]->canPause && !$s->controlWebKitDownload($id, 45, 'pause'),
+        'no native transfer to pause',
+    );
+    $progress(true, ['transfer', 45, 3, 7, 2, false]);
+    $check(
+        $s->webKitTransfers[$id]->status === MyPHP\DownloadStatus::Paused
+        && !$s->controlWebKitDownload($id, 45, 'resume'),
+        'no checkpoint to resume',
+    );
+    $progress(true, ['transfer', 45, 3, 7, 1, false]);
     $progress(true, ['transfer', 45, 7, 7, 3]);
     $check($s->webKitTransfers === [] && $s->pastDownloads() === [], 'wait for export result before recording');
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $receipt);

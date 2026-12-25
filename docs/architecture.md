@@ -1583,5 +1583,16 @@ a fixed local document after reset. Its parser-owned script and click
 handler both stayed off on 26 and both ran on 27. Never evaluate
 web-provided code or reproduce user clicks from the application.
 
+### AGC-256 — Pause and resume validated exports
+
+Nook v1.7.0 `NookiOS/Downloads.swift` omits desktop resume state;
+`Nook/Managers/DownloadManager/DownloadManager.swift` handles cancel
+and failure. Chromium `components/download/internal/common/download_item_impl.cc`
+distinguishes paused and resumable actions. Reuse MyPHP Page controls
+and status; only expose Pause on native eligibility, Resume on Paused.
+The existing bottom inset uses 30 pt SF Symbols with 44 pt targets, not
+a second list. No PHP file copying. Simulated stale host actions and
+headless controls passed; no claim of physical or visual parity.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

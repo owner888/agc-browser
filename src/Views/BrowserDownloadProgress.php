@@ -20,11 +20,16 @@ final class BrowserDownloadProgress
             return null;
         }
         $total = $transfer->total;
+        $paused = $transfer->status === \MyPHP\DownloadStatus::Paused;
         return HStack(spacing: 12)(
             ($total > 0 ? Image(systemName: 'arrow.down.circle')->font(Font::system(24)) : ProgressView())
                 ->frame(width: 24, height: 24),
             VStack(alignment: HorizontalAlignment::leading, spacing: 2)(
-                Text($total > 0 && $transfer->received === $total ? 'Choose destination' : 'Downloading')
+                Text(
+                    $paused
+                        ? 'Paused'
+                        : ($total > 0 && $transfer->received === $total ? 'Choose destination' : 'Downloading'),
+                )
                     ->font(Font::subheadline)
                     ->lineLimit(1),
                 $total > 0
@@ -35,8 +40,18 @@ final class BrowserDownloadProgress
                     : null,
                 $total > 0 ? ProgressView(value: $transfer->received, total: $total) : null,
             )->frame(maxWidth: INF, alignment: \Alignment::leading),
+            $paused || $transfer->canPause
+                ? Button(
+                    action: fn() => $state->controlWebKitDownload($tab, $transfer->id, $paused ? 'resume' : 'pause'),
+                    label: Image(systemName: $paused ? 'play.circle.fill' : 'pause.circle.fill')
+                        ->font(Font::system(30))
+                        ->frame(width: 44, height: 44),
+                )
+                    ->buttonStyle(\ButtonStyle::plain)
+                    ->accessibilityLabel($paused ? 'Resume' : 'Pause')
+                : null,
             Button(
-                action: fn() => $state->cancelWebKitDownload($tab, $transfer->id),
+                action: fn() => $state->controlWebKitDownload($tab, $transfer->id, 'cancel'),
                 label: Image(systemName: 'xmark.circle.fill')->font(Font::system(30))->frame(width: 44, height: 44),
             )
                 ->buttonStyle(\ButtonStyle::plain)
