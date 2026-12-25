@@ -346,18 +346,19 @@ same(null, $tabs->active(), 'empty regular split has no active document');
 $tap('New Tab');
 $personal = $preview->spaces->selection;
 $work = $preview->spaces->create('Work', null);
-$markScale = static function (string $space) use ($ui): float {
+$spaceMark = static function (string $space) use ($ui): \MyPHP\UI\Node {
     $todo = [$ui->root];
     while ($todo !== []) {
         $node = array_pop($todo);
         if ($node->key === 'space-mark-' . $space) {
-            // The 44 pt outer hit area does not move. Its child is the glyph.
-            return $node->kids[0]->poseM->a;
+            return $node;
         }
         array_push($todo, ...$node->kids);
     }
     throw new RuntimeException('Missing Space mark');
 };
+// The 44 pt outer hit area does not move. Its child is the glyph.
+$markScale = static fn(string $space): float => $spaceMark($space)->kids[0]->poseM->a;
 $settle();
 same([1.0, 0.75], [$markScale($personal), $markScale($work)], 'active and resting Space marks');
 $preview->switchSpace($work);
@@ -380,6 +381,38 @@ same([1.0, 0.75], [$markScale($personal), $markScale($work)], 'Reduce Motion sna
 $ui->rt->reduceMotion = false;
 $settle();
 same('tab-4', $tabs->selection, 'switching back restores the personal tab');
+$overflow = [];
+foreach (range(1, 4) as $i) {
+    $overflow[] = $preview->spaces->create("Overflow $i", null);
+}
+$last = $overflow[3];
+$preview->switchSpace($last);
+$settle();
+$visible = static function (string $id) use ($ui, $spaceMark): bool {
+    [$x, $y] = $ui->middle($spaceMark($id));
+    $left = $ui->middle($ui->byLabel('Library'))[0];
+    $right = $ui->middle($ui->byLabel('Actions'))[0];
+    return $x >= ($left + 44) && $x <= ($right - 44) && $ui->rt->pressTarget($x, $y) !== null;
+};
+check($visible($last) && !$visible($personal), 'enter overflow with the selected Space fully visible');
+$center = static fn(string $id): float => $ui->middle($spaceMark($id))[0];
+same(
+    $ui->middle($ui->byLabel('Library'))[0] + $ui->middle($ui->byLabel('Actions'))[0],
+    $center($last) + $center($overflow[1]),
+    'three complete, centered Space targets fit between the dock controls',
+);
+$preview->moveCurrentSpace($last, $personal);
+$settle();
+check($visible($last) && !$visible($overflow[2]), 'moving the active Space reveals its new slot');
+$preview->switchSpace($overflow[2]);
+$settle();
+check($visible($overflow[2]) && !$visible($last), 'selecting the far edge reveals it');
+$preview->switchSpace($personal);
+foreach ($overflow as $id) {
+    $preview->removeConfirmedSpace($id);
+}
+$settle();
+check($visible($personal) && $visible($work), 'the short strip returns without a stale offset');
 $preview->openNewTabInSplit();
 check($preview->isSplit(), 'split uses two local tabs');
 $preview->exitSplit();

@@ -2153,5 +2153,26 @@ The signed saved fixture's 2400×1440 empty macOS first frame matches
 the pre-round 2f10ac4 baseline recorded in AGC-292 byte for byte.
 Later desktop states and hardware refresh rate aren't measured here.
 
+### AGC-298 — Reveal the selected Space without taking over strip gestures
+
+Nook v1.7.0 `Navigation/Sidebar/SidebarBottomBar.swift` keeps fixed
+end controls; `Packages/NookUI/Sources/NookUI/Spaces/SpacesList.swift`
+gives overflowing marks a horizontal scroll view. Chromium iOS
+`tab_switcher/tab_strip/ui/tab_strip_view_controller.swift` checks
+whether selection needs revealing after insertion, movement and
+layout. There is no CEF workspace strip. Preserve 2aae72c desktop
+sizing and iPad's 44 pt targets. Center complete slots on overflow,
+reveal the current stable `Each` ID on appearance and when the ID,
+position, count or available slots change. Do not recenter on each
+frame or resort the model. No page replacement, per-frame query,
+new rendering path or app gesture recognizer.
+
+MyPHP UI-SCROLL-01 (`a8343894`) enables the SwiftUI-style reader to
+reveal a built horizontal item with minimum displacement. The split's
+row swipe handler no longer intercepts the fixed touch inset. An
+attempt with reveal alone changed selection on drag. The test checks
+the active heading separately from its identically named dock item,
+then checks a native start action, not a nonexistent blank WebView.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

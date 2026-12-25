@@ -173,9 +173,26 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                             ->help(Text(verbatim: $space->name));
                     }))
                         ->buttonStyle(ButtonStyle::borderless);
-                    return ($size * $count) > $width
-                        ? ScrollView(Axis::horizontal)($row)->frame(height: $spaceHeight)
-                        : $row->frame(maxWidth: INF, height: $spaceHeight);
+                    if (($size * $count) <= $width) {
+                        return $row->frame(maxWidth: INF, height: $spaceHeight);
+                    }
+                    $strip = ScrollView(Axis::horizontal)($row)->frame(height: $spaceHeight);
+                    if (!$touch) {
+                        return $strip;
+                    }
+                    // Each supplies the Space IDs. Reveal only on entry or a
+                    // selection/layout change, never while browsing the strip.
+                    $active = $this->spaces->active();
+                    $id = $active->spaceId;
+                    // Center a whole number of buttons, not a clipped sliver
+                    // of the fourth dot at either end of the strip.
+                    $viewport = min($width, max(1, floor($width / $size)) * $size);
+                    $slot = [$id, $active->position, $count, $viewport];
+                    return ScrollViewReader(fn(ScrollViewProxy $proxy) => $strip
+                        ->onAppear(fn() => $proxy->scrollTo($id))
+                        ->onChange(of: $slot, action: fn() => $proxy->scrollTo($id)))
+                        ->frame(width: $viewport, height: $spaceHeight)
+                        ->frame(maxWidth: INF);
                 })
                     ->frame(height: $spaceHeight)
                     ->frame(maxWidth: INF)

@@ -870,6 +870,69 @@
         }
     }
 }
+- (BOOL)hasSpaceHeading:(XCUIApplication *)app named:(NSString *)name {
+    for (XCUIElement *button in [app.buttons matchingIdentifier:name].allElementsBoundByIndex) {
+        if (CGRectGetMidY(button.frame) < CGRectGetMidY(app.frame) && button.hittable) return YES;
+    }
+    return NO;
+}
+- (void)testSpaceOverflow {
+    XCUIApplication *app = [self openPreview];
+    XCTAssertTrue([self hasSpaceHeading:app named:@"Personal"]);
+    NSArray *names = @[@"DotA298", @"DotB298", @"DotC298", @"DotD298", @"DotE298"];
+    for (NSString *name in names) XCTAssertFalse(app.buttons[name].firstMatch.exists);
+    XCUIElement *library = [self button:app named:@"Library" chinese:@"资料库"];
+    XCUIElement *create = [self button:app named:@"Actions" chinese:@"操作"];
+    CGRect left = library.frame, right = create.frame;
+    for (NSString *name in names) {
+        [self menu:app choose:@"New Space" chinese:@"新建空间"];
+        XCUIElement *field = app.alerts.textFields.firstMatch;
+        XCTAssertTrue([field waitForExistenceWithTimeout:8]);
+        [field typeText:name];
+        [self press:app named:@"OK" chinese:@"好"];
+        XCTAssertTrue([app.buttons[name].firstMatch waitForExistenceWithTimeout:8]);
+        XCTAssertTrue([self hasSpaceHeading:app named:name]);
+    }
+    [self capture:@"Overflow last"];
+    XCUIElement *last = [self dockItem:app named:names.lastObject];
+    NSLog(@"Space strip %@ — %@, last %@", NSStringFromCGRect(left), NSStringFromCGRect(right), NSStringFromCGRect(last.frame));
+    XCTAssertGreaterThanOrEqual(CGRectGetWidth(last.frame), 44);
+    CGFloat center = (CGRectGetMidX(left) + CGRectGetMidX(right)) / 2;
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(last.frame), center + 44, 1);
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(last.frame), CGRectGetMinX(right));
+    XCTAssertTrue(last.hittable);
+    XCUICoordinate *origin = [app coordinateWithNormalizedOffset:CGVectorMake(0, 0)];
+    XCUICoordinate *a = [origin coordinateWithOffset:CGVectorMake(CGRectGetMaxX(left) + 14, CGRectGetMidY(left))];
+    XCUICoordinate *b = [origin coordinateWithOffset:CGVectorMake(CGRectGetMinX(right) - 14, CGRectGetMidY(right))];
+    [a pressForDuration:0.05 thenDragToCoordinate:b];
+    XCTAssertTrue([self hasSpaceHeading:app named:names.lastObject]);
+    XCUIElement *first = [self dockItem:app named:@"Personal"];
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(first.frame), center - 44, 1);
+    XCTAssertGreaterThanOrEqual(CGRectGetMinX(first.frame), CGRectGetMaxX(left));
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(first.frame), CGRectGetMinX(right));
+    [first tap];
+    XCTAssertTrue([self hasSpaceHeading:app named:@"Personal"]);
+    [self capture:@"Overflow first"];
+    [b pressForDuration:0.05 thenDragToCoordinate:a];
+    XCTAssertTrue([self hasSpaceHeading:app named:@"Personal"]);
+    last = [self dockItem:app named:names.lastObject];
+    XCTAssertLessThanOrEqual(CGRectGetMaxX(last.frame), CGRectGetMinX(right));
+    [last tap];
+    XCTAssertTrue(CGRectEqualToRect(left, library.frame) && library.hittable);
+    XCTAssertTrue(CGRectEqualToRect(right, create.frame) && create.hittable);
+    for (NSString *name in names.reverseObjectEnumerator) {
+        XCTAssertTrue([self hasSpaceHeading:app named:name]);
+        [self press:app named:@"Space Actions" chinese:@"空间操作"];
+        [self press:app named:@"Delete Space…" chinese:@"删除空间…"];
+        [self press:app named:@"Delete Space" chinese:@"删除空间"];
+        XCTAssertTrue([app.buttons[name].firstMatch waitForNonExistenceWithTimeout:8]);
+    }
+    XCTAssertTrue([self hasSpaceHeading:app named:@"Personal"]);
+    // The native start surface does not expose a WebView.
+    XCTAssertTrue([self startSearch:app].hittable);
+    XCTAssertEqualWithAccuracy([self dockX:app named:@"Personal"], (CGRectGetMidX(left) + CGRectGetMidX(right)) / 2, 1);
+}
+
 - (void)testSpaces {
     XCUIApplication *app = [self openPreview];
     XCUIElement *personal = app.buttons[@"Personal"].firstMatch;
