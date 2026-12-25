@@ -1335,5 +1335,16 @@ and the WKNavigation returned to the host. Do not reconstruct history in
 PHP, replace the view, or infer a user action from the URL. The adapter
 exercises live documents; product URL admission remains separate.
 
+### AGC-238g — Explicit scriptless HTTPS on iOS 26
+
+Nook v1.7.0 `SitePermission.swift` has no per-origin denial that
+backports the 27 delegate. Chromium’s content setting to disable site
+JavaScript has a native WebKit equivalent: `WKWebpagePreferences.allowsContentJavaScript`.
+Require explicit static mode on 26. Keep the permission decision, native
+navigation and WebKit isolation separate. A site cannot invoke the
+script-only location API in that mode; this is not a location denial
+callback. Disclose restrictions and never rely on Google search or
+script-heavy pages working without JavaScript. No host evaluation of web input.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
