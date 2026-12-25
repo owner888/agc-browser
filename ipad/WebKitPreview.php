@@ -126,11 +126,13 @@ final class WebKitPreview
 
     /** Only needed if WebKit stops before the very first commit. Never use a tab title or URL as HTML. */
     private \WeakMap $numbers;
+    private \WeakMap $persistent;
 
     public function __construct(
         private readonly bool $online = false,
     ) {
         $this->numbers = new \WeakMap();
+        $this->persistent = new \WeakMap();
     }
 
     /** @return array{string, ?WebView} A headless workspace has no native window. */
@@ -177,6 +179,7 @@ final class WebKitPreview
                 $event->preventDefault();
             });
             $this->numbers[$view] = $number;
+            $this->persistent[$view] = $session !== null && !$session->isEphemeral();
             if ($initial || !$this->browsing()) {
                 $this->loadInitial($view);
             }
@@ -190,9 +193,12 @@ final class WebKitPreview
     public function loadInitial(WebView $view): void
     {
         if ($this->browsing()) {
-            $note = $this->mode === 'scriptless'
-                ? 'Website JavaScript is off on iPadOS 26. Some sites and search results may not work.'
+            $note = $this->persistent[$view] ?? false
+                ? 'This profile keeps website data between launches. Clear Site Data turns this off.'
                 : 'Tabs in this profile share temporary website data until the last tab closes.';
+            if ($this->mode === 'scriptless') {
+                $note .= ' Website JavaScript is off on iPadOS 26. Some sites and search results may not work.';
+            }
             $view->page()->loadHTML(<<<HTML
             <!doctype html><html lang="en"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">

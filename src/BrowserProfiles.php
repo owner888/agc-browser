@@ -85,7 +85,56 @@ final class BrowserProfiles
             BrowserArchiveRecord::class,
             BrowserNoteRecord::class,
             BrowserPreferences::class,
+            ...($webKit ? [BrowserWebsiteStorage::class] : []),
         ], configuration: new ModelConfiguration(url: $path))), $webKit);
+    }
+
+    public function websiteStorage(): ?BrowserWebsiteStorage
+    {
+        if (!$this->webKitWorkspace) {
+            return null;
+        }
+        $rows = $this->context->fetch(new FetchDescriptor(BrowserWebsiteStorage::class, fetchLimit: 2));
+        if ($rows === []) {
+            return null;
+        }
+        if (count($rows) !== 1 || $rows[0]->key !== 'regular' || !preg_match('/^[a-f0-9]{32}$/D', $rows[0]->token)) {
+            throw new RuntimeException('Invalid website storage preference');
+        }
+        return $rows[0];
+    }
+
+    /** Save the deletion marker before yielding to WebKit. A relaunch must finish deletion first. */
+    public function changeWebsiteStorage(bool $enable, bool $clearing = false): ?BrowserWebsiteStorage
+    {
+        if (!$this->webKitWorkspace) {
+            throw new \LogicException('Website storage requires a regular iPad workspace');
+        }
+        $row = $this->websiteStorage();
+        try {
+            if ($enable) {
+                if ($row !== null) {
+                    throw new \LogicException('Website storage already configured');
+                }
+                $row = new BrowserWebsiteStorage();
+                $row->token = bin2hex(random_bytes(16));
+                $this->context->insert($row);
+            } elseif ($row !== null) {
+                if ($clearing) {
+                    $row->clearing = true;
+                } elseif ($row->clearing) {
+                    $this->context->delete($row);
+                    $row = null;
+                } else {
+                    throw new \LogicException('Website storage has not been cleared');
+                }
+            }
+            $this->context->save();
+            return $row;
+        } catch (\Throwable $e) {
+            $this->context->rollback();
+            throw $e;
+        }
     }
 
     private function preferences(): BrowserPreferences

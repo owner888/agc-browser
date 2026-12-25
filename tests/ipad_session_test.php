@@ -126,6 +126,34 @@ try {
     }
     same(['about:blank'], array_column($reset->tabs->items, 'url'), 'reset replaces tabs with one local page');
     check(!$reset->isSplit() && $reset->restoreSession && $open()->tabs->items === [], 'no split or restore replay');
+    check(!$reset->keepsWebsiteData(), 'tab restoration does not retain sign-ins');
+    foreach (['Cancel', 'Save'] as $action) {
+        $panel->clickLabel('Actions');
+        $panel->frame(3);
+        $panel->clickLabel('Keep website data');
+        App::dispatch();
+        $panel->frame(3);
+        check($reset->confirmKeepWebKit && !$reset->keepsWebsiteData(), 'explicit website storage consent');
+        $panel->clickText($action);
+        $panel->frame(3);
+        same($action === 'Save', $open()->keepsWebsiteData(), 'only Save persists the storage choice');
+    }
+    $panel->clickLabel('Actions');
+    $panel->frame(3);
+    $panel->clickLabel('Keep website data');
+    App::dispatch();
+    $panel->frame(3);
+    check($reset->confirmClearWebKit && $reset->keepsWebsiteData(), 'turning off asks before clearing');
+    $panel->clickText('Cancel');
+    $panel->frame(3);
+    $private = $reset->startPrivateBrowsing();
+    check($private->isPrivate() && !$private->keepsWebsiteData(), 'private ignores the saved preference');
+    $private->endPrivateBrowsing();
+    $record = $reset->profiles->websiteStorage();
+    check(strlen($record->token) === 32, 'opaque per-catalog store name');
+    $reset->profiles->changeWebsiteStorage(false, clearing: true);
+    $pending = $open();
+    check(!$pending->keepsWebsiteData() && !$pending->canOpenTab(), 'interrupted deletion blocks stale startup pages');
 } finally {
     foreach (glob($dir . '/*') as $file) {
         unlink($file);

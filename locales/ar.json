@@ -77,6 +77,8 @@
     "Boost…": "Boost…",
     "Cookies…": "ملفات تعريف الارتباط…",
     "All regular tabs will close. Cookies and website data will be removed. You’ll need to sign in again.": "سيتم إغلاق كل علامات التبويب العادية وإزالة ملفات تعريف الارتباط وبيانات المواقع. ستحتاج إلى تسجيل الدخول مجددًا.",
+    "Keep website data": "الاحتفاظ ببيانات المواقع",
+    "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "سيتم إغلاق كل علامات التبويب العادية. بعد ذلك يمكن أن تبقى ملفات تعريف الارتباط وبيانات المواقع على iPad بعد الخروج. مسح بيانات المواقع يوقف هذا الخيار.",
     "Clear Site Data…": "حذف بيانات الموقع…",
     "Switch Tab": "مبدّل علامات التبويب",
     "Close Peek (Esc)": "إغلاق النظرة السريعة (Esc)",

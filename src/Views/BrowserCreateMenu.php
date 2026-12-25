@@ -39,6 +39,19 @@ final class BrowserCreateMenu
                 ->foregroundStyle(Color::primary),
         )
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
+        if ($s->confirmKeepWebKit) {
+            return $button->alert(
+                'Keep website data',
+                isPresented: $s->confirmKeepWebKit,
+                actions: [
+                    Button('Cancel', role: \ButtonRole::cancel),
+                    Button('Save', action: fn() => $s->clearWebKitData(enable: true)),
+                ],
+                message: String(
+                    localized: 'All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.',
+                ),
+            );
+        }
         if (!$s->confirmClearWebKit) {
             return $button;
         }
@@ -47,7 +60,7 @@ final class BrowserCreateMenu
             isPresented: $s->confirmClearWebKit,
             actions: [
                 Button('Cancel', role: \ButtonRole::cancel),
-                Button('Clear', action: $s->clearWebKitData(...), role: \ButtonRole::destructive),
+                Button('Clear', action: fn() => App::go($s->clearWebKitData(...)), role: \ButtonRole::destructive),
             ],
             message: String(
                 localized: 'All regular tabs will close. Cookies and website data will be removed. You’ll need to sign in again.',
@@ -64,6 +77,15 @@ final class BrowserCreateMenu
         ));
         $profiles = $s->namedProfiles();
         $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
+        $keep = new \Binding($s->keepsWebsiteData(...), static function (bool $on) use ($s): void {
+            self::run($s, static function () use ($s, $on): void {
+                if ($on) {
+                    $s->confirmKeepWebKit = true;
+                } else {
+                    $s->confirmClearWebKit = true;
+                }
+            });
+        });
         return VStack(spacing: 0)(
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
@@ -71,6 +93,12 @@ final class BrowserCreateMenu
             $s->profiles->webKitWorkspace
                 ? Toggle('Restore tabs on startup', isOn: $restore)
                     ->accessibilityLabel('Restore tabs on startup')
+                    ->frame(height: self::ROW)
+                    ->padding(Edge::horizontal, 10)
+                : null,
+            $s->profiles->webKitWorkspace && $s->canStartPrivateBrowsing()
+                ? Toggle('Keep website data', isOn: $keep)
+                    ->accessibilityLabel('Keep website data')
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
                 : null,

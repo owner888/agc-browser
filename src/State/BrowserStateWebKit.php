@@ -17,9 +17,36 @@ trait BrowserStateWebKit
 
     private function webKitSession(?string $profile): ?Session
     {
-        return $this->preview?->browsing()
-            ? ($this->webKitSessions[$profile ?? ''] ??= Session::newEphemeralSession())
-            : null;
+        if (!$this->preview?->browsing()) {
+            return null;
+        }
+        if ($this->changingStorage || $this->websiteStorage?->clearing) {
+            throw new \LogicException('Website data removal is in progress');
+        }
+        return $this->webKitSessions[$profile ?? ''] ??= $this->websiteStorage === null
+            ? Session::newEphemeralSession()
+            : $this->persistentSession($profile);
+    }
+
+    private ?BrowserWebsiteStorage $websiteStorage = null;
+    private bool $changingStorage = false;
+    public bool $confirmKeepWebKit = false;
+
+    public function keepsWebsiteData(): bool
+    {
+        return $this->websiteStorage !== null && !$this->websiteStorage->clearing;
+    }
+
+    private function persistentSession(?string $profile): Session
+    {
+        if (
+            $this->websiteStorage === null
+            || $this->isPrivate()
+            || $profile !== null && !isset($this->profiles->items[$profile])
+        ) {
+            throw new \LogicException('No regular WebKit profile');
+        }
+        return Session::newSession('agc-ipad:' . $this->websiteStorage->token . ':' . ($profile ?? 'default'));
     }
 
     private static function restorableWebKitURL(string $url): bool
@@ -35,6 +62,10 @@ trait BrowserStateWebKit
     public function startWebKitWorkspace(): void
     {
         if ($this->preview === null || $this->closed || $this->isPrivate()) {
+            return;
+        }
+        if ($this->websiteStorage?->clearing) {
+            $this->clearWebKitData();
             return;
         }
         if ($this->tabs->items === []) {
@@ -118,9 +149,13 @@ trait BrowserStateWebKit
     public bool $confirmClearWebKit = false;
 
     /** Retire every regular website store. A hidden page could otherwise write its cookies straight back. */
-    public function clearWebKitData(): void
+    public function clearWebKitData(bool $enable = false): void
     {
-        if (!$this->canStartPrivateBrowsing() || $this->window?->isDestroyed()) {
+        if (
+            !$this->canStartPrivateBrowsing()
+            || $this->window?->isDestroyed()
+            || $enable && (!$this->profiles->webKitWorkspace || $this->websiteStorage !== null)
+        ) {
             return;
         }
         $this->dismissAddress();
@@ -140,13 +175,41 @@ trait BrowserStateWebKit
         $this->closedTabs = [];
         $this->updateClosedMenu();
         $this->saveWebKitWorkspace();
-        $this->openTab();
-        $this->showToast('checkmark.circle', String(localized: 'Site Data Cleared'));
+        $this->changingStorage = true;
+        try {
+            if ($enable) {
+                $this->websiteStorage = $this->profiles->changeWebsiteStorage(true);
+            } elseif ($this->websiteStorage !== null) {
+                $this->websiteStorage = $this->profiles->changeWebsiteStorage(false, clearing: true);
+                foreach ([null, ...array_keys($this->profiles->items)] as $profile) {
+                    $this->persistentSession($profile)->clearData(\MyPHP\SiteData::ALL);
+                }
+                $this->websiteStorage = $this->profiles->changeWebsiteStorage(false);
+            }
+        } catch (\Throwable) {
+            $this->report($enable ? 'The operation couldn’t be completed.' : 'Site data clearing was not confirmed.');
+            return;
+        } finally {
+            $this->changingStorage = false;
+        }
+        if (!$this->closed) {
+            $this->openTab();
+            $this->showToast(
+                'checkmark.circle',
+                $enable ? String(localized: 'Enabled') : String(localized: 'Site Data Cleared'),
+            );
+        }
     }
 
     public function canStartPrivateBrowsing(): bool
     {
-        return $this->preview !== null && !$this->closed && !$this->isPrivate() && $this->privateWorkspace === null;
+        return (
+            $this->preview !== null
+            && !$this->changingStorage
+            && !$this->closed
+            && !$this->isPrivate()
+            && $this->privateWorkspace === null
+        );
     }
 
     public function startPrivateBrowsing(): ?self
@@ -166,6 +229,7 @@ trait BrowserStateWebKit
         $this->dismissAddress();
         $this->createMenuVisible = false;
         $this->confirmClearWebKit = false;
+        $this->confirmKeepWebKit = false;
         $this->linkOffer = null;
         // Bind the same composition root before switching. Do not put this
         // short-lived state in a window's long-lived view-file cache.

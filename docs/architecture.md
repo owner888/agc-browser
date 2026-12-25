@@ -1497,5 +1497,19 @@ closing pages so a lazy restored URL cannot run during the reset.
 Keep the catalog, saved items and settings, checkpoint an empty tab
 snapshot and open a local tab. This isn't per-domain deletion.
 
+### AGC-250 — Opt-in named website storage
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/Profile.swift` owns
+an identified WebKit store per profile. Chromium iOS
+`ios/web/web_state/ui/wk_web_view_configuration_provider.mm` separates
+off-the-record views. Keep that work in MyPHP, not PHP cookie copies.
+The iPad-only SQLite consent record holds a random namespace and
+deletion flag. A new catalog cannot inherit a previous catalog's data.
+Explicit enable and disable close regular tabs. Private and memory-only
+catalogs never open named sessions. Mark a deletion before yielding to
+WebKit; retry a pending deletion before mounting restored URLs. Remove
+the namespace only after WebKit completes. No authentication guarantee:
+expiry and sign-in requirements remain with the site and OS.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

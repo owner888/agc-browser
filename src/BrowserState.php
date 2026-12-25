@@ -503,6 +503,7 @@ final class BrowserState
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
+        $this->websiteStorage = $profiles->websiteStorage();
         $this->startupLoadMode = isset(self::STARTUP_LOAD_MODES[$m = $profiles->startupLoadMode()])
             ? $m
             : 'favoritesAndSpace';
@@ -2263,7 +2264,12 @@ final class BrowserState
 
     public function canOpenTab(): bool
     {
-        return !$this->closed && ($this->preview === null || count($this->tabs->items) < WebKitPreview::TAB_LIMIT);
+        return (
+            !$this->closed
+            && !$this->changingStorage
+            && !$this->websiteStorage?->clearing
+            && ($this->preview === null || count($this->tabs->items) < WebKitPreview::TAB_LIMIT)
+        );
     }
 
     /** @var array<string,\MyPHP\Session> Session::detach drops the store with the last view. */
