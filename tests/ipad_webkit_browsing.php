@@ -41,6 +41,11 @@ App::whenReady(static function () use ($window): void {
     $page = $view->page();
     $id = $s->tabs->selection;
     RunLoop::await(static fn() => $page->url() === 'about:blank' && !$page->isLoading(), 5);
+    $uploads = FFI::cdef('int fixture_uploads(int page_id);');
+    $check(
+        $uploads->fixture_uploads($view->native()->page->id) === 1,
+        'regular online tab uses the native file chooser',
+    );
     $mode = MyPHP\Native\iOS::isolatedURLMode();
     $check(
         str_contains(
@@ -261,6 +266,10 @@ App::whenReady(static function () use ($window): void {
         $privateView->native()->place([0, 0, 900, 700], null, 700);
         $secret = $privateView->page();
         RunLoop::await(static fn() => $secret->url() === 'about:blank' && !$secret->isLoading(), 5);
+        $check(
+            $uploads->fixture_uploads($privateView->native()->page->id) === 0,
+            'private file picker remains disabled',
+        );
         $private->address = 'example.com';
         $private->navigate();
         RunLoop::await(static fn() => $secret->url() === 'https://example.com/' && !$secret->isLoading(), 10);

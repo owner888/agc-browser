@@ -1452,5 +1452,15 @@ No platform frame restoration: iPadOS owns geometry. Clearing the setting
 removes the saved rows, not secure erasure of SQLite or backups.
 A broken catalog is not replaced; show an explicit temporary-mode notice.
 
+### AGC-246 — Keep website file selection inside UIKit
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` forwards the open panel;
+`NookiOS/BrowserModel+Seams.swift` still cancels it. Chromium
+`chrome/browser/file_select_helper.h` covers chooser cancellation
+during teardown. Use WebKit and UIKit, not desktop path callbacks.
+Only regular online pages opt in, including lazily restored pages.
+No file paths in PHP or website bridge. No policy change for document
+POSTs. No claim of camera, private upload or picker UI acceptance.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

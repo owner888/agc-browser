@@ -2276,7 +2276,11 @@ final class BrowserState
         }
         try {
             $profile = $this->activeProfile();
-            [$title, $view] = $this->preview->create($this->window, $this->webKitSession($profile));
+            [$title, $view] = $this->preview->create(
+                $this->window,
+                $this->webKitSession($profile),
+                uploads: !$this->isPrivate(),
+            );
         } catch (Throwable $error) {
             $this->report($error->getMessage());
             return null;

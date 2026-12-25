@@ -62,7 +62,12 @@ trait BrowserStateWebKit
         ) {
             return null;
         }
-        [, $view] = $this->preview->create($this->window, $this->webKitSession($tab['profileId']), initial: false);
+        [, $view] = $this->preview->create(
+            $this->window,
+            $this->webKitSession($tab['profileId']),
+            initial: false,
+            uploads: !$this->isPrivate(),
+        );
         if ($view !== null) {
             $this->views[$id] = $view;
             $this->observePage($view, $id);

@@ -29,13 +29,15 @@ Choose **Actions → Restore tabs on startup** to save regular tab titles and co
 
 Choose **Actions → Private Browsing** to open a separate temporary workspace. The regular tabs stay open but do not share website data with it. Use **Close Private Tabs** in the sidebar or close the last private tab to return. In a compact window use Back to reveal the sidebar. Private Browsing does not make you anonymous to websites or networks.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-36 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. This does not enable form navigation by POST, camera capture or downloads. Actual picker presentation still requires device verification.
+
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-37 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-36 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-37 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
