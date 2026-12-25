@@ -2052,5 +2052,26 @@ to a divider's box painted the gap. Give the iPad group its padding
 on a stack around the native rule, not a custom drawing or global
 change to MyPHP's box model. Keep desktop's presentation unchanged.
 
+### AGC-292 — Let WebKit honor dark appearance in the bundled new tab
+
+Nook v1.7.0 `NookiOS/RootView+iPad.swift` distinguishes an empty
+detail from an active WKWebView, while Chromium's iOS
+`ntp/ui/new_tab_page_view_controller.mm` adapts its own background to
+the interface style. Neither owns our in-engine policy notice. Only
+the existing bundled browsing document opts into WebKit's native
+light and dark canvas/ink using color-scheme metadata. Keep the
+opaque view, default-src 'none', policy text and both script modes.
+No remote page restyling, script, extra native view or theme query.
+
+Compare the signed macOS saved fixture's own first Metal frame
+before (db3cce4) and after the workspace changes (2f10ac4) at 2×.
+Both 2400×1440 PNGs have SHA-256
+`f46ab4079545fca276d9f4337a37a1a207f4a4ef3a0fd37190f61e13702cde02`.
+This comparison covers the empty desktop shell only. An earlier
+attempt to compare subsequent popover frames first returned a stale
+image and then timed out waiting for redraws: the probe window
+reported occluded. Those frames are not evidence. No claim about
+pixel parity with Arc itself or every desktop state.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

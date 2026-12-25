@@ -947,6 +947,38 @@
 }
 #endif
 
+#if AGC_TEST_NEW_TAB_APPEARANCE
+- (void)testNewTabAppearance {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *page = app.webViews.firstMatch;
+    // Sample the bundled document below its text, not the surrounding chrome.
+    BOOL dark = AGC_TEST_NEW_TAB_APPEARANCE == 2;
+    NSPredicate *painted = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *view, NSDictionary *bindings) {
+        UIImage *image = view.screenshot.image;
+        CGImageRef source = image.CGImage;
+        if (!source) return NO;
+        size_t w = CGImageGetWidth(source), h = CGImageGetHeight(source);
+        CGImageRef patch = CGImageCreateWithImageInRect(source, CGRectMake(w / 2, h * 3 / 4, 1, 1));
+        if (!patch) return NO;
+        uint8_t rgba[4] = {};
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef ctx = CGBitmapContextCreate(rgba, 1, 1, 8, 4, space, kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        if (ctx) {
+            CGContextDrawImage(ctx, CGRectMake(0, 0, 1, 1), patch);
+            CGContextRelease(ctx);
+        }
+        CGImageRelease(patch);
+        NSLog(@"New Tab canvas: %d %d %d %d", rgba[0], rgba[1], rgba[2], rgba[3]);
+        return rgba[3] == 255 && (dark ? MAX(MAX(rgba[0], rgba[1]), rgba[2]) < 64
+                                      : MIN(MIN(rgba[0], rgba[1]), rgba[2]) > 220);
+    }];
+    [self expectationForPredicate:painted evaluatedWithObject:page handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+    [self capture:@"Local document"];
+}
+#endif
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

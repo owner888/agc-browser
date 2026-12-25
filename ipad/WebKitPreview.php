@@ -206,8 +206,11 @@ final class WebKitPreview
             if ($this->mode === 'scriptless') {
                 $note .= ' Website JavaScript is off on iPadOS 26. Some sites and search results may not work.';
             }
+            // Only this bundled document opts in to WebKit's native dark
+            // canvas and ink. No style/script permission or remote injection.
             $view->page()->loadHTML(<<<HTML
             <!doctype html><html lang="en"><meta charset="utf-8">
+            <meta name="color-scheme" content="light dark">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
             <title>New Tab</title><main><p>Search or enter an HTTPS address in the address bar.</p><p>$note</p><p>For DuckDuckGo HTML search, type <code>!ddg</code> followed by your search terms.</p></main>
