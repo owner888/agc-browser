@@ -528,6 +528,15 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 ...$navigation(),
                 ...$miniAdopt,
                 ...(
+                    isset($this->webKitCapture[$tab['id'] ?? ''])
+                        ? [Button(action: fn() => $this->stopWebKitCapture(
+                            $tab['id'],
+                        ), label: Label('Stop', systemImage: 'record.circle.fill')->foregroundStyle(Color::red))->help(
+                            'Stop',
+                        )]
+                        : []
+                ),
+                ...(
                     ($offer = $this->linkOffer) !== null && $offer['tab'] === ($tab['id'] ?? null)
                         ? [Button(
                             action: fn() => $this->reviewLink($offer),

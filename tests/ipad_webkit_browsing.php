@@ -73,6 +73,21 @@ App::whenReady(static function () use ($window): void {
     );
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    $s->showWebKitMedia();
+    $check(
+        $s->webKitMediaVisible && !$s->webKitMedia['context'] && $page->mediaCapturePrompts() === null,
+        'headless host cannot arm prompts',
+    );
+    $check(!$page->setMediaCapturePrompts(1, true, true), 'invented context denied');
+    $s->webKitMediaVisible = false;
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, '["capture",1,1]');
+    $check($s->webKitCapture === [], 'untrusted capture state ignored');
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, '["capture",1,2]');
+    $check(count($s->webKitCapture[$id] ?? []) === 2, 'capture and muted indicators');
+    $s->stopWebKitCapture($id);
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, '["capture",0,0]');
+    $check($s->webKitCapture === [], 'ended capture clears indicators');
+    echo "PASS: no media prompt without a live scene; synthetic capture state and stop command\n";
     // This fixture has no key scene. Feed the product a current offer;
     // even explicit review must fail without a native one-shot candidate.
     $outcomes = new ArrayObject();

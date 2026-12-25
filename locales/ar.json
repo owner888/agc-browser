@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "سيتم إغلاق كل علامات التبويب العادية. بعد ذلك يمكن أن تبقى ملفات تعريف الارتباط وبيانات المواقع على iPad بعد الخروج. مسح بيانات المواقع يوقف هذا الخيار.",
     "Website Data": "بيانات المواقع",
     "Cookies": "ملفات تعريف الارتباط",
+    "Ask lets this page request access. Leaving the page resets these choices.": "يسمح «السؤال» لهذه الصفحة بطلب الوصول. تُعاد هذه الخيارات إلى الوضع الافتراضي عند مغادرة الصفحة.",
     "Clear Site Data…": "حذف بيانات الموقع…",
     "Switch Tab": "مبدّل علامات التبويب",
     "Close Peek (Esc)": "إغلاق النظرة السريعة (Esc)",

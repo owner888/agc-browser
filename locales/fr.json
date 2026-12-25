@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "Tous les onglets ordinaires seront fermés. Les cookies et données des sites pourront rester sur cet iPad après avoir quitté l’app. Effacer ces données désactive cette option.",
     "Website Data": "Données des sites",
     "Cookies": "Cookies",
+    "Ask lets this page request access. Leaving the page resets these choices.": "« Demander » permet à cette page de solliciter l’accès. Ces choix sont réinitialisés lorsque vous quittez la page.",
     "Clear Site Data…": "Effacer les données du site…",
     "Switch Tab": "Changer d’onglet",
     "Close Peek (Esc)": "Fermer Coup d’œil (Échap)",

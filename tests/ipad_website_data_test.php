@@ -67,7 +67,36 @@ check(!$data->confirm && $data->error !== '' && count($data->filtered()) === 1, 
 $ui->clickLabel('Done');
 $settle();
 check(!$data->visible && $data->filtered() === [] && $data->query === '', 'dismissal forgets all records');
+$s->tabs->commit($s->tabs->selection, 'https://example.com/');
+$s->tabs->update($s->tabs->selection, ['showWeb' => true, 'secureContent' => true, 'loading' => false]);
+$settle();
+$ui->clickLabel('Actions');
+$settle();
+$ui->clickLabel('Site Permissions…');
+$settle();
+check(
+    $s->webKitMediaVisible && $ui->byText('example.com') !== null && $ui->byText('Site Permissions') !== null,
+    'site permissions bound to current host',
+);
+check(
+    $ui->byText('Camera') !== null && $ui->byText('Microphone') !== null && $ui->byText('Location') !== null,
+    'both media controls and blocked location',
+);
+$s->chooseWebKitMedia($s->webKitMedia, 'camera', 'ask');
+check(
+    !$s->webKitMedia['camera'] && !$s->webKitMedia['microphone'] && !$s->webKitMedia['context'],
+    'never enable a prompt without a native document token',
+);
+$ui->clickLabel('Done');
+$settle();
+check(!$s->webKitMediaVisible, 'permissions sheet dismissed');
+$s->tabs->update($s->tabs->selection, ['secureContent' => false]);
+$s->showWebKitMedia();
+check(!$s->webKitMediaVisible, 'no choices on insecure content');
+$s->showError = false;
 $private = $s->startPrivateBrowsing();
+$private->showWebKitMedia();
+check(!$private->webKitMediaVisible && !$s->webKitMedia, 'private workspace cannot inherit or enable media');
 $private->websiteData->open($private);
 check(!$private->websiteData->visible, 'private workspace has no data browser');
 $private->endPrivateBrowsing();

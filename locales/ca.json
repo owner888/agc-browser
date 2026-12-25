@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "Es tancaran totes les pestanyes normals. A partir d’ara, les galetes i les dades es podran conservar a l’iPad en sortir. Esborra les dades dels llocs per desactivar-ho.",
     "Website Data": "Dades dels llocs web",
     "Cookies": "Galetes",
+    "Ask lets this page request access. Leaving the page resets these choices.": "«Pregunta» permet que aquesta pàgina sol·liciti accés. En sortir de la pàgina es restableixen les opcions.",
     "Clear Site Data…": "Eliminar les dades del lloc…",
     "Switch Tab": "Canviador de pestanyes",
     "Close Peek (Esc)": "Tancar Vista ràpida (Esc)",

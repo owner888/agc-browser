@@ -34,6 +34,7 @@ foreach ([
     'BrowserWebsiteStorage',
     'State/BrowserWebsiteData',
     'Views/BrowserWebsiteDataSheet',
+    'Views/BrowserMediaPermissions',
     'BrowserProfileRecord',
     'BrowserSpaceRecord',
     'BrowserSavedRecord',

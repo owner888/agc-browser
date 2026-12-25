@@ -147,6 +147,89 @@ trait BrowserStateWebKit
         }
     }
 
+    public bool $webKitMediaVisible = false;
+    public array $webKitMedia = [];
+    /** @var array<string,array<int,true>> */
+    public array $webKitCapture = [];
+
+    public function showWebKitMedia(): void
+    {
+        $tab = $this->tabs->active();
+        if (
+            !$this->canStartPrivateBrowsing()
+            || !$tab
+            || !$tab['showWeb']
+            || $tab['loading']
+            || ($tab['secureContent'] ?? false) !== true
+            || $tab['pendingUrl'] !== null
+            || !self::restorableWebKitURL($tab['url'])
+        ) {
+            $this->webKitMediaVisible = false;
+            $this->webKitMedia = [];
+            $this->report('Open a loaded website to inspect its permissions.');
+            return;
+        }
+        $view = $this->activeView();
+        $choices =
+            $view && !$view->isDestroyed() && $view->page()->url() === $tab['url']
+                ? $view->page()->mediaCapturePrompts()
+                : null;
+        $this->webKitMedia =
+            [
+                'tab' => $tab['id'],
+                'host' => parse_url($tab['url'], PHP_URL_HOST),
+                'url' => $tab['url'],
+            ] + ($choices ?? ['context' => 0, 'camera' => false, 'microphone' => false]);
+        $this->webKitMediaVisible = true;
+    }
+
+    public function chooseWebKitMedia(array $policy, string $kind, string $choice): void
+    {
+        if (
+            !$this->webKitMediaVisible
+            || !$this->canStartPrivateBrowsing()
+            || !$policy
+            || $policy !== $this->webKitMedia
+            || !$policy['context']
+            || !in_array($kind, ['camera', 'microphone'], true)
+            || !in_array($choice, ['block', 'ask'], true)
+        ) {
+            return;
+        }
+        $policy[$kind] = $choice === 'ask';
+        $tab = $this->tabs->active();
+        $view = $this->activeView();
+        if (
+            ($tab['id'] ?? null) !== $policy['tab']
+            || $tab['url'] !== $policy['url']
+            || !$view
+            || $view->isDestroyed()
+            || $view->page()->url() !== $policy['url']
+            || !$view->page()->setMediaCapturePrompts($policy['context'], $policy['camera'], $policy['microphone'])
+        ) {
+            $this->webKitMediaVisible = false;
+            $this->webKitMedia = [];
+            $this->report('The selected site changed; confirm again.');
+            return;
+        }
+        $this->webKitMedia = $policy;
+    }
+
+    public function stopWebKitCapture(string $tab): void
+    {
+        $view = $this->views[$tab] ?? null;
+        if (!$this->preview || !$view || $view->isDestroyed()) {
+            return;
+        }
+        foreach ([\MyPHP\CaptureKind::Camera, \MyPHP\CaptureKind::Microphone] as $kind) {
+            $view->page()->setCaptureState($kind, \MyPHP\CaptureState::None);
+        }
+        if (($this->webKitMedia['tab'] ?? null) === $tab) {
+            $this->webKitMedia = [];
+            $this->webKitMediaVisible = false;
+        }
+    }
+
     public bool $confirmClearWebKit = false;
 
     /** Retire every regular website store. A hidden page could otherwise write its cookies straight back. */
@@ -237,6 +320,15 @@ trait BrowserStateWebKit
         // Bind the same composition root before switching. Do not put this
         // short-lived state in a window's long-lived view-file cache.
         $this->privateBody = $child->bindPrivateWorkspace();
+        // Revoke a still-pending Ask even before a capture indicator arrives.
+        if (($this->webKitMedia['context'] ?? 0) !== 0) {
+            $this->stopWebKitCapture($this->webKitMedia['tab']);
+        }
+        foreach (array_keys($this->webKitCapture) as $tab) {
+            $this->stopWebKitCapture($tab);
+        }
+        $this->webKitMediaVisible = false;
+        $this->webKitMedia = [];
         $this->privateWorkspace = $child;
         return $child;
     }

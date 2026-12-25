@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "Todos os separadores normais serão fechados. Os cookies e os dados dos sites poderão ficar neste iPad depois de sair. Limpar os dados dos sites desativa esta opção.",
     "Website Data": "Dados dos sites",
     "Cookies": "Cookies",
+    "Ask lets this page request access. Leaving the page resets these choices.": "Perguntar permite que esta página peça acesso. As opções são repostas ao sair da página.",
     "Clear Site Data…": "Limpar dados do site…",
     "Switch Tab": "Mudar de separador",
     "Close Peek (Esc)": "Fechar a visualização rápida (Esc)",

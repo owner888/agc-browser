@@ -189,6 +189,26 @@ trait BrowserStatePageEvents
             $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->addressChanged($id, $url);
             });
+            $view->page()->on('captureStateChanged', static function (
+                \MyPHP\CaptureKind $kind,
+                \MyPHP\CaptureState $capture,
+            ) use ($weak, $id): void {
+                $s = $weak->get();
+                if ($s === null || $s->closed || !isset($s->views[$id])) {
+                    return;
+                }
+                if ($capture === \MyPHP\CaptureState::None) {
+                    unset($s->webKitCapture[$id][$kind->value]);
+                    if (empty($s->webKitCapture[$id])) {
+                        unset($s->webKitCapture[$id]);
+                    }
+                } else {
+                    $s->webKitCapture[$id][$kind->value] = true;
+                    if ($s->tabs->selection !== $id || !$s->canStartPrivateBrowsing()) {
+                        $s->stopWebKitCapture($id);
+                    }
+                }
+            });
             $view->page()->on('downloadLink', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, false, true);
             });

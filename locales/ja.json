@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "通常のタブをすべて閉じます。今後は終了後も Cookie とサイトデータがこの iPad に残ることがあります。サイトデータを消去するとオフになります。",
     "Website Data": "Webサイトデータ",
     "Cookies": "Cookie",
+    "Ask lets this page request access. Leaving the page resets these choices.": "「確認」にするとこのページがアクセスを要求できます。ページを離れると設定はリセットされます。",
     "Clear Site Data…": "サイトデータを消去…",
     "Switch Tab": "タブを切り替える",
     "Close Peek (Esc)": "ピークを閉じる（Esc）",

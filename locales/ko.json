@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "일반 탭이 모두 닫힙니다. 이후 앱을 종료해도 쿠키와 웹사이트 데이터가 이 iPad에 남을 수 있습니다. 사이트 데이터를 지우면 이 설정이 꺼집니다.",
     "Website Data": "웹사이트 데이터",
     "Cookies": "쿠키",
+    "Ask lets this page request access. Leaving the page resets these choices.": "‘묻기’를 선택하면 이 페이지에서 접근을 요청할 수 있습니다. 페이지를 떠나면 설정이 초기화됩니다.",
     "Clear Site Data…": "사이트 데이터 지우기…",
     "Switch Tab": "탭 전환",
     "Close Peek (Esc)": "훑어보기 닫기(Esc)",

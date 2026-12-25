@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "将关闭所有普通标签页。此后退出应用时，Cookie 和网站数据仍可保留在这台 iPad 上。清除网站数据会关闭此选项。",
     "Website Data": "网站数据",
     "Cookies": "Cookie",
+    "Ask lets this page request access. Leaving the page resets these choices.": "选择“询问”后，此页面可以请求访问权限。离开页面后将重置这些选项。",
     "Clear Site Data…": "清除网站数据…",
     "Switch Tab": "切换标签页",
     "Close Peek (Esc)": "关闭速览（Esc）",

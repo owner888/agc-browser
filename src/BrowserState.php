@@ -2519,6 +2519,16 @@ final class BrowserState
         if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
             return;
         }
+        if ($this->preview !== null && $this->handledSelection !== $this->tabs->selection) {
+            if (
+                isset($this->webKitCapture[$this->handledSelection])
+                || ($this->webKitMedia['tab'] ?? '') === $this->handledSelection
+            ) {
+                $this->stopWebKitCapture($this->handledSelection);
+            }
+            $this->webKitMediaVisible = false;
+            $this->webKitMedia = [];
+        }
         if (isset($this->linkOffer['tab']) && $this->linkOffer['tab'] !== $this->tabs->selection) {
             $this->linkOffer = null;
         }
@@ -3245,6 +3255,7 @@ final class BrowserState
                 $this->views[$id],
                 $this->pendingExports[$id],
                 $this->webKitTransfers[$id],
+                $this->webKitCapture[$id],
                 $this->topColorStops[$id],
                 $this->iconRequests[$id],
                 $this->navigationRequests[$id],
@@ -3660,7 +3671,7 @@ final class BrowserState
      */
     private function rendererGone(string $id, string $reason): void
     {
-        unset($this->pendingExports[$id], $this->webKitTransfers[$id]);
+        unset($this->pendingExports[$id], $this->webKitTransfers[$id], $this->webKitCapture[$id]);
         if (($this->linkOffer['tab'] ?? null) === $id) {
             $this->linkOffer = null;
         }

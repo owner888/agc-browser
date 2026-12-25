@@ -1552,5 +1552,18 @@ and reject stale replies on dismissal or workspace changes. The warning
 explains related hosts and live rewrites. This is not global opt-out,
 nor a way to see a private workspace or another script partition.
 
+### AGC-254 — Document-scoped media prompts
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+UIDelegate.swift`
+denies hidden readers and checks every requested device. Chromium iOS
+`ios/chrome/browser/permissions/model/permissions.mm` separates camera,
+microphone and location. Keep the current browser sheet tied to the
+opening document, with a separate Block/Ask choice per device. Unlike
+a permanent host allowlist, a choice only permits WebKit to prompt.
+Default, private, scriptless and unsupported contexts cannot grant.
+Revoke when leaving the tab, including split selection. Use public
+capture-state events and a Stop control. Real iOS prompts, native
+indicators, capture stop and visual parity still require a signed UI.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

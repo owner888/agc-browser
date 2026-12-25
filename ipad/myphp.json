@@ -7,7 +7,9 @@
     "myphp": "1.218.2",
     "ios": {
         "infoPlist": {
-            "UIDeviceFamily": [2]
+            "UIDeviceFamily": [2],
+            "NSCameraUsageDescription": "Allow video calls on websites you approve.",
+            "NSMicrophoneUsageDescription": "Allow audio calls on websites you approve."
         }
     }
 }

@@ -40,7 +40,11 @@ try {
         $plist = "$bundle/Info.plist";
         $strings = "$bundle/en.lproj/InfoPlist.strings";
         $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
-        $base = ['CFBundlePackageType' => 'APPL', 'UIDeviceFamily' => [2], 'CFBundleIdentifier' => $target->identifier];
+        $info = (array) $target->ios->infoPlist;
+        foreach (['NSCameraUsageDescription', 'NSMicrophoneUsageDescription'] as $key) {
+            same(true, is_string($info[$key] ?? null) && trim($info[$key]) !== '', "required media purpose $key");
+        }
+        $base = ['CFBundlePackageType' => 'APPL', 'CFBundleIdentifier' => $target->identifier] + $info;
         file_put_contents($plist, json_encode($base, JSON_THROW_ON_ERROR));
         exec('/usr/bin/plutil -convert binary1 -- ' . escapeshellarg($plist), $lines, $status);
         same(0, $status, 'created binary metadata, not an application');

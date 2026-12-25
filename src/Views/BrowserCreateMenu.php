@@ -46,6 +46,7 @@ final class BrowserCreateMenu
                         $s->websiteData->dismiss();
                     }
                 });
+            $button->sheet(isPresented: $s->webKitMediaVisible, content: fn() => BrowserMediaPermissions::view($s));
         }
         if ($s->confirmKeepWebKit) {
             return $button->alert(
@@ -109,6 +110,9 @@ final class BrowserCreateMenu
                     ->accessibilityLabel('Keep website data')
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
+                : null,
+            $s->canStartPrivateBrowsing()
+                ? self::row($s, 'media', 'Site Permissions…', 'hand.raised', '', $s->showWebKitMedia(...))
                 : null,
             $s->canStartPrivateBrowsing()
                 ? self::row(

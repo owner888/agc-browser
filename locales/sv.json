@@ -81,6 +81,7 @@
     "All regular tabs will close. From now on, cookies and website data can stay on this iPad after you quit. Clear Site Data turns this off.": "Alla vanliga flikar stängs. Cookies och webbplatsdata kan sedan finnas kvar på iPad när du avslutar. Rensa webbplatsdata för att stänga av detta.",
     "Website Data": "Webbplatsdata",
     "Cookies": "Cookies",
+    "Ask lets this page request access. Leaving the page resets these choices.": "Fråga låter sidan begära åtkomst. Valen återställs när du lämnar sidan.",
     "Clear Site Data…": "Rensa webbplatsdata …",
     "Switch Tab": "Byt flik",
     "Close Peek (Esc)": "Stäng Snabbtitt (Esc)",
