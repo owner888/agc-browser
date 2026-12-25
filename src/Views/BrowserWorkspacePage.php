@@ -113,7 +113,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ->cornerRadius(14)
             ->padding(8)
             ->id('load-error-view');
-    $renderPane = function (string $paneId, string $side) use ($folderTint) {
+    $renderPane = function (string $paneId, string $side, float $width) use ($folderTint) {
         $pTab = $this->tabs->items[$paneId] ?? null;
         if ($pTab === null) {
             return RoundedRectangle(cornerRadius: 12)
@@ -185,8 +185,11 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
         // occupy these sides and the pair must still be on screen.
         $opposite = $side === 'left' ? $this->splitRightId : $this->splitLeftId;
         $loading = $pTab['loading'] ?? false;
+        // In the tightest pair reduce only unused space, not button size.
+        $buttons = $focused ? 4 : 3;
+        $gap = max(0, min(8, ($width - 15 - (28 * $buttons)) / $buttons));
         $header = ZStack()(
-            HStack(spacing: 8)(
+            HStack(spacing: $gap)(
                 $paneButton('Back', 'arrow.left', fn() => $this->back($paneId), $pTab['back'] ?? false),
                 $paneButton('Forward', 'arrow.right', fn() => $this->forward($paneId), $pTab['forward'] ?? false),
                 $focused
@@ -266,11 +269,14 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                     $showSplit
                         ? GeometryReader(function (GeometryProxy $g) use ($renderPane, $folderTint) {
                             // Arc's split: 10pt around the panes and between them (the panes had 8pt more on the right before: 24pt taken for 16).
-                            $totalW = max(120.0, $g->size[0] - 20.0);
-                            $leftW = max(80.0, ($totalW - 10.0) * $this->splitFraction);
-                            $rightW = max(80.0, $totalW - 10.0 - $leftW);
+                            $totalW = max(0.0, $g->size[0] - 30.0);
+                            $leftW = $this->splitLeftWidth($totalW);
+                            $rightW = $totalW - $leftW;
                             return HStack(spacing: 0)(
-                                $renderPane((string) $this->splitLeftId, 'left')->frame(width: $leftW, maxHeight: INF),
+                                $renderPane((string) $this->splitLeftId, 'left', $leftW)->frame(
+                                    width: $leftW,
+                                    maxHeight: INF,
+                                ),
                                 // Arc's handle, measured from its screenshot: 2 by 24pt, white at 15% over the window, in the middle of the gap.
                                 Rectangle()
                                     ->fill(Color::clear)
@@ -296,7 +302,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                                         ->onEnded(fn() => $this->finishSplitResize()))
                                     ->onTapGesture(fn() => $this->resetSplitFraction(), count: 2)
                                     ->id('split-divider'),
-                                $renderPane((string) $this->splitRightId, 'right')->frame(
+                                $renderPane((string) $this->splitRightId, 'right', $rightW)->frame(
                                     width: $rightW,
                                     maxHeight: INF,
                                 ),

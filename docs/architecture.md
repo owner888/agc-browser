@@ -1199,5 +1199,20 @@ desktop deferred dispatch. Exercise the PHP tree and native placement
 separately: the offscreen fixture does not prove UIKit hit testing or
 actual window composition.
 
+### AGC-236 — Fit the pane toolbars to the space actually available
+
+Nook v1.7.0 `Nook/Components/WebsiteView/WebsiteView.swift` derives both
+rectangles from one divider and keeps the panes mounted. Chromium's
+`MultiContentsView::ClampToMinSize` transfers space between the panes.
+Neither supplies a two-page layout via CEF or WKWebView. Our shared
+workspace already measures the detail with GeometryReader. Subtract
+both gutters and the divider once, then constrain the **displayed**
+split, not the user's preferred ratio. Reserve the existing four-button
+toolbar on either side so changing focus does not move the pages.
+When even that cannot fit, share the width equally and reduce the gaps
+between buttons. Drag from the visible boundary. This is constant work
+on two widths, not a device breakpoint or a change to navigation.
+No new native API, storage or page instances.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

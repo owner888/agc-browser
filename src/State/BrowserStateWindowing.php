@@ -168,13 +168,24 @@ trait BrowserStateWindowing
         }
     }
 
+    // Either pane can become active: four 28pt buttons, four 8pt
+    // spaces including the spacer's edges, and two 7.5pt insets.
+    private const int SPLIT_TOOLBAR_WIDTH = (4 * 28) + (4 * 8) + 15;
+
+    /** Left share of the space available after the divider and gutters. */
+    public function splitLeftWidth(float $available): float
+    {
+        $minimum = min(self::SPLIT_TOOLBAR_WIDTH, $available / 2);
+        return max($minimum, min($available - $minimum, $available * $this->splitFraction));
+    }
+
     public function resizeSplit(float $deltaX, float $totalWidth): void
     {
-        if (!$this->isSplit() || $totalWidth <= 80.0) {
+        if (!$this->isSplit() || $totalWidth <= (2 * self::SPLIT_TOOLBAR_WIDTH)) {
             return;
         }
         if ($this->splitDragStart === null) {
-            $this->splitDragStart = $this->splitFraction;
+            $this->splitDragStart = $this->splitLeftWidth($totalWidth) / $totalWidth;
         }
         $this->splitFraction = max(0.2, min(0.8, $this->splitDragStart + ($deltaX / $totalWidth)));
     }

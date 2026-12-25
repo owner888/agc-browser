@@ -485,6 +485,53 @@ foreach ([[1032, 1376], [1376, 1032], [480, 800], [360, 640], [1032, 1376]] as [
     );
     check($browser->tabs->selection === 'tab-1' && $browser->splitFraction === 0.45, "split retained at $width");
 }
+// Drag to both limits on a roomy surface, shrink the workspace, then
+// recover the preferred fraction. No hand-coded device thresholds.
+foreach ([0.2, 0.8] as $fraction) {
+    $browser->splitFraction = $fraction;
+    $browser->pageMouseDown($fraction === 0.2 ? 'tab-1' : $other);
+    foreach ([1376, 800, 600, 480, 360, 320, 1376] as $width) {
+        [$screen->w, $screen->h] = [$width, 800];
+        $screen->frame(4);
+        [[, $x, , $w], [, $rx, , $rw]] = $placed();
+        $buttons = [];
+        $nodes = [$screen->root];
+        while ($node = array_pop($nodes)) {
+            if ($node->inert) {
+                continue;
+            }
+            if ($node->label === 'Close Split Pane') {
+                $buttons[] = $screen->rect($node);
+            }
+            array_push($nodes, ...$node->kids);
+        }
+        sort($buttons);
+        check(
+            count($buttons) === 2
+            && $buttons[0][0] >= $x
+            && ($buttons[0][0] + $buttons[0][2]) <= ($x + $w)
+            && $buttons[1][0] >= $rx
+            && ($buttons[1][0] + $buttons[1][2]) <= ($rx + $rw)
+            && $x >= 0
+            && ($rx + $rw) <= $width
+            && abs($rx - $x - $w - 10) < 0.1,
+            "close controls and 10pt divider fit at $fraction in $width",
+        );
+        check(
+            $browser->splitFraction === $fraction && ($width !== 1376 || abs(($w / ($w + $rw)) - $fraction) < 0.001),
+            "resize preserves requested ratio $fraction in $width",
+        );
+    }
+}
+$browser->resizeSplit(-15, 290);
+$browser->finishSplitResize();
+same(0.8, $browser->splitFraction, 'no room to move the divider: preserve the preference');
+$beforeDrag = $browser->splitLeftWidth(500);
+$browser->resizeSplit(-15, 500);
+$browser->finishSplitResize();
+same($beforeDrag - 15, $browser->splitLeftWidth(500), 'drag starts at the visible divider, not the stored ratio');
+$browser->pageMouseDown('tab-1');
+$browser->splitFraction = 0.45;
 $browser->swapSplitPanes();
 $screen->frame(3);
 check(array_column($placed(), 0) === [$peer, $embedded], 'swap moves both existing pages');
@@ -494,6 +541,16 @@ check(
     array_column($placed(), 0) === [$embedded] && $screen->byLabel('Try Again') !== null,
     'only failed pane unmounts',
 );
+foreach ([600, 360, 320] as $width) {
+    $screen->w = $width;
+    $screen->frame(4);
+    [$retryX, , $retryWidth] = $screen->rect($screen->byLabel('Try Again'));
+    check(
+        $retryX >= 10 && ($retryX + $retryWidth) <= ($placed()[0][1] - 10),
+        "retry remains inside failed pane at $width",
+    );
+}
+$screen->w = 1032;
 ($otherBackend->onCommit)('about:blank');
 $screen->frame(3);
 check(array_column($placed(), 0) === [$peer, $embedded], 'recovery remounts the same pair');

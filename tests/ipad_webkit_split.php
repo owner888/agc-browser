@@ -46,11 +46,12 @@ return static function (BrowserState $s, Window $window, FFI $host, Closure $che
         "[document.title, document.querySelector('details').open, document.documentElement.clientWidth]",
     );
     // Native placement, not an application window or an OS rotation.
-    foreach ([[1032, 1376], [1376, 1032], [360, 640], [1032, 1376]] as [$w, $h]) {
-        $lw = (int) (($w - 10) * 0.45);
-        $rw = $w - 10 - $lw;
-        $left->native()->place([0, 0, $lw, $h], null, $h);
-        $right->native()->place([$lw + 10, 0, $rw, $h], null, $h);
+    $s->splitFraction = 0.8;
+    foreach ([[1032, 1376], [1376, 1032], [360, 640], [320, 640], [1032, 1376]] as [$w, $h]) {
+        $lw = (int) $s->splitLeftWidth($w - 30);
+        $rw = $w - 30 - $lw;
+        $left->native()->place([10, 0, $lw, $h], null, $h);
+        $right->native()->place([$lw + 20, 0, $rw, $h], null, $h);
         $until = microtime(true) + 3;
         do {
             $l = $read($left);
@@ -130,5 +131,5 @@ return static function (BrowserState $s, Window $window, FFI $host, Closure $che
     );
     $s->closeFind(false);
     $s->closeTab($a);
-    echo "PASS: concurrent split loads, four resizes, refusal, loss, swap, targeted retry, cancellation and close\n";
+    echo "PASS: concurrent split loads, five resizes, refusal, loss, swap, targeted retry, cancellation and close\n";
 };
