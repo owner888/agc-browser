@@ -56,10 +56,14 @@ try {
     $s->splitFraction = 0.65;
     $transfer = new MyPHP\DownloadProgress(77, MyPHP\DownloadStatus::Downloading, '', received: 1024, total: 4096);
     $s->webKitTransfers['tab-1'] = $transfer;
-    $save = App::onDidResignActive($s->saveWebKitWorkspace(...));
+    $s->webKitMedia = $oldPolicy = ['tab' => 'tab-1', 'context' => 27, 'microphone' => true];
+    $s->webKitMediaVisible = true;
+    $save = App::onDidResignActive($s->resignWebKitWorkspace(...));
     App::activeChanged(false);
     App::activeChanged(true);
     $save();
+    $s->chooseWebKitMedia($oldPolicy, 'microphone', 'ask');
+    check(!$s->webKitMediaVisible && $s->webKitMedia === [], 'resign retires the permission sheet and late replies');
     same($transfer, $s->webKitTransfers['tab-1'], 'resign/activate does not synthesize a download result');
     $reopened = $open();
     check(
@@ -70,7 +74,7 @@ try {
     $private = $s->startPrivateBrowsing();
     $private->tabs->commit('tab-1', 'https://example.com/private');
     $private->saveWebKitWorkspace();
-    $off = App::onDidResignActive($s->saveWebKitWorkspace(...));
+    $off = App::onDidResignActive($s->resignWebKitWorkspace(...));
     App::activeChanged(false);
     $off();
     $r = $open();

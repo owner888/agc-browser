@@ -107,6 +107,15 @@ trait BrowserStateWebKit
         return $view;
     }
 
+    public function resignWebKitWorkspace(): void
+    {
+        // WebKit invalidates the document prompt token on background entry.
+        // Do not show an obsolete Ask selection or accept its queued action.
+        $this->webKitMediaVisible = false;
+        $this->webKitMedia = [];
+        $this->saveWebKitWorkspace();
+    }
+
     /** Save only on consent, scene deactivation and orderly close, never from scrolling or WebKit callbacks. */
     public function saveWebKitWorkspace(): void
     {

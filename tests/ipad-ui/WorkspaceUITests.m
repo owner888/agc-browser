@@ -192,4 +192,52 @@
     XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:15]);
     XCTAssertFalse(payload.exists);
 }
+- (void)testDocumentPermissions {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+    XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:8]);
+    [self capture:@"Permissions"];
+    XCUIElementQuery *blocks = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Block','阻止'}"]];
+    XCUIElementQuery *asks = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Ask','询问'}"]];
+    XCTAssertEqual(blocks.count, 2);
+    XCTAssertEqual(asks.count, 2);
+    XCUIElement *camera = [asks elementBoundByIndex:0];
+    XCUIElement *mic = [asks elementBoundByIndex:1];
+    BOOL standard = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27;
+    XCTAssertTrue([blocks elementBoundByIndex:0].selected && [blocks elementBoundByIndex:1].selected);
+    XCTAssertTrue([app.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Block','阻止'}"]].firstMatch.exists);
+    XCTAssertEqual(camera.enabled, standard);
+    XCTAssertEqual(mic.enabled, standard);
+    if (standard) {
+        [camera tap];
+        XCTAssertTrue(camera.selected && !mic.selected);
+        [mic tap];
+        XCTAssertTrue(camera.selected && mic.selected);
+        [[blocks elementBoundByIndex:0] tap];
+        XCTAssertTrue(!camera.selected && mic.selected);
+        [self capture:@"Microphone ask"];
+        [done tap];
+        [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+        XCTAssertTrue([done waitForExistenceWithTimeout:8]);
+        XCTAssertTrue(!camera.selected && mic.selected);
+    }
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                  app.state == XCUIApplicationStateRunningBackgroundSuspended);
+    [app activate];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:12]);
+    XCTAssertTrue([done waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue([body waitForExistenceWithTimeout:6]);
+    [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([blocks elementBoundByIndex:0].selected && [blocks elementBoundByIndex:1].selected);
+    [self capture:@"Reset permissions"];
+    [done tap];
+    XCTAssertTrue([body waitForExistenceWithTimeout:6]);
+}
 @end

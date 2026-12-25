@@ -22,7 +22,6 @@ try {
     $profiles = BrowserProfiles::iPad(App::path(MyPHP\PathName::UserData));
     $state = new BrowserState($profiles, preview: $preview);
     $state->claimWindowRecord();
-    App::onDidResignActive($state->saveWebKitWorkspace(...));
 } catch (Throwable) {
     // Do not overwrite an unreadable catalog or log its URLs and paths.
     MyPHP\Logger::error('Cannot open the iPad workspace. Using temporary storage.', 'browser');
@@ -30,6 +29,7 @@ try {
     $state->error = 'Cannot open the saved workspace. This session is temporary.';
     $state->showError = true;
 }
+App::onDidResignActive($state->resignWebKitWorkspace(...));
 App::whenReady(static function () use ($state, $preview): void {
     try {
         $preview->prepare();

@@ -1744,5 +1744,16 @@ a row during the asynchronous refresh. The full-clear cancellation
 must leave the document intact; confirmation replaces it with a local
 new tab. This is not evidence of an OS-wide data wipe.
 
+### AGC-269 — Retire stale media choices on scene resignation
+
+Following the per-device gate in Nook v1.7.0 `PageSession+UIDelegate.swift`
+and Chromium iOS `permissions.mm` (AGC-254), the displayed choice is
+a snapshot for one native document. MyPHP resets the permission token
+in `sceneDidEnterBackground:`. After Home the open sheet could still
+display Ask. Retire the UI snapshot when the app resigns active, even
+without tab persistence. Reopening reads the actual browser policy.
+This is not an OS permission change. The installed test only changes
+the browser's prompt preference on example.com; it never grants media.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
