@@ -40,6 +40,14 @@ App::whenReady(static function () use ($window): void {
         }
     };
 
+    $uploads = FFI::cdef('int fixture_uploads(int page_id);');
+    $checkRegularTabs = static function (int $count) use ($window, $uploads, $check): void {
+        $pages = $window->webViewList();
+        $check(count($pages) === $count, 'only mounted regular tabs');
+        foreach ($pages as $view) {
+            $check($uploads->fixture_uploads($view->native()->page->id) === 1, 'restored regular file input opt-in');
+        }
+    };
     $s = $open();
     $s->setRestoreSession(true);
     $urls = ['https://example.com/', 'https://example.com/?second', 'https://example.com/?background'];
@@ -79,6 +87,7 @@ App::whenReady(static function () use ($window): void {
         $s->activeView()->page()->eval("localStorage.getItem('restoreProbe') === null && !window.myphp") === true,
         'no website data restored',
     );
+    $checkRegularTabs(2);
     $s->tabs->selection = 'tab-3';
     $s->selectionChanged();
     RunLoop::await(
@@ -86,6 +95,8 @@ App::whenReady(static function () use ($window): void {
         10,
     );
     $check(count($window->webViewList()) === 3 && $s->activeView()->page()->url() === $urls[2], 'lazy background tab');
+    $checkRegularTabs(3);
+    echo "PASS: upload eligibility on restored split panes and lazy regular tab\n";
     $s->setRestoreSession(false);
     foreach ($window->webViewList() as $view) {
         $view->destroy();

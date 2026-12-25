@@ -1671,5 +1671,17 @@ bodies. Both OS versions reproduced duplicate delivery on reload
 before the fix. Native actions and counts verified; presentation and
 response simulated, not a visual or physical confirmation.
 
+### AGC-263 — Verify native picker wiring and multipart forms
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+UIDelegate.swift`
+forwards multiple and directory flags. Chromium iOS
+`ios/web/web_state/ui/crw_wk_ui_handler.mm` checks custom panel
+eligibility. Preserve explicit regular main-frame opt-in, no folders.
+WebKit already serializes multipart bodies, not PHP. Verify production
+picker configuration and server-decoded payloads in the native probe.
+The online product fixture additionally checks both restored split
+panes and the lazily mounted regular tab. Picker responses remain
+synthetic. Correct the old README's overly broad POST limitation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

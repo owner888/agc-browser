@@ -37,19 +37,19 @@ Choose **Actions → Private Browsing** to open a separate temporary workspace. 
 
 On an eligible iPadOS 27+ secure page, **Actions → Site Permissions…** offers separate **Block** (default) and **Ask** choices for camera and microphone. Ask lets the site request access through WebKit and the system, not an automatic grant. Retry the website action after changing a choice. Leaving the document resets it. Camera and microphone stay blocked in private browsing and on 26. Location stays blocked. Actual OS consent and capture have not been verified.
 
-Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. This does not enable form navigation by POST or camera capture. Actual picker presentation still requires device verification.
+Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. The simulator fixture verified ordinary same-origin multipart POSTs with single and multiple files. This is not a camera capture control. Actual picker presentation still requires device verification.
 
 For a same-origin HTTPS link marked for download, choose **Save Download** in a regular tab. Only after that action can WebKit stage a file for export to Files. The active tab shows download progress and a cancel button. After all bytes arrive, confirm the destination in Files; a full bar alone does not create a history entry. The preview accepts unencoded PDF, PNG, JPEG, plain text, ZIP and generic binary downloads of known size up to 256 MiB across active transfers, including paused files. Temporary copies may require additional storage. Pause and resume in the same tab when the server supports byte ranges and supplies a strong ETag. For an approved response over 32 MiB, the iPad target requests continued execution with system progress. Without a grant only brief UIKit time may be available. Signed system admission and duration are unverified. Files waits for the same active scene. Denial or expiry cancels the unfinished download. With Keep website data enabled, pause and choose Resume later to replace the profile’s previous checkpoint. Save the same link again within 24 hours to resume, even after relaunch. The OS can evict it sooner; Clear Site Data removes it. No redirects, private downloads, automatic attachments or persistent background transfers.
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-51 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-52 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-51 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-52 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
