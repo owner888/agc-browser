@@ -740,6 +740,55 @@
     XCTAssertTrue(body.exists);
 }
 
+- (CGFloat)dockX:(XCUIApplication *)app named:(NSString *)name {
+    for (XCUIElement *button in [app.buttons matchingIdentifier:name].allElementsBoundByIndex) {
+        if (CGRectGetMidY(button.frame) > app.frame.size.height * .9) return CGRectGetMidX(button.frame);
+    }
+    XCTFail(@"Missing dock item %@", name);
+    return 0;
+}
+- (void)testSpaces {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *personal = app.buttons[@"Personal"].firstMatch;
+    XCUIElement *space = app.buttons[@"Work284"].firstMatch;
+    XCTAssertTrue(personal.exists && !space.exists, @"Use only an empty single-space preview");
+    [self navigate:app to:@"example.com"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"New Space" chinese:@"新建空间"];
+    XCUIElement *field = app.alerts.textFields.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:8]);
+    [field typeText:@"Work284"];
+    [self press:app named:@"OK" chinese:@"好"];
+    XCTAssertTrue([space waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([original waitForNonExistenceWithTimeout:8]);
+    XCTAssertGreaterThan([self dockX:app named:@"Work284"], [self dockX:app named:@"Personal"]);
+    [self capture:@"New space"];
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *work = app.buttons[@"Example Domains"].firstMatch;
+    XCTAssertTrue([work waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Space Actions" chinese:@"空间操作"];
+    [self press:app named:@"Move to" chinese:@"移到"];
+    [self capture:@"Space order"];
+    XCUIElement *slot = [app.buttons matchingIdentifier:@"Personal"].allElementsBoundByIndex.lastObject;
+    XCTAssertLessThan(CGRectGetMidY(slot.frame), app.frame.size.height * .9);
+    [slot tap];
+    XCTAssertLessThan([self dockX:app named:@"Work284"], [self dockX:app named:@"Personal"]);
+    [self capture:@"Moved space"];
+    [personal tap];
+    XCTAssertTrue([original waitForExistenceWithTimeout:10]);
+    XCTAssertFalse(work.exists);
+    [space tap];
+    XCTAssertTrue([work waitForExistenceWithTimeout:10]);
+    XCTAssertFalse(original.exists);
+    [self press:app named:@"Space Actions" chinese:@"空间操作"];
+    [self press:app named:@"Delete Space…" chinese:@"删除空间…"];
+    [self press:app named:@"Delete Space" chinese:@"删除空间"];
+    XCTAssertTrue([space waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([original waitForExistenceWithTimeout:10]);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

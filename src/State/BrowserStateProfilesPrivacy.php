@@ -285,6 +285,23 @@ trait BrowserStateProfilesPrivacy
         }
     }
 
+    public function moveCurrentSpace(string $id, string $target): void
+    {
+        if (
+            $this->isPrivate()
+            || $this->closed
+            || $this->spaces->selection !== $id
+            || !isset($this->spaces->items[$target])
+        ) {
+            return;
+        }
+        try {
+            $this->spaces->move($id, $target);
+        } catch (Throwable $e) {
+            $this->report($e->getMessage());
+        }
+    }
+
     public function renameCurrentSpace(): void
     {
         if ($this->isPrivate() || $this->window === null || $this->window->isDestroyed()) {

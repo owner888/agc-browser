@@ -469,7 +469,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                                         )
                                 ),
                         ),
-                    $this->isPrivate() || !$this->spaceHeaderHovered
+                    $this->isPrivate() || !$this->spaceHeaderHovered && !\MyPHP\Device::isTouch()
                         ? null
                         : Menu('Space Actions', systemImage: 'ellipsis')(
                             Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(
@@ -483,6 +483,17 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                             Button('Rename Space…', action: fn() => App::later(fn() => App::go(
                                 $this->renameCurrentSpace(...),
                             ))),
+                            count($this->spaces->items) > 1
+                                ? Menu('Move to')(Each(array_values($this->spaces->items), id: 'spaceId')(
+                                    fn(BrowserSpaceRecord $target) => Button(
+                                        $target->name,
+                                        action: fn() => App::later(fn() => $this->moveCurrentSpace(
+                                            $spaceId,
+                                            $target->spaceId,
+                                        )),
+                                    )->disabled($target->spaceId === $spaceId),
+                                ))
+                                : null,
                             Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(
                                 BrowserSpaces::ICONS[$symbol],
                                 systemImage: $symbol,

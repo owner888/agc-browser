@@ -97,8 +97,16 @@ try {
     $r->switchSpace($second);
     $r->openTab();
     $r->tabs->commit('tab-3', 'https://example.com/other-space');
+    $otherWindow = $r->spaces->forWindow();
+    $r->moveCurrentSpace($primary, $second);
+    $r->moveCurrentSpace($second, 'removed');
+    same([$primary, $second], array_keys($r->spaces->items), 'ignore stale moves');
+    $r->moveCurrentSpace($second, $primary);
+    same([$second, $primary], array_keys($otherWindow->items), 'space order shared by ID');
+    same('tab-3', $r->tabs->selection, 'reorder preserves the active tab');
     $r->saveWebKitWorkspace();
     $r = $open();
+    same([$second, $primary], array_keys($r->spaces->items), 'persist space order');
     same($second, $r->spaces->selection, 'preserve selected space');
     same('https://example.com/other-space', $r->tabs->displayAddress(), 'restore active tab in other space');
     $r->switchSpace($primary);

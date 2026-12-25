@@ -137,6 +137,10 @@ Pinyin already active and skips without the Chinese keyboard key.
 follows the link, traverses history by toolbar and pinches to enlarge text.
 `testFindInPage` searches the IANA page for domain and checks
 first → second → first, then closes the bar and keyboard.
+Use **Actions → New Space**, then **Space Actions → Move to** beside
+the space name. Choose the space whose position you want. The bottom
+dots follow the new order; each space retains its own tabs.
+`testSpaces` creates and deletes Work284 in a clean Personal catalog.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

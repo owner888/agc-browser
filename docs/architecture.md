@@ -1931,5 +1931,18 @@ Use indexed profile/URL lookup and sorted overflow fetch, bump
 revision on revisits and cache the latest iPad query/grouping against
 state, revision, filters and clock. No iPad row hover mutations. On 27.2 the original gesture row opened the context menu on two plain taps. Use separate Open and Actions controls on touch, as in the Chromium history list.
 
+### AGC-284 — Reorder Spaces without moving tabs and expose touch actions
+
+Nook v1.7.0 `NookiOS/BrowserModel+TabActions.swift` exposes creation
+and deletion. `TabTree+Changes.swift` and `TabTreeTests.swift` keep a
+Space's identity when moving it. Chromium tab-group ordering does not
+give CEF or WKWebView ownership of AGC's profile-linked Spaces.
+Use the shared heading menu, permanently exposed for touch rather
+than hover. Move to the selected destination's original position,
+not into the destination. Reject stale and private operations. This
+is a small, explicit catalog write, not a rendering or native engine
+task. Save positions together, then publish the shared order; never
+rewrite tab owners or swap profiles. This is not drag reordering.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

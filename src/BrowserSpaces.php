@@ -186,6 +186,27 @@ final class BrowserSpaces
         return $window;
     }
 
+    /** Move to the slot currently occupied by $target. Selection and ownership use IDs. */
+    public function move(string $id, string $target): void
+    {
+        $row = $this->get($id);
+        $this->get($target);
+        if ($id === $target) {
+            return;
+        }
+        $order = array_values($this->items);
+        $to = array_search($this->items[$target], $order, true);
+        array_splice($order, (int) array_search($row, $order, true), 1);
+        array_splice($order, (int) $to, 0, [$row]);
+        $sorted = [];
+        foreach ($order as $position => $item) {
+            $item->position = $position;
+            $sorted[$item->spaceId] = $item;
+        }
+        $this->save();
+        $this->items = $sorted;
+    }
+
     public function rename(string $id, string $name): void
     {
         $this->get($id)->name = $this->validatedName($name, $id);
