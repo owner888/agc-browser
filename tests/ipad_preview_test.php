@@ -486,6 +486,33 @@ $regular->tabs->commit('tab-1', 'https://example.org/');
 App::dispatch();
 $workspace->frame(3);
 same([], $regular->profileFavorites(), 'navigation before deferred Add cannot save the wrong address');
+$tiles = [];
+foreach (range(1, 5) as $i) {
+    $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
+}
+$tileOrder = static fn() => array_column($regular->profileFavorites(), 'savedId');
+$regular->dragFavoriteTile($tiles[0], 4, 63, 0, 56, false);
+same($tiles, $tileOrder(), 'the live preview does not write the order');
+same(
+    $tiles[0],
+    $regular->favoriteGridItems($regular->profileFavorites())[4]['id'],
+    'a single source tile previews in row two',
+);
+$regular->dragFavoriteTile($tiles[0], 4, 63, 0, 56, true);
+same([...array_slice($tiles, 1), $tiles[0]], $tileOrder(), 'a vertical drag keeps the Favorite in the grid');
+$regular->dragFavoriteTile($tiles[0], 4, 63, 0, -56, false);
+$regular->dragFavoriteTile($tiles[0], 4, 63, 0, -56, true);
+same($tiles, $tileOrder(), 'returning the tile to the first cell reverses the move');
+$regular->dragFavoriteTile($tiles[3], 4, 63, 63, 0, false);
+$regular->dragFavoriteTile($tiles[3], 4, 63, 63, 0, true);
+same($tiles, $tileOrder(), 'dragging past the right edge does not wrap to the next row');
+$regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, false);
+$regular->removeSaved(array_pop($tiles));
+$regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, true);
+same($tiles, $tileOrder(), 'a changed grid rejects stale drops');
+foreach ($tiles as $id) {
+    $regular->removeSaved($id);
+}
 $workspace->clickLabel('Actions');
 $workspace->frame(3);
 check($workspace->byLabel('Private Browsing') !== null, 'iPad create menu offers private mode');

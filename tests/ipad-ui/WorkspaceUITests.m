@@ -720,7 +720,7 @@
         [self navigate:app to:sites[i]];
         XCUIElement *tab = app.buttons[titles[i]].firstMatch;
         XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
-        [tab pressForDuration:1.0];
+        if (i || ![name isEqualToString:@"Add to Favorites"]) [tab pressForDuration:1.0];
         [self press:app named:name chinese:zh];
     }
     [self backgroundAndRelaunch:app];
@@ -749,6 +749,31 @@
     [self capture:@"Pins restored"];
     XCTAssertEqualWithAccuracy(CGRectGetMidY(a.frame) - CGRectGetMidY(b.frame), delta, 1);
     [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
+}
+- (void)testFavoriteReorder {
+    XCUIApplication *app = [self openPreview];
+    [self savePair:app action:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCUIElement *a = app.buttons[@"Example Domain"].firstMatch;
+    XCUIElement *b = app.buttons[@"Example Domains"].firstMatch;
+    CGFloat delta = CGRectGetMidX(b.frame) - CGRectGetMidX(a.frame);
+    NSLog(@"Tiles before %@ / %@", NSStringFromCGRect(a.frame), NSStringFromCGRect(b.frame));
+    XCTAssertGreaterThan(fabs(delta), 48);
+    [self capture:@"Tiles before"];
+    [a pressForDuration:0.12 thenDragToElement:b];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([a waitForExistenceWithTimeout:12]);
+    XCTAssertTrue([b waitForExistenceWithTimeout:12]);
+    [self capture:@"Tiles restored"];
+    NSLog(@"Tiles after %@ / %@", NSStringFromCGRect(a.frame), NSStringFromCGRect(b.frame));
+    CGFloat moved = CGRectGetMidX(a.frame) - CGRectGetMidX(b.frame);
+    XCUICoordinate *tile = [a coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [tile pressForDuration:0.12 thenDragToCoordinate:[tile coordinateWithOffset:CGVectorMake(280,0)]];
+    XCTAssertTrue([self startSearch:app].hittable);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([a waitForExistenceWithTimeout:12]);
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(a.frame) - CGRectGetMidX(b.frame), moved, 1);
+    [self removePair:app action:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertEqualWithAccuracy(moved, delta, 1);
 }
 - (void)testSavedSites {
     XCUIApplication *app = [self openPreview];

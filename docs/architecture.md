@@ -2225,5 +2225,21 @@ drops outside the sidebar. Desktop drag zones and hover stay as at
 0c8e571. This verifies plain adjacent rows within a section, not
 arbitrary mixed heights, cross-section transfers or edge auto-scroll.
 
+### AGC-302 — Reorder Favorite tiles without changing their kind
+
+Nook v1.7.0 `FavoritesGrid.swift` appends a pin, while
+`FavoriteDropPreview.swift` models a single moving item. Chromium iOS
+`bookmarks/ui_bundled/home/bookmarks_home_view_controller.mm`
+separates URL drops from editable row moves. Here a finger on an
+existing tile reorders the grid only. The desktop cross-section
+resolver was converting a horizontal touch into a Pin at lift. Use
+the grid's actual column pitch and 48 + 8 pt vertical pitch, deriving
+the target from gesture translation. Retain the IDs from drag start,
+show one preview, suppress touch hover updates, and write positions
+only after an in-bounds release with unchanged active profile items.
+Keep long press menus; never turn a missed grid drop into a website,
+split or Pin. Preserve 4a2edd6 desktop behavior. No new table or
+native renderer. Large overflowing grids and device input remain open.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

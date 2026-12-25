@@ -1299,6 +1299,54 @@ trait BrowserStateDragDrop
         }
     }
 
+    /** Move the source tile to a final cell, not a desktop insertion
+     * boundary. A touch outside this grid must never unpin a site. */
+    public function dragFavoriteTile(string $id, int $columns, float $pitch, float $dx, float $dy, bool $ended): void
+    {
+        if ($this->closed || $this->isPrivate() || $columns < 1 || $pitch <= 0 || !is_finite($dx) || !is_finite($dy)) {
+            $this->cancelDrag();
+            return;
+        }
+        if ($this->grip === null && !$ended) {
+            $keys = array_column($this->profileFavorites(), 'savedId');
+            $index = array_search($id, $keys, true);
+            if ($index === false) {
+                return;
+            }
+            $this->grip = ['keys' => $keys, 'index' => $index];
+            $this->draggingRowId = $id;
+            $this->updateDragPointer($this->savedDisplayTitle($id), $this->savedDisplayIcon($id), 'globe', 24, 24);
+        }
+        if ($this->grip === null || $this->draggingRowId !== $id) {
+            return;
+        }
+        ['keys' => $keys, 'index' => $index] = $this->grip;
+        $col = ($index % $columns) + (int) round($dx / $pitch);
+        $row = intdiv($index, $columns) + (int) round($dy / 56.0);
+        $target = ($row * $columns) + $col;
+        $valid = $col >= 0 && $col < $columns && isset($keys[$target]);
+        if (!$ended) {
+            if (($input = $this->window?->runtime?->input) !== null && $input->mouseDown) {
+                $this->dragX = $input->mouseX;
+                $this->dragY = $input->mouseY;
+            }
+            $this->dropTargetSection = 'favorite';
+            $this->dropIndex = $valid ? $target : $index;
+            return;
+        }
+        $this->cancelDrag();
+        if (!$valid || $index === $target || array_column($this->profileFavorites(), 'savedId') !== $keys) {
+            return;
+        }
+        array_splice($keys, $index, 1);
+        array_splice($keys, $target, 0, [$id]);
+        try {
+            $this->saved->setPositions(array_flip($keys));
+        } catch (Throwable $error) {
+            $this->report($error->getMessage());
+        }
+    }
+
     public function dragFavorite(string $id, float $dx, float $dy, ?float $grabX = null, ?float $grabY = null): void
     {
         if (

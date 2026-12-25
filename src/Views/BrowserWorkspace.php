@@ -270,6 +270,8 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                 $folderTint,
                 $favSpring,
                 $favOrderKey,
+                $columns,
+                $width,
             ) {
                 if ($entry['row'] === null) {
                     return RoundedRectangle(cornerRadius: 12)
@@ -304,6 +306,33 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                         Alignment::center,
                     );
                 }
+                if (\MyPHP\Device::isTouch()) {
+                    $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragFavoriteTile(
+                        $id,
+                        $columns,
+                        ($width + 8) / $columns,
+                        $v->translation->width,
+                        $v->translation->height,
+                        $ended,
+                    );
+                    $drag = DragGesture(minimumDistance: 6)
+                        ->onChanged(fn($v) => $move($v, false))
+                        ->onEnded(fn($v) => $move($v, true));
+                } else {
+                    $drag = DragGesture(minimumDistance: 4)
+                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite(
+                            $id,
+                            $v->translation->width,
+                            $v->translation->height,
+                            $v->startLocation->x,
+                            $v->startLocation->y,
+                        ))
+                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite(
+                            $id,
+                            $v->translation->width,
+                            $v->translation->height,
+                        ));
+                }
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label: $tileIcon)
                     ->buttonStyle(ButtonStyle::plain)
                     ->frame(maxWidth: INF, height: 48)
@@ -321,29 +350,20 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                     ->accessibilityLabel(Text(verbatim: $title))
                     ->help(Text(verbatim: $title))
                     ->contextMenu(...$savedMenu($row))
-                    ->gesture(DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite(
-                            $id,
-                            $v->translation->width,
-                            $v->translation->height,
-                            $v->startLocation->x,
-                            $v->startLocation->y,
-                        ))
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite(
-                            $id,
-                            $v->translation->width,
-                            $v->translation->height,
-                        )))
-                    ->onHover(function (bool $inside) use ($id) {
-                        if ($inside) {
-                            $this->hoveredFavorite = $id;
-                        } elseif ($this->hoveredFavorite === $id) {
-                            $this->hoveredFavorite = null;
-                            if ($this->hoveredTabAction === 'tile-reset-' . $id) {
-                                $this->hoveredTabAction = null;
-                            }
+                    ->gesture($drag);
+                if (\MyPHP\Device::isTouch()) {
+                    return $tile;
+                }
+                $tile->onHover(function (bool $inside) use ($id) {
+                    if ($inside) {
+                        $this->hoveredFavorite = $id;
+                    } elseif ($this->hoveredFavorite === $id) {
+                        $this->hoveredFavorite = null;
+                        if ($this->hoveredTabAction === 'tile-reset-' . $id) {
+                            $this->hoveredTabAction = null;
                         }
-                    });
+                    }
+                });
                 if ($hover && $this->savedHasLeftHome($id)) {
                     $tile->overlay(
                         $rowAction(
