@@ -1297,5 +1297,17 @@ denial. Keep the 27+ location delegate and the no-external-sites gate.
 See WebKit's [authorization path](https://github.com/WebKit/WebKit/blob/main/Source/WebKit/UIProcess/ios/WKGeolocationProviderIOS.mm)
 and the Nook/Chromium comparison above.
 
+### AGC-238e1 — Early history refusal is not navigation identity
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+Navigation.swift`
+distinguishes `.backForward` actions from link rewrites. CEF and WebKit
+both expose explicit history commands. The iOS 26 WebKit delegate
+`shouldGoToBackForwardListItem` can also reject a script request before
+the toolbar briefly reflects its target. In a native probe both the app
+and script named exactly the same history item. Use the item only to
+narrow the navigation policy, never to grant access by URL or by item
+alone. No per-event PHP checks. Keep cross-origin host history disabled
+on 26 pending separate attribution. Test Instant Back in the actual window.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
