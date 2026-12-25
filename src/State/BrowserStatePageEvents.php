@@ -12,6 +12,8 @@ trait BrowserStatePageEvents
 {
     /** @var ?array{tab:string,source:string,url:string,new:bool,download?:bool} Never a gesture or permission. */
     public ?array $linkOffer = null;
+    /** @var array<string,array{host:string,started:int,profile:string}> Never retain a download URL or a Files path. */
+    private array $pendingExports = [];
 
     private function blockedLink(string $id, string $url, bool $new, bool $download = false): void
     {
@@ -25,7 +27,8 @@ trait BrowserStatePageEvents
             || $this->addressPanelVisible()
             || $this->linkOffer !== null
             || $this->privateWorkspace !== null
-            || $download && ($this->isPrivate() || ($tab['secureContent'] ?? false) !== true)
+            || $download
+            && (isset($this->pendingExports[$id]) || $this->isPrivate() || ($tab['secureContent'] ?? false) !== true)
         ) {
             return;
         }
@@ -78,9 +81,16 @@ trait BrowserStatePageEvents
                 return;
             }
             try {
-                $view->page()->downloadURL(WebKitPreview::destination($offer['url']));
+                $url = WebKitPreview::destination($offer['url']);
+                $this->pendingExports[$offer['tab']] = [
+                    'host' => strtolower(parse_url($url, PHP_URL_HOST)),
+                    'started' => (int) (microtime(true) * 1000),
+                    'profile' => self::downloadProfile($tab['profileId']),
+                ];
+                $view->page()->downloadURL($url);
                 $this->showToast('arrow.down.circle', String(localized: 'Downloading'), tabId: $offer['tab']);
             } catch (\Throwable) {
+                unset($this->pendingExports[$offer['tab']]);
                 $this->report('The operation couldn’t be completed.');
             }
             return;
@@ -166,9 +176,34 @@ trait BrowserStatePageEvents
             $view->page()->on('downloadLink', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, false, true);
             });
-            $view->page()->on('downloadExported', static function (string $result) use ($weak, $id): void {
+            $view->page()->on('downloadExported', static function (
+                string $result,
+                ?string $name = null,
+                int $size = 0,
+            ) use ($weak, $id): void {
                 $s = $weak->get();
-                if ($s === null || $s->tabs->selection !== $id || $s->privateWorkspace !== null) {
+                $export = $s?->pendingExports[$id] ?? null;
+                if (!$export || $s->closed || $s->isPrivate()) {
+                    return;
+                }
+                unset($s->pendingExports[$id]);
+                if ($result === 'saved' && $name !== null && $size > 0) {
+                    try {
+                        $s->downloadHistory->record(
+                            $name,
+                            '',
+                            $size,
+                            'completed',
+                            false,
+                            'https://' . $export['host'],
+                            $export['started'],
+                            $export['profile'],
+                        );
+                    } catch (\Throwable) {
+                        $s->report('The operation couldn’t be completed.');
+                    }
+                }
+                if ($s->tabs->selection !== $id || $s->privateWorkspace !== null) {
                     return;
                 }
                 $s->showToast(

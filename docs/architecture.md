@@ -1511,5 +1511,20 @@ WebKit; retry a pending deletion before mounting restored URLs. Remove
 the namespace only after WebKit completes. No authentication guarantee:
 expiry and sign-in requirements remain with the site and OS.
 
+### AGC-251 — Path-free WebKit export receipts
+
+Nook v1.7.0 `NookiOS/Downloads.swift` handles completion and
+`Nook/Managers/DownloadManager/DownloadHistoryStore.swift` excludes
+private downloads and strips queries. Chromium iOS
+`ios/chrome/browser/download/model/download_record.h` tracks file,
+state and byte counts. Our Files copies are not app-owned. Keep only
+the generated display name, size, source host, timestamps and profile
+for completed regular exports. Consume one pending action per tab.
+Never store a URL path, query, fragment or destination. Remove database
+records without addressing a file. Keep one shared virtualized Library
+list, index and cap the SQLite fetch, cache iPad day sections against
+history revision, filters, locale and date. No desktop actions on
+receipts. Compare hardware scrolling and layout separately.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

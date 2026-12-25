@@ -15,6 +15,7 @@ final class BrowserDownloadHistory
 
     /** @var array<string,BrowserDownloadRecord> keyed by recordId */
     public array $items = [];
+    public int $revision = 0;
 
     public function __construct(
         private readonly ModelContext $context,
@@ -25,16 +26,23 @@ final class BrowserDownloadHistory
     public function reload(): void
     {
         $items = [];
-        foreach ($this->context->fetch(new FetchDescriptor(BrowserDownloadRecord::class, sortBy: [new SortDescriptor(
-            'finishedAt',
-            SortOrder::reverse,
-        )])) as $row) {
+        foreach ($this->context->fetch(
+            new FetchDescriptor(
+                BrowserDownloadRecord::class,
+                sortBy: [new SortDescriptor(
+                    'finishedAt',
+                    SortOrder::reverse,
+                )],
+                fetchLimit: self::MAX_ENTRIES,
+            ),
+        ) as $row) {
             if (!BrowserId::valid($row->recordId) || !in_array($row->status, self::STATUSES, true) || $row->size < 0) {
                 throw new RuntimeException('Invalid saved download history entry');
             }
             $items[$row->recordId] = $row;
         }
         $this->items = $items;
+        ++$this->revision;
     }
 
     private function save(): void
@@ -74,14 +82,13 @@ final class BrowserDownloadHistory
         $row->startedAt = max(0, $startedAt);
         $row->profileId = $profile;
         $this->context->insert($row);
-        $this->items = [$row->recordId => $row] + $this->items;
-        if (count($this->items) > self::MAX_ENTRIES) {
-            foreach (array_slice($this->items, self::MAX_ENTRIES, preserve_keys: true) as $id => $old) {
-                $this->context->delete($old);
-                unset($this->items[$id]);
-            }
+        $next = [$row->recordId => $row] + $this->items;
+        if (count($next) > self::MAX_ENTRIES) {
+            $this->context->delete(array_pop($next));
         }
         $this->save();
+        $this->items = $next;
+        ++$this->revision;
         return $row->recordId;
     }
 
@@ -126,6 +133,7 @@ final class BrowserDownloadHistory
         $this->context->delete($row);
         $this->save();
         unset($this->items[$recordId]);
+        ++$this->revision;
     }
 
     public function clear(int $sinceTs = 0): void
@@ -133,16 +141,17 @@ final class BrowserDownloadHistory
         if ($this->items === []) {
             return;
         }
-        $changed = false;
+        $next = $this->items;
         foreach ($this->items as $id => $row) {
             if ($sinceTs <= 0 || $row->finishedAt >= $sinceTs) {
                 $this->context->delete($row);
-                unset($this->items[$id]);
-                $changed = true;
+                unset($next[$id]);
             }
         }
-        if ($changed) {
+        if (count($next) !== count($this->items)) {
             $this->save();
+            $this->items = $next;
+            ++$this->revision;
         }
     }
 }

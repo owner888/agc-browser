@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{Model, PersistentModel, Unique};
+use MyPHP\Data\{Index, Model, PersistentModel, Unique};
 
 /** Persisted completed/terminated download history for regular windows. Never recorded in Private windows. */
-#[Model, Unique(['recordId'])]
+#[Model, Unique(['recordId']), Index(['finishedAt'])]
 final class BrowserDownloadRecord
 {
     use PersistentModel;

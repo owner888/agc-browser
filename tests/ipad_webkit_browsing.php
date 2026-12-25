@@ -99,6 +99,31 @@ App::whenReady(static function () use ($window): void {
         'native candidate missing, one refusal and no navigation',
     );
     $offExport();
+    $check($s->pastDownloads() === [], 'no receipt on refusal');
+    // The loopback native test verifies WKDownload's receipt. Inject that same
+    // reply here before the offscreen host refuses presentation of Files.
+    $receipt = json_encode(['export', 'saved', 'Download.txt', 7], JSON_THROW_ON_ERROR);
+    $review = json_encode(
+        ['downloadLink', $page->url(), $page->url() . 'private/token?signature=test#fragment'],
+        JSON_THROW_ON_ERROR,
+    );
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $review);
+    $s->reviewLink($s->linkOffer);
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $receipt);
+    $check($s->pastDownloads() === [], 'untrusted receipt rejected');
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $receipt);
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $receipt);
+    $rows = $s->pastDownloads();
+    $check(
+        count($rows) === 1
+        && $rows[0]->name === 'Download.txt'
+        && $rows[0]->size === 7
+        && $rows[0]->url === 'https://example.com'
+        && $rows[0]->path === ''
+        && $rows[0]->profileId === 'default',
+        'one verified receipt without destination or URL secrets',
+    );
+    echo "PASS: synthetic Files receipt recorded once with host, staging name and verified size\n";
     echo "PASS: download review needs a live native offer and rejects replay\n";
     // Declare a synthetic in-document raster. Do not send any request to
     // a favicon service or rely on the live example site having an icon.
@@ -306,6 +331,8 @@ App::whenReady(static function () use ($window): void {
         );
         MyPHP\Platform\iOS\Page::dispatch($privateView->native()->page->id, true, $candidate);
         $check($private->linkOffer === null, 'private file export remains disabled');
+        MyPHP\Platform\iOS\Page::dispatch($privateView->native()->page->id, true, $receipt);
+        $check($private->pastDownloads() === [] && count($s->pastDownloads()) === 1, 'private receipts never recorded');
         $secret->eval("localStorage.agc = 'private'; true");
         $s->clearWebKitData();
         $private->clearWebKitData();

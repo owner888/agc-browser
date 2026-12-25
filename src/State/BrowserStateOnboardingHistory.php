@@ -838,6 +838,19 @@ trait BrowserStateOnboardingHistory
         return $this->isPrivate() ? [] : $this->downloadHistory->ordered();
     }
 
+    /** Files owns the exported copy. Only remove our receipt. */
+    public function removeExportReceipt(string $id): void
+    {
+        if (!$this->profiles->webKitWorkspace || $this->closed || $this->privateWorkspace !== null) {
+            return;
+        }
+        try {
+            $this->downloadHistory->remove($id);
+        } catch (Throwable) {
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
+
     public function clearDownloadHistory(): void
     {
         if ($this->isPrivate() || $this->closed) {

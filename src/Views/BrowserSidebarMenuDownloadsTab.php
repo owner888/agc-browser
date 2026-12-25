@@ -29,42 +29,84 @@ final class BrowserSidebarMenuDownloadsTab
 
     public static function body(BrowserState $s): View
     {
-        $downloads = self::downloads($s);
+        $rows = self::rows($s);
         $searching = trim($s->libraryQuery) !== '' || $s->libraryDownloadsProfile !== '';
-        $rows = $downloads === []
-            ? [VStack(spacing: 8)(
-                Image(systemName: $searching ? 'magnifyingglass' : 'arrow.down.circle')
-                    ->font(Font::system(20, Weight::semibold))
-                    ->foregroundStyle(Color::secondary->opacity(0.5)),
-                Text($searching ? 'No downloads found' : 'No downloads yet')
-                    ->font(Font::system(13, Weight::medium))
-                    ->foregroundStyle(Color::secondary),
-            )
-                ->frame(maxWidth: INF)
-                ->padding(Edge::vertical, 24)
-                ->id('library-downloads-empty')] : [];
-        foreach (self::days($downloads, time()) as $day) {
-            $rows[] = Text(verbatim: $day['title'])
-                ->font(Font::system(13, Weight::semibold))
-                ->foregroundStyle(Color::secondary)
-                ->frame(maxWidth: INF, alignment: Alignment::leading)
-                ->padding(Edge::horizontal, 8)
-                ->padding(Edge::top, 12)
-                ->padding(Edge::bottom, 4)
-                ->id('library-downloads-day-' . $day['title']);
-            foreach ($day['downloads'] as $download) {
-                $rows[] = self::item($s, $download);
-            }
-        }
+        $insets = new \EdgeInsets(1, 8, 1, 8);
         return VStack(spacing: 0)(
             HStack(spacing: 6)(
                 BrowserSidebarMenu::searchField($s, 'Search downloads...'),
                 self::filterMenu($s),
+                $s->profiles->webKitWorkspace && $s->downloadHistory->items !== []
+                    ? Button('Clear Download History', systemImage: 'trash', action: $s->clearDownloadHistory(...))
+                        ->labelStyle(LabelStyle::iconOnly)
+                        ->accessibilityLabel('Clear Download History')
+                        ->frame(width: 44, height: 44)
+                    : null,
             )->padding(8),
-            ScrollView()(LazyVStack(alignment: HorizontalAlignment::leading, spacing: 2)(BrowserSidebarMenu::inset(
-                $rows,
-            ))),
+            $rows === []
+                ? VStack(spacing: 8)(
+                    Image(systemName: $searching ? 'magnifyingglass' : 'arrow.down.circle')
+                        ->font(Font::system(20, Weight::semibold))
+                        ->foregroundStyle(Color::secondary->opacity(0.5)),
+                    Text($searching ? 'No downloads found' : 'No downloads yet')
+                        ->font(Font::system(13, Weight::medium))
+                        ->foregroundStyle(Color::secondary),
+                )
+                    ->frame(maxWidth: INF)
+                    ->padding(Edge::vertical, 24)
+                    ->id('library-downloads-empty')
+                : ListView($rows, id: 'id')(static function (array $row) use ($s, $insets): View {
+                    $view = isset($row['title'])
+                        ? Text(verbatim: $row['title'])
+                            ->font(Font::system(13, Weight::semibold))
+                            ->foregroundStyle(Color::secondary)
+                            ->frame(maxWidth: INF, alignment: Alignment::leading)
+                            ->padding(Edge::horizontal, 8)
+                            ->padding(Edge::top, 12)
+                            ->padding(Edge::bottom, 4)
+                            ->id('library-downloads-day-' . $row['title'])
+                        : self::item($s, $row);
+                    return $view
+                        ->listRowInsets($insets)
+                        ->listRowSeparator(\Visibility::hidden)
+                        ->listRowBackground(Color(Color::clear));
+                })
+                    ->listStyle(\ListStyle::plain)
+                    ->scrollContentBackground(\Visibility::hidden)
+                    ->frame(maxWidth: INF, maxHeight: INF),
+            $rows === [] ? Spacer(minLength: 0) : null,
         );
+    }
+
+    /** Only WebKit has no live progress rows. Cache data, never view closures or the workspace. */
+    private static function rows(BrowserState $s): array
+    {
+        static $cache;
+        $now = time();
+        if ($s->profiles->webKitWorkspace) {
+            $cache ??= new \WeakMap();
+            $key = [
+                $s->downloadHistory->revision,
+                $s->libraryQuery,
+                $s->libraryDownloadsProfile,
+                App::locale(),
+                date('Y-m-d', $now),
+            ];
+            if (($cache[$s][0] ?? null) === $key) {
+                return $cache[$s][1];
+            }
+        }
+        $rows = [];
+        foreach (self::days(self::downloads($s), $now) as $day) {
+            $rows[] = ['id' => 'day-' . $day['title'], 'title' => $day['title']];
+            foreach ($day['downloads'] as $download) {
+                $rows[] = $download;
+            }
+        }
+        if (isset($key)) {
+            $cache[$s] = [$key, $rows];
+        }
+        return $rows;
     }
 
     /**
@@ -182,6 +224,7 @@ final class BrowserSidebarMenuDownloadsTab
                 'state' => $record->status,
                 'detail' => $record->status === 'completed'
                     ? self::subtitle($record->name, $record->url)
+                    . ($s->profiles->webKitWorkspace ? ' · ' . DownloadStore::bytes($record->size) : '')
                     : String(localized: ucfirst($record->status)),
             ];
         }
@@ -210,10 +253,11 @@ final class BrowserSidebarMenuDownloadsTab
     {
         $id = 'library-download-' . $download['id'];
         $key = $download['key'];
-        $isHovering = $s->libraryHover === $id || str_starts_with($s->libraryHover, $id . '-');
+        $receipt = $s->profiles->webKitWorkspace && is_string($key);
+        $isHovering = !$receipt && ($s->libraryHover === $id || str_starts_with($s->libraryHover, $id . '-'));
         $icon = $s->downloadIcons[$download['path']] ?? null;
         $under = in_array($download['state'], ['waiting', 'downloading', 'paused'], true);
-        $file = $download['state'] === 'completed' ? $s->downloadDragData($key) : null;
+        $file = !$receipt && $download['state'] === 'completed' ? $s->downloadDragData($key) : null;
         $row = HStack(spacing: 8)(
             ($icon !== null
                 ? Image($icon)->resizable()->scaledToFit()
@@ -233,6 +277,14 @@ final class BrowserSidebarMenuDownloadsTab
                     ->lineLimit(1),
             ),
             Spacer(minLength: 0),
+            $receipt
+                ? Button('Remove from History', systemImage: 'xmark.circle', action: fn() => $s->removeExportReceipt(
+                    $key,
+                ))
+                    ->labelStyle(LabelStyle::iconOnly)
+                    ->accessibilityLabel('Remove from History')
+                    ->frame(width: 44, height: 44)
+                : null,
             $isHovering
                 ? Menu('More', systemImage: 'ellipsis')(
                     ...$under
@@ -273,7 +325,11 @@ final class BrowserSidebarMenuDownloadsTab
                 : null,
         )
             ->padding(Edge::horizontal, 8)
-            ->padding(Edge::vertical, 6)
+            ->padding(Edge::vertical, 6);
+        if ($receipt) {
+            return $row->id($id);
+        }
+        $row = $row
             ->background(BrowserSidebarMenu::hoverFill($isHovering, 8))
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
             ->onTapGesture(fn() => $s->previewDownload($key)) // a finished download whose file is there opens in place

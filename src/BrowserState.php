@@ -3242,6 +3242,7 @@ final class BrowserState
             ($this->views[$id] ?? null)?->destroy();
             unset(
                 $this->views[$id],
+                $this->pendingExports[$id],
                 $this->topColorStops[$id],
                 $this->iconRequests[$id],
                 $this->navigationRequests[$id],
