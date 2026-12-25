@@ -2286,7 +2286,7 @@ final class BrowserState
         $token = $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
         $digest = hash('xxh64', $png);
         $key = FaviconCache::scoped($this->tabs->items[$id]['profileId'], $origin);
-        $cached = $this->favicons->matching($key, $digest);
+        $cached = $this->preview === null ? $this->favicons->matching($key, $digest) : null;
         if ($cached !== null) {
             $this->tabs->update($id, ['favicon' => $cached, 'faviconPng' => $png]);
             $this->updateSavedIcon($id, $url, $png, $cached);
@@ -2307,6 +2307,14 @@ final class BrowserState
                 || ($state->iconRequests[$id] ?? null) !== $token
                 || ($state->tabs->items[$id]['faviconOrigin'] ?? null) !== $origin
             ) {
+                return;
+            }
+            if ($state->preview !== null) {
+                // The website store is per-view; never share icons through
+                // the desktop profile cache, saved items or session restore.
+                if (($state->tabs->items[$id]['url'] ?? null) === $url && $state->tabs->items[$id]['showWeb']) {
+                    $state->tabs->update($id, ['favicon' => $image]);
+                }
                 return;
             }
             $state->favicons->put($key, $image, $digest, $png);
@@ -3261,7 +3269,13 @@ final class BrowserState
                 $this->dismissToast();
             }
             if ($this->preview->browsing() && $url !== 'about:blank') {
-                $this->tabs->update($id, ['secureContent' => null, 'titleIsFallback' => true]);
+                $this->iconRequests[$id] = ($this->iconRequests[$id] ?? 0) + 1;
+                $this->tabs->update($id, [
+                    'secureContent' => null,
+                    'titleIsFallback' => true,
+                    'favicon' => null,
+                    'faviconOrigin' => FaviconCache::origin($url),
+                ]);
                 $this->tabs->commit($id, $url);
                 $this->syncAddress($id);
                 return;

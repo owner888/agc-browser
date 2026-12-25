@@ -68,6 +68,25 @@ App::whenReady(static function () use ($window): void {
     );
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    // Declare a synthetic in-document raster. Do not send any request to
+    // a favicon service or rely on the live example site having an icon.
+    $page->eval(<<<'JS'
+    (() => {
+        const c = document.createElement('canvas');
+        c.width = c.height = 16;
+        c.getContext('2d').fillRect(0,0,16,16);
+        const icon = document.createElement('link');
+        icon.rel = 'icon';
+        icon.href = c.toDataURL('image/png');
+        document.head.prepend(icon);
+        return true;
+    })()
+    JS);
+    $icons = FFI::cdef('int fixture_read_icon(int page_id);');
+    $check($icons->fixture_read_icon($view->native()->page->id) === 1, 'isolated favicon subscription');
+    RunLoop::await(static fn() => $s->tabs->active()['favicon'] !== null, 5);
+    $check($s->tabs->active()['faviconPng'] === null, 'no persistent favicon bytes');
+    echo "PASS: inline PNG favicon delivered to this tab only\n";
     // Script clicks intentionally demonstrate that a native action is not
     // permission. No frame or popup may spend the user’s tab budget.
     $page->eval(<<<'JS'
@@ -95,6 +114,7 @@ App::whenReady(static function () use ($window): void {
         $child !== $view && count($s->tabs->items) === 2 && $page->url() === 'https://example.com/',
         'independent tab',
     );
+    $check($s->tabs->active()['favicon'] === null, 'no favicon sharing even at the same origin');
     $s->closeTab($s->tabs->selection);
     $s->reviewLink($offer);
     $check($s->activeView() === $view && !$s->addressPanelVisible(), 'one-shot link review');

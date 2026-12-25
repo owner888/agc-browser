@@ -1390,5 +1390,14 @@ state. Use WebKit trust and secure content, not URL parsing or title.
 A pending address or lost process has no security assurance. No new
 trust override, persistent record or PHP certificate parsing.
 
+### AGC-242b — Keep favicons in the WebKit sandbox
+
+Nook v1.7.0 `FaviconCache.swift` caches by host and port. Chromium
+`components/favicon/core/favicon_handler.cc` handles icon candidates
+and stale navigation. Use the shared tab image slot and existing native
+image decoder but not the desktop cache. MyPHP uses WebKit for network
+and raster work. A new commit invalidates old decodes even at the same
+URL, and the app only paints a result in the original live tab.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
