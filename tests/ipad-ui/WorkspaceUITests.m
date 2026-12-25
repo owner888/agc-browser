@@ -269,8 +269,15 @@
     XCTAssertEqualWithAccuracy(left.size.width, right.size.width, 2);
     XCTAssertGreaterThan(CGRectGetMinX(right), CGRectGetMaxX(left));
     [self capture:@"Split before"];
-    CGFloat width = left.size.width;
-    CGFloat ratio = .5;
+    CGFloat x = (CGRectGetMaxX(left) + CGRectGetMinX(right)) / 2;
+    XCUICoordinate *origin = [app coordinateWithNormalizedOffset:CGVectorMake(0,0)];
+    XCUICoordinate *divider = [origin coordinateWithOffset:CGVectorMake(x, CGRectGetMidY(left))];
+    [divider pressForDuration:0.1 thenDragToCoordinate:[divider coordinateWithOffset:CGVectorMake(100,0)]];
+    frames = [self paneFrames:app];
+    CGFloat width = [frames[0] CGRectValue].size.width;
+    XCTAssertEqualWithAccuracy(width - left.size.width, 100, 3);
+    CGFloat ratio = width / (width + [frames[1] CGRectValue].size.width);
+    [self capture:@"Split resized"];
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
     XCTAssertTrue([iana waitForExistenceWithTimeout:8]);
     XCTAssertTrue(example.exists);

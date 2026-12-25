@@ -1767,5 +1767,15 @@ headless accessibility tree and drive the installed split with two live
 sites. Measure the gap from the native frames rather than assuming an
 iPad width. This concerns browser panes, not Stage Manager.
 
+### AGC-271 — Commit the full split drag at lift
+
+Nook v1.7.0 `WebsiteView.swift` applies the final pointer position in
+`SplitDividerView.mouseUp`. Keep AGC-236's pane constraints, consistent
+with Chromium's `MultiContentsView`, and let MyPHP deliver the correct
+final touch translation. No timer or app-specific pointer tracking.
+Derive the divider from the two live WebViews, drag by 100pt and assert
+the displacement to within 3pt. A round trip through landscape must
+preserve the ratio to .015 and the returned width to 2pt.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
