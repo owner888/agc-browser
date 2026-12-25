@@ -1309,5 +1309,14 @@ narrow the navigation policy, never to grant access by URL or by item
 alone. No per-event PHP checks. Keep cross-origin host history disabled
 on 26 pending separate attribution. Test Instant Back in the actual window.
 
+### AGC-238e2 — Distinguish a request label from an authorization
+
+The two iPadOS simulators preserve a Foundation request property across
+same-origin 302 and 307 hops. The isolated experiment saw neither label
+in the server request line or headers. A document assignment to the same
+URL was unmarked, but a reload reused the earlier label. It therefore
+cannot replace WebKit's navigation identity. Keep this experiment in
+MyPHP's test host, outside the browser and its security decisions.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

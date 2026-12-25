@@ -43,6 +43,8 @@ For an already booted **26.x runtime**, use the local-only baseline with Xcode 2
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --ios26 tests/ipad_webkit_smoke.php
 ```
 
+A separate WKWebView probe uses an ephemeral loopback server to distinguish identical requests and inspect redirects. It does not use the browser to open URLs.
+
 The baseline also seeds two synthetic history entries to check that a page cannot switch origins through script history. This is not a real network request.
 
 The iPadOS 26.0 simulator passed this local baseline with IOS-WK-26. It checks that a same-document address change preserves both `#` and escaped `%23` and that reloading restores the built-in page. This does not enable external sites.
