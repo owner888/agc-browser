@@ -116,7 +116,9 @@ terminates the preview twice and verifies opt-in and opt-out after launch.
 It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
-`testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
+`testWebsiteScriptPolicy` checks a public Selenium page without running
+any host script. On 26 both the original title and text must remain;
+on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
 location. It cancels then saves a 14-byte `Download.txt`. Use a
 dedicated simulator. Never replace a pre-existing file. Run
 `testFilesImport` only after the byte check passes. It selects that

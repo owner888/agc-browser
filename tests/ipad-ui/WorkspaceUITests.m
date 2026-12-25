@@ -488,4 +488,24 @@
 - (void)testWebKitMicrophoneDecision {
     [self denyMedia:NO];
 }
+- (void)testWebsiteScriptPolicy {
+    XCUIApplication *app = [self openPreview];
+    BOOL scriptless = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26;
+    [self navigate:app to:@"www.selenium.dev/selenium/web/javascriptPage.html"];
+    XCUIElement *change = app.webViews.links[@"Change the page title!"].firstMatch;
+    XCUIElement *update = app.webViews.links[@"Update a div"].firstMatch;
+    XCUIElement *before = app.webViews.staticTexts[@"What's for dinner?"].firstMatch;
+    XCUIElement *after = app.webViews.staticTexts[@"Fish and chips!"].firstMatch;
+    XCTAssertTrue([change waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(before.exists && !after.exists);
+    [change tap];
+    [update tap];
+    XCUIElement *title = app.buttons[scriptless ? @"Testing Javascript" : @"Changed"].firstMatch;
+    XCTAssertTrue([title waitForExistenceWithTimeout:8]);
+    // Assert the result of the page's own synchronous click handlers, not
+    // host evaluation and not just a timeout waiting for script output.
+    XCTAssertTrue([(scriptless ? before : after) waitForExistenceWithTimeout:8]);
+    XCTAssertFalse((scriptless ? after : before).exists);
+    [self capture:@"Website script policy"];
+}
 @end

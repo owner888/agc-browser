@@ -1838,5 +1838,18 @@ them. This is not an app-level privacy grant or proof of hardware
 capture. AVFoundation discovery on both simulators found a default
 audio device but no video device; no recording was started.
 
+### AGC-277 — Verify public page scripts without a privileged evaluator
+
+Rechecked Nook v1.7.0 `SitePermission.swift`, Chromium iOS's
+`geolocation_api_usage_java_script_feature.mm` and Apple's
+[WKUIDelegate geolocation callback](https://developer.apple.com/documentation/webkit/wkuidelegate/webview(_:requestgeolocationpermissionfor:initiatedbyframe:decisionhandler:)).
+The public selector starts at iPadOS 27. The 27.3 SDK's Swift interface
+for `WebPage.DeviceSensorAuthorization.Permission` includes orientation
+and motion and media capture only, not geolocation. No replacement for
+the negative AGC-255 results. Keep the 26 policy unchanged. Exercise
+the same two page-authored synchronous handlers on Selenium's HTTPS
+test page. Check the positive old and new title and DOM text, without
+host evaluation, a location request or changes to system grants.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
