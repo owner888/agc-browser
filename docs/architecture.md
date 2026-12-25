@@ -1695,5 +1695,19 @@ the instructions even when both screens were black. Recheck actual
 window screenshots and assert the live view's opacity in the online
 Embed fixture. No claim of visual parity or device signing.
 
+### AGC-265 — Installed iPad workspace interaction
+
+Nook v1.7.0 `NookiOS/RootView+iPad.swift` uses a balanced split with
+a tab list. Chromium's `ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.mm`
+pairs web search input with Go. Test the existing shared UI with an
+independent simulator-only XCTest target. It launches the installed
+app, not a test replacement, and waits for UI states rather than
+sleeping through rotation. The initial probe looked for a heading as
+static text; the title belongs to the container. Check the actual
+paragraph in the web view instead. Check Go is hittable before taking
+the keyboard screenshot because the keyboard can still be animating.
+This test does not exercise a physical keyboard, IME composition,
+multitasking window resizing or a live third-party account.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

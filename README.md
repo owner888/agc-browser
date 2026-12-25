@@ -102,6 +102,21 @@ project=$(sh scripts/stage-ipad.sh)
 php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 ```
 
+For the installed workspace test, use a dedicated, already booted iPad
+simulator with fresh preview data, English or Simplified Chinese UI,
+the software keyboard enabled and network access to `example.com`.
+This test opens a real HTTPS page, rotates the simulated device and
+changes tabs. It installs only the test runner, not the browser.
+
+```sh
+work=$(mktemp -d)
+cp -R tests/ipad-ui "$work/"
+xcodebuild test -project "$work/ipad-ui/Workspace.xcodeproj" -scheme Workspace \
+  -destination "platform=iOS Simulator,id=$UDID" -parallel-testing-enabled NO \
+  -derivedDataPath "$work/build" -resultBundlePath "$work/workspace.xcresult"
+xcrun xcresulttool export attachments --path "$work/workspace.xcresult" --output-path "$work/screens"
+```
+
 Staging rejects location usage keys and background location. For a future built app, also run `php scripts/check-ipad-location.php <path-to-iPad.app>` on macOS to inspect the final Info.plist and localized strings. Before creating a native page the running app also checks for an existing Core Location grant and location declarations. This does not ask for permission, revoke an existing grant, monitor later changes or establish per-site denial.
 
 Stage again after source edits: this creates a clean snapshot under `.myphp/` with the shared PHP sources and catalogs, not the desktop entry, Chromium configuration or user data. The preview is for simulator development, not a device or App Store build.

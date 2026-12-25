@@ -1,0 +1,110 @@
+// !$*UTF8*$!
+{
+"archiveVersion" = "1";
+"classes" = {
+
+};
+"objectVersion" = "55";
+"objects" = {
+"000000000000000000000001" = {
+"buildConfigurationList" = "000000000000000000000009";
+"compatibilityVersion" = "Xcode 12.0";
+"developmentRegion" = "en";
+"isa" = "PBXProject";
+"knownRegions" = ("en",
+"Base",
+);
+"mainGroup" = "000000000000000000000002";
+"productRefGroup" = "000000000000000000000003";
+"projectDirPath" = "";
+"projectRoot" = "";
+"targets" = ("000000000000000000000004",
+);
+};
+"000000000000000000000002" = {
+"children" = ("000000000000000000000007",
+"000000000000000000000003",
+);
+"isa" = "PBXGroup";
+"sourceTree" = "<group>";
+};
+"000000000000000000000003" = {
+"children" = ("000000000000000000000005",
+);
+"isa" = "PBXGroup";
+"name" = "Products";
+"sourceTree" = "<group>";
+};
+"000000000000000000000004" = {
+"buildConfigurationList" = "00000000000000000000000A";
+"buildPhases" = ("000000000000000000000006",
+);
+"buildRules" = ();
+"dependencies" = ();
+"isa" = "PBXNativeTarget";
+"name" = "WorkspaceUITests";
+"productName" = "WorkspaceUITests";
+"productReference" = "000000000000000000000005";
+"productType" = "com.apple.product-type.bundle.ui-testing";
+};
+"000000000000000000000005" = {
+"explicitFileType" = "wrapper.cfbundle";
+"isa" = "PBXFileReference";
+"path" = "WorkspaceUITests.xctest";
+"sourceTree" = "BUILT_PRODUCTS_DIR";
+};
+"000000000000000000000006" = {
+"buildActionMask" = "2147483647";
+"files" = ("000000000000000000000008",
+);
+"isa" = "PBXSourcesBuildPhase";
+"runOnlyForDeploymentPostprocessing" = "0";
+};
+"000000000000000000000007" = {
+"isa" = "PBXFileReference";
+"lastKnownFileType" = "sourcecode.c.objc";
+"path" = "WorkspaceUITests.m";
+"sourceTree" = "<group>";
+};
+"000000000000000000000008" = {
+"fileRef" = "000000000000000000000007";
+"isa" = "PBXBuildFile";
+};
+"000000000000000000000009" = {
+"buildConfigurations" = ("00000000000000000000000B",
+);
+"defaultConfigurationIsVisible" = "0";
+"defaultConfigurationName" = "Debug";
+"isa" = "XCConfigurationList";
+};
+"00000000000000000000000A" = {
+"buildConfigurations" = ("00000000000000000000000C",
+);
+"defaultConfigurationIsVisible" = "0";
+"defaultConfigurationName" = "Debug";
+"isa" = "XCConfigurationList";
+};
+"00000000000000000000000B" = {
+"buildSettings" = {
+"CLANG_ENABLE_MODULES" = "YES";
+"CLANG_ENABLE_OBJC_ARC" = "YES";
+"IPHONEOS_DEPLOYMENT_TARGET" = "26.0";
+"SDKROOT" = "iphonesimulator";
+"TARGETED_DEVICE_FAMILY" = "2";
+};
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+};
+"00000000000000000000000C" = {
+"buildSettings" = {
+"CODE_SIGNING_ALLOWED" = "NO";
+"GENERATE_INFOPLIST_FILE" = "YES";
+"PRODUCT_BUNDLE_IDENTIFIER" = "com.agc.browser.workspace.uitests";
+"PRODUCT_NAME" = "WorkspaceUITests";
+};
+"isa" = "XCBuildConfiguration";
+"name" = "Debug";
+};
+};
+"rootObject" = "000000000000000000000001";
+}
