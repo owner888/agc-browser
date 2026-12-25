@@ -322,4 +322,40 @@
     XCTAssertTrue([file waitForExistenceWithTimeout:12]);
     [self capture:@"Returned to website"];
 }
+- (void)testFilesImport {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/upload.html"];
+    XCUIElement *prompt = app.webViews.staticTexts[@"Enter a file to upload:"].firstMatch;
+    XCTAssertTrue([prompt waitForExistenceWithTimeout:25]);
+    [self capture:@"File input"];
+    XCUIElement *input = [app.webViews.buttons matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Choose Files','Choose File','选取文件'}"]].firstMatch;
+    XCTAssertTrue([input waitForExistenceWithTimeout:8]);
+    id empty = input.value;
+    [input tap];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCUIElement *cancel = [self button:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([cancel waitForNonExistenceWithTimeout:8]);
+    XCTAssertEqualObjects(empty, input.value);
+    [input tap];
+    XCUIElement *local = [app.cells matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'On My iPad','我的iPad'}"]].firstMatch;
+    XCTAssertTrue([local waitForExistenceWithTimeout:12]);
+    [local tap];
+    XCUIElement *root = [app.otherElements matchingPredicate:[NSPredicate predicateWithFormat:
+        @"identifier BEGINSWITH 'DOC.browsingRoot Source: com.apple.FileProvider.LocalStorage,'"]].firstMatch;
+    XCTAssertTrue([root waitForExistenceWithTimeout:8]);
+    // Disposable simulator, public 14-byte fixture only. Never press Submit.
+    XCUIElement *sample = app.cells[@"Download, txt"].firstMatch;
+    XCTAssertTrue([sample waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([sample.label hasSuffix:@", 14 字节"] || [sample.label hasSuffix:@", 14 bytes"]);
+    [sample tap];
+    [self capture:@"Local provider"];
+    [self press:app named:@"Open" chinese:@"打开"];
+    XCTAssertTrue([root waitForNonExistenceWithTimeout:10]);
+    NSPredicate *chosen = [NSPredicate predicateWithFormat:@"value CONTAINS 'Download.txt'"];
+    [self expectationForPredicate:chosen evaluatedWithObject:input handler:nil];
+    [self waitForExpectationsWithTimeout:10 handler:nil];
+    [self capture:@"File chosen"];
+    XCTAssertTrue(prompt.exists);
+}
 @end

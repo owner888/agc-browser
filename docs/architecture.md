@@ -1789,5 +1789,15 @@ before remote attachment and the failure deleted staging. Check a
 disposable local Files provider and a path-free SQLite receipt, not
 the appearance of the underlying web page. No cloud writes.
 
+### AGC-273 — Keep the open panel reply through Files presentation
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` and Chromium iOS
+`crw_wk_ui_handler.mm` preserve the selection callback. Keep AGC-246
+main-frame restrictions. Use the 14-byte public text exported in
+AGC-272 on a disposable simulator. Select it only from local storage,
+check its name and size, and observe WebKit's input value. Selecting
+a file gives the site access; never use user files or submit the form.
+The native suite independently checks POST bytes and late replies.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
