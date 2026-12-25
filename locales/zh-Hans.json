@@ -487,6 +487,8 @@
     "Document": "文稿",
     "Download": "下载项",
     "Downloading": "正在下载",
+    "Resume later": "稍后续传",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "将替换上一个下载断点。请在 24 小时内再次保存同一链接以继续下载。",
     "Paused": "已暂停",
     "Canceled": "已取消",
     "Interrupted": "已中断",

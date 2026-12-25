@@ -487,6 +487,8 @@
     "Document": "Dokumentum",
     "Download": "Letöltés",
     "Downloading": "Letöltés folyamatban",
+    "Resume later": "Folytatás később",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Felülírja az előző folytatási pontot. A folytatáshoz mentse újra ugyanazt a hivatkozást 24 órán belül.",
     "Paused": "Szüneteltetve",
     "Canceled": "Megszakítva",
     "Interrupted": "Félbeszakadt",

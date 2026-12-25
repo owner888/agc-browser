@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Pobrany plik",
     "Downloading": "Pobieranie",
+    "Resume later": "Wznów później",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Zastępuje poprzedni punkt wznowienia. Aby wznowić, zapisz ten sam link ponownie w ciągu 24 godzin.",
     "Paused": "Wstrzymane",
     "Canceled": "Anulowane",
     "Interrupted": "Przerwane",

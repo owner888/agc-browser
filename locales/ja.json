@@ -487,6 +487,8 @@
     "Document": "書類",
     "Download": "ダウンロード",
     "Downloading": "ダウンロード中",
+    "Resume later": "後で再開",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "前回の再開位置を上書きします。24時間以内に同じリンクをもう一度保存すると再開できます。",
     "Paused": "一時停止中",
     "Canceled": "キャンセル済み",
     "Interrupted": "中断",

@@ -487,6 +487,8 @@
     "Document": "दस्तावेज़",
     "Download": "डाउनलोड",
     "Downloading": "डाउनलोड हो रहा है",
+    "Resume later": "बाद में जारी रखें",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "पिछला चेकपॉइंट बदल जाएगा। जारी रखने के लिए 24 घंटे के भीतर वही लिंक दोबारा सहेजें।",
     "Paused": "रुका हुआ",
     "Canceled": "रद्द किया गया",
     "Interrupted": "बाधित",

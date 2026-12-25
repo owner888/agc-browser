@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Nedlasting",
     "Downloading": "Laster ned",
+    "Resume later": "Fortsett senere",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Erstatter forrige gjenopptakspunkt. Lagre den samme lenken på nytt innen 24 timer for å fortsette.",
     "Paused": "På pause",
     "Canceled": "Avbrutt",
     "Interrupted": "Brutt",

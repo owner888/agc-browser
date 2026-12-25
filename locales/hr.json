@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Preuzimanje",
     "Downloading": "Preuzimanje u tijeku",
+    "Resume later": "Nastavi kasnije",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Zamjenjuje prethodnu točku nastavka. Za nastavak ponovno spremite istu poveznicu unutar 24 sata.",
     "Paused": "Pauzirano",
     "Canceled": "Otkazano",
     "Interrupted": "Prekinuto",

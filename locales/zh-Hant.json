@@ -487,6 +487,8 @@
     "Document": "文件",
     "Download": "下載項目",
     "Downloading": "正在下載",
+    "Resume later": "稍後續傳",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "將取代上一個下載斷點。請在 24 小時內再次儲存相同連結以繼續下載。",
     "Paused": "已暫停",
     "Canceled": "已取消",
     "Interrupted": "已中斷",

@@ -124,6 +124,10 @@ App::whenReady(static function () use ($window): void {
     );
     $offExport();
     $check($s->pastDownloads() === [], 'no receipt on refusal');
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $candidate);
+    $s->reviewLink($s->linkOffer);
+    MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, '["export","deferred"]');
+    $check($s->pastDownloads() === [], 'checkpoint is not a saved Files receipt');
     // The loopback native test verifies WKDownload's receipt. Inject that same
     // reply here before the offscreen host refuses presentation of Files.
     $receipt = json_encode(['export', 'saved', 'Download.bin', 268435456], JSON_THROW_ON_ERROR);

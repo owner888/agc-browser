@@ -487,6 +487,8 @@
     "Document": "Tài liệu",
     "Download": "Tệp tải về",
     "Downloading": "Đang tải về",
+    "Resume later": "Tiếp tục sau",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Thay thế điểm tiếp tục trước đó. Lưu lại cùng liên kết trong vòng 24 giờ để tiếp tục.",
     "Paused": "Đã tạm dừng",
     "Canceled": "Đã hủy",
     "Interrupted": "Bị gián đoạn",

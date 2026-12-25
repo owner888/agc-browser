@@ -487,6 +487,8 @@
     "Document": "Documento",
     "Download": "Transferência",
     "Downloading": "A transferir",
+    "Resume later": "Retomar mais tarde",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Substitui o ponto de retoma anterior. Guarde novamente a mesma ligação no prazo de 24 horas para retomar.",
     "Paused": "Em pausa",
     "Canceled": "Cancelada",
     "Interrupted": "Interrompida",

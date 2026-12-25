@@ -1617,5 +1617,21 @@ state or the same page lifecycle. The existing workspace save handler
 neither records partial files nor restores transfer tokens. Simulated
 scene changes do not prove an OS grant or real Files interaction.
 
+### AGC-259 — Opt in to a one-shot download checkpoint
+
+Nook v1.7.0 `NookiOS/Downloads.swift` and the desktop
+`DownloadManager.swift` failure handlers omit resume data. Chromium
+`components/download/internal/common/download_item_impl.cc` distinguishes
+user continuation from restart. Use an explicit one-slot checkpoint with
+a replacement warning, only when Keep website data is enabled. A new
+approved link is required, not restoration of a transfer ID. No new
+SQLite rows, URLs or credentials. A deferred outcome is not a receipt.
+
+The regular split's floating Actions accessory covered the bottom inset:
+headless `pressTarget` returned null for all three controls. Use a
+shared top inset below the toolbar, with no new device breakpoint.
+Verified Resume later / Resume / Cancel hit targets and alert cancellation
+at 1032×1376 and 480×800. No device or pixel-parity claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

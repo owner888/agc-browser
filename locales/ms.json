@@ -487,6 +487,8 @@
     "Document": "Dokumen",
     "Download": "Muat turun",
     "Downloading": "Memuat turun",
+    "Resume later": "Sambung kemudian",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Menggantikan titik sambungan sebelumnya. Simpan pautan yang sama sekali lagi dalam masa 24 jam untuk menyambung.",
     "Paused": "Dijeda",
     "Canceled": "Dibatalkan",
     "Interrupted": "Terganggu",

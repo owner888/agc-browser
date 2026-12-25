@@ -487,6 +487,8 @@
     "Document": "문서",
     "Download": "다운로드 항목",
     "Downloading": "다운로드 중",
+    "Resume later": "나중에 이어받기",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "이전 이어받기 지점을 대체합니다. 24시간 이내에 같은 링크를 다시 저장하면 이어받을 수 있습니다.",
     "Paused": "일시 정지됨",
     "Canceled": "취소됨",
     "Interrupted": "중단됨",

@@ -16,6 +16,8 @@ trait BrowserStatePageEvents
     private array $pendingExports = [];
     /** @var array<string,DownloadProgress> Native transfer tokens are scoped to the owning tab. */
     public array $webKitTransfers = [];
+    public bool $confirmDeferDownload = false;
+    public ?int $deferDownloadToken = null;
 
     public function controlWebKitDownload(string $id, int $token, string $action): bool
     {
@@ -35,6 +37,9 @@ trait BrowserStatePageEvents
         $snapshot = $this->webKitTransfers[$id];
         return match ($action) {
             'cancel' => $view->page()->cancelDownload($token),
+            'defer' => $this->keepsWebsiteData()
+                && $snapshot->status === \MyPHP\DownloadStatus::Paused
+                && $view->page()->deferDownload($token),
             'pause' => $snapshot->canPause && $view->page()->pauseDownload($token),
             'resume' => $snapshot->status === \MyPHP\DownloadStatus::Paused && $view->page()->resumeDownload($token),
             default => false,
@@ -267,6 +272,7 @@ trait BrowserStatePageEvents
                     match ($result) {
                         'saved' => String(localized: 'Done'),
                         'cancel' => String(localized: 'Canceled'),
+                        'deferred' => String(localized: 'Resume later'),
                         default => String(localized: 'The operation couldn’t be completed.'),
                     },
                     tabId: $id,

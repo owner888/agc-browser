@@ -79,6 +79,7 @@ try {
     );
     $shell->frame(3);
     check($shell->byText('Paused') !== null && $shell->byLabel('Pause') === null, 'paused UI');
+    check($shell->byLabel('Resume later') === null, 'no persistent checkpoint button in an ephemeral profile');
     $shell->clickLabel('Resume');
     App::dispatch();
     $shell->frame(2);

@@ -487,6 +487,8 @@
     "Document": "Έγγραφο",
     "Download": "Λήψη",
     "Downloading": "Λήψη σε εξέλιξη",
+    "Resume later": "Συνέχιση αργότερα",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Αντικαθιστά το προηγούμενο σημείο συνέχισης. Αποθηκεύστε ξανά τον ίδιο σύνδεσμο εντός 24 ωρών για να συνεχίσετε.",
     "Paused": "Σε παύση",
     "Canceled": "Ακυρώθηκε",
     "Interrupted": "Διακόπηκε",

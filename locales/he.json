@@ -487,6 +487,8 @@
     "Document": "מסמך",
     "Download": "הורדה",
     "Downloading": "מוריד",
+    "Resume later": "המשך מאוחר יותר",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "נקודת ההמשך הקודמת תוחלף. כדי להמשיך יש לשמור שוב את אותו הקישור תוך 24 שעות.",
     "Paused": "מושהה",
     "Canceled": "בוטלה",
     "Interrupted": "נקטעה",

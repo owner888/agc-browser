@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Hämtning",
     "Downloading": "Hämtar",
+    "Resume later": "Fortsätt senare",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Ersätter föregående återupptagningspunkt. Spara samma länk igen inom 24 timmar för att fortsätta.",
     "Paused": "Pausad",
     "Canceled": "Avbruten",
     "Interrupted": "Avbröts oväntat",

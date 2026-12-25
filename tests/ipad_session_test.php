@@ -151,6 +151,33 @@ try {
         $panel->frame(3);
         same($action === 'Save', $open()->keepsWebsiteData(), 'only Save persists the storage choice');
     }
+    $reset->dismissToast();
+    $active = $reset->tabs->selection;
+    $reset->webKitTransfers[$active] = new MyPHP\DownloadProgress(
+        81,
+        MyPHP\DownloadStatus::Paused,
+        '',
+        received: 100,
+        total: 200,
+    );
+    foreach ([[1032, 1376], [480, 800]] as [$panel->w, $panel->h]) {
+        $panel->frame(3);
+        foreach (['Resume later', 'Resume', 'Cancel'] as $label) {
+            $control = $panel->byLabel($label);
+            same($control->id, $panel->rt->pressTarget(...$panel->middle($control)), "$label clear of Actions overlay");
+        }
+        $panel->clickLabel('Resume later');
+        App::dispatch();
+        $panel->frame(3);
+        check($reset->confirmDeferDownload && $reset->deferDownloadToken === 81, 'confirm replacing checkpoint');
+        $panel->clickText('Cancel');
+        $panel->frame(3);
+        check(!$reset->confirmDeferDownload && isset($reset->webKitTransfers[$active]), 'cancel keeps download paused');
+    }
+    [$panel->w, $panel->h] = [1032, 1376];
+    check(!$reset->controlWebKitDownload($active, 80, 'defer'), 'no stale checkpoint');
+    unset($reset->webKitTransfers[$active]);
+    $panel->frame(3);
     $panel->clickLabel('Actions');
     $panel->frame(3);
     $panel->clickLabel('Keep website data');

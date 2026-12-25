@@ -487,6 +487,8 @@
     "Document": "Document",
     "Download": "Download",
     "Downloading": "Downloaden",
+    "Resume later": "Later hervatten",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Vervangt het vorige hervatpunt. Bewaar dezelfde link binnen 24 uur opnieuw om te hervatten.",
     "Paused": "Gepauzeerd",
     "Canceled": "Geannuleerd",
     "Interrupted": "Onderbroken",

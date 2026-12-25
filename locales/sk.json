@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Stiahnutý súbor",
     "Downloading": "Sťahovanie",
+    "Resume later": "Pokračovať neskôr",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Nahradí predchádzajúci bod obnovenia. Ak chcete pokračovať, do 24 hodín znova uložte rovnaký odkaz.",
     "Paused": "Pozastavené",
     "Canceled": "Zrušené",
     "Interrupted": "Prerušené",

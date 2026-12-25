@@ -487,6 +487,8 @@
     "Document": "Dokument",
     "Download": "Download",
     "Downloading": "Wird geladen",
+    "Resume later": "Später fortsetzen",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Ersetzt den letzten Speicherpunkt. Speichere denselben Link innerhalb von 24 Stunden erneut, um fortzufahren.",
     "Paused": "Angehalten",
     "Canceled": "Abgebrochen",
     "Interrupted": "Unterbrochen",

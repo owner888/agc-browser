@@ -487,6 +487,8 @@
     "Document": "Dokumentti",
     "Download": "Lataus",
     "Downloading": "Ladataan",
+    "Resume later": "Jatka myöhemmin",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Korvaa edellisen jatkokohdan. Jatka tallentamalla sama linkki uudelleen 24 tunnin kuluessa.",
     "Paused": "Keskeytetty",
     "Canceled": "Kumottu",
     "Interrupted": "Katkesi",

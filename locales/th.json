@@ -487,6 +487,8 @@
     "Document": "เอกสาร",
     "Download": "การดาวน์โหลด",
     "Downloading": "กำลังดาวน์โหลด",
+    "Resume later": "ดำเนินการต่อภายหลัง",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "จะแทนที่จุดพักเดิม บันทึกลิงก์เดิมอีกครั้งภายใน 24 ชั่วโมงเพื่อดาวน์โหลดต่อ",
     "Paused": "หยุดพักอยู่",
     "Canceled": "ยกเลิกแล้ว",
     "Interrupted": "ถูกขัดจังหวะ",

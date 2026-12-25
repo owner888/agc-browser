@@ -487,6 +487,8 @@
     "Document": "مستند",
     "Download": "تنزيل",
     "Downloading": "جارٍ التنزيل",
+    "Resume later": "المتابعة لاحقًا",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "يستبدل نقطة الاستئناف السابقة. احفظ الرابط نفسه مجددًا خلال 24 ساعة للمتابعة.",
     "Paused": "متوقف مؤقتًا",
     "Canceled": "تم الإلغاء",
     "Interrupted": "انقطع",

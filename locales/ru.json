@@ -487,6 +487,8 @@
     "Document": "Документ",
     "Download": "Загрузка",
     "Downloading": "Загружается",
+    "Resume later": "Продолжить позже",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Заменит предыдущую точку возобновления. Для продолжения повторно сохраните ту же ссылку в течение 24 часов.",
     "Paused": "Приостановлено",
     "Canceled": "Отменено",
     "Interrupted": "Прервано",

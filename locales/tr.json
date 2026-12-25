@@ -487,6 +487,8 @@
     "Document": "Belge",
     "Download": "İndirme",
     "Downloading": "İndiriliyor",
+    "Resume later": "Daha sonra sürdür",
+    "Replaces the previous checkpoint. Save the same link again within 24 hours to resume.": "Önceki devam noktasının yerini alır. Sürdürmek için aynı bağlantıyı 24 saat içinde tekrar kaydedin.",
     "Paused": "Duraklatıldı",
     "Canceled": "İptal edildi",
     "Interrupted": "Kesildi",
