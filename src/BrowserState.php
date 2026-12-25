@@ -3243,6 +3243,7 @@ final class BrowserState
             unset(
                 $this->views[$id],
                 $this->pendingExports[$id],
+                $this->webKitTransfers[$id],
                 $this->topColorStops[$id],
                 $this->iconRequests[$id],
                 $this->navigationRequests[$id],
@@ -3658,6 +3659,7 @@ final class BrowserState
      */
     private function rendererGone(string $id, string $reason): void
     {
+        unset($this->pendingExports[$id], $this->webKitTransfers[$id]);
         if (($this->linkOffer['tab'] ?? null) === $id) {
             $this->linkOffer = null;
         }

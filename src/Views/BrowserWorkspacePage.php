@@ -497,6 +497,13 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 ),
         )
         ->overlay(\AgcBrowser\BrowserPageLoadingIndicator::view($tab, $pageInset), Alignment::top)
+        ->safeAreaInset(Edge::bottom, content: function () use ($tab) {
+            $id = $tab['id'] ?? '';
+            if (!isset($this->webKitTransfers[$id])) {
+                return null;
+            }
+            return VStack(spacing: 0)(fn() => \AgcBrowser\BrowserDownloadProgress::view($this, $id));
+        })
         // Nook's WindowBackground().backgroundDraggable(): the window moves by the frame around the page, the strip above it
         // among it, as by a title bar; the page and the controls keep their presses.
         ->gesture(WindowDragGesture())

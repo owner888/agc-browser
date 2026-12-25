@@ -46,6 +46,7 @@ foreach ([
     'BrowserSessionTabs',
     'BrowserHistory',
     'BrowserDownloadHistory',
+    'Views/BrowserDownloadProgress',
     'BrowserArchive',
     'BrowserNotes',
     'BrowserImporter',

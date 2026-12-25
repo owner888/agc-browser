@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use AgcBrowser\IPad\WebKitPreview;
-use MyPHP\{LoadError, TitleEvent, WebView};
+use MyPHP\{DownloadProgress, LoadError, TitleEvent, WebView};
 
 /** Document lifecycle shared by the two engines; engine-specific services stay at creation. */
 trait BrowserStatePageEvents
@@ -14,6 +14,23 @@ trait BrowserStatePageEvents
     public ?array $linkOffer = null;
     /** @var array<string,array{host:string,started:int,profile:string}> Never retain a download URL or a Files path. */
     private array $pendingExports = [];
+    /** @var array<string,DownloadProgress> Native transfer tokens are scoped to the owning tab. */
+    public array $webKitTransfers = [];
+
+    public function cancelWebKitDownload(string $id, int $token): bool
+    {
+        if (
+            $this->closed
+            || $this->privateWorkspace !== null
+            || $this->isPrivate()
+            || $this->tabs->selection !== $id
+            || ($this->webKitTransfers[$id]->id ?? null) !== $token
+        ) {
+            return false;
+        }
+        $view = $this->activeView();
+        return $view !== null && !$view->isDestroyed() && $view->page()->cancelDownload($token);
+    }
 
     private function blockedLink(string $id, string $url, bool $new, bool $download = false): void
     {
@@ -88,7 +105,6 @@ trait BrowserStatePageEvents
                     'profile' => self::downloadProfile($tab['profileId']),
                 ];
                 $view->page()->downloadURL($url);
-                $this->showToast('arrow.down.circle', String(localized: 'Downloading'), tabId: $offer['tab']);
             } catch (\Throwable) {
                 unset($this->pendingExports[$offer['tab']]);
                 $this->report('The operation couldn’t be completed.');
@@ -176,6 +192,17 @@ trait BrowserStatePageEvents
             $view->page()->on('downloadLink', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, false, true);
             });
+            $view->page()->on('downloadProgress', static function (DownloadProgress $snapshot) use ($weak, $id): void {
+                $s = $weak->get();
+                if (!isset($s->pendingExports[$id]) || $s->closed || $s->isPrivate()) {
+                    return;
+                }
+                if ($snapshot->status->active()) {
+                    $s->webKitTransfers[$id] = $snapshot;
+                } else {
+                    unset($s->webKitTransfers[$id]);
+                }
+            });
             $view->page()->on('downloadExported', static function (
                 string $result,
                 ?string $name = null,
@@ -186,7 +213,7 @@ trait BrowserStatePageEvents
                 if (!$export || $s->closed || $s->isPrivate()) {
                     return;
                 }
-                unset($s->pendingExports[$id]);
+                unset($s->pendingExports[$id], $s->webKitTransfers[$id]);
                 if ($result === 'saved' && $name !== null && $size > 0) {
                     try {
                         $s->downloadHistory->record(

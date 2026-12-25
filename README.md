@@ -35,17 +35,17 @@ Choose **Actions → Private Browsing** to open a separate temporary workspace. 
 
 Regular secure pages can request the system Files picker for a main-frame file input. Private tabs do not allow file selection. The picker imports temporary copies; only select files you intend to share with the website. This does not enable form navigation by POST or camera capture. Actual picker presentation still requires device verification.
 
-For a same-origin HTTPS link marked for download, choose **Save Download** in a regular tab. Only after that action can WebKit stage a file for export to Files. The preview accepts unencoded PDF, PNG, JPEG, plain text, ZIP and generic binary downloads of known size up to 32 MiB. Redirects, private tabs, automatic attachments, resume and background transfers are not supported.
+For a same-origin HTTPS link marked for download, choose **Save Download** in a regular tab. Only after that action can WebKit stage a file for export to Files. The active tab shows download progress and a cancel button. After all bytes arrive, confirm the destination in Files; a full bar alone does not create a history entry. The preview accepts unencoded PDF, PNG, JPEG, plain text, ZIP and generic binary downloads of known size up to 32 MiB. Redirects, private tabs, automatic attachments, resume and background transfers are not supported.
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-40 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-41 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-40 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-41 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php

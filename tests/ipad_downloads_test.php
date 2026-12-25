@@ -41,6 +41,37 @@ try {
         return $now;
     };
     $shell->frame(3);
+    $tab = $s->tabs->selection;
+    $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(13, MyPHP\DownloadStatus::Downloading, '');
+    $shell->frame(3);
+    check($shell->byText('Downloading') !== null && $shell->byLabel('Cancel') !== null, 'unknown size and cancel');
+    $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
+        13,
+        MyPHP\DownloadStatus::Downloading,
+        '',
+        received: 128,
+        total: 512,
+    );
+    $shell->frame(3);
+    check($shell->byText('128 B / 512 B') !== null, 'current tab shows partial progress');
+    check(!$s->cancelWebKitDownload($tab, 12), 'stale control cannot cancel a newer export');
+    $shell->clickLabel('Cancel');
+    App::dispatch();
+    $shell->frame(2);
+    check(isset($s->webKitTransfers[$tab]), 'a missing host cannot pretend a cancellation completed');
+    $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
+        13,
+        MyPHP\DownloadStatus::Downloading,
+        '',
+        received: 512,
+        total: 512,
+    );
+    $shell->frame(3);
+    check($shell->byText('Choose destination') !== null, 'download alone is not a completed export');
+    $s->closeTab($tab);
+    $s->openTab();
+    $shell->frame(3);
+    check($s->webKitTransfers === [] && $shell->byText('Choose destination') === null, 'closing retires progress');
     foreach (['Library', 'Downloads'] as $label) {
         $shell->clickLabel($label);
         App::dispatch();

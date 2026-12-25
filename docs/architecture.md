@@ -1526,5 +1526,18 @@ list, index and cap the SQLite fetch, cache iPad day sections against
 history revision, filters, locale and date. No desktop actions on
 receipts. Compare hardware scrolling and layout separately.
 
+### AGC-252 — Live WebKit export progress and cancellation
+
+Nook v1.7.0 `NookiOS/Downloads.swift` handles completion only;
+`Nook/Managers/DownloadManager/DownloadManager.swift` tracks
+WKDownload.progress, coalesces and cancels. Chromium iOS
+`ios/chrome/browser/download/ui/download_manager_view_controller.mm`
+uses a 24 pt leading icon, 12 pt spacing, 2 pt text spacing and
+30 pt close symbol. Use those dimensions in a shared safe-area
+inset with a 44 pt touch target. MyPHP's standard spinner and linear
+ProgressView replace Chromium's radial indicator. No overlay on
+the WebKit surface, no ad hoc timer in PHP or second download list.
+A cancel request is not treated as completion. No parity claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

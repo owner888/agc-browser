@@ -109,6 +109,21 @@ App::whenReady(static function () use ($window): void {
     );
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $review);
     $s->reviewLink($s->linkOffer);
+    $progress = static fn(bool $native, array $event) => MyPHP\Platform\iOS\Page::dispatch(
+        $view->native()->page->id,
+        $native,
+        json_encode($event, JSON_THROW_ON_ERROR),
+    );
+    $progress(false, ['transfer', 45, 0, -1, 1]);
+    $check($s->webKitTransfers === [], 'no page-supplied progress');
+    $progress(true, ['transfer', 45, 0, -1, 1]);
+    $progress(true, ['transfer', 45, 3, 7, 1]);
+    $check(
+        $s->webKitTransfers[$id]->received === 3 && !$s->cancelWebKitDownload($id, 45),
+        'native token checked even for a displayed transfer',
+    );
+    $progress(true, ['transfer', 45, 7, 7, 3]);
+    $check($s->webKitTransfers === [] && $s->pastDownloads() === [], 'wait for export result before recording');
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $receipt);
     $check($s->pastDownloads() === [], 'untrusted receipt rejected');
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, true, $receipt);
