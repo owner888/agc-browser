@@ -312,12 +312,92 @@ App::dispatch();
 $screen->frame(2);
 check(!$browser->find->visible && $screen->byLabel('Close Find') === null, 'close dismisses the shared bar');
 $backend->getProperty('closed')->setValue($wk, false);
-($wk->onFail)('about:blank', -1000, 'test');
-check(
-    $browser->showError && $browser->tabs->active()['url'] === 'about:blank',
-    'failure keeps the fixture and reports an error',
+// Error codes belong to an engine and a domain. A private URL or raw
+// platform diagnostic never becomes visible or a retry destination.
+$badUrl = 'https://redacted.invalid/path?private=value';
+$fail = static fn(int $code, string $domain = 'NSURLErrorDomain') => ($wk->onFail)(
+    $badUrl,
+    $code,
+    'sensitive diagnostic',
+    $domain,
 );
-$browser->showError = false;
+$fail(-999);
+check(
+    !$browser->showError && $browser->toast === null && $browser->tabs->active()['loadError'] === null,
+    'silent cancellation',
+);
+foreach ([
+    -1003 => 'hostNotFound',
+    -1006 => 'hostNotFound',
+    -1001 => 'noAnswer',
+    -1005 => 'noAnswer',
+    -1200 => 'secure',
+    -1202 => 'certificate',
+    -1002 => 'blocked',
+    -1009 => 'offline',
+] as $code => $kind) {
+    $error = WebKitPreview::loadError(new MyPHP\LoadError($badUrl, $code, 'sensitive diagnostic', 'NSURLErrorDomain'));
+    same($kind, $error['kind'], "URL error $code");
+    check(
+        $error['url'] === ''
+        && $error['host'] === ''
+        && !str_contains(serialize($error), 'redacted.invalid')
+        && !str_contains(serialize($error), 'private=value')
+        && !str_contains(serialize($error), 'sensitive'),
+        'no raw failure data',
+    );
+}
+same(
+    'other',
+    WebKitPreview::loadError(new MyPHP\LoadError('', -1202, '', 'OtherDomain'))['kind'],
+    'no cross-domain certificate match',
+);
+same(
+    'other',
+    WebKitPreview::loadError(new MyPHP\LoadError('', -106, ''))['kind'],
+    'do not interpret a Chromium code as WebKit',
+);
+
+// Unlike the tab placeholder, the native URL is empty before a first commit.
+$backend->getProperty('url')->setValue($wk, '');
+$fail(-1009);
+$screen->frame(3);
+check(
+    !$browser->showError
+    && !$browser->tabs->active()['showWeb']
+    && $screen->byText('No internet') !== null
+    && $screen->byLabel('Try Again') !== null,
+    'first-load failure mounts the shared error view without an alert',
+);
+$fail(-999);
+same('offline', $browser->tabs->active()['loadError']['kind'], 'cancellation does not erase an existing failure');
+$other = $browser->tabs->add('about:blank', false, spaceId: $browser->spaces->selection);
+$browser->enterSplit($other);
+$browser->dismissToast();
+$screen->frame(3);
+check($screen->byText('No internet') !== null && $screen->byLabel('Try Again') !== null, 'split pane offers recovery');
+$browser->exitSplit();
+$backend->getProperty('url')->setValue($wk, 'about:blank');
+($wk->onCommit)('about:blank');
+$fail(-1202);
+$screen->frame(3);
+check(
+    !$browser->showError
+    && $browser->tabs->active()['loadError'] === null
+    && $browser->tabs->active()['showWeb']
+    && $screen->byText('Connection is not private') !== null
+    && $screen->byLabel('Try Again') === null,
+    'a committed document stays mounted with a nonmodal certificate notice',
+);
+$browser->tabs->selection = $other;
+$browser->selectionChanged();
+$fail(-1009);
+check(
+    $browser->toast === null && !$browser->showError && $browser->tabs->active()['loadError'] === null,
+    'no stale notice or background alert',
+);
+$browser->tabs->selection = 'tab-1';
+$browser->selectionChanged();
 ($wk->onGone)('terminated');
 check(
     !$browser->showError

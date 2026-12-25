@@ -23,13 +23,13 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
 
-Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-18 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-23 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-22 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-23 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -45,7 +45,9 @@ If a WebKit content process ends, only its tab shows **Try Again**. Reload creat
 
 The network checks require IPv4 and IPv6 loopback and a local `localhost` name. They do not access a LAN service. WebKit does not need the system local network grant ([Apple TN3179](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy)); the preview relies on explicit restrictions, not that prompt.
 
-The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all three isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
+A failed first load uses the shared tab or split-pane error view. Try Again reloads only that tab's bundled document. A failed request over a usable page leaves it mounted and shows a brief notice only in the selected tab. No failed URL or raw system message is displayed or used for retry.
+
+The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all four isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 
 For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation and tests Fetch before, during and after blocking that exact URL. The iPad browser itself still refuses that URL.
 

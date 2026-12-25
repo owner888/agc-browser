@@ -46,6 +46,9 @@ App::whenReady(static function () use ($window): void {
             public bool $finished = false;
             public bool $replaced = false;
         };
+        // A stopped first request can still be loading when the retry
+        // replaces it. WebKit need not toggle its loading bit in between.
+        $events->loads[] = $page->isLoading();
         $off = [
             $page->on('loadingChanged', static function (bool $loading) use ($events, $replace, $s): void {
                 $events->loads[] = $loading;
@@ -241,6 +244,19 @@ App::whenReady(static function () use ($window): void {
     $found(0, 0);
     $otherId = $s->tabs->selection;
     $check($second !== $first && count($window->webViewList()) === 2, 'two live views');
+    $background = (object) ['domain' => null];
+    $remove = $first->page()->on('didFailLoad', static fn(MyPHP\LoadError $e) => $background->domain = $e->domain);
+    $first->page()->loadURL('file:///not-a-preview');
+    RunLoop::await(static fn() => $background->domain !== null, 3);
+    $remove();
+    $check(
+        $background->domain === 'NSURLErrorDomain'
+        && $s->tabs->selection === $otherId
+        && $s->tabs->items[$id]['loadError'] === null
+        && !$s->showError
+        && $s->toast === null,
+        'background refusal does not interrupt the active page or replace a committed document',
+    );
     $check(
         $second->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 2', false],
         'separate DOM',
@@ -481,15 +497,18 @@ App::whenReady(static function () use ($window): void {
     }
     $check(
         $refused->errors === [-1002]
-        && $s->showError
+        && !$s->showError
+        && ($s->toast['tabId'] ?? null) === $s->tabs->selection
+        && $s->toast['subtitle'] === 'NSURLErrorDomain -1002'
+        && $s->tabs->active()['loadError'] === null
         && $s->tabs->active()['url'] === 'about:blank'
         && !$fresh->page()->isLoading()
         && $fresh->page()->eval("document.querySelector('details').open") === true,
         'one unsupported URL error and the original document stays active',
     );
-    $s->showError = false;
     $check(
         $load('reload') === $fresh
+        && $s->toast === null
         && $refused->errors === [-1002]
         && $fresh->page()->eval("[document.title, document.querySelector('details').open]") === ['Preview 3', false],
         'a rejected URL cannot consume the committed HTML reload source',
@@ -559,6 +578,34 @@ App::whenReady(static function () use ($window): void {
     $oldPage = WeakReference::create($fresh->page());
     $s->closeTab($s->tabs->selection);
     unset($fresh);
+    // Stop the queued local load before its first policy decision. The
+    // unsupported file request is rejected in the launcher, not by an alert.
+    $s->openTab();
+    $empty = $s->activeView();
+    $empty->page()->stop();
+    $empty->page()->loadURL('file:///private/never-display-this');
+    RunLoop::await(static fn() => $s->tabs->active()['loadError'] !== null || $s->showError, 3);
+    $failure = $s->tabs->active()['loadError'];
+    $check(
+        !$s->showError
+        && $s->toast === null
+        && !$s->tabs->active()['showWeb']
+        && $empty->page()->url() === ''
+        && ($failure['kind'] ?? '') === 'blocked'
+        && $failure['code'] === -1002
+        && $failure['url'] === ''
+        && $failure['host'] === '',
+        'pre-commit refusal becomes a private, tab-local error',
+    );
+    $check(
+        $load('retry') === $empty
+        && $s->tabs->active()['loadError'] === null
+        && $empty->page()->eval('document.title') === 'Preview 4',
+        'the only retry target is the bundled document in the same view',
+    );
+    $s->closeTab($s->tabs->selection);
+    unset($empty);
+    echo "PASS: first load failure, one manual local retry, no URL replay or global alert\n";
     // RunLoop::notify still owns the predicate for the last evaluation while
     // this Fiber is running. Test collection after it unwinds, with the window open.
     App::later(static function () use ($oldView, $oldPage, $window, $s, $check): void {

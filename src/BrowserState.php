@@ -145,7 +145,7 @@ final class BrowserState
         $newTabHovered = false,
         $copiedLinkBadge = false
     ;
-    /** @var ?array{icon:string,text:string,subtitle:?string} */
+    /** @var ?array{icon:string,text:string,subtitle:?string,tabId:?string} */
     public ?array $toast = null;
     private int $toastGen = 0;
     public bool $hoverSidebarVisible = false;
@@ -1161,12 +1161,17 @@ final class BrowserState
         $this->hoverSidebarVisible = $visible;
     }
 
-    public function showToast(string $icon, string $text, ?string $subtitle = null, float $duration = 2.2): void
-    {
+    public function showToast(
+        string $icon,
+        string $text,
+        ?string $subtitle = null,
+        float $duration = 2.2,
+        ?string $tabId = null,
+    ): void {
         if ($this->closed) {
             return;
         }
-        $this->toast = ['icon' => $icon, 'text' => $text, 'subtitle' => $subtitle];
+        $this->toast = ['icon' => $icon, 'text' => $text, 'subtitle' => $subtitle, 'tabId' => $tabId];
         $gen = ++$this->toastGen;
         if ($this->window === null || $duration <= 0.0) {
             return;
@@ -2442,6 +2447,9 @@ final class BrowserState
         if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
             return;
         }
+        if (isset($this->toast['tabId']) && $this->toast['tabId'] !== $this->tabs->selection) {
+            $this->dismissToast();
+        }
         if ($this->isInSplit($this->tabs->selection)) {
             $this->splitLastActive = $this->tabs->selection;
         }
@@ -3209,6 +3217,9 @@ final class BrowserState
             $this->updateFindMenu();
         }
         if ($this->preview !== null) {
+            if (($this->toast['tabId'] ?? null) === $id) {
+                $this->dismissToast();
+            }
             // The fixture is the document, not CEF's transient initial blank.
             $this->tabs->update($id, ['loadCommitted' => true, 'showWeb' => true, 'loadError' => null]);
             return;
@@ -3406,8 +3417,7 @@ final class BrowserState
     private function failed(string $id, LoadError $e): void
     {
         if ($this->preview !== null) {
-            $this->tabs->update($id, ['loading' => false]);
-            $this->report('The operation couldn’t be completed.');
+            $this->previewLoadFailed($id, $e);
             return;
         }
         if ($this->backgroundLoading === $id) {
@@ -3516,6 +3526,9 @@ final class BrowserState
             $this->closeFind(false);
         }
         if ($this->preview !== null) {
+            if (($this->toast['tabId'] ?? null) === $id) {
+                $this->dismissToast();
+            }
             // A background tab must not interrupt the foreground window.
             // Keep the view and its store, but only remount it on a new commit.
             $this->tabs->update($id, [

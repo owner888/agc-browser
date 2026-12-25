@@ -1157,5 +1157,25 @@ the page directly, not the address bar, then verifies error delivery,
 DOM retention and a genuine reload in the same tab. This requires the
 updated launcher and PHP source, not another PHP runtime rebuild.
 
+### AGC-234 — Tab-local WebKit failures
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/{PageLoadError,PageSession+Navigation}.swift`
+distinguishes error domains and keeps the committed URL after a failed
+provisional request. `Nook/Components/WebsiteView/LoadErrorView.swift`
+and `Browser/Window/SplitPaneView.swift` use native retry controls.
+Chromium's [localized errors](https://chromium.googlesource.com/chromium/src/+/main/components/error_page/common/localized_error.cc)
+associate network failures with localized headings and actions. Keep
+our existing desktop copy, 420-point text width, 32-point padding and
+compact split treatment. No new layout, artwork or WebKit HTML error page.
+
+Only interpret Foundation codes under NSURLErrorDomain. Discard the
+attempted address and raw description. When a live document remains,
+keep its DOM and use the selected tab's existing Toast rather than
+replacing the page. A background failure cannot interrupt another tab.
+Without a usable document, use the same loadError data and Try Again
+handler as the workspace. The preview never uses a rejected address,
+CEF automatic retries or certificate overrides. Only a commit restores
+the page. No per-request callbacks or database queries were added.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

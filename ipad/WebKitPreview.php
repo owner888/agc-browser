@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser\IPad;
 
-use MyPHP\{ContentRules, DevTools, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
+use MyPHP\{ContentRules, DevTools, LoadError, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
 
 /** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
 final class WebKitPreview
@@ -22,6 +22,35 @@ final class WebKitPreview
         'message' => '',
         'url' => '',
     ];
+
+    /** Match only Foundation URL errors. Never persist a failed URL or display native diagnostic text. */
+    public static function loadError(LoadError $failure): ?array
+    {
+        $code = $failure->getCode();
+        $network = $failure->domain === 'NSURLErrorDomain';
+        if ($network && $code === -999) {
+            return null; // NSURLErrorCancelled is not an error page.
+        }
+        [$kind, $title] = match ($network ? $code : null) {
+            -1009, -1018, -1020 => ['offline', 'No internet'],
+            -1003, -1006 => ['hostNotFound', 'This site can’t be reached'],
+            -1001, -1004, -1005 => ['noAnswer', 'This site can’t be reached'],
+            -1201, -1202, -1203, -1204 => ['certificate', 'Connection is not private'],
+            -1200, -1022 => ['secure', 'This site can’t provide a secure connection'],
+            -1002 => ['blocked', 'AGC Browser blocked this page'],
+            default => ['other', 'This page isn’t working'],
+        };
+        return [
+            'code' => $code,
+            'host' => '',
+            'kind' => $kind,
+            'title' => $title,
+            'words' => [],
+            'name' => $network ? "NSURLErrorDomain $code" : "Error $code",
+            'message' => $kind === 'offline' ? 'Check your internet connection and try again.' : '',
+            'url' => '',
+        ];
+    }
 
     private int $sequence = 0;
     private ?ContentRules $networkBlock = null;
