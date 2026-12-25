@@ -21,7 +21,7 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-**Compatibility target: iOS/iPadOS 26.0 and later.** This preview targets iPad only. On 26 the preview opens static HTTPS documents with website JavaScript disabled by WebKit. Interactive sites and search results may not work. Standard browsing with native location denial requires 27+ and the matching SDK. Neither mode is a device qualification. Earlier releases are outside the browser support matrix.
+**Compatibility target: iOS/iPadOS 26.0 and later.** This preview targets iPad only. On 26 the preview opens static HTTPS documents with website JavaScript disabled by WebKit. Interactive sites and search results may not work. The tested content rule could not enforce response headers and is not a substitute for the missing location decision callback. Standard browsing with native location denial requires 27+ and the matching SDK. Neither mode is a device qualification. Earlier releases are outside the browser support matrix.
 
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry keeps its own spaces and preferences in app storage. Tab restoration is off by default. Submit a public HTTPS hostname or search terms in the shared address panel. The field requests the web-search keyboard with **Go**, no automatic capitalization and no autocorrection. For a verified search without website JavaScript, use `!ddg IANA example domains`. This requests DuckDuckGo HTML explicitly; no automatic change to the default provider. Only DNS-style HTTPS URLs on the default port are admitted. Same-origin links stay in WebKit. For a cross-site link or new window, choose **Open Link**, inspect the draft and submit it. The address lock requires WebKit server trust and secure content after a document finishes; pending addresses use a globe. Back and Forward use the original WebKit view, not a reconstructed history list. By default, tabs in the same profile share temporary website data until the last tab in that profile closes. Each tab has its own icon. WebKit reads the first declared same-origin PNG/ICO or inline PNG; other sites keep the default icon. URL rules do not check resolved IPs. The default offline test factory still blocks all network URLs. There is no desktop profile import or sync.
 
@@ -43,13 +43,13 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-43 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-44 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-43 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-44 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php

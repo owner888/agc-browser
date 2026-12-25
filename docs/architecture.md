@@ -1565,5 +1565,23 @@ Revoke when leaving the tab, including split selection. Use public
 capture-state events and a Stop control. Real iOS prompts, native
 indicators, capture stop and visual parity still require a signed UI.
 
+### AGC-255 — Qualify response policy controls before enabling scripts
+
+Nook v1.7.0 `Packages/NookSettings/Sources/NookSettings/SitePermission.swift`
+does not implement per-site geolocation. Chromium iOS
+`ios/chrome/browser/permissions/model/geolocation_api_usage_java_script_feature.mm`
+instruments page APIs; such instrumentation is not an engine-level
+denial. The installed WKUIDelegate header dates the public geolocation
+callback to 27. MyPHP’s new loopback probe found no usable response
+policy override on 26.0 or 27.2. Therefore no new script capability.
+
+A button handler created by privileged host evaluation ran even on a
+scriptless view. A srcdoc test waited for a frame the navigation gate
+did not admit. Neither is a page-script test. Instead check the actual
+isolated configuration across recovery and private sessions, and load
+a fixed local document after reset. Its parser-owned script and click
+handler both stayed off on 26 and both ran on 27. Never evaluate
+web-provided code or reproduce user clicks from the application.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

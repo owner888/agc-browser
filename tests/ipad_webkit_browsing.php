@@ -73,6 +73,15 @@ App::whenReady(static function () use ($window): void {
     );
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    // Never infer content policy from a handler created by privileged host evaluation.
+    $scripts = FFI::cdef('int fixture_content_scripts(int page_id);');
+    $checkScripts = static function (MyPHP\WebView $target) use ($mode, $check, $scripts): void {
+        $check(
+            $scripts->fixture_content_scripts($target->native()->page->id) === ($mode === 'standard' ? 1 : 0),
+            'native content policy follows the isolated view',
+        );
+    };
+    $checkScripts($view);
     $s->showWebKitMedia();
     $check(
         $s->webKitMediaVisible && !$s->webKitMedia['context'] && $page->mediaCapturePrompts() === null,
@@ -295,6 +304,8 @@ App::whenReady(static function () use ($window): void {
     RunLoop::await(static fn() => count($commits) === 6 && $s->tabs->active()['showWeb'], 10);
     $settled($root);
     $check(count($commits) === 6 && $s->tabs->active()['loadError'] === null, 'one explicit recovery');
+    $checkScripts($view);
+    echo "PASS: $mode native policy on HTTPS before and after recovery\n";
     $remove();
     echo "PASS: exact same-document fragment, Back, Forward, reload, same tab and view\n";
     // Verify the actual submit path without sending the query to a provider.
@@ -363,6 +374,7 @@ App::whenReady(static function () use ($window): void {
         $check($private->linkOffer === null, 'private file export remains disabled');
         MyPHP\Platform\iOS\Page::dispatch($privateView->native()->page->id, true, $receipt);
         $check($private->pastDownloads() === [] && count($s->pastDownloads()) === 1, 'private receipts never recorded');
+        $checkScripts($privateView);
         $secret->eval("localStorage.agc = 'private'; true");
         $s->clearWebKitData();
         $private->clearWebKitData();
@@ -413,6 +425,22 @@ App::whenReady(static function () use ($window): void {
         'fresh website store after reset',
     );
     echo "PASS: explicit reset retired regular tabs, cookies and localStorage\n";
+    $clean->loadHTML(<<<'HTML'
+    <!doctype html><title>Content policy fixture</title>
+    <button onclick="this.dataset.ran='yes'">Test</button>
+    <script>document.body.dataset.inline='yes';</script>
+    HTML);
+    RunLoop::await(static fn() => $clean->url() === 'about:blank' && !$clean->isLoading(), 5);
+    $ran = $clean->eval(<<<'JS'
+    (() => {
+        const button = document.querySelector('button');
+        button.click();
+        return [document.body.dataset.inline === 'yes', button.dataset.ran === 'yes'];
+    })()
+    JS);
+    $enabled = $mode === 'standard';
+    $check($ran === [$enabled, $enabled], 'parser-owned content policy: ' . json_encode($ran));
+    echo "PASS: $mode parser-owned inline and click checks after website reset\n";
     $s->closeTab($s->tabs->selection);
     App::later(static function () use ($s, $check, $window): void {
         $check($window->webViewList() === [], 'no surviving pages');
