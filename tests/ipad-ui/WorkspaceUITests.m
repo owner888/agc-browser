@@ -975,6 +975,43 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:10]);
 }
 
+#if AGC_TEST_COLD_COMMAND
+// Measure a single synthesized key on each fresh launch, without typing
+// first. A tap after a miss is a separate control, not a command retry.
+- (void)testColdCommand {
+    NSUInteger successes = 0;
+    for (NSUInteger i = 0; i < AGC_TEST_COLD_COMMAND; ++i) {
+        XCUIApplication *app = [self openPreview];
+        XCUIElement *search = [self startSearch:app];
+        XCUIElement *keyboard = app.keyboards.firstMatch;
+        XCTAssertFalse(keyboard.exists);
+        XCTAssertTrue(search.hittable);
+        [app typeKey:@"l" modifierFlags:XCUIKeyModifierCommand];
+        BOOL shown = [keyboard waitForExistenceWithTimeout:10];
+        BOOL start = search.exists;
+        NSLog(@"Cold command %lu keyboard=%d start=%d", (unsigned long)i + 1, shown, start);
+        if (shown && !start) {
+            ++successes;
+            if (successes == 1) [self capture:@"Cold command"];
+        } else {
+            [self capture:@"Cold miss"];
+            if (!shown && start) {
+                [search tap];
+                XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+                XCTAssertTrue([search waitForNonExistenceWithTimeout:5]);
+                [self capture:@"Touch control"];
+            }
+        }
+        // The host itself can appear as a text view even without an editor.
+        // Verify actual entry rather than counting accessibility elements.
+        [app typeText:@"test299"];
+        XCTAssertEqualObjects(app.textViews.firstMatch.value, @"test299");
+        [app terminate];
+    }
+    XCTAssertEqual(successes, (NSUInteger)AGC_TEST_COLD_COMMAND);
+}
+#endif
+
 - (void)testCommandKeys {
     XCUIApplication *app = [self openPreview];
     [self press:app named:@"Address" chinese:@"地址"];

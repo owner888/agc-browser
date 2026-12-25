@@ -168,6 +168,7 @@ When Favorites is empty, a committed regular site can be saved with one tap. Bla
 The touch sidebar distinguishes blank documents, websites and dormant pins, with semibold selection. Existing site icons and the desktop split-pair treatment are retained.
 `testSpaceAppearance` uses a temporary Space to check a preset, forced dark and light appearances, switching, sidebar collapse, reset and removal. iPad uses the active Space’s app appearance; UIKit and WebKit may follow the same traits. This does not change system settings or inject page styles.
 `testSpaceOverflow` starts with Personal, creates five disposable Spaces, checks the last 44 pt button, scrolls both ways without paging the sidebar, taps both ends and removes the five. The iPad overflow strip requires MyPHP UI-SCROLL-01 (local source, not the stock 1.218.2 release).
+Set `AGC_TEST_COLD_COMMAND=3` in the UI test target’s preprocessor definitions and run `testColdCommand` separately on a disposable simulator with the software keyboard enabled. It reports every first Command-L miss as a failure, even if tapping the native start action works. Known failure on 26.0. No product retry or focus override.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

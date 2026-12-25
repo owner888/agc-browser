@@ -2174,5 +2174,20 @@ attempt with reveal alone changed selection on drag. The test checks
 the active heading separately from its identically named dock item,
 then checks a native start action, not a nonexistent blank WebView.
 
+### AGC-299 — Isolate the first Command-L from normal shortcut use
+
+Use Nook v1.7.0 `KeyboardShortcutManager.swift`'s active-window
+boundary and Chromium iOS `browser_view/ui_bundled/key_commands_provider.mm`'s
+distinction between focus and keyboard visibility as in AGC-285.
+Measure one Command-L immediately after the native start action is
+hittable, before typing or tapping. Record both the keyboard and the
+start button. The host can expose a text view even on an untouched
+start surface. On a miss, a tap on that same start surface is a
+separate control, not a successful command. Type a fixed value to
+verify entry and terminate without submitting it. Keep this failing
+diagnostic opt-in and separate from the normal shortcut path. Do
+not take first responder from a website, retry commands, intercept
+system shortcuts or infer physical keyboard behavior from XCTest.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
