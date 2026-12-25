@@ -2258,5 +2258,18 @@ new network permission, bridge, script or storage exception. Retain
 the previous active tab when a saved tag is rejected. The regular
 session continues omitting saved rows; startup does not fetch them.
 
+### AGC-304 — Verify touch ownership across the WebKit boundary
+
+Nook v1.7.0 `PlatformPageView+iOS.swift` delegates paging to
+UIPageViewController. Chromium iOS `browser_view_controller.mm`
+distinguishes side-swipe coordination from content-area gestures.
+For the AGC split, keep UIKit hit testing and the original scroll
+owner rather than inventing a page-wide pan recognizer. In a short
+floating window, load IANA's reserved-domains document and fill the
+same window to 12 tabs. Pan from a point inside the native page to
+the sidebar and then from a title in the sidebar to the page. Check
+both coordinate deltas and explicit history traversal, not just the
+presence of an accessibility element. No implicit history gesture.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

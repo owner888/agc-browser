@@ -173,6 +173,7 @@ In regular-width touch sidebars drag over a tab title to scroll; a separate trai
 `testTabReorder` swaps two ordinary rows in both directions without changing the selected website. `testPinReorder` moves two test pins, checks the order after relaunch and removes them. Use an empty simulator profile. The grip reorders within a section; edge auto-scroll and mixed folder heights are not verified.
 `testFavoriteReorder` exchanges two 48 pt Favorite tiles, checks relaunch, cancels a drop over the page, checks again and removes both. It asserts positions by accessible name even when both icons are generic.
 After relaunch tap a Favorite or a pin to open its saved HTTPS home. Selecting a live pin retains its current page. `testFavoriteReorder` checks the actual document after relaunch; `testPinReorder` navigates inside the pin, switches to another, returns and goes Back. This does not enable automatic browsing on startup or importing CEF history.
+With the resize flag, `testGestureBoundary` pans an IANA page across the sidebar edge, then a tab row across the WebKit edge. Each gesture scrolls only its starting surface. It checks explicit Back and restores the window. Use a full-size windowed 13-inch simulator.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

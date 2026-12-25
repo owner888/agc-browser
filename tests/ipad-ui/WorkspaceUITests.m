@@ -1304,8 +1304,29 @@
     [handle pressForDuration:0.2 thenDragToCoordinate:
         [handle coordinateWithOffset:CGVectorMake(delta, delta < 0 ? -310 : 310)]];
 }
+- (void)setShort:(BOOL)shortWindow window:(XCUIElement *)window {
+    XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
+                              coordinateWithOffset:CGVectorMake(-9,-9)];
+    CGVector offset = shortWindow ? CGVectorMake(-96,(486 - window.frame.size.height) / 2) : CGVectorMake(300,560);
+    [handle pressForDuration:0.2 thenDragToCoordinate:[handle coordinateWithOffset:offset]];
+    // The system may return from the drag while the window still reports
+    // its previous geometry and WebKit has withdrawn its accessibility tree.
+    NSPredicate *resized = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *w, NSDictionary *bindings) {
+        return shortWindow ? (w.frame.size.height > 555 && w.frame.size.height < 710) : w.frame.size.height > 1300;
+    }];
+    [self expectationForPredicate:resized evaluatedWithObject:window handler:nil];
+    [self waitForExpectationsWithTimeout:10 handler:nil];
+}
+- (void)waitForPan:(XCUIElement *)item from:(CGFloat)origin {
+    NSPredicate *moved = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *element, NSDictionary *bindings) {
+        return element.exists && CGRectGetMidY(element.frame) < origin - 60;
+    }];
+    [self expectationForPredicate:moved evaluatedWithObject:item handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+}
 - (void)testTabScroll {
     XCUIApplication *app = [self openPreview];
+    if (app.windows.firstMatch.frame.size.height < 1300) [self setShort:NO window:app.windows.firstMatch];
     [self navigate:app to:@"example.com"];
     XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
     XCTAssertTrue([original waitForExistenceWithTimeout:25]);
@@ -1314,10 +1335,8 @@
     XCTAssertFalse(add.enabled);
     XCUIElement *window = app.windows.firstMatch;
     CGRect full = window.frame;
-    XCUICoordinate *corner = [[window coordinateWithNormalizedOffset:CGVectorMake(1, 1)]
-                              coordinateWithOffset:CGVectorMake(-9,-9)];
-    [corner pressForDuration:0.2 thenDragToCoordinate:[corner coordinateWithOffset:CGVectorMake(-96,-490)]];
     @try {
+        [self setShort:YES window:window];
         NSLog(@"Short window %@ -> %@", NSStringFromCGRect(full), NSStringFromCGRect(window.frame));
         XCTAssertLessThan(window.frame.size.height, 760);
         XCTAssertTrue(app.buttons[@"Hide Sidebar"].exists);
@@ -1327,8 +1346,10 @@
         CGRect first = original.frame;
         NSLog(@"Top %@ dock %@", NSStringFromCGRect(first), NSStringFromCGRect(fixed));
         XCUICoordinate *point = [[dock coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]
-                                 coordinateWithOffset:CGVectorMake(64,-98)];
-        [point pressForDuration:0.05 thenDragToCoordinate:[point coordinateWithOffset:CGVectorMake(0,-130)]];
+                                 coordinateWithOffset:CGVectorMake(64,CGRectGetMidY(first) + 3 * 46 - CGRectGetMidY(fixed))];
+        [point pressForDuration:0.05 thenDragToCoordinate:[point coordinateWithOffset:CGVectorMake(0,-130)]
+                          withVelocity:220 thenHoldForDuration:0.2];
+        [self waitForPan:original from:CGRectGetMidY(first)];
         [self capture:@"Scroll end"];
         NSLog(@"Scrolled top %@ dock %@", NSStringFromCGRect(original.frame), NSStringFromCGRect(dock.frame));
         XCTAssertLessThan(CGRectGetMinY(original.frame), CGRectGetMinY(first) - 80);
@@ -1338,9 +1359,10 @@
         [back pressForDuration:0.05 thenDragToCoordinate:point];
         // Start in the gap after the third 44 pt row. The split view
         // receives wheel deltas there too, but must not click the lift row.
-        XCUICoordinate *gap = [[original coordinateWithNormalizedOffset:CGVectorMake(0.4,0.5)]
-                               coordinateWithOffset:CGVectorMake(0,115)];
-        [gap pressForDuration:0.05 thenDragToCoordinate:[gap coordinateWithOffset:CGVectorMake(0,-130)]];
+        XCUICoordinate *gap = [point coordinateWithOffset:CGVectorMake(0,-23)];
+        [gap pressForDuration:0.05 thenDragToCoordinate:[gap coordinateWithOffset:CGVectorMake(0,-130)]
+                        withVelocity:220 thenHoldForDuration:0.2];
+        [self waitForPan:original from:CGRectGetMidY(first)];
         XCTAssertTrue([self startSearch:app].hittable);
         XCTAssertLessThan(CGRectGetMinY(original.frame), CGRectGetMinY(first) - 80);
         [back pressForDuration:0.05 thenDragToCoordinate:point];
@@ -1351,12 +1373,61 @@
         XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:8]);
         XCTAssertFalse([self startSearch:app].exists);
     } @finally {
-        XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
-                                  coordinateWithOffset:CGVectorMake(-9,-9)];
-        [handle pressForDuration:0.2 thenDragToCoordinate:[handle coordinateWithOffset:
-            CGVectorMake(300,560)]];
+        [self setShort:NO window:window];
     }
     XCTAssertGreaterThanOrEqual(window.frame.size.height, full.size.height - 2);
+}
+- (void)testGestureBoundary {
+    XCUIApplication *app = [self openPreview];
+    if (app.windows.firstMatch.frame.size.height < 1300) [self setShort:NO window:app.windows.firstMatch];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    NSString *title = @"IANA-managed Reserved Domains";
+    XCUIElement *link = app.webViews.links[title].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [link tap];
+    XCUIElement *row = app.buttons[title].firstMatch;
+    XCTAssertTrue([row waitForExistenceWithTimeout:25]);
+    XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
+    for (NSUInteger i = 1; i < 12; ++i) [add tap];
+    [row tap];
+    XCUIElement *heading = app.webViews.staticTexts[title].firstMatch;
+    XCTAssertTrue([heading waitForExistenceWithTimeout:15]);
+    XCUIElement *window = app.windows.firstMatch;
+    @try {
+        [self setShort:YES window:window];
+        XCUIElement *web = app.webViews.firstMatch;
+        XCTAssertTrue([app.buttons[@"Hide Sidebar"] waitForExistenceWithTimeout:8]);
+        XCTAssertTrue([heading waitForExistenceWithTimeout:10]);
+        XCTAssertLessThan(window.frame.size.height, 760);
+        [self capture:@"Gesture initial"];
+        CGFloat sidebarY = CGRectGetMidY(row.frame);
+        CGFloat webY = CGRectGetMidY(heading.frame);
+        // The first finger starts in WebKit and lifts in the sidebar.
+        XCUICoordinate *pagePoint = [web coordinateWithNormalizedOffset:CGVectorMake(.12,.78)];
+        [pagePoint pressForDuration:0.05 thenDragToCoordinate:
+            [pagePoint coordinateWithOffset:CGVectorMake(-140,-185)] withVelocity:200 thenHoldForDuration:0.2];
+        [self waitForPan:heading from:webY];
+        [self capture:@"Page scrolled"];
+        CGFloat scrolled = CGRectGetMidY(heading.frame);
+        NSLog(@"Boundary web %g -> %g row %g -> %g", webY, scrolled, sidebarY, CGRectGetMidY(row.frame));
+        XCTAssertLessThan(scrolled, webY - 60);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(row.frame), sidebarY, 2);
+        // The next starts on a row, moves mostly vertically and lifts over WebKit.
+        XCUICoordinate *start = [[row coordinateWithNormalizedOffset:CGVectorMake(.72,.5)]
+                                 coordinateWithOffset:CGVectorMake(0,46)];
+        [start pressForDuration:0.05 thenDragToCoordinate:
+            [start coordinateWithOffset:CGVectorMake(115,-170)] withVelocity:200 thenHoldForDuration:0.2];
+        [self waitForPan:row from:sidebarY];
+        [self capture:@"Sidebar scrolled"];
+        NSLog(@"Boundary row %g -> %g web %g -> %g", sidebarY, CGRectGetMidY(row.frame), scrolled, CGRectGetMidY(heading.frame));
+        XCTAssertLessThan(CGRectGetMidY(row.frame), sidebarY - 60);
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(heading.frame), scrolled, 2);
+        XCTAssertFalse([self startSearch:app].exists);
+        [self press:app named:@"Back" chinese:@"后退"];
+        XCTAssertTrue([link waitForExistenceWithTimeout:15]);
+    } @finally {
+        [self setShort:NO window:window];
+    }
 }
 - (void)testWindowResize {
     XCUIApplication *app = [self openPreview];
