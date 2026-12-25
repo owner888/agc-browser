@@ -336,6 +336,7 @@ App::whenReady(static function () use ($window): void {
     // Two independent views, one pending evaluation. The simulator host invokes
     // the delegate without killing a process, then resolves the old promise.
     $host = FFI::cdef('
+        int fixture_page_press(int page_id);
         int fixture_process_loss(int page_id);
         void fixture_before_commit(int page_id);
     ');

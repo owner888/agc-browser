@@ -1214,5 +1214,23 @@ between buttons. Drag from the visible boundary. This is constant work
 on two widths, not a device breakpoint or a change to navigation.
 No new native API, storage or page instances.
 
+### AGC-237 — Pressing inside a native split page
+
+Nook v1.7.0 `Nook/Utils/WebKit/FocusableWKWebView.swift` activates
+the owning session on mouse down before continuing normal input.
+Chromium distinguishes the active contents in `MultiContentsView`;
+our CEF host already sends Page `mouseDown`, not incidental focus.
+Use the same BrowserPageOwner and pane selection code for both. A press
+after compact Back, after the pair is gone, or on a failed document
+must not activate a tab. No change to Nook-style focus rings or chrome.
+
+An iPad WebView is a UIKit overlay. The enclosing declarative view
+does not receive its touches. MyPHP IOS-WK-24 reports a touch beginning
+from the native gesture delegate filter and refuses it for its observer.
+No injected pointer handler, competing recognizer action, focus request
+or touch coordinates in PHP. Treat the notification as asynchronous and
+idempotent. It can precede a scroll, not evidence of a completed tap.
+Real gesture arbitration remains a window and hardware check.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

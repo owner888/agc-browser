@@ -2074,7 +2074,7 @@ final class BrowserState
     }
 
     /**
-     * A mouse button pressed in tab $id's page (MyPHP's Page 'mouseDown'): in a split pane's page it makes that pane the one in
+     * A mouse press or touch beginning in tab $id's page (MyPHP's Page 'mouseDown'): in a split pane's page it makes that pane the one in
      * use, as Nook's web view's mouseDown does. Not the page's focus: that also moves by itself, as the pair shows again.
      */
     public function pageMouseDown(string $id): void
@@ -2083,6 +2083,7 @@ final class BrowserState
             $this->closed
             || $this->tabs->selection === $id
             || !in_array($id, [$this->splitLeftId, $this->splitRightId], true)
+            || $this->preview !== null && !($this->tabs->items[$id]['showWeb'] ?? false)
         ) {
             return;
         }

@@ -59,11 +59,28 @@ return static function (BrowserState $s, Window $window, FFI $host, Closure $che
         } while (($l[2] !== $lw || $r[2] !== $rw) && microtime(true) < $until);
         $check($l === ['Preview 5', true, $lw] && $r === ['Preview 6', true, $rw], "split DOM and widths at $w");
     }
-    $s->pageMouseDown($b);
+    // The CLI host calls the real delegate filter without synthesizing
+    // UITouch. Only a visible view can activate a pane; DOM input cannot.
+    $press = static function ($view) use ($host, $check): void {
+        $check($host->fixture_page_press($view->native()->page->id) === 1, 'passive UIKit observer');
+    };
+    $pressed = (object) ['count' => 0];
+    $right->page()->on('mouseDown', static fn() => $pressed->count++);
+    $right->page()->eval("document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles:true}))");
+    $right->native()->place(null, null, $h);
+    $right->page()->eval('document.title');
+    $press($right);
+    $right->native()->place([$lw + 20, 0, $rw, $h], null, $h);
+    $right->page()->eval('document.title');
+    $check($s->activeView() === $left && $pressed->count === 0, 'neither DOM input nor a hidden page selects a pane');
+    $press($right);
+    RunLoop::await(static fn() => $s->activeView() === $right, 3);
+    $check($s->activeView() === $right && $pressed->count === 1, 'native press selects the touching pane once');
     $s->showFind();
     $s->find->query = 'Preview 6';
     $s->searchFind();
-    $s->pageMouseDown($a);
+    $press($left);
+    RunLoop::await(static fn() => $s->activeView() === $left, 3);
     $check($s->find->tab === $a && !$s->find->canAdvance(), 'invalidate previous pane search on selection');
     RunLoop::await(static fn() => $s->find->tab === $a && !$s->find->searching, 3);
     $check($s->find->visible && !$s->find->searching && !$s->find->matches, 'previous result cannot reach new pane');
@@ -110,11 +127,13 @@ return static function (BrowserState $s, Window $window, FFI $host, Closure $che
         && $read($left) === ['Preview 5', true, $lw],
         'one recovery follows the tab across a swap, never the position',
     );
-    $s->pageMouseDown($b);
+    $press($right);
+    RunLoop::await(static fn() => $s->activeView() === $right, 3);
+    $check($s->activeView() === $right && $pressed->count === 2, 'press after recovery and swap follows the page');
     $s->reload($b);
+    $press($right); // Leave one event queued as its page is destroyed.
     $s->closeTab($b);
     $s->retryFailedLoad($b);
-    $s->pageMouseDown($b);
     RunLoop::await(static fn() => $s->find->tab === $a && !$s->find->searching, 3);
     $check(
         !$s->isSplit()
@@ -129,6 +148,8 @@ return static function (BrowserState $s, Window $window, FFI $host, Closure $che
         && !$s->showError,
         'close during reload and find leaves only the intact survivor',
     );
+    $check($pressed->count === 2, 'retired page event discarded');
+    echo "PASS: passive split press delegate, DOM and hidden refusal, swapped recovery, queued close\n";
     $s->closeFind(false);
     $s->closeTab($a);
     echo "PASS: concurrent split loads, five resizes, refusal, loss, swap, targeted retry, cancellation and close\n";

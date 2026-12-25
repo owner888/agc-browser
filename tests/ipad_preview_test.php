@@ -485,6 +485,16 @@ foreach ([[1032, 1376], [1376, 1032], [480, 800], [360, 640], [1032, 1376]] as [
     );
     check($browser->tabs->selection === 'tab-1' && $browser->splitFraction === 0.45, "split retained at $width");
 }
+($otherBackend->onMouseDown)();
+same($other, $browser->tabs->selection, 'native page press activates the other half');
+($wk->onMouseDown)();
+same('tab-1', $browser->splitLastActive, 'second page press restores the first pane');
+$browser->tabs->selection = '';
+$browser->selectionChanged();
+($otherBackend->onMouseDown)();
+same('', $browser->tabs->selection, 'a press after Back cannot reopen the pair');
+$browser->tabs->selection = 'tab-1';
+$browser->selectionChanged();
 // Drag to both limits on a roomy surface, shrink the workspace, then
 // recover the preferred fraction. No hand-coded device thresholds.
 foreach ([0.2, 0.8] as $fraction) {
@@ -536,6 +546,8 @@ $browser->swapSplitPanes();
 $screen->frame(3);
 check(array_column($placed(), 0) === [$peer, $embedded], 'swap moves both existing pages');
 ($otherBackend->onGone)('terminated');
+($otherBackend->onMouseDown)();
+same('tab-1', $browser->tabs->selection, 'a press cannot activate the unmounted document');
 $screen->frame(3);
 check(
     array_column($placed(), 0) === [$embedded] && $screen->byLabel('Try Again') !== null,

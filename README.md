@@ -29,7 +29,7 @@ Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IO
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-23 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-24 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -49,7 +49,7 @@ The network checks require IPv4 and IPv6 loopback and a local `localhost` name. 
 
 A failed first load uses the shared tab or split-pane error view. Try Again reloads only that tab's bundled document. A failed request over a usable page leaves it mounted and shows a brief notice only in the selected tab. No failed URL or raw system message is displayed or used for retry.
 
-The split fixture starts two local pages together, checks that both retain their open disclosure and adjust their CSS widths, then exercises a refusal, simulated process loss, swap during recovery and close during reload. The companion headless test uses the same workspace at 320–1376 points wide, including both divider limits. Neither test synthesizes a physical tap or rotates a packaged app.
+The split fixture starts two local pages together, checks that both retain their open disclosure and adjust their CSS widths, then exercises a refusal, simulated process loss, swap during recovery and close during reload. The companion headless test uses the same workspace at 320–1376 points wide, including both divider limits. The host also calls the UIKit gesture delegate filter to check page selection and cancellation. Neither test synthesizes a physical tap or rotates a packaged app.
 
 The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all six isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 

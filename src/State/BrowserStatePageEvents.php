@@ -72,6 +72,9 @@ trait BrowserStatePageEvents
         $view->page()->on('renderProcessGone', static function (string $reason) use ($weak, $id): void {
             $weak->get()?->rendererGone($id, $reason);
         });
+        $view->page()->on('mouseDown', static function () use ($weak, $id): void {
+            $weak->get()?->pageMouseDown($id);
+        });
         return $weak;
     }
 }

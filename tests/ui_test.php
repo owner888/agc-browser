@@ -5268,11 +5268,12 @@ $m37->pageMouseDown($m37Outside);
 same($sT2, $m37->tabs->selection, 'a page outside the split getting the focus chooses nothing');
 check(
     str_contains(
-        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php'),
+        $flatSource(__DIR__ . '/../src/State/BrowserStatePageEvents.php'),
         "->on('mouseDown', static function () use (\$weak, \$id): void { \$weak->get()?->pageMouseDown(\$id); });",
     )
     && !str_contains(
-        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php'),
+        $flatSource(__DIR__ . '/../src/State/BrowserStateChromium.php')
+            . $flatSource(__DIR__ . '/../src/State/BrowserStatePageEvents.php'),
         "->on('focus', static function () use (\$weak, \$id)",
     ),
     'each page reports a press in it to the window it is in, not its focus: the focus also moves by itself as the pair shows again',

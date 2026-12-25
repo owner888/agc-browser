@@ -47,9 +47,6 @@ trait BrowserStateChromium
         $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
             $weak->get()?->addressChanged($id, $url);
         });
-        $view->page()->on('mouseDown', static function () use ($weak, $id): void {
-            $weak->get()?->pageMouseDown($id);
-        });
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void {
             $weak->get()?->faviconChanged($id, $url, $png);
         });
