@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use AgcBrowser\IPad\WebKitPreview;
 use MyPHP\{
     App,
     AuthRequest,
@@ -615,10 +616,24 @@ trait BrowserStateThemeSwipe
             return;
         }
         if ($this->preview !== null) {
-            if ($url !== 'about:blank') {
+            if ($url === 'about:blank') {
+                $this->openPreviewTab($background);
+            } elseif (!$this->allowsWebNavigation()) {
                 $this->rejectPreviewNavigation();
             } else {
-                $this->openPreviewTab($background);
+                try {
+                    $url = WebKitPreview::destination($url);
+                    if (($id = $this->openPreviewTab($background)) !== null) {
+                        if (!$background) {
+                            $this->dismissAddress();
+                            $this->draftNewTab = false;
+                        }
+                        $this->navigateTab($id, $url);
+                        $this->syncAddress($id);
+                    }
+                } catch (\Throwable $error) {
+                    $this->report($error->getMessage());
+                }
             }
             return;
         }

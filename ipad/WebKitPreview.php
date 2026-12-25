@@ -7,7 +7,7 @@ namespace AgcBrowser\IPad;
 use MyPHP\{ContentRules, DevTools, LoadError, NavigateEvent, PageOptions, WebEngine, WebView, WebViewOptions, Window};
 use MyPHP\Native\iOS;
 
-/** Only bundled documents until the native WKNavigationDelegate/security gate passes. */
+/** In-memory iPad WebKit factory. Tests default to a completely offline workspace. */
 final class WebKitPreview
 {
     public const int TAB_LIMIT = 12;
@@ -55,10 +55,50 @@ final class WebKitPreview
 
     private int $sequence = 0;
     private ?ContentRules $networkBlock = null;
+    private ?string $mode = null;
+
+    public function browsing(): bool
+    {
+        return $this->mode !== null && $this->networkBlock !== null;
+    }
+
+    /** NavigationInput owns URL vs search. Never send a rejected address to search instead. */
+    public static function destination(string $url): string
+    {
+        $url = \AgcBrowser\NavigationInput::url($url);
+        if (
+            !preg_match('~^https://([a-z0-9.-]+)(?::443)?(?=[/?#]|$)~iD', $url, $match)
+            || !filter_var($match[1], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME)
+            || !preg_match('/\.[a-z][a-z-]+$/iD', $match[1])
+            || preg_match('/\.(localhost|local|internal|localdomain|arpa|onion)$/iD', $match[1])
+        ) {
+            throw new \InvalidArgumentException('Enter a public HTTPS website without credentials or a custom port.');
+        }
+        return $url;
+    }
 
     /** Compile once from the startup Fiber, before the first native tab. */
     public function prepare(): void
     {
+        if ($this->online) {
+            $mode = iOS::isolatedURLMode() ?? throw new \LogicException('This launcher cannot open isolated websites.');
+            // Restrict URL authorities before network access. Not a DNS or LAN firewall.
+            $this->networkBlock ??= ContentRules::compile('agc.ipad.https', <<<'JSON'
+            [
+                {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.][a-z][a-z-]+/"},"action":{"type":"ignore-previous-rules"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]localhost/"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]local/"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]internal/"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]localdomain/"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]arpa/"},"action":{"type":"block"}},
+                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]onion/"},"action":{"type":"block"}}
+            ]
+            JSON);
+            $this->mode = $mode;
+            return;
+        }
         $this->networkBlock ??= ContentRules::compile('agc.preview.offline', <<<'JSON'
         [
             {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
@@ -70,8 +110,9 @@ final class WebKitPreview
     /** Only needed if WebKit stops before the very first commit. Never use a tab title or URL as HTML. */
     private \WeakMap $numbers;
 
-    public function __construct()
-    {
+    public function __construct(
+        private readonly bool $online = false,
+    ) {
         $this->numbers = new \WeakMap();
     }
 
@@ -79,7 +120,7 @@ final class WebKitPreview
     public function create(?Window $window): array
     {
         $number = ++$this->sequence;
-        $title = "Preview $number";
+        $title = $this->browsing() ? 'New Tab' : "Preview $number";
         if ($window === null) {
             return [$title, null];
         }
@@ -92,13 +133,26 @@ final class WebKitPreview
             throw new \LogicException('The preview requires an app without location access.');
         }
         $view = $window->newWebView(new WebViewOptions(
-            page: new PageOptions(untrusted: true, devTools: DevTools::Disabled, contentRules: [$this->networkBlock]),
+            page: new PageOptions(
+                untrusted: true,
+                devTools: DevTools::Disabled,
+                contentRules: [$this->networkBlock],
+                allowsContentJavaScript: $this->mode !== 'scriptless',
+            ),
             engine: WebEngine::System,
         ));
         try {
-            // MyPHP blocks local links synchronously. Deny any further requests
-            // that reach the app; explicit HTML reload is handled before this hook.
-            $view->page()->on('willNavigate', static fn(NavigateEvent $event) => $event->preventDefault());
+            // The native delegate checks origin and host command identity first.
+            $view->page()->on('willNavigate', function (NavigateEvent $event): void {
+                if ($this->browsing()) {
+                    try {
+                        self::destination($event->url);
+                        return;
+                    } catch (\InvalidArgumentException) {
+                    }
+                }
+                $event->preventDefault();
+            });
             $this->numbers[$view] = $number;
             $this->loadInitial($view);
         } catch (\Throwable $error) {
@@ -110,6 +164,18 @@ final class WebKitPreview
 
     public function loadInitial(WebView $view): void
     {
+        if ($this->browsing()) {
+            $note = $this->mode === 'scriptless'
+                ? 'Website JavaScript is off on iPadOS 26. Some sites and search results may not work.'
+                : 'Each tab has its own temporary website data.';
+            $view->page()->loadHTML(<<<HTML
+            <!doctype html><html lang="en"><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
+            <title>New Tab</title><main><p>Search or enter an HTTPS address in the address bar.</p><p>$note</p></main>
+            HTML);
+            return;
+        }
         $number = $this->numbers[$view];
         $view->page()->loadHTML(<<<HTML
         <!doctype html>

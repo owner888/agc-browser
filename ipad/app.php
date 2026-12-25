@@ -16,7 +16,7 @@ if (!App::isIOS() || !Device::isPad()) {
 require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/WebKitPreview.php';
 
-$preview = new WebKitPreview();
+$preview = new WebKitPreview(online: true);
 $state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
 App::setName('AGC Browser Preview');
 App::whenReady(static function () use ($state, $preview): void {

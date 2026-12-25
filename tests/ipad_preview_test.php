@@ -14,6 +14,36 @@ use MyPHP\UI\Content;
 use function MyPHP\Tests\{check, same};
 
 Device::setType(DeviceType::Pad);
+same('https://example.com', WebKitPreview::destination('example.com'), 'iPad uses the shared HTTPS parser');
+same(
+    'https://www.google.com/search?q=hello%20%E4%B8%96%E7%95%8C',
+    WebKitPreview::destination(AgcBrowser\NavigationInput::resolve('hello 世界')),
+    'keyword search is resolved locally and checked before loading',
+);
+foreach ([
+    'http://example.com',
+    'file:///test',
+    'data:text/html,x',
+    'javascript:alert(1)',
+    'https://user@example.com/',
+    'https://localhost/',
+    'https://sub.localhost/',
+    'https://router.local/',
+    'https://example.com:444/',
+    'https://127.0.0.1/',
+    'https://[::1]/',
+    'https://2130706433/',
+    'https://127.0.0.0x1/',
+    'https://bad%2ecom/',
+] as $blocked) {
+    try {
+        WebKitPreview::destination($blocked);
+        check(false, 'unexpected iPad URL grant');
+    } catch (InvalidArgumentException) {
+        check(true, 'iPad rejects non-public URL');
+    }
+}
+check(!new WebKitPreview(online: true)->browsing(), 'a requested mode alone cannot grant navigation');
 $preview = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
 check(
     $preview->profiles->inMemory() && !$preview->allowsWebNavigation(),

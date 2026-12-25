@@ -19,6 +19,10 @@ trait BrowserStatePageEvents
         }
         $page = $view->page();
         $error = WebKitPreview::loadError($failure);
+        if ($this->preview?->browsing()) {
+            $this->tabs->cancelNavigation($id);
+            $this->syncAddress($id);
+        }
         if ($error === null) {
             $this->tabs->update($id, ['loading' => $page->isLoading()]);
             return;

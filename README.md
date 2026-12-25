@@ -21,9 +21,9 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-**Compatibility target: iOS/iPadOS 26.0 and later.** This preview targets iPad only. Version 26 is required for real browsing, not just launching the local preview. It is not yet qualified: the current isolated WebKit URL path still requires 27+. Earlier releases are outside the browser support matrix.
+**Compatibility target: iOS/iPadOS 26.0 and later.** This preview targets iPad only. On 26 the preview opens static HTTPS documents with website JavaScript disabled by WebKit. Interactive sites and search results may not work. Standard browsing with native location denial requires 27+ and the matching SDK. Neither mode is a device qualification. Earlier releases are outside the browser support matrix.
 
-Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
+Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace. Submit a public HTTPS hostname or search terms in the shared address panel. Only DNS-style HTTPS URLs on the default port are admitted. Each tab has separate temporary website storage. URL rules do not check resolved IPs. The default offline test factory still blocks all network URLs. There is no desktop profile import or sync.
 
 Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-32 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
@@ -51,7 +51,7 @@ The iPadOS 26.0 simulator passed this local baseline with IOS-WK-26. It checks t
 
 On 27.x the baseline refuses to run unless prefixed with `MYPHP_TEST_WEBKIT_SDK=260000`. That simulation checks the local workspace and HTTPS refusal, not 26.x WebKit, permissions or successful browsing.
 
-For the same offline test with reduced SDK capabilities, prefix the command with `MYPHP_TEST_WEBKIT_SDK=180300`, `180400` or `260000`. This changes the test build, not the simulator OS. Isolated URL loads require both iOS and SDK 27+ in MyPHP; the browser itself still allows only built-in documents on every version.
+For the same offline test with reduced SDK capabilities, prefix the command with `MYPHP_TEST_WEBKIT_SDK=180300`, `180400` or `260000`. This changes the test build, not the simulator OS. Those fixtures use the offline factory and explicitly test rejection of scripted URL loads.
 
 The smoke test uses PHP streams to bind both loopback families. An older simulator runtime may advertise IPv6 but fail to bind `[::1]`. Use a rebuilt Embed library, not a PHP hot reload. The browser does not gain a network exception.
 
@@ -69,7 +69,7 @@ The split fixture starts two local pages together, checks that both retain their
 
 The loopback storage probe checks same-URL isolation, reload and reopening after close. The browser fixture separately checks that the PHP page and view are collectible and the host releases all six isolated views, delegates and stores. Cache Storage entries were not reliable across reloads on the simulator. The preview does not share website sessions across tabs.
 
-For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation and tests Fetch before, during and after blocking that exact URL. The iPad browser itself still refuses that URL.
+For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation and tests Fetch before, during and after blocking that exact URL. For the **browser** integration test run `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_browsing.php` (insert `--ios26` before the file on 26). It opens example.com only; keyword submission is tested with a local blocking rule, not against the provider.
 
 For a later packaged simulator run, boot an iPad Simulator in Xcode and run from the repository root:
 

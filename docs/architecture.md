@@ -1346,5 +1346,19 @@ script-only location API in that mode; this is not a location denial
 callback. Disclose restrictions and never rely on Google search or
 script-heavy pages working without JavaScript. No host evaluation of web input.
 
+### AGC-239 — HTTPS in the shared workspace
+
+Nook v1.7.0 `SearchUtils.swift` normalizes hosts and keywords, while
+`SearchManager.swift` also supplies suggestions. Chromium
+`components/omnibox/browser/autocomplete_input.cc` separates addresses
+from searches. Retain the shared local `NavigationInput` parser, search
+provider and tab model, not a second editor or an online suggestion API.
+Only after parsing does the iPad factory constrain navigation to public
+DNS-shaped HTTPS authorities. Reject IP literals, local suffixes, user
+info and custom ports. No fallback to search on policy failure. WebKit
+content rules enforce the resource policy natively, not per-request PHP.
+They constrain URLs, not DNS resolution, and do not prove LAN isolation.
+Do not grant website profiles, CEF hooks, persistence or host evaluation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

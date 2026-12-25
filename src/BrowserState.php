@@ -2195,8 +2195,18 @@ final class BrowserState
     private function navigateTab(string $id, string $url): ?WebView
     {
         if ($this->preview !== null) {
-            $this->rejectPreviewNavigation();
-            return null;
+            if (!$this->preview->browsing()) {
+                $this->rejectPreviewNavigation();
+                return null;
+            }
+            $view = $this->views[$id] ?? null;
+            if ($this->closed || $view === null || $view->isDestroyed() || $url === 'about:blank') {
+                return null;
+            }
+            $url = WebKitPreview::destination($url);
+            $view->page()->loadURL($url);
+            $this->tabs->beginNavigation($id, $url);
+            return $view;
         }
         return $this->navigateChromiumTab($id, $url);
     }
@@ -2210,12 +2220,12 @@ final class BrowserState
 
     public function allowsWebNavigation(): bool
     {
-        return $this->preview === null;
+        return $this->preview === null || $this->preview->browsing();
     }
 
     public function canOpenTab(): bool
     {
-        return !$this->closed && ($this->allowsWebNavigation() || count($this->tabs->items) < WebKitPreview::TAB_LIMIT);
+        return !$this->closed && ($this->preview === null || count($this->tabs->items) < WebKitPreview::TAB_LIMIT);
     }
 
     private function openPreviewTab(bool $background): ?string
@@ -2957,7 +2967,7 @@ final class BrowserState
 
     public function navigate(): void
     {
-        if ($this->preview !== null) {
+        if (!$this->allowsWebNavigation()) {
             $this->rejectPreviewNavigation();
             return;
         }
@@ -3210,6 +3220,9 @@ final class BrowserState
     private function titled(string $id, string $title): void
     {
         $this->tabs->titleChanged($id, $title);
+        if ($this->preview !== null) {
+            return;
+        }
         $tab = $this->tabs->items[$id] ?? null;
         if ($tab !== null && !$this->isPrivate() && $tab['url'] !== 'about:blank') {
             $this->history->updateTitle($tab['profileId'], $tab['url'], $title);
@@ -3226,6 +3239,11 @@ final class BrowserState
         if ($this->preview !== null) {
             if (($this->toast['tabId'] ?? null) === $id) {
                 $this->dismissToast();
+            }
+            if ($this->preview->browsing() && $url !== 'about:blank') {
+                $this->tabs->commit($id, $url);
+                $this->syncAddress($id);
+                return;
             }
             // The fixture is the document, not CEF's transient initial blank.
             $this->tabs->update($id, ['loadCommitted' => true, 'showWeb' => true, 'loadError' => null]);
