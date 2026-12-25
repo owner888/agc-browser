@@ -1594,5 +1594,16 @@ The existing bottom inset uses 30 pt SF Symbols with 44 pt targets, not
 a second list. No PHP file copying. Simulated stale host actions and
 headless controls passed; no claim of physical or visual parity.
 
+### AGC-257 — Bound large exports across isolated pages
+
+Nook v1.7.0 `NookiOS/Downloads.swift` writes into exposed Documents;
+keep explicit Files export instead. Chromium
+`components/download/internal/common/download_file_impl.cc` writes
+incrementally and handles write failures. Keep payload I/O in WebKit
+and native code. The shared progress and SQLite receipt model already
+use integer bytes. Verify display at 128/256 MiB and reopen the 256 MiB
+receipt without a path; no separate iPad model or UI. The process limit
+covers declared payloads, not physical free space or provider copies.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

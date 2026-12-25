@@ -29,7 +29,7 @@ try {
         'default',
     );
     $first = $seed($s, 1);
-    $second = $seed($s, 2);
+    $second = $seed($s, 268435456);
     $s = $open();
     check($s->downloadDragData($second) === null, 'no drag or file handle for Files exports');
     $s->openTab();
@@ -57,24 +57,25 @@ try {
     check(!$s->controlWebKitDownload($tab, 12, 'cancel'), 'stale control cannot cancel a newer export');
     check($shell->byLabel('Pause') === null, 'no pause for non-range response');
     $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
-        13,
+        14,
         MyPHP\DownloadStatus::Downloading,
         '',
-        received: 128,
-        total: 512,
+        received: 134217728,
+        total: 268435456,
         canPause: true,
     );
     $shell->frame(3);
+    check($shell->byText('128.0 MiB / 256.0 MiB') !== null, 'large transfer uses MiB with no integer truncation');
     $shell->clickLabel('Pause');
     App::dispatch();
     $shell->frame(2);
     check($shell->byText('Paused') === null, 'wait for native checkpoint');
     $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
-        13,
+        14,
         MyPHP\DownloadStatus::Paused,
         '',
-        received: 128,
-        total: 512,
+        received: 134217728,
+        total: 268435456,
     );
     $shell->frame(3);
     check($shell->byText('Paused') !== null && $shell->byLabel('Pause') === null, 'paused UI');
@@ -90,11 +91,11 @@ try {
     $shell->frame(2);
     check(isset($s->webKitTransfers[$tab]), 'a missing host cannot pretend a cancellation completed');
     $s->webKitTransfers[$tab] = new MyPHP\DownloadProgress(
-        13,
+        14,
         MyPHP\DownloadStatus::Downloading,
         '',
-        received: 512,
-        total: 512,
+        received: 268435456,
+        total: 268435456,
     );
     $shell->frame(3);
     check($shell->byText('Choose destination') !== null, 'download alone is not a completed export');
@@ -113,7 +114,8 @@ try {
         $s->libraryTab === 'downloads' && $shell->byText('Download.pdf') !== null,
         'shared library shows saved receipts',
     );
-    $s->libraryQuery = 'source2';
+    $s->libraryQuery = 'source268435456';
+    same(268435456, $s->downloadHistory->items[$second]->size, '256 MiB receipt survives restart');
     same([$second], array_column(BrowserSidebarMenuDownloadsTab::downloads($s), 'id'), 'search by source on restart');
     $ui = new Headless(fn() => BrowserSidebarMenuDownloadsTab::body($s), 460, 660);
     $ui->rt->touch = true;

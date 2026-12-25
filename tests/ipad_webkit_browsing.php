@@ -126,7 +126,7 @@ App::whenReady(static function () use ($window): void {
     $check($s->pastDownloads() === [], 'no receipt on refusal');
     // The loopback native test verifies WKDownload's receipt. Inject that same
     // reply here before the offscreen host refuses presentation of Files.
-    $receipt = json_encode(['export', 'saved', 'Download.txt', 7], JSON_THROW_ON_ERROR);
+    $receipt = json_encode(['export', 'saved', 'Download.bin', 268435456], JSON_THROW_ON_ERROR);
     $review = json_encode(
         ['downloadLink', $page->url(), $page->url() . 'private/token?signature=test#fragment'],
         JSON_THROW_ON_ERROR,
@@ -141,23 +141,23 @@ App::whenReady(static function () use ($window): void {
     $progress(false, ['transfer', 45, 0, -1, 1]);
     $check($s->webKitTransfers === [], 'no page-supplied progress');
     $progress(true, ['transfer', 45, 0, -1, 1]);
-    $progress(true, ['transfer', 45, 3, 7, 1, true]);
+    $progress(true, ['transfer', 45, 134217728, 268435456, 1, true]);
     $check(
-        $s->webKitTransfers[$id]->received === 3 && !$s->controlWebKitDownload($id, 45, 'cancel'),
+        $s->webKitTransfers[$id]->received === 134217728 && !$s->controlWebKitDownload($id, 45, 'cancel'),
         'native token checked even for a displayed transfer',
     );
     $check(
         $s->webKitTransfers[$id]->canPause && !$s->controlWebKitDownload($id, 45, 'pause'),
         'no native transfer to pause',
     );
-    $progress(true, ['transfer', 45, 3, 7, 2, false]);
+    $progress(true, ['transfer', 45, 134217728, 268435456, 2, false]);
     $check(
         $s->webKitTransfers[$id]->status === MyPHP\DownloadStatus::Paused
         && !$s->controlWebKitDownload($id, 45, 'resume'),
         'no checkpoint to resume',
     );
-    $progress(true, ['transfer', 45, 3, 7, 1, false]);
-    $progress(true, ['transfer', 45, 7, 7, 3]);
+    $progress(true, ['transfer', 45, 134217728, 268435456, 1, false]);
+    $progress(true, ['transfer', 45, 268435456, 268435456, 3]);
     $check($s->webKitTransfers === [] && $s->pastDownloads() === [], 'wait for export result before recording');
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $receipt);
     $check($s->pastDownloads() === [], 'untrusted receipt rejected');
@@ -166,14 +166,14 @@ App::whenReady(static function () use ($window): void {
     $rows = $s->pastDownloads();
     $check(
         count($rows) === 1
-        && $rows[0]->name === 'Download.txt'
-        && $rows[0]->size === 7
+        && $rows[0]->name === 'Download.bin'
+        && $rows[0]->size === 268435456
         && $rows[0]->url === 'https://example.com'
         && $rows[0]->path === ''
         && $rows[0]->profileId === 'default',
         'one verified receipt without destination or URL secrets',
     );
-    echo "PASS: synthetic Files receipt recorded once with host, staging name and verified size\n";
+    echo "PASS: synthetic 256 MiB Files receipt recorded once with host, staging name and verified size\n";
     echo "PASS: download review needs a live native offer and rejects replay\n";
     // Declare a synthetic in-document raster. Do not send any request to
     // a favicon service or rely on the live example site having an icon.
