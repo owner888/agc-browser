@@ -358,4 +358,53 @@
     [self capture:@"File chosen"];
     XCTAssertTrue(prompt.exists);
 }
+- (void)backgroundAndRelaunch:(XCUIApplication *)app {
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                  app.state == XCUIApplicationStateRunningBackgroundSuspended);
+    [app terminate];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateNotRunning timeout:10]);
+    [app launch];
+}
+- (void)toggleRestore:(XCUIApplication *)app from:(BOOL)enabled {
+    [self press:app named:@"Actions" chinese:@"操作"];
+    XCUIElement *restore = [app.switches matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Restore tabs on startup','启动时恢复标签页'}"]].firstMatch;
+    XCTAssertTrue([restore waitForExistenceWithTimeout:8]);
+    XCTAssertEqual([restore.value boolValue], enabled);
+    [[restore coordinateWithNormalizedOffset:CGVectorMake(.13,.5)] tap];
+    NSPredicate *changed = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && [item.value boolValue] != enabled;
+    }];
+    [self expectationForPredicate:changed evaluatedWithObject:restore handler:nil];
+    [self waitForExpectationsWithTimeout:6 handler:nil];
+    [[app.webViews.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.2,.2)] tap];
+    XCTAssertTrue([restore waitForNonExistenceWithTimeout:6]);
+}
+- (void)testWorkspaceRelaunch {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    [self toggleRestore:app from:NO];
+    [self menu:app choose:@"New Split" chinese:@"新建分屏"];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+    [intro tap];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *iana = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
+    [self capture:@"Before background"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
+    [self paneFrames:app];
+    [self capture:@"Restored split"];
+    [self toggleRestore:app from:YES];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([intro waitForExistenceWithTimeout:20]);
+    XCTAssertFalse(example.exists || iana.exists);
+    [self capture:@"Restore disabled"];
+}
 @end

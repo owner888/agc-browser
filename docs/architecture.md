@@ -1799,5 +1799,16 @@ check its name and size, and observe WebKit's input value. Selecting
 a file gives the site access; never use user files or submit the form.
 The native suite independently checks POST bytes and late replies.
 
+### AGC-274 — Relaunch an installed pair
+
+Nook v1.7.0 `DeviceState.swift` owns per-space window selection;
+Chromium `session_restore.h` distinguishes restoration from a fresh
+navigation. Keep the existing opt-in checkpoint. The simulator test
+switches the actual preference, loads two independent HTTPS documents,
+presses Home, waits for the scene state, terminates the preview process
+and launches again. Verify both web documents and frames, not just the
+sidebar. Switch off and repeat to ensure no hidden recovery. Do not
+conflate this with website data or a terminated background transfer.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

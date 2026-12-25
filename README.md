@@ -110,7 +110,9 @@ the software keyboard enabled and network access to `example.com`,
 confirms Clear Site Data, closing all regular tabs. Do not run two
 test sessions against the same simulator at once.
 This test opens a real HTTPS page, rotates the simulated device and
-changes tabs. It also exercises Actions, dismissing the menu over a real
+changes tabs. `testWorkspaceRelaunch` toggles tab restoration, backgrounds and
+terminates the preview twice and verifies opt-in and opt-out after launch.
+It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
 `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
