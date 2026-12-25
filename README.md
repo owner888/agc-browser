@@ -43,13 +43,13 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-53 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-03 and IOS-WK-01 through IOS-WK-54 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
 ```
 
-For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-53 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
+For an offscreen iPadOS check without building or installing the application, use an already booted iPad Simulator, Xcode and iPadOS 27+, a local MyPHP source checkout with the IOS-WK-54 test host, matching dual-stack simulator PHP runtime and cached SQLite source:
 
 ```sh
 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_smoke.php
@@ -104,7 +104,7 @@ php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 
 For the installed workspace test, use a dedicated, already booted iPad
 simulator with fresh preview data, English or Simplified Chinese UI,
-the software keyboard enabled and network access to `example.com`.
+the software keyboard enabled and network access to `example.com` and `www.iana.org`.
 This test opens a real HTTPS page, rotates the simulated device and
 changes tabs. It installs only the test runner, not the browser.
 

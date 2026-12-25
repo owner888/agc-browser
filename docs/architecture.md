@@ -1709,5 +1709,16 @@ the keyboard screenshot because the keyboard can still be animating.
 This test does not exercise a physical keyboard, IME composition,
 multitasking window resizing or a live third-party account.
 
+### AGC-266 — Keep iOS controls above embedded pages
+
+Nook v1.7.0 `NookiOS/RootView+iPad.swift` separates the sidebar bar
+from the WebView detail. Chromium `ios/chrome/browser/browser_view/ui_bundled/browser_view_controller.mm`
+orders web content, toolbar and contextual chrome as sibling views.
+Keep MyPHP's adaptive accessory position rather than duplicate the
+sidebar layout. The framework restores native layer and input order.
+Tap the suggestion's right edge inside the WebView frame and verify a
+real document link works after dismissal. The previous assertion that
+a link vanished was invalid: IANA includes it on both pages.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

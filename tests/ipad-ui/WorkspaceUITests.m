@@ -16,7 +16,7 @@
     XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
     [self capture:@"New tab"];
-    XCUIElement *address = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Address','地址'}"]].firstMatch;
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
     [address tap];
     XCUIElement *keyboard = app.keyboards.firstMatch;
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
@@ -51,13 +51,48 @@
     XCTAssertTrue([hide waitForExistenceWithTimeout:10]);
     XCTAssertTrue(body.exists);
     [self capture:@"Portrait return"];
-    [[app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'New Tab','新标签页'}"]].firstMatch tap];
+    [[self button:app named:@"New Tab" chinese:@"新标签页"] tap];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
     [app.buttons[@"Example Domain"].firstMatch tap];
     XCTAssertTrue([body waitForExistenceWithTimeout:10]);
-    [[app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Close Tab','关闭标签页'}"]].firstMatch tap];
+    [[self button:app named:@"Close Tab" chinese:@"关闭标签页"] tap];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
     XCTAssertFalse(app.buttons[@"Example Domain"].exists);
     [self capture:@"After close"];
+}
+- (XCUIElement *)button:(XCUIApplication *)app named:(NSString *)en chinese:(NSString *)zh {
+    return [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN %@", @[en,zh]]].firstMatch;
+}
+- (void)testOverlay {
+    self.continueAfterFailure = NO;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    [app launch];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
+    [self capture:@"Dock"];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    [address tap];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [app typeText:@"www.iana.org/help/example-domains"];
+    XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
+    NSPredicate *expanded = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *element, NSDictionary *bindings) {
+        return element.exists && element.frame.size.height > 90;
+    }];
+    [self expectationForPredicate:expanded evaluatedWithObject:panel handler:nil];
+    [self waitForExpectationsWithTimeout:10 handler:nil];
+    [self capture:@"Suggestions"];
+    // Tap the part of the first suggestion that overlaps the native document.
+    XCUICoordinate *suggestion = [panel coordinateWithNormalizedOffset:CGVectorMake(.82, .72)];
+    XCTAssertTrue(CGRectContainsPoint(app.webViews.firstMatch.frame, suggestion.screenPoint));
+    [suggestion tap];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
+    [self capture:@"Document"];
+    [link tap];
+    XCTAssertTrue([app.buttons[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:18]);
+    [self capture:@"Web link"];
 }
 @end
