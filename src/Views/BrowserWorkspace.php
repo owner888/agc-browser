@@ -20,25 +20,25 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
     $pinnedCollapsed = $this->isPinnedCollapsed($spaceId);
     $displayAddress = $this->addressDisplay();
     $navigation = fn() => [
-        Button(action: fn() => App::later(fn() => $this->back()), label: Label('Back', systemImage: 'arrow.left'))
+        Button('Back', action: fn() => App::later(fn() => $this->back()), systemImage: 'arrow.left')
             ->disabled(!($tab['back'] ?? false))
             ->help('Back'),
         Button(
+            'Forward',
             action: fn() => App::later(fn() => $this->forward()),
-            label: Label('Forward', systemImage: 'arrow.right'),
+            systemImage: 'arrow.right',
         )
             ->disabled(!($tab['forward'] ?? false))
             ->help('Forward'),
         Button(
+            $tab['loading'] ?? false ? 'Stop' : 'Reload',
             action: fn() => $tab !== null
                 ? App::later(fn() => $tab['loading'] ?? false
                     ? $this->stop($tab['id'])
                     : $this->reload(
                         $tab['id'],
                     )) : null,
-            label: $tab['loading'] ?? false
-                ? Label('Stop', systemImage: 'xmark')
-                : Label('Reload', systemImage: 'arrow.clockwise'),
+            systemImage: $tab['loading'] ?? false ? 'xmark' : 'arrow.clockwise',
         )
             ->disabled($page === null && !($tab['loading'] ?? false))
             ->help($tab['loading'] ?? false ? 'Stop Loading' : 'Reload'),

@@ -285,6 +285,8 @@ same('tab-1', $tabs->selection, 'sidebar selects an existing tab');
 [$ui->w, $ui->h] = [480, 800];
 $settle();
 check($ui->byLabel('Back') !== null && $ui->byLabel('Hide Sidebar') === null, 'compact resize pushes detail');
+check($ui->byLabel('More') !== null && $ui->byLabel('Reload') === null, 'stack groups web commands, not Back');
+check($ui->rect($ui->byLabel('Back'))[2] >= 44, 'stack Back has a full target');
 $tap('Address');
 $checkKeyboard();
 $panel = $ui->byLabel('Address Search Panel');
@@ -519,7 +521,8 @@ foreach ([
     $walk($screen->root);
     [$x, $y, $w, $h] = $screen->rect($field);
     check($x >= 0 && ($x + $w) <= $width && $w >= 160, "search field remains on screen at $width");
-    foreach (['Find in page', 'Previous Match', 'Next Match', 'Close Find'] as $label) {
+    $command = $screen->byLabel('Hide Sidebar') === null ? 'More' : 'Find in page';
+    foreach ([$command, 'Previous Match', 'Next Match', 'Close Find'] as $label) {
         $node = $screen->byLabel($label);
         [$left, $top, $size] = $screen->rect($node);
         check($left >= 0 && ($left + $size) <= $width, "$label stays inside $width");

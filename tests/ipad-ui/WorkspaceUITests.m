@@ -1035,6 +1035,18 @@
         // The system control capsule occupies the first row of this floating
         // iPad window. Back used to be tappable at +10 even when obscured.
         XCTAssertGreaterThanOrEqual(CGRectGetMinY(back.frame) - CGRectGetMinY(window.frame), 44.0);
+        XCUIElement *more = [self button:app named:@"More" chinese:@"更多"];
+        XCTAssertTrue([more waitForExistenceWithTimeout:6]);
+        NSLog(@"Stack Back %@ More %@", NSStringFromCGRect(back.frame), NSStringFromCGRect(more.frame));
+        XCTAssertGreaterThanOrEqual(back.frame.size.width, 44);
+        XCTAssertLessThanOrEqual(CGRectGetMaxX(back.frame), CGRectGetMinX(more.frame));
+        [more tap];
+        XCUIElement *find = [self button:app named:@"Find in page" chinese:@"在页面中查找"];
+        XCTAssertTrue([find waitForExistenceWithTimeout:5]);
+        [self capture:@"Page commands"];
+        [find tap];
+        [self press:app named:@"Close Find" chinese:@"关闭查找"];
+        XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:8]);
         [back tap];
         XCTAssertTrue([self button:app named:@"Actions" chinese:@"操作"].hittable);
         [self capture:@"Compact list"];

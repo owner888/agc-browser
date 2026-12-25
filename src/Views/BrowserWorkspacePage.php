@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use MyPHP\App;
 
+require_once __DIR__ . '/BrowserNavigationCommands.php';
 $startPage = require __DIR__ . '/BrowserStartPage.php';
 $findBar = require __DIR__ . '/BrowserFindBar.php';
 
@@ -530,6 +531,17 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 fn() => $this->adoptMiniIntoSpace(),
             ))->help('Open in Space')]
             : [];
+        $commands = $navigation();
+        if (\MyPHP\Device::isTouch()) {
+            if ($start === null && $page !== null && ($tab['showWeb'] ?? false)) {
+                $commands[] = Button(
+                    'Find in page',
+                    action: fn() => App::later(fn() => $this->showFind()),
+                    systemImage: 'doc.text.magnifyingglass',
+                )->help('Find in page');
+            }
+            $commands = [new \AgcBrowser\BrowserNavigationCommands($commands)];
+        }
         $detail
             ->navigationTitle(Text(
                 verbatim: $this->privateOwner !== null
@@ -537,7 +549,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                     : ($start !== null ? String(localized: 'New Tab') : $tab['title'] ?? 'AGC Browser'),
             ))
             ->toolbar(...[
-                ...$navigation(),
+                ...$commands,
                 ...$miniAdopt,
                 ...(
                     isset($this->webKitCapture[$tab['id'] ?? ''])
@@ -556,14 +568,6 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                                 ? Label('Save Download', systemImage: 'arrow.down.circle')
                                 : Label('Open Link', systemImage: 'link'),
                         )->help($offer['download'] ?? false ? 'Save Download' : 'Open Link')]
-                        : []
-                ),
-                ...(
-                    \MyPHP\Device::isTouch() && $start === null && $page !== null && ($tab['showWeb'] ?? false)
-                        ? [Button(
-                            action: fn() => App::later(fn() => $this->showFind()),
-                            label: Label('Find in page', systemImage: 'doc.text.magnifyingglass'),
-                        )->help('Find in page')]
                         : []
                 ),
                 Button(

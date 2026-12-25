@@ -2103,5 +2103,20 @@ Recheck the selected tab and URL on dispatch; use the existing saved
 item lifecycle and keep drag targets and context menus. No store scan
 on pointer motion or separate saved model.
 
+### AGC-295 — Group secondary web commands on a compact stack
+
+Nook v1.7.0 `NookiOS/Chrome/BottomBar.swift` condenses actions instead
+of squeezing the address field. Chromium iOS
+`toolbar/ui/toolbar_view_controller.mm` updates visibility with the
+toolbar environment. Use MyPHP's own `Context::tabsPlacement()` at
+render time, the same decision NavigationSplitView uses. No screen
+width test, orientation preference or extra stack. A small declarative
+command group presents the same buttons inline or in a native More
+menu. Use titles and systemImage rather than a label-only button:
+inline buttons and menu items must both have names. Keep the system
+Back separate from web Back. Address, close, link review and capture
+stop remain outside the overflow; never hide an active permission or
+use the browser's back history to pop the stack.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
