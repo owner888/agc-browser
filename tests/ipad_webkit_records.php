@@ -55,6 +55,14 @@ App::whenReady(static function () use ($window): void {
         $groups === ['example.com' => true, 'example.org' => true],
         'only two cookie groups: ' . json_encode($groups),
     );
+    $summary = $page->websiteDataRecords();
+    $check(count($summary) === 2, 'two groups in the native summary');
+    foreach ($summary as $row) {
+        $check(
+            count($row) === 2 && isset($groups[$row['displayName']]) && $row['hasCookies'] === true,
+            'even a Secure HttpOnly session exposes only group and cookie presence',
+        );
+    }
     $check(!$page->removeWebsiteDataRecord('sub.example.com'), 'no suffix matching');
     $data->select('other.invalid');
     $check(!$data->confirm, 'no confirmation for an unknown group');
@@ -81,6 +89,14 @@ App::whenReady(static function () use ($window): void {
     );
     $groups = array_column($data->filtered(), 'hasCookies', 'displayName');
     $check(($groups['example.org'] ?? false) === true && !($groups['example.com'] ?? false), 'other site retained');
+    $data->select('example.org');
+    $check($data->confirm, 'confirm the isolated session group');
+    $data->refresh($s, 'example.org');
+    $check(
+        $data->error === '' && !in_array('example.org', array_column($page->websiteDataRecords(), 'displayName'), true),
+        'explicit group removal retires the HttpOnly session',
+    );
+    echo "PASS: Secure HttpOnly session summarized and removed without exposing values\n";
     $data->dismiss();
     $private = $s->startPrivateBrowsing();
     $private->websiteData->open($private);
@@ -92,7 +108,7 @@ App::whenReady(static function () use ($window): void {
     $s->closeTab($id);
     $s->windowClosed();
     echo
-        "PASS: WebKit groups, exact deletion, cookie and localStorage cleared, second site retained, stale and private refusal\n";
+        "PASS: WebKit groups, exact deletion, cookie and localStorage cleared, second site retained until confirmation, stale and private refusal\n";
     echo "PASS: iOS WebKit Embed fixture\n";
     App::later(PhoneHost::stop(...));
 });

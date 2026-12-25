@@ -1645,5 +1645,18 @@ trust, destination and redirect policies; no second network stack.
 The negative plist test now explicitly replaces the processing list
 with processing plus location rather than using PHP array union.
 
+### AGC-261 — Verify form sign-in and session retirement
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/Profile.swift` and
+`BrowserConfig.swift` bind a profile store to a session. Chromium iOS
+`ios/web/navigation/crw_wk_navigation_handler.mm` distinguishes forms
+and reposts. Keep credentials and POST bodies in WebKit. A local account
+test checks a failed login, exact successful POST, 303, cross-tab
+recognition, isolated store, logout and denial before a foreign POST.
+The product fixture separately verifies that a Secure HttpOnly session
+only exposes its group and presence; removal requires a confirmed group.
+The original strict array comparison depended on dictionary key order.
+No app-side credentials, production transport changes or real accounts.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
