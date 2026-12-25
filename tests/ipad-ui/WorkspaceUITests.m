@@ -674,6 +674,82 @@
     [self capture:@"Find closed"];
 }
 
+- (void)testTabReorder {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *first = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([first waitForExistenceWithTimeout:25]);
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *last = app.buttons[@"Example Domains"].firstMatch;
+    XCTAssertTrue([last waitForExistenceWithTimeout:25]);
+    XCUIElement *doc = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([doc waitForExistenceWithTimeout:25]);
+    CGRect a = first.frame, b = last.frame;
+    XCTAssertLessThan(CGRectGetMidY(a), CGRectGetMidY(b));
+    NSLog(@"Rows before %@ / %@", NSStringFromCGRect(a), NSStringFromCGRect(b));
+    [self capture:@"Tabs before"];
+    // The grip is inset at the trailing edge, not the row's title.
+    XCUICoordinate *grip = [first coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
+    [grip pressForDuration:0.12 thenDragToCoordinate:
+        [last coordinateWithNormalizedOffset:CGVectorMake(.86,.8)]];
+    [self capture:@"Tabs moved"];
+    NSLog(@"Rows after %@ / %@", NSStringFromCGRect(first.frame), NSStringFromCGRect(last.frame));
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame), CGRectGetMinY(b), 1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(last.frame), CGRectGetMinY(a), 1);
+    XCTAssertTrue(doc.exists);
+    [[first coordinateWithNormalizedOffset:CGVectorMake(.86,.5)] pressForDuration:0.12 thenDragToCoordinate:
+        [last coordinateWithNormalizedOffset:CGVectorMake(.86,.2)]];
+    [self capture:@"Tabs returned"];
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame), CGRectGetMinY(a), 1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(last.frame), CGRectGetMinY(b), 1);
+    XCTAssertTrue(doc.exists);
+    [first tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(doc.exists);
+    [self capture:@"First tab selected"];
+}
+- (void)savePair:(XCUIApplication *)app action:(NSString *)name chinese:(NSString *)zh {
+    NSArray *sites = @[@"example.com", @"www.iana.org/help/example-domains"];
+    NSArray *titles = @[@"Example Domain", @"Example Domains"];
+    for (NSString *title in titles) XCTAssertFalse(app.buttons[title].firstMatch.exists);
+    for (NSUInteger i = 0; i < sites.count; ++i) {
+        if (i) [self press:app named:@"New Tab" chinese:@"新标签页"];
+        [self navigate:app to:sites[i]];
+        XCUIElement *tab = app.buttons[titles[i]].firstMatch;
+        XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
+        [tab pressForDuration:1.0];
+        [self press:app named:name chinese:zh];
+    }
+    [self backgroundAndRelaunch:app];
+    for (NSString *title in titles) XCTAssertTrue([app.buttons[title].firstMatch waitForExistenceWithTimeout:12]);
+}
+- (void)removePair:(XCUIApplication *)app action:(NSString *)name chinese:(NSString *)zh {
+    for (NSString *title in @[@"Example Domain", @"Example Domains"]) {
+        XCUIElement *item = app.buttons[title].firstMatch;
+        [item pressForDuration:1.0];
+        [self press:app named:name chinese:zh];
+        XCTAssertTrue([item waitForNonExistenceWithTimeout:8]);
+    }
+}
+- (void)testPinReorder {
+    XCUIApplication *app = [self openPreview];
+    [self savePair:app action:@"Pin to Space" chinese:@"固定到空间"];
+    XCUIElement *a = app.buttons[@"Example Domain"].firstMatch;
+    XCUIElement *b = app.buttons[@"Example Domains"].firstMatch;
+    CGFloat delta = CGRectGetMidY(b.frame) - CGRectGetMidY(a.frame);
+    XCTAssertEqualWithAccuracy(fabs(delta), 46, 1);
+    [self capture:@"Pins before"];
+    [[a coordinateWithNormalizedOffset:CGVectorMake(.86,.5)] pressForDuration:0.12 thenDragToCoordinate:
+        [b coordinateWithNormalizedOffset:CGVectorMake(.86,.5)]];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([a waitForExistenceWithTimeout:12]);
+    [self capture:@"Pins restored"];
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(a.frame) - CGRectGetMidY(b.frame), delta, 1);
+    [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
+}
 - (void)testSavedSites {
     XCUIApplication *app = [self openPreview];
     XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;

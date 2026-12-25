@@ -552,7 +552,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         $isFavTile = $this->dropTargetSection === 'favorite';
                         $rowW = max(140.0, $sidebarWidth - 16.0);
                         $cardW = $isFavTile ? 48.0 : $rowW;
-                        $cardH = $isFavTile ? 48.0 : 36.0;
+                        $cardH = $isFavTile ? 48.0 : (\MyPHP\Device::isTouch() ? 44.0 : 36.0);
                         $grabFrac = max(0.0, min(1.0, $this->dragGrabX / $rowW));
                         $cardX = max(4.0, $this->dragX - ($cardW * $grabFrac));
                         $cardY = max(4.0, $this->dragY - ($isFavTile ? 24.0 : $this->dragGrabY));

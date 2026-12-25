@@ -440,9 +440,33 @@ check($ui->rt->isDraggingControl(), 'the trailing grip alone can start a tab dra
 $ui->rt->cancelTouchPress();
 $ui->release(216, $y);
 same(null, $preview->draggingRowId, 'pressing the handle without moving leaves no drag');
+$tabOrder = static fn() => array_column($preview->shownOrdinaryOutline(), 'key');
+$order = $tabOrder();
+$source = $tabs->selection;
+$ui->press(216, $y);
+$ui->drag(216, $y - 46);
+$ui->release(216, $y - 46);
+$settle();
+same('tab:' . $source, $tabOrder()[count($order) - 2], 'grip swaps two rows on lift');
+same($source, $tabs->selection, 'reordering keeps selection');
+$preview->dragTabGrip($source, false, 0, 46, false);
+$preview->dragTabGrip($source, false, 0, 46, true);
+same($order, $tabOrder(), 'one touch row down restores order');
+$preview->dragTabGrip($source, false, 0, -46, false);
+$preview->dragTabGrip($source, false, 100, -46, true);
+same($order, $tabOrder(), 'release over the web page cancels a grip');
+$preview->dragTabGrip($source, false, 0, -46, false);
+$preview->cancelDrag();
+$preview->dragTabGrip($source, false, 0, -46, true);
+same($order, $tabOrder(), 'a cancelled grip cannot commit on a stale lift');
 $preview->closeTab($tabs->selection);
 same(WebKitPreview::TAB_LIMIT - 1, count($tabs->items), 'closing last row removes only that tab');
-same(array_key_last($tabs->items), $tabs->selection, 'closing last row selects previous tab');
+same(
+    array_last($preview->visibleTabs())['id'],
+    $tabs->selection,
+    'closing last row selects previous tab in this Space',
+);
+same($personal, $tabs->active()['spaceId'], 'a reordered close cannot jump to another Space');
 check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runtime on workspace path');
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
 // Public Page callback wiring, including the browser's weak owner, without an FFI host.

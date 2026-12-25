@@ -687,6 +687,7 @@ trait BrowserStateDragDrop
 
     private function clearDragIndicators(): void
     {
+        $this->grip = null;
         $this->draggingRowId = $this->dropTargetFolderId = $this->dropTargetSection = $this->dropIndicatorId = null;
         $this->dropLineY = null;
         $this->dropIndex = null;
@@ -1495,6 +1496,71 @@ trait BrowserStateDragDrop
             $afterId = $sibIdx === null || $sibIdx === 0 ? null : $siblings[$sibIdx - 1]->savedId;
         }
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
+    }
+
+    /** @var array{keys:list<string>,index:int}|null Stable slots from press until lift. */
+    private ?array $grip = null;
+
+    /** UIKit clears hover on lift. Resolve from translation in the source
+     * section, not the last hover point or the desktop 38 pt row pitch. */
+    public function dragTabGrip(string $id, bool $pinned, float $dx, float $dy, bool $ended): void
+    {
+        if ($this->closed || !is_finite($dx) || !is_finite($dy) || $pinned && $this->isPrivate()) {
+            $this->cancelDrag();
+            return;
+        }
+        if ($this->grip === null || $ended) {
+            $rows = $pinned ? $this->shownPinnedOutline() : $this->shownOrdinaryOutline();
+            $keys = $pinned ? array_map(static fn(array $r) => $r['row']->savedId, $rows) : array_column($rows, 'key');
+            $index = array_search($pinned ? $id : 'tab:' . $id, $keys, true);
+            if ($index === false || $ended && ($this->grip['keys'] ?? null) !== $keys) {
+                $this->cancelDrag();
+                return;
+            }
+            if (!$ended) {
+                $this->grip = ['keys' => $keys, 'index' => $index];
+                $this->draggingRowId = $id;
+                $this->updateDragPointer(
+                    $pinned ? $this->savedDisplayTitle($id) : $this->tabLabel($rows[$index]['tab']),
+                    $pinned ? $this->savedDisplayIcon($id) : $rows[$index]['tab']['favicon'],
+                    $pinned ? 'pin.fill' : 'globe',
+                    null,
+                    22.0,
+                );
+                $this->dragGrabX = max(0.0, $this->sidebarWidth - 42.0);
+            }
+        }
+        if ($this->draggingRowId !== $id || $this->grip === null) {
+            $this->cancelDrag();
+            return;
+        }
+        $stride = 46.0; // 44 pt label and 2 pt source-list gap
+        $steps = (int) round($dy / $stride);
+        $target = $this->grip['index'] + $steps;
+        $valid = $steps !== 0 && isset($this->grip['keys'][$target]) && $dx <= 34 && $dx >= (34 - $this->sidebarWidth);
+        if (!$ended) {
+            if (($input = $this->window?->runtime?->input) !== null && $input->mouseDown) {
+                $this->dragX = $input->mouseX;
+                $this->dragY = $input->mouseY;
+            }
+            $this->dropLineY = $valid ? $this->dragY - $dy + (($steps + ($steps > 0 ? 0.5 : -0.5)) * $stride) : null;
+            return;
+        }
+        if (!$valid) {
+            $this->cancelDrag();
+            return;
+        }
+        $kind = $pinned ? BrowserSavedItems::PINNED : 'ordinary';
+        $this->dropTargetSection = $kind;
+        $this->dropIndex = $target;
+        $this->dropPlacement = $steps > 0 ? 'after' : 'before';
+        $this->dropIndexInOutline(
+            $rows,
+            $pinned
+                ? $this->saved->pinnedOutline($this->spaces->selection)
+                : $this->ordinaryOutline(),
+        );
+        $this->commitPointerDrop($id, $kind);
     }
 
     public function dragOrdinaryTab(string $id, float $dy, ?float $grabX = null, ?float $grabY = null): void

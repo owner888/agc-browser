@@ -2209,5 +2209,21 @@ a vertically shortened iPad window, leaving the selected page and
 dock fixed, then tap the original HTTPS tab. This does not establish
 drop placement, auto-scroll while dragging or folder gestures.
 
+### AGC-301 — Commit touch reorders using the grip translation
+
+In Nook v1.7.0 `SpaceView.swift` the stable dragged ID and drop
+position survive a changing preview. Chromium iOS
+`tab_strip_view_controller.swift` tracks the dragged item independently
+from the selected tab. The touch grip now captures the displayed keys
+once and rechecks them at lift. Use the final gesture translation
+rather than a cleared hover coordinate; pitch is 44+2 pt, not the
+desktop 38 pt. Move the preview in constant work without repeatedly
+fetching the outline. Do not expand empty desktop drop zones above a
+touch drag. Reuse the existing full-outline mapping, commit, ordering
+and persistence paths. Reject a changed order, stale lift and lateral
+drops outside the sidebar. Desktop drag zones and hover stay as at
+0c8e571. This verifies plain adjacent rows within a section, not
+arbitrary mixed heights, cross-section transfers or edge auto-scroll.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

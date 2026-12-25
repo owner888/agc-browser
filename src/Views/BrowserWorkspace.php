@@ -171,7 +171,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             if ($this->isPrivate()) {
                 return null;
             }
-            if (\MyPHP\Device::isTouch() && !$anyDrag) {
+            if (\MyPHP\Device::isTouch()) {
                 $candidate = $this->firstFavoriteCandidate();
                 if ($candidate === null) {
                     return null;

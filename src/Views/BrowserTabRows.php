@@ -15,12 +15,25 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     );
     // On touch the title is a scroll surface. Only the trailing grip
     // owns a drag; the rest of the row keeps its tap and context menu.
-    $withDrag = static function (\MyPHP\UI\Declarative\Label $row, \MyPHP\UI\Declarative\DragGesture $drag) use (
-        $touch,
-    ) {
+    $withDrag = function (
+        string $id,
+        bool $pinned,
+        \MyPHP\UI\Declarative\Label $row,
+        \MyPHP\UI\Declarative\DragGesture $drag,
+    ) use ($touch) {
         if (!$touch) {
             return $row->gesture($drag);
         }
+        $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragTabGrip(
+            $id,
+            $pinned,
+            $v->translation->width,
+            $v->translation->height,
+            $ended,
+        );
+        $drag = DragGesture(minimumDistance: 6)
+            ->onChanged(fn($v) => $move($v, false))
+            ->onEnded(fn($v) => $move($v, true));
         return $row->sidebarTrailing(
             static fn() => Image(systemName: 'line.3.horizontal')
                 ->font(Font::system(13, Weight::medium))
@@ -374,6 +387,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             return $inlineRename($id, 'globe', Color::secondary, $indent);
         }
         return $withDrag(
+            $id,
+            true,
             Label(
                 Text(verbatim: $title),
                 systemImage: $icon === null ? ($touch ? 'pin.fill' : 'globe') : null,
@@ -454,7 +469,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             ->frame(maxWidth: INF, height: 14)
             ->onHover(fn(bool $inside) => $this->separatorHovered = $inside),
         // Nook SpaceView: when Pinned is empty during a drag, reuse the New Tab slot in-place so the tab list never shifts.
-        $pinnedOutline === [] && !$this->isPrivate() && $this->draggingRowId !== null
+        !$touch && $pinnedOutline === [] && !$this->isPrivate() && $this->draggingRowId !== null
             ? HStack(spacing: 0)(
                 Canvas(static function (GraphicsContext $g, CGSize $s): void {
                     if ($s->width <= 2 || $s->height <= 2) {
@@ -597,6 +612,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             $batchActive = $multiSelected && $selCount > 1;
             $aboveCount = $ordAboveMap[$id] ?? 0;
             $rowView = $withDrag(
+                $id,
+                false,
                 $tabRow($row)
                     ->font($rowFont($id === $this->tabs->selection))
                     ->tint($touch ? Color::primary : Color::secondary)
