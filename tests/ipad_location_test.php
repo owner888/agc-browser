@@ -41,6 +41,16 @@ try {
         $strings = "$bundle/en.lproj/InfoPlist.strings";
         $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
         $info = (array) $target->ios->infoPlist;
+        same(
+            ['processing'],
+            $info['UIBackgroundModes'] ?? null,
+            'continued downloads only, no location background mode',
+        );
+        same(
+            [$target->identifier . '.myphp.download.*'],
+            $info['BGTaskSchedulerPermittedIdentifiers'] ?? null,
+            'only the current app download prefix is permitted',
+        );
         foreach (['NSCameraUsageDescription', 'NSMicrophoneUsageDescription'] as $key) {
             same(true, is_string($info[$key] ?? null) && trim($info[$key]) !== '', "required media purpose $key");
         }
@@ -53,7 +63,10 @@ try {
         file_put_contents($strings, '"NSLocationWhenInUseUsageDescription" = "Fixture";');
         same(1, $verify($bundle), 'localization cannot introduce a purpose string');
         unlink($strings);
-        file_put_contents($plist, json_encode($base + ['UIBackgroundModes' => ['location']], JSON_THROW_ON_ERROR));
+        file_put_contents($plist, json_encode([
+            ...$base,
+            'UIBackgroundModes' => ['processing', 'location'],
+        ], JSON_THROW_ON_ERROR));
         same(1, $verify($bundle), 'reject location in final metadata despite clean project');
         file_put_contents($plist, 'not a plist');
         same(1, $verify($bundle), 'unreadable metadata fails closed');

@@ -8,6 +8,8 @@
     "ios": {
         "infoPlist": {
             "UIDeviceFamily": [2],
+            "UIBackgroundModes": ["processing"],
+            "BGTaskSchedulerPermittedIdentifiers": ["com.agc.browser.ipad.preview.myphp.download.*"],
             "NSCameraUsageDescription": "Allow video calls on websites you approve.",
             "NSMicrophoneUsageDescription": "Allow audio calls on websites you approve."
         }

@@ -1633,5 +1633,17 @@ shared top inset below the toolbar, with no new device breakpoint.
 Verified Resume later / Resume / Cancel hit targets and alert cancellation
 at 1032×1376 and 480×800. No device or pixel-parity claim.
 
+### AGC-260 — Request continued execution for approved large WebKit bodies
+
+Nook v1.7.0 `NookiOS/Downloads.swift` has no continued task.
+Chromium iOS `ios/web/download/download_native_task_bridge.mm` keeps
+native download ownership and `download_task_impl.mm` tracks resign.
+Use an explicit app-only BackgroundTasks prefix for approved large
+responses; signed OS admission is not implied by the plist. The
+system task contains app name and size only. WebKit keeps the profile,
+trust, destination and redirect policies; no second network stack.
+The negative plist test now explicitly replaces the processing list
+with processing plus location rather than using PHP array union.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
