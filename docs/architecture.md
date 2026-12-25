@@ -1733,5 +1733,16 @@ link before following it. An initially reused XCTest runner executed
 the earlier test; use fresh derived data and check individual events.
 No native popover arrow or visual parity claim.
 
+### AGC-268 — Exercise the installed website-data sheets
+
+Retain the AGC-253 WebKit group model (Nook v1.7.0 `CacheManager.swift`,
+Chromium iOS `browsing_data_removing_util.mm`). Use a disposable
+preview, a synthetic HttpOnly cookie set by the public HTTPBingo HTTPS
+endpoint, and the real Actions menu. Inspect the group, cancel, remove,
+reopen and refresh. Verify the empty state, not merely the absence of
+a row during the asynchronous refresh. The full-clear cancellation
+must leave the document intact; confirmation replaces it with a local
+new tab. This is not evidence of an OS-wide data wipe.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

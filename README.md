@@ -104,7 +104,11 @@ php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 
 For the installed workspace test, use a dedicated, already booted iPad
 simulator with fresh preview data, English or Simplified Chinese UI,
-the software keyboard enabled and network access to `example.com` and `www.iana.org`.
+the software keyboard enabled and network access to `example.com`,
+`www.iana.org` and `httpbingo.org`. **Use only disposable preview data**:
+`testWebsiteData` sets a synthetic cookie, removes that site group and
+confirms Clear Site Data, closing all regular tabs. Do not run two
+test sessions against the same simulator at once.
 This test opens a real HTTPS page, rotates the simulated device and
 changes tabs. It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test

@@ -128,4 +128,68 @@
     XCTAssertTrue([actions waitForExistenceWithTimeout:10]);
     XCTAssertTrue([intro waitForExistenceWithTimeout:8]);
 }
+- (XCUIApplication *)openPreview {
+    self.continueAfterFailure = NO;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    [app launch];
+    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:20]);
+    return app;
+}
+- (void)navigate:(XCUIApplication *)app to:(NSString *)address {
+    [[self button:app named:@"Address" chinese:@"地址"] tap];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [app typeText:address];
+    [keyboard.buttons[@"Go"] tap];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+}
+- (void)menu:(XCUIApplication *)app choose:(NSString *)title chinese:(NSString *)zh {
+    [[self button:app named:@"Actions" chinese:@"操作"] tap];
+    XCUIElement *choice = [self button:app named:title chinese:zh];
+    XCTAssertTrue([choice waitForExistenceWithTimeout:8]);
+    [choice tap];
+}
+- (void)press:(XCUIApplication *)app named:(NSString *)title chinese:(NSString *)zh {
+    XCUIElement *button = [self button:app named:title chinese:zh];
+    XCTAssertTrue([button waitForExistenceWithTimeout:10]);
+    [button tap];
+}
+- (void)testWebsiteData {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"httpbingo.org/cookies/set?agc_fixture=one"];
+    XCUIElement *payload = [app.webViews.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label CONTAINS 'cookies'"]].firstMatch;
+    XCTAssertTrue([payload waitForExistenceWithTimeout:24]);
+    [self menu:app choose:@"Website Data" chinese:@"网站数据"];
+    XCUIElement *remove = [self button:app named:@"Remove stored data for httpbingo.org?" chinese:@"移除 httpbingo.org 存储的数据？"];
+    XCTAssertTrue([remove waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([app.otherElements matchingPredicate:[NSPredicate predicateWithFormat:@"label BEGINSWITH 'httpbingo.org Cookie'"]].firstMatch.exists);
+    [self capture:@"Website data"];
+    [remove tap];
+    XCTAssertTrue([[self button:app named:@"Cancel" chinese:@"取消"] waitForExistenceWithTimeout:8]);
+    [self capture:@"Confirm site removal"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([remove waitForExistenceWithTimeout:8]);
+    [remove tap];
+    [self press:app named:@"Clear Site Data" chinese:@"清除网站数据"];
+    XCTAssertTrue([remove waitForNonExistenceWithTimeout:8]);
+    [self press:app named:@"Done" chinese:@"完成"];
+    [self menu:app choose:@"Website Data" chinese:@"网站数据"];
+    [self press:app named:@"Refresh" chinese:@"刷新"];
+    XCUIElement *empty = [app.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'No results found','没有找到结果'}"]].firstMatch;
+    XCTAssertTrue([empty waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(remove.exists);
+    [self capture:@"After removal"];
+    [self press:app named:@"Done" chinese:@"完成"];
+    [self menu:app choose:@"Clear Site Data…" chinese:@"清除网站数据…"];
+    XCTAssertTrue([[self button:app named:@"Clear" chinese:@"清除"] waitForExistenceWithTimeout:8]);
+    [self capture:@"Confirm clear"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([payload waitForExistenceWithTimeout:6]);
+    // Only run on a disposable preview with no retained profile.
+    [self menu:app choose:@"Clear Site Data…" chinese:@"清除网站数据…"];
+    [self press:app named:@"Clear" chinese:@"清除"];
+    XCTAssertTrue([app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch waitForExistenceWithTimeout:15]);
+    XCTAssertFalse(payload.exists);
+}
 @end
