@@ -74,11 +74,15 @@ App::whenReady(static function () use ($window): void {
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
     // Never infer content policy from a handler created by privileged host evaluation.
-    $scripts = FFI::cdef('int fixture_content_scripts(int page_id);');
+    $scripts = FFI::cdef('int fixture_content_scripts(int page_id); int fixture_repost(int page_id);');
     $checkScripts = static function (MyPHP\WebView $target) use ($mode, $check, $scripts): void {
         $check(
             $scripts->fixture_content_scripts($target->native()->page->id) === ($mode === 'standard' ? 1 : 0),
             'native content policy follows the isolated view',
+        );
+        $check(
+            $scripts->fixture_repost($target->native()->page->id) === 1,
+            'repost needs a separate native user decision',
         );
     };
     $checkScripts($view);

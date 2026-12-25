@@ -1658,5 +1658,18 @@ only exposes its group and presence; removal requires a confirmed group.
 The original strict array comparison depended on dictionary key order.
 No app-side credentials, production transport changes or real accounts.
 
+### AGC-262 — Require consent before iOS POST resubmission
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession+Navigation.swift`
+has an asynchronous navigation gate but no dedicated repost warning.
+Chromium `ios/web/navigation/crw_wk_navigation_handler.mm` and
+`ios/chrome/browser/web/model/repost_form_tab_helper.mm` distinguish
+repost from submission and dismiss outstanding decisions. Configure
+MyPHP’s native iOS warning on regular and private browsing pages. The
+PHP factory supplies localized text, never captures or replays POST
+bodies. Both OS versions reproduced duplicate delivery on reload
+before the fix. Native actions and counts verified; presentation and
+response simulated, not a visual or physical confirmation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

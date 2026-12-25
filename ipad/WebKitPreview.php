@@ -167,6 +167,13 @@ final class WebKitPreview
             engine: WebEngine::System,
         ));
         try {
+            if ($this->browsing()) {
+                $view->page()->setFormResubmissionPrompt(
+                    String(localized: 'Send this form again? This may repeat an action such as a purchase.'),
+                    String(localized: 'Cancel'),
+                    String(localized: 'Send'),
+                );
+            }
             // The native delegate checks origin and host command identity first.
             $view->page()->on('willNavigate', function (NavigateEvent $event): void {
                 if ($this->browsing()) {
