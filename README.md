@@ -74,6 +74,8 @@ project=$(sh scripts/stage-ipad.sh)
 php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 ```
 
+Staging rejects location usage keys and background location. For a future built app, also run `php scripts/check-ipad-location.php <path-to-iPad.app>` on macOS to inspect the final Info.plist and localized strings. This is not a test of OS authorization.
+
 Stage again after source edits: this creates a clean snapshot under `.myphp/` with the shared PHP sources and catalogs, not the desktop entry, Chromium configuration or user data. The preview is for simulator development, not a device or App Store build.
 
 ## Develop the browser prototype

@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+require (getenv('MYPHP_HOME') ?: throw new RuntimeException('Run with myphp test.')) . '/tests/Headless.php';
+
+use function MyPHP\Tests\same;
+
+$root = dirname(__DIR__);
+$verify = static function (string $dir) use ($root): int {
+    $script = escapeshellarg("$root/scripts/check-ipad-location.php");
+    exec(escapeshellarg(PHP_BINARY) . " $script " . escapeshellarg($dir) . ' 2>&1', $output, $status);
+    return $status;
+};
+same(0, $verify("$root/ipad"), 'iPad target has no location request');
+$dir = sys_get_temp_dir() . '/agc-location-' . bin2hex(random_bytes(8));
+mkdir($dir, 0700);
+$bundle = "$dir/Probe.app";
+try {
+    $write = static function (mixed $info) use ($dir): void {
+        file_put_contents("$dir/myphp.json", json_encode(['ios' => ['infoPlist' => $info]], JSON_THROW_ON_ERROR));
+    };
+    $write(['NSLocalNetworkUsageDescription' => 'Fixture', 'UIBackgroundModes' => ['audio']]);
+    same(0, $verify($dir), 'local network usage is not a location request');
+    foreach ([
+        ['NSLocationWhenInUseUsageDescription' => ''],
+        ['NSLocationAlwaysAndWhenInUseUsageDescription~ipad' => 'Fixture'],
+        ['NSLocationTemporaryUsageDescriptionDictionary' => ['key' => 'Fixture']],
+        ['NSLocationUsageDescription-iphoneos' => 'Fixture'],
+        ['UIBackgroundModes' => ['audio', 'location']],
+        ['UIBackgroundModes~ipad' => ['location']],
+        ['UIBackgroundModes' => 'location'],
+        null,
+    ] as $i => $invalid) {
+        $write($invalid);
+        same(1, $verify($dir), "reject unsafe or malformed metadata $i");
+    }
+    if (PHP_OS_FAMILY === 'Darwin') {
+        mkdir("$bundle/en.lproj", 0700, true);
+        $plist = "$bundle/Info.plist";
+        $strings = "$bundle/en.lproj/InfoPlist.strings";
+        $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
+        $base = ['CFBundlePackageType' => 'APPL', 'UIDeviceFamily' => [2], 'CFBundleIdentifier' => $target->identifier];
+        file_put_contents($plist, json_encode($base, JSON_THROW_ON_ERROR));
+        exec('/usr/bin/plutil -convert binary1 -- ' . escapeshellarg($plist), $lines, $status);
+        same(0, $status, 'created binary metadata, not an application');
+        file_put_contents($strings, '"CFBundleDisplayName" = "Preview";');
+        same(0, $verify($bundle), 'accept clean merged and localized dictionaries');
+        file_put_contents($strings, '"NSLocationWhenInUseUsageDescription" = "Fixture";');
+        same(1, $verify($bundle), 'localization cannot introduce a purpose string');
+        unlink($strings);
+        file_put_contents($plist, json_encode($base + ['UIBackgroundModes' => ['location']], JSON_THROW_ON_ERROR));
+        same(1, $verify($bundle), 'reject location in final metadata despite clean project');
+        file_put_contents($plist, 'not a plist');
+        same(1, $verify($bundle), 'unreadable metadata fails closed');
+    }
+} finally {
+    if (is_dir($bundle)) {
+        @unlink("$bundle/en.lproj/InfoPlist.strings");
+        @unlink("$bundle/Info.plist");
+        rmdir("$bundle/en.lproj");
+        rmdir($bundle);
+    }
+    unlink("$dir/myphp.json");
+    rmdir($dir);
+}

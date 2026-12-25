@@ -1271,5 +1271,18 @@ the native page address must match the document URL exactly, with no
 second commit or loss of DOM state. A subsequent reload still uses the
 bundled document. No change to navigation grants, profile or UI.
 
+### AGC-238d1 — Keep location declarations out of the iPad target
+
+Nook v1.7.0 `Packages/NookSettings/Sources/NookSettings/SitePermission.swift`
+keeps location at the app level when there is no per-site decision.
+Chromium's per-origin permission settings do not give an iOS 26 WKWebView
+that missing callback. [Apple's authorization requirements](https://developer.apple.com/documentation/corelocation/requesting-authorization-to-use-location-services)
+say location authorization requests fail without the required purpose strings.
+Keep the browser target free of those declarations and background location.
+Check its staged input and, independently, merged and localized metadata
+when an app is available. This is a build check, not a check of existing
+system grants, a replacement for the iOS 27 denial, or evidence of a web
+API error. No page or UI event work.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
