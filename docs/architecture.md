@@ -2271,5 +2271,21 @@ the sidebar and then from a title in the sidebar to the page. Check
 both coordinate deltas and explicit history traversal, not just the
 presence of an accessibility element. No implicit history gesture.
 
+### AGC-305 — Verify each tab count during repeated foreground cycles
+
+Repeat AGC-287 after the touch changes. As Nook v1.7.0
+`NookiOS/MemoryPressure.swift` distinguishes visible pages from
+eviction candidates and Chromium iOS `web_state_list.h` distinguishes
+active state from a close, verify the original HTTPS body and live
+tab capacity rather than counting close gestures. Check the change
+in blank-row count against the initial baseline after every gesture,
+with an event predicate if not yet reflected; confirm foreground
+state and that the Close button accepts input. A synthesized 120 ms
+press exercises a normal touch, not a retry or an app delay. Repeated
+minimum-duration taps on 27.2 missed a close after Home; keep that
+separate failure open. Compare only the application process. Native
+Embed lifetime checks run after the GUI run to avoid interference;
+no engine changes, eviction policy or broader memory claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

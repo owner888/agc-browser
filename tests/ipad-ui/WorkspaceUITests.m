@@ -1223,6 +1223,17 @@
 }
 
 #if AGC_TEST_TAB_CYCLES
+// New Tab is both the add action and each blank row. Count changes
+// confirm the preceding tap reached the application, never retry a tap.
+- (void)expectButtons:(XCUIElementQuery *)buttons count:(NSUInteger)expected {
+    if (buttons.count == expected) return;
+    NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(XCUIElementQuery *items, NSDictionary *bindings) {
+        return items.count == expected;
+    }];
+    [self expectationForPredicate:settled evaluatedWithObject:buttons handler:nil];
+    [self waitForExpectationsWithTimeout:5 handler:nil];
+    XCTAssertEqual(buttons.count, expected);
+}
 - (void)testTabCycles {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
@@ -1232,6 +1243,10 @@
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     XCUIElement *close = [self button:app named:@"Close Tab" chinese:@"关闭标签页"];
     XCUIElement *intro = [self startSearch:app];
+    XCUIElementQuery *buttons = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"New Tab", @"新标签页"]]];
+    NSUInteger baseline = buttons.count;
+    XCTAssertGreaterThan(baseline, 0);
     XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
     options.iterationCount = AGC_TEST_TAB_CYCLES;
     __block NSInteger cycles = 0;
@@ -1240,6 +1255,7 @@
         for (NSUInteger i = 1; i < 12; i++) {
             XCTAssertTrue(add.enabled);
             [add tap];
+            [self expectButtons:buttons count:baseline + i];
         }
         XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
         XCTAssertTrue(add.exists && !add.enabled);
@@ -1248,10 +1264,14 @@
         XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
                       app.state == XCUIApplicationStateRunningBackgroundSuspended);
         [app activate];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:10]);
         XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+        XCTAssertTrue(close.hittable);
+        [self expectButtons:buttons count:baseline + 11];
         for (NSUInteger i = 1; i < 12; i++) {
-            XCTAssertTrue(close.exists);
-            [close tap];
+            XCTAssertTrue(close.hittable);
+            [close pressForDuration:0.12];
+            [self expectButtons:buttons count:baseline + 11 - i];
         }
         XCTAssertTrue([body waitForExistenceWithTimeout:15]);
         XCTAssertTrue(add.enabled);
