@@ -1605,5 +1605,17 @@ use integer bytes. Verify display at 128/256 MiB and reopen the 256 MiB
 receipt without a path; no separate iPad model or UI. The process limit
 covers declared payloads, not physical free space or provider copies.
 
+### AGC-258 — Defer export while the scene is inactive
+
+Nook v1.7.0 `NookiOS/Downloads.swift` writes directly to Documents
+without a deferred Files decision. Chromium iOS
+`ios/web/download/download_task_impl.mm` tracks resign during a transfer.
+Use the UIKit `beginBackgroundTaskWithName:expirationHandler:` pair
+only for finite completion. Keep the transfer in the original WebKit
+store. A separate persistent URLSession would not inherit isolated site
+state or the same page lifecycle. The existing workspace save handler
+neither records partial files nor restores transfer tokens. Simulated
+scene changes do not prove an OS grant or real Files interaction.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

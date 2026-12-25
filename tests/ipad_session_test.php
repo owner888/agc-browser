@@ -54,6 +54,19 @@ try {
     $s->tabs->commit('tab-4', 'http://localhost/unsafe');
     $s->enterSplit('tab-1');
     $s->splitFraction = 0.65;
+    $transfer = new MyPHP\DownloadProgress(77, MyPHP\DownloadStatus::Downloading, '', received: 1024, total: 4096);
+    $s->webKitTransfers['tab-1'] = $transfer;
+    $save = App::onDidResignActive($s->saveWebKitWorkspace(...));
+    App::activeChanged(false);
+    App::activeChanged(true);
+    $save();
+    same($transfer, $s->webKitTransfers['tab-1'], 'resign/activate does not synthesize a download result');
+    $reopened = $open();
+    check(
+        $reopened->webKitTransfers === [] && $reopened->pastDownloads() === [],
+        'no transfer replay or receipt on relaunch',
+    );
+    unset($s->webKitTransfers['tab-1']);
     $private = $s->startPrivateBrowsing();
     $private->tabs->commit('tab-1', 'https://example.com/private');
     $private->saveWebKitWorkspace();

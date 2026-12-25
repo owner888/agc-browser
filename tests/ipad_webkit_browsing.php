@@ -157,6 +157,15 @@ App::whenReady(static function () use ($window): void {
         'no checkpoint to resume',
     );
     $progress(true, ['transfer', 45, 134217728, 268435456, 1, false]);
+    // Exercise product resign listeners only. The standalone native fixture
+    // supplies simulated UIKit time grants around a real network response.
+    $save = App::onDidResignActive($s->saveWebKitWorkspace(...));
+    App::activeChanged(false);
+    $check($s->webKitTransfers[$id]->id === 45 && $s->pastDownloads() === [], 'resign cannot save a receipt');
+    App::activeChanged(true);
+    $save();
+    $check($s->webKitTransfers[$id]->received === 134217728, 'activity change preserves the live transfer');
+    echo "PASS: simulated resign and return preserve progress but cannot complete a download\n";
     $progress(true, ['transfer', 45, 268435456, 268435456, 3]);
     $check($s->webKitTransfers === [] && $s->pastDownloads() === [], 'wait for export result before recording');
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, $receipt);
