@@ -874,6 +874,47 @@
     XCTAssertTrue([field waitForExistenceWithTimeout:12]);
 }
 
+#if AGC_TEST_TAB_CYCLES
+- (void)testTabCycles {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
+    XCUIElement *close = [self button:app named:@"Close Tab" chinese:@"关闭标签页"];
+    XCUIElement *intro = app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch;
+    XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
+    options.iterationCount = AGC_TEST_TAB_CYCLES;
+    __block NSInteger cycles = 0;
+    [self measureWithMetrics:@[[[XCTMemoryMetric alloc] initWithApplication:app]] options:options block:^{
+        XCTAssertTrue(body.exists);
+        for (NSUInteger i = 1; i < 12; i++) {
+            XCTAssertTrue(add.enabled);
+            [add tap];
+        }
+        XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+        XCTAssertTrue(add.exists && !add.enabled);
+        if (!cycles) [self capture:@"Twelve tabs"];
+        [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                      app.state == XCUIApplicationStateRunningBackgroundSuspended);
+        [app activate];
+        XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+        for (NSUInteger i = 1; i < 12; i++) {
+            XCTAssertTrue(close.exists);
+            [close tap];
+        }
+        XCTAssertTrue([body waitForExistenceWithTimeout:15]);
+        XCTAssertTrue(add.enabled);
+        ++cycles;
+        NSLog(@"Tab cycle %ld returned to the original document", (long)cycles);
+    }];
+    XCTAssertGreaterThanOrEqual(cycles, AGC_TEST_TAB_CYCLES);
+    [self capture:@"Tab cycle survivor"];
+}
+#endif
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

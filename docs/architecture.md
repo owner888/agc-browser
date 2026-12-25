@@ -1973,5 +1973,26 @@ receives only synthetic text via GET. Never use an account, file or
 credential here. Keep the POST, login, cookie and repost checks on the
 isolated loopback pair. Not a third-party login, SPA or OAuth claim.
 
+### AGC-287 — Measure tab cycling and verify native teardown at capacity
+
+Nook v1.7.0 `NookiOS/MemoryPressure.swift` discards nonvisible pages
+in response to pressure. Chromium's tab lifecycle distinguishes active
+pages and discard eligibility. Do not infer safe disposal of a form,
+media session, download or split sibling from a WebView count. Keep
+AGC's 12-tab limit. Test repeated Home/foreground and close-to-one in a
+single installed process. Measure only the app via XCTMemoryMetric,
+not WebContent, total system footprint or real hardware. Do not treat
+an XCTest warm-up as a measured sample.
+
+Separately exercise two bursts of twelve bundled documents in Embed.
+The initial per-view offline store probe missed its five-second batch
+deadline on 26. Match the installed factory's shared ephemeral session;
+a per-view store stress result remains unresolved. Await each distinct
+completion, reject a thirteenth open and check all PHP weak references
+after unwinding. On 27, the idle-only host originally sampled just 12
+despite 24 completions. MyPHP IOS-WK-57 takes an additional weak sample
+before each teardown and requires 12 then 24 unique identities, without
+changing WebKit policy or extending the host's timeout.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

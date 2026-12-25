@@ -122,6 +122,15 @@ terminates the preview twice and verifies opt-in and opt-out after launch.
 It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
+For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
+and select `testTabCycles`. Each pass grows an example.com tab to the
+12-tab cap with bundled pages, backgrounds and reactivates, then closes
+the eleven new tabs. Use a separate run for the native lifetime test:
+set `SIMCTL_CHILD_AGC_TEST_IPAD_TAB_CYCLES=1` for the `ipad_webkit_smoke.php`
+Embed command. Expect 24 distinct isolated views released. This requires
+a matching MyPHP test host (IOS-WK-57) and real SDK capabilities, but
+does not request external URLs. Omit that variable for standard smoke.
+
 `testWindowResize` is opt-in: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_WINDOW_RESIZE=1`
 to xcodebuild on a dedicated 13-inch iPad in Windowed Apps mode, starting
 full-screen in portrait with the lower-right resize handle. It shrinks the

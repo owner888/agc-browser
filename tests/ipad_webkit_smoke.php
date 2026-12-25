@@ -24,7 +24,10 @@ foreach ([
     new ReflectionProperty($window, $field)->setValue($window, $value);
 }
 App::whenReady(static function () use ($window): void {
-    $preview = new WebKitPreview();
+    // Use the production shared ephemeral profile for the capacity test.
+    // It opens only the bundled New Tab documents, never a network address.
+    $cycles = getenv('AGC_TEST_IPAD_TAB_CYCLES') === '1';
+    $preview = new WebKitPreview(online: $cycles);
     $preview->prepare();
     $s = new BrowserState(BrowserProfiles::memory(), preview: $preview);
     $s->window = $window;
@@ -33,6 +36,11 @@ App::whenReady(static function () use ($window): void {
             throw new RuntimeException($message);
         }
     };
+    if ($cycles) {
+        $check($preview->browsing(), 'capacity test requires the real shared-profile factory');
+        (require __DIR__ . '/ipad_webkit_cycles.php')($s, $window, $check);
+        return;
+    }
     $load = static function (string $action = 'open', bool $replace = false) use ($s, $check) {
         if ($action === 'open') {
             $s->openTab();
