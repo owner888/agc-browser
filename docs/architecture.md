@@ -1399,5 +1399,18 @@ image decoder but not the desktop cache. MyPHP uses WebKit for network
 and raster work. A new commit invalidates old decodes even at the same
 URL, and the app only paints a result in the original live tab.
 
+### AGC-239b — A working search on a scriptless view
+
+Nook v1.7.0 `SiteSearch.swift` resolves keyword templates; Chromium's
+omnibox separates explicit actions from default search. Keep the shared
+parser and the user's engine. A 26.0 search on the standard DuckDuckGo
+endpoint led to a refused navigation (102). When the user has selected
+DuckDuckGo on a scriptless view, start at its HTML endpoint rather than
+relaxing redirect policy. Add `!ddg` to the iPad keyword list *after*
+user entries and explain it on New Tab. Never retry an arbitrary search
+with a different provider. Only submit on user action. The separate
+network check uses fixed synthetic terms, not browser data, and looks
+for a real result link rather than a successful page load or a title.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

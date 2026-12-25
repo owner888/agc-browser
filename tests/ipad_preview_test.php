@@ -85,6 +85,27 @@ check(
 );
 check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
+$search = new WebKitPreview();
+$staticQuery = 'https://html.duckduckgo.com/html/?q=IANA%20example%20domains';
+same($staticQuery, $search->resolve('!ddg IANA example domains', 'google', []), 'explicit HTML provider only');
+same(
+    $staticQuery,
+    AgcBrowser\NavigationInput::resolve('IANA example domains', 'duckduckgo', scriptless: true),
+    'selected DuckDuckGo on a scriptless view starts directly at HTML results',
+);
+same(
+    'https://duckduckgo.com/?q=IANA',
+    AgcBrowser\NavigationInput::resolve('IANA', 'duckduckgo'),
+    'standard provider unchanged',
+);
+same(
+    'https://www.google.com/search?q=IANA',
+    AgcBrowser\NavigationInput::resolve('IANA', 'google', scriptless: true),
+    'never switch providers automatically',
+);
+same('https://example.com/?q=test', $search->resolve('!ddg test', 'google', [
+    ['id' => 'custom', 'keyword' => '!ddg', 'name' => 'Custom', 'template' => 'https://example.com/?q={q}'],
+]), 'explicit user shortcut takes priority');
 $beforeSecurity = $tabs->active();
 $tabs->update('tab-1', ['url' => 'https://example.invalid/', 'secureContent' => null]);
 same('globe', $preview->webKitSecuritySymbol(), 'an HTTPS string is not a security decision');

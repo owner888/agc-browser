@@ -62,6 +62,23 @@ final class WebKitPreview
         return $this->mode !== null && $this->networkBlock !== null;
     }
 
+    /** An explicit HTML search shortcut. User-defined Site Searches take priority. */
+    public function resolve(string $draft, string $engine, array $searches): string
+    {
+        $searches[] = [
+            'id' => 'ipad-ddg',
+            'keyword' => '!ddg',
+            'name' => 'DuckDuckGo HTML',
+            'template' => \AgcBrowser\NavigationInput::DUCKDUCKGO_HTML,
+        ];
+        return \AgcBrowser\NavigationInput::resolve(
+            $draft,
+            $engine,
+            $searches,
+            scriptless: $this->mode === 'scriptless',
+        );
+    }
+
     /** NavigationInput owns URL vs search. Never send a rejected address to search instead. */
     public static function destination(string $url): string
     {
@@ -172,7 +189,7 @@ final class WebKitPreview
             <!doctype html><html lang="en"><meta charset="utf-8">
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'">
-            <title>New Tab</title><main><p>Search or enter an HTTPS address in the address bar.</p><p>$note</p></main>
+            <title>New Tab</title><main><p>Search or enter an HTTPS address in the address bar.</p><p>$note</p><p>For DuckDuckGo HTML search, type <code>!ddg</code> followed by your search terms.</p></main>
             HTML);
             return;
         }

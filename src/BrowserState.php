@@ -2990,7 +2990,11 @@ final class BrowserState
         $new = $this->draftNewTab || $id === '';
         App::go(function () use ($draft, $id, $new): void {
             try {
-                $url = NavigationInput::resolve($draft, $this->searchEngine, $this->siteSearches());
+                $url = $this->preview?->resolve(
+                    $draft,
+                    $this->searchEngine,
+                    $this->siteSearches(),
+                ) ?? NavigationInput::resolve($draft, $this->searchEngine, $this->siteSearches());
                 if ($new) {
                     if ($url !== 'about:blank') {
                         $this->openTab($url);

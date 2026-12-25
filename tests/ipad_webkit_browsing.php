@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-// Explicit online fixture only. The sole external origin is https://example.com.
+// Explicit online fixture only. The separate opt-in search check also contacts DuckDuckGo HTML.
 // Only the host window/surface is headless. The phone loop, BrowserState, SQLite,
 // native WebViews, IPC boundary and document events are the production paths.
 use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
@@ -210,6 +210,32 @@ App::whenReady(static function () use ($window): void {
         'search target and rollback to committed document',
     );
     echo "PASS: shared keyword search blocked locally, committed address preserved\n";
+    if (getenv('AGC_TEST_IPAD_SEARCH') === '1') {
+        // Keep the previous tab's blocking rule in place. No live query
+        // or environment value is ever used as search text.
+        $s->openTab();
+        $results = $s->activeView() ?? throw new RuntimeException($s->error);
+        $results->native()->place([0, 0, 900, 700], null, 700);
+        $doc = $results->page();
+        RunLoop::await(static fn() => $doc->url() === 'about:blank' && !$doc->isLoading(), 5);
+        $s->address = '!ddg IANA example domains';
+        $s->navigate();
+        RunLoop::await(
+            static fn() => (
+                str_starts_with($doc->url(), 'https://html.duckduckgo.com/html/')
+                && !$doc->isLoading()
+                && $s->webKitSecuritySymbol() === 'lock.fill'
+            ),
+            12,
+        );
+        $check(
+            $doc->eval("[...document.links].some(a => a.hostname === 'iana.org' || a.hostname.endsWith('.iana.org'))")
+            === true,
+            'search results must include a real IANA link, not just a provider or challenge page',
+        );
+        echo "PASS: explicit HTML keyword search returned an IANA result link\n";
+        $s->closeTab($s->tabs->selection);
+    }
     $s->closeTab($id);
     App::later(static function () use ($s, $check, $window): void {
         $check($window->webViewList() === [], 'no surviving pages');

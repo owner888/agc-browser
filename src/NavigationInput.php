@@ -8,6 +8,8 @@ use InvalidArgumentException;
 
 final class NavigationInput
 {
+    public const string DUCKDUCKGO_HTML = 'https://html.duckduckgo.com/html/?q={q}';
+
     /** Strict navigation target, also used for links opened by the browser.
      * Never turn a forbidden URL or embedded credentials into a search query. */
     public static function url(string $input): string
@@ -53,8 +55,12 @@ final class NavigationInput
 
     /** Omnibox only: ordinary text uses Site Search keywords or the configured search engine. No network work here.
      * @param list<array{id:string,keyword:string,name:string,template:string}> $siteSearches */
-    public static function resolve(string $input, string $searchEngine = 'google', array $siteSearches = []): string
-    {
+    public static function resolve(
+        string $input,
+        string $searchEngine = 'google',
+        array $siteSearches = [],
+        bool $scriptless = false,
+    ): string {
         $text = trim($input);
         if ($text === '' || $text === 'about:blank') {
             return 'about:blank';
@@ -78,6 +84,11 @@ final class NavigationInput
         $template =
             BrowserPreferences::SEARCH_ENGINES[$searchEngine]['template']
             ?? BrowserPreferences::SEARCH_ENGINES['google']['template'];
+        if ($scriptless && $searchEngine === 'duckduckgo') {
+            // Its standard page redirects to another origin without JS.
+            // Start at the selected provider's HTML endpoint instead.
+            $template = self::DUCKDUCKGO_HTML;
+        }
         return str_replace('{q}', rawurlencode($text), $template);
     }
 
