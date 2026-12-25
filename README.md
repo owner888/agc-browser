@@ -120,6 +120,7 @@ runner, not the browser. Use a fresh test directory for each run.
 to xcodebuild on a dedicated 13-inch iPad in Windowed Apps mode, starting
 full-screen in portrait with the lower-right resize handle. It shrinks the
 window, uses compact Back, reselects the page and expands the window.
+`testEditPinnedAddress` checks invalid URL rejection without saving.
 `testSavedSites` requires a disposable empty catalog with session
 restore off. It adds and renames a favorite, cancels a further change,
 pins a tab and checks persistence and removal across restarts.

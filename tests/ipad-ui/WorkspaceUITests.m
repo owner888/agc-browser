@@ -666,6 +666,35 @@
     XCTAssertFalse(tab.exists || renamed.exists);
 }
 
+- (void)testEditPinnedAddress {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *renamed = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertFalse(renamed.exists, @"Use a clean catalog");
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([renamed waitForExistenceWithTimeout:25]);
+    [renamed pressForDuration:1.0];
+    [self press:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCUIElement *field = app.alerts.textFields.firstMatch;
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([renamed waitForExistenceWithTimeout:12]);
+    [renamed pressForDuration:1.0];
+    [self press:app named:@"Edit Pinned Page" chinese:@"编辑固定页面"];
+    [self press:app named:@"Edit Pinned URL…" chinese:@"编辑固定网址…"];
+    XCTAssertTrue([field waitForExistenceWithTimeout:6]);
+    [field typeText:@" invalid"];
+    XCUIElement *error = [app.alerts.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Enter a website address.", @"请输入网站地址。"]]].firstMatch;
+    XCTAssertTrue([error waitForExistenceWithTimeout:6]);
+    XCUIElement *ok = [self button:app named:@"OK" chinese:@"好"];
+    XCTAssertTrue(ok.exists && !ok.enabled);
+    [self capture:@"Invalid address"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([field waitForNonExistenceWithTimeout:6]);
+    [renamed pressForDuration:1.0];
+    [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertTrue([renamed waitForNonExistenceWithTimeout:8]);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

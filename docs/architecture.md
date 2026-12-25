@@ -1906,5 +1906,14 @@ distinguish an unloaded item from a still-running web page. Changing
 the URL through Edit Pinned Page requires a nested touch menu: it
 was disabled and needs separate qualification.
 
+### AGC-282b — Reach saved URL validation through a nested touch menu
+
+Continue AGC-282's Nook `TabContextMenu.swift` editHomeURL and
+Chromium bookmark-editor reference. Keep the desktop menu definition
+and URL checker. MyPHP UI-MENU-01 dispatches the actual leaf instead
+of disabling its parent. Require a validation message AND disabled OK
+after an invalid suffix. Cancel before removing the test item. No
+need to send the invalid URL to WebKit.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
