@@ -1232,5 +1232,18 @@ or touch coordinates in PHP. Treat the notification as asynchronous and
 idempotent. It can precede a scroll, not evidence of a completed tap.
 Real gesture arbitration remains a window and hardware check.
 
+### AGC-238a — Browser compatibility starts at iOS/iPadOS 26
+
+The browser must support 26.0, including remote browsing. This is a
+product requirement, not a change to MyPHP's generic deployment target,
+a requirement to build with an old SDK, or a new iPhone target.
+In the 27.3 SDK, `WKNavigationAction.mainFrameNavigation`,
+`WKNavigationResponse.mainFrameNavigation` and the WKUIDelegate
+geolocation decision callback are available from iOS 27.0. The current
+isolated URL guard depends on them. A 26-compatible implementation must
+qualify navigation ownership and location handling independently, without
+assuming a URL identifies a navigation or treating a missing permission
+callback as a denial. Keep the same workspace, no trusted view fallback.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -21,9 +21,11 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
+**Compatibility target: iOS/iPadOS 26.0 and later.** This preview targets iPad only. Version 26 is required for real browsing, not just launching the local preview. It is not yet qualified: the current isolated WebKit URL path still requires 27+. Earlier releases are outside the browser support matrix.
+
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry opens a fresh in-memory workspace with a local-only WebKit page factory. New Tab creates a built-in test document. The address panel can switch between these tabs, but external URLs and search submissions are blocked until the native navigation and security gates pass. There is no desktop profile import or sync.
 
-Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-23 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-02 and IOS-WK-01 through IOS-WK-24 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php
