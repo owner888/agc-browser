@@ -1873,5 +1873,16 @@ MyPHP UI-INSETS-01 supplies the top inset. Exercise the real system
 corner handle, not just portrait/landscape. Restrict the test to a
 dedicated full-size window and restore its width in a finally block.
 
+### AGC-280 — Exercise WebKit text selection, pinch and explicit history
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession.swift`
+enables navigation gestures and preview on its desktop web view.
+Chromium iOS routes link actions via its browser context menu.
+Do not import either policy into isolated WKWebView: leave link
+previews off and keep the explicit host history ticket. A held link
+must stay on this document. Use WebKit's own text selection and pinch,
+not PHP gesture recognition above the page. Check visible text growth
+rather than inferring zoom from the test driver accepting two touches.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -555,6 +555,42 @@
     XCTAssertTrue(app.webViews.staticTexts[@"Search or enter an HTTPS address in the address bar."].firstMatch.exists);
 }
 
+- (void)testPageGestures {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [link pressForDuration:1.0];
+    [self capture:@"Link hold"];
+    XCTAssertTrue(app.buttons[@"Example Domains"].firstMatch.exists);
+    XCUIElement *page = app.webViews.firstMatch;
+    XCUIElement *heading = page.staticTexts[@"Example Domains"].firstMatch;
+    [heading pressForDuration:1.0];
+    XCUIElement *copy = [app.menuItems matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Copy",@"复制"]]].firstMatch;
+    XCTAssertTrue([copy waitForExistenceWithTimeout:6]);
+    [self capture:@"Text selection"];
+    [copy tap];
+    [link tap];
+    XCUIElement *target = app.buttons[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([target waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:15]);
+    [self press:app named:@"Forward" chinese:@"前进"];
+    XCTAssertTrue([target waitForExistenceWithTimeout:15]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([heading waitForExistenceWithTimeout:15]);
+    CGFloat original = heading.frame.size.height;
+    [page pinchWithScale:3 velocity:2];
+    NSPredicate *zoomed = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *text, NSDictionary *bindings) {
+        return text.exists && text.frame.size.height > original * 1.2;
+    }];
+    [self expectationForPredicate:zoomed evaluatedWithObject:heading handler:nil];
+    [self waitForExpectationsWithTimeout:6 handler:nil];
+    [self capture:@"Pinch zoom"];
+    XCTAssertGreaterThan(heading.frame.size.height, original * 1.2);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]

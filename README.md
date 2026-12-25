@@ -123,6 +123,8 @@ window, uses compact Back, reselects the page and expands the window.
 `testAddressEditing` replaces the simulator clipboard with example.com;
 use an isolated clipboard. `testPinyinAddress` needs Simplified Chinese
 Pinyin already active and skips without the Chinese keyboard key.
+`testPageGestures` holds an IANA link, uses the WebKit Copy command,
+follows the link, traverses history by toolbar and pinches to enlarge text.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
