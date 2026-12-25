@@ -2016,5 +2016,17 @@ visuals, 32 pt bar and 8 pt side insets. The split still owns the
 visibility animation and compact stack. No new resize observer,
 page or native work.
 
+### AGC-289 — Give sidebar actions and Spaces independent touch targets
+
+As in AGC-288, compare AGC desktop's Library hint and Arc Create
+button with Nook `SidebarBottomBar.swift` (v1.7.0) and Chromium iOS
+`vertical_sidebar_view_controller.mm`. Enlarge only the touch labels
+to the UIKit 44 pt target. Preserve both 15 pt end symbols and the
+6–8 pt animated dots; reserve equal 46 pt gutters. Use the existing
+horizontal scroll path when full-size targets cannot fit, not smaller
+dots with overlapping hit regions. Do not change desktop measurements.
+Hit-test the center and opposite corners, not just a label: the Space
+heading exposes the same name.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

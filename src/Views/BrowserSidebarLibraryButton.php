@@ -31,7 +31,7 @@ final class BrowserSidebarLibraryButton
             'Library',
             'archivebox',
             fn() => $s->toggleLibrary(),
-            self::BUTTON,
+            \MyPHP\Device::isTouch() ? 44.0 : self::BUTTON,
             8.0,
             Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary),
         );

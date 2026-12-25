@@ -51,6 +51,8 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             action: fn() => $this->commandPaletteVisibilityChanged(),
         )
         ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged());
+    $touch = \MyPHP\Device::isTouch();
+    $spaceHeight = $touch ? 44 : 28;
     $dock = fn() => VStack(spacing: 6)(
         ($mediaTab = $this->audibleBackgroundTab()) !== null
             ? HStack(spacing: 4)(
@@ -112,8 +114,8 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                 fn() => $this->checkForUpdates(),
             ))
             : null,
-        // Nook's SidebarBottomBar: the Library button (its download ring on it) and New Space at the sides, the space
-        // dots on the bar's center line whatever the sides hold, the wider side (a 30 pt button) and a 2 pt gap kept clear.
+        // Keep the dots centered between equal gutters. On touch, expand the
+        // targets, not the symbols, and scroll instead of shrinking below 44 pt.
         ZStack()(
             $this->isPrivate()
                 ? (
@@ -122,20 +124,21 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                             fn() => $this->endPrivateBrowsing(),
                         ))
                             ->frame(maxWidth: INF)
+                            ->padding(Edge::horizontal, $touch ? 46 : 0)
                             ->accessibilityLabel('Close Private Tabs')
                         : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
                 )
-                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
+                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme, $touch, $spaceHeight) {
                     // Nook dock geometry: 4pt gaps, 8...24pt icons,
                     // scroll horizontally once the floor no longer fits.
                     $count = count($this->spaces->items);
                     $width = max(0.0, $g->size[0]);
-                    $size = min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)));
+                    $size = $touch ? 44.0 : min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)));
                     $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - ($size * $count)) / ($count - 1)));
                     $row = HStack(spacing: $gap)(Each(
                         array_values($this->spaces->items),
                         id: 'spaceId',
-                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme) {
+                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme, $spaceHeight, $touch) {
                         $selected = $this->spaces->selection === $space->spaceId;
                         $p = $this->spaceDotProgress($space->spaceId);
                         $theme = $selected ? $spaceTheme : $space->theme();
@@ -146,39 +149,41 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         $dotColor = $p > 0.5
                             ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
                             : Color::secondary->opacity(0.55 + (0.35 * $p));
-                        return Button(
-                            action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
-                            label: $size < 22 || $space->icon === 'circle.fill'
+                        $mark =
+                            $size < 22 || $space->icon === 'circle.fill'
                                 ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
                                 : Image(systemName: $space->icon)
                                     ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
-                                    ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p)),
+                                    ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p));
+                        return Button(
+                            action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
+                            label: $touch ? $mark->frame(width: $size, height: $spaceHeight) : $mark,
                         )
-                            ->frame(width: $size, height: 28)
+                            ->frame(width: $size, height: $spaceHeight)
                             ->background(Color::clear)
                             ->accessibilityLabel(Text(verbatim: $space->name))
                             ->help(Text(verbatim: $space->name));
                     }))
                         ->buttonStyle(ButtonStyle::borderless);
                     return ($size * $count) > $width
-                        ? ScrollView(Axis::horizontal)($row)->frame(height: 28)
-                        : $row->frame(maxWidth: INF, height: 28);
+                        ? ScrollView(Axis::horizontal)($row)->frame(height: $spaceHeight)
+                        : $row->frame(maxWidth: INF, height: $spaceHeight);
                 })
-                    ->frame(height: 28)
+                    ->frame(height: $spaceHeight)
                     ->frame(maxWidth: INF)
-                    ->padding(Edge::horizontal, 32),
+                    ->padding(Edge::horizontal, $touch ? 46 : 32),
             HStack(spacing: 2)(
                 \AgcBrowser\BrowserSidebarLibraryButton::view($this),
                 Spacer(minLength: 0),
                 $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
             ),
         )
-            ->frame(height: 32)
+            ->frame(height: $touch ? 44 : 32)
             ->buttonStyle(ButtonStyle::borderless),
     );
     // Library, Spaces and Create belong to the sidebar. A split's generic
     // touch accessory floats above the document instead, even in a split pair.
-    if (\MyPHP\Device::isTouch()) {
+    if ($touch) {
         $sidebar->safeAreaInset(Edge::bottom, content: fn() => $dock()
             ->padding(Edge::horizontal, 8)
             ->padding(Edge::top, 4)

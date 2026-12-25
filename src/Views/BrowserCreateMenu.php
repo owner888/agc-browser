@@ -32,7 +32,7 @@ final class BrowserCreateMenu
             'Actions',
             $open ? 'xmark' : 'plus',
             fn() => $s->createMenuVisible = !$s->createMenuVisible,
-            self::BUTTON,
+            \MyPHP\Device::isTouch() ? 44.0 : self::BUTTON,
             8.0,
             Image(systemName: $open ? 'xmark' : 'plus')
                 ->font(Font::system(self::ICON))

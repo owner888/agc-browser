@@ -84,8 +84,20 @@ check(
     'shared workspace includes the real address control, library and create menu',
 );
 $checkDock = static function () use ($ui, $preview): void {
+    foreach (['Library', 'Actions'] as $label) {
+        [, , $width, $height] = $ui->rect($ui->byLabel($label));
+        check($width >= 44 && $height >= 44, "$label dock hit region: $width x $height");
+    }
     [$lx, $ly] = $ui->middle($ui->byLabel('Library'));
     [$ax, $ay] = $ui->middle($ui->byLabel('Actions'));
+    $cx = ($lx + $ax) / 2;
+    $target = $ui->rt->pressTarget($cx, $ay);
+    check(
+        $target !== null
+        && $ui->rt->pressTarget($cx - 21, $ay - 21) === $target
+        && $ui->rt->pressTarget($cx + 21, $ay + 21) === $target,
+        'the visually small Space dot has a full touch region',
+    );
     check(
         $lx > 0 && $lx < $ax && $ax < $preview->sidebarWidth && $ay === $ly && $ay > ($ui->h - 80),
         'dock stays at the foot of the sidebar, outside the native page',

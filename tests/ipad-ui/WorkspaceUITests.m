@@ -11,7 +11,14 @@
     XCUIElement *create = [self button:app named:@"Actions" chinese:@"操作"];
     XCTAssertTrue([create waitForExistenceWithTimeout:5]);
     CGRect page = app.webViews.firstMatch.frame;
-    XCTAssertTrue(library.hittable && create.hittable);
+    XCUIElement *space = [self dockItem:app named:@"Personal"];
+    for (XCUIElement *item in @[library, space, create]) {
+        XCTAssertTrue(item.hittable);
+        XCTAssertGreaterThanOrEqual(item.frame.size.width, 44);
+        XCTAssertGreaterThanOrEqual(item.frame.size.height, 44);
+    }
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(space.frame),
+                               (CGRectGetMidX(library.frame) + CGRectGetMidX(create.frame)) / 2, 1);
     XCTAssertLessThan(CGRectGetMaxX(library.frame), CGRectGetMinX(create.frame));
     XCTAssertLessThanOrEqual(CGRectGetMaxX(create.frame), CGRectGetMinX(page));
     XCTAssertEqualWithAccuracy(CGRectGetMidY(library.frame), CGRectGetMidY(create.frame), 1);
@@ -755,12 +762,15 @@
     XCTAssertTrue(body.exists);
 }
 
-- (CGFloat)dockX:(XCUIApplication *)app named:(NSString *)name {
+- (XCUIElement *)dockItem:(XCUIApplication *)app named:(NSString *)name {
     for (XCUIElement *button in [app.buttons matchingIdentifier:name].allElementsBoundByIndex) {
-        if (CGRectGetMidY(button.frame) > app.frame.size.height * .9) return CGRectGetMidX(button.frame);
+        if (CGRectGetMidY(button.frame) > CGRectGetMinY(app.frame) + app.frame.size.height * .9) return button;
     }
     XCTFail(@"Missing dock item %@", name);
-    return 0;
+    return nil;
+}
+- (CGFloat)dockX:(XCUIApplication *)app named:(NSString *)name {
+    return CGRectGetMidX([self dockItem:app named:name].frame);
 }
 - (void)testSpaces {
     XCUIApplication *app = [self openPreview];
@@ -791,10 +801,10 @@
     [slot tap];
     XCTAssertLessThan([self dockX:app named:@"Work284"], [self dockX:app named:@"Personal"]);
     [self capture:@"Moved space"];
-    [personal tap];
+    [[self dockItem:app named:@"Personal"] tap];
     XCTAssertTrue([original waitForExistenceWithTimeout:10]);
     XCTAssertFalse(work.exists);
-    [space tap];
+    [[self dockItem:app named:@"Work284"] tap];
     XCTAssertTrue([work waitForExistenceWithTimeout:10]);
     XCTAssertFalse(original.exists);
     [self press:app named:@"Space Actions" chinese:@"空间操作"];
