@@ -62,6 +62,11 @@ App::whenReady(static function () use ($window): void {
         && $page->eval('isSecureContext && !window.myphp && !window.webkit?.messageHandlers?.myphp') === true,
         'one committed page, secure context without application bridge',
     );
+    RunLoop::await(
+        static fn() => $s->webKitSecuritySymbol() === 'lock.fill' && $s->tabs->active()['title'] === 'Example Domain',
+        3,
+    );
+    echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
     // Script clicks intentionally demonstrate that a native action is not
     // permission. No frame or popup may spend the user’s tab budget.
@@ -158,6 +163,7 @@ App::whenReady(static function () use ($window): void {
     $host = FFI::cdef('int fixture_process_loss(int page_id);');
     $check($host->fixture_process_loss($view->native()->page->id) === 1, 'simulated process loss');
     RunLoop::await(static fn() => ($s->tabs->active()['loadError']['kind'] ?? '') === 'terminated', 4);
+    $check($s->webKitSecuritySymbol() === 'globe', 'no lock on lost content');
     $check(!$s->tabs->active()['showWeb'] && $s->tabs->active()['pendingUrl'] === null, 'no automatic replay');
     $s->retryFailedLoad();
     $s->retryFailedLoad();

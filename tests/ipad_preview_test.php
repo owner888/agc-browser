@@ -85,6 +85,16 @@ check(
 );
 check($ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null, 'space header and Favorites');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
+$beforeSecurity = $tabs->active();
+$tabs->update('tab-1', ['url' => 'https://example.invalid/', 'secureContent' => null]);
+same('globe', $preview->webKitSecuritySymbol(), 'an HTTPS string is not a security decision');
+$tabs->update('tab-1', ['secureContent' => true]);
+same('lock.fill', $preview->webKitSecuritySymbol(), 'confirmed secure content');
+$tabs->update('tab-1', ['pendingUrl' => 'https://other.invalid/']);
+same('globe', $preview->webKitSecuritySymbol(), 'new address cannot inherit the previous lock');
+$tabs->update('tab-1', ['pendingUrl' => null, 'secureContent' => false]);
+same('lock.open.fill', $preview->webKitSecuritySymbol(), 'insecure content warning');
+$tabs->update('tab-1', $beforeSecurity + ['secureContent' => null]);
 $preview->linkOffer = ['tab' => 'tab-1', 'source' => 'about:blank', 'url' => 'https://example.invalid/', 'new' => true];
 $settle();
 check($ui->byLabel('Open Link') !== null, 'uncertain link does not take focus; review is in the toolbar');

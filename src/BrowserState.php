@@ -3233,10 +3233,16 @@ final class BrowserState
 
     private function titled(string $id, string $title): void
     {
-        $this->tabs->titleChanged($id, $title);
         if ($this->preview !== null) {
+            if ($this->preview->browsing()) {
+                $title = trim(
+                    preg_replace('/[\p{Cc}\x{202a}-\x{202e}\x{2066}-\x{2069}]/u', ' ', mb_substr($title, 0, 512)) ?? '',
+                );
+            }
+            $this->tabs->titleChanged($id, $title);
             return;
         }
+        $this->tabs->titleChanged($id, $title);
         $tab = $this->tabs->items[$id] ?? null;
         if ($tab !== null && !$this->isPrivate() && $tab['url'] !== 'about:blank') {
             $this->history->updateTitle($tab['profileId'], $tab['url'], $title);
@@ -3255,6 +3261,7 @@ final class BrowserState
                 $this->dismissToast();
             }
             if ($this->preview->browsing() && $url !== 'about:blank') {
+                $this->tabs->update($id, ['secureContent' => null, 'titleIsFallback' => true]);
                 $this->tabs->commit($id, $url);
                 $this->syncAddress($id);
                 return;

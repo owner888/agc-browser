@@ -1381,5 +1381,14 @@ a pending request. An explicit retry revalidates only the last committed
 HTTPS URL and issues a fresh GET, not a form submission. No session disk
 writes, PHP history reconstruction, or changes to the desktop path.
 
+### AGC-242a — Bind security and title to the finished document
+
+Nook v1.7.0 `PageSession+Navigation.swift` updates loading state and
+title at finish. No equivalent secure-content indicator found there.
+Chromium iOS `CRWSSLStatusUpdater` separates certificate and content
+state. Use WebKit trust and secure content, not URL parsing or title.
+A pending address or lost process has no security assurance. No new
+trust override, persistent record or PHP certificate parsing.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

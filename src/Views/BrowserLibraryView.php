@@ -108,7 +108,10 @@ final class BrowserLibraryView
         );
         $ssCard = VStack(alignment: HorizontalAlignment::leading, spacing: 12)(
             HStack(spacing: 6)(
-                Image(systemName: $s->addressDisplay()['insecure'] ? 'lock.open.fill' : 'lock.fill')
+                Image(
+                    systemName: $s->webKitSecuritySymbol()
+                    ?? ($s->addressDisplay()['insecure'] ? 'lock.open.fill' : 'lock.fill'),
+                )
                     ->font(Font::system(12, Weight::medium))
                     ->foregroundStyle($s->addressDisplay()['insecure'] ? Color::orange : Color::secondary),
                 Text(verbatim: $ssHost)->font(Font::system(13, Weight::semibold))->lineLimit(1),

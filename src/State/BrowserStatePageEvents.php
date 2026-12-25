@@ -57,6 +57,23 @@ trait BrowserStatePageEvents
         $this->beginAddress($offer['new'], true, link: $offer['url']);
     }
 
+    /** Null keeps the desktop presentation. A pending iPad address never gets a lock. */
+    public function webKitSecuritySymbol(): ?string
+    {
+        $tab = $this->tabs->active();
+        if ($this->preview === null || !$tab || $this->historyVisible || $this->tabs->displayAddress() === '') {
+            return null;
+        }
+        if (!$tab['showWeb'] || $tab['pendingUrl'] !== null || $tab['loading'] || $tab['loadError'] !== null) {
+            return 'globe';
+        }
+        return match ($tab['secureContent'] ?? null) {
+            true => 'lock.fill',
+            false => 'lock.open.fill',
+            default => 'globe',
+        };
+    }
+
     private function previewLoadFailed(string $id, LoadError $failure): void
     {
         $view = $this->views[$id] ?? null;
@@ -103,6 +120,12 @@ trait BrowserStatePageEvents
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
         $weak = new BrowserPageOwner($this->siblings, $id);
         if ($this->preview?->browsing()) {
+            $view->page()->on('securityChanged', static function (string $url, bool $secure) use ($weak, $id): void {
+                $s = $weak->get();
+                if ($s !== null && ($s->tabs->items[$id]['url'] ?? null) === $url) {
+                    $s->tabs->update($id, ['secureContent' => $secure]);
+                }
+            });
             $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
                 $weak->get()?->addressChanged($id, $url);
             });

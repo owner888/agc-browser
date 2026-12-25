@@ -369,8 +369,8 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                             ->font(Font::system(11.5, Weight::regular))
                             ->foregroundStyle(Color::secondary)
                         : null,
-                    $displayAddress['insecure']
-                        ? Image(systemName: 'lock.open.fill')
+                    ($security = $this->webKitSecuritySymbol()) !== null || $displayAddress['insecure']
+                        ? Image(systemName: $security ?? 'lock.open.fill')
                             ->foregroundStyle(Color::secondary)
                             ->frame(width: 13, height: 13)
                         : null,
