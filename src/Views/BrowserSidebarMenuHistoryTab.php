@@ -69,6 +69,11 @@ final class BrowserSidebarMenuHistoryTab
                     ->id('library-filters'),
             ),
             $shown ? self::filters($s) : null,
+            $s->profiles->webKitWorkspace && !$s->isPrivate()
+                ? Button('Clear History', systemImage: 'trash', action: fn() => App::later(fn() => App::go(
+                    $s->confirmClearHistory(...),
+                )))->disabled($s->history->items === [])
+                : null,
         );
     }
 
@@ -139,8 +144,33 @@ final class BrowserSidebarMenuHistoryTab
     /** Builds the list: the empty state, or headings with their entries, then the loading row when more can be fetched. @return list<View> */
     private static function list(BrowserState $s): array
     {
-        [$entries, $more] = self::entries($s);
-        if ($entries === []) {
+        // Keep the last page of derived data, never row views or closures.
+        // The time-range cutoff advances even if no new visit arrives.
+        static $pages;
+        $pages ??= new \WeakMap();
+        $now = time();
+        $week = App::region()->firstWeekday;
+        $key = [
+            $s->history->revision,
+            $s->activeProfile(),
+            $s->libraryQuery,
+            $s->libraryRange,
+            $s->libraryHistoryShown,
+            $now,
+            $week,
+            App::locale(),
+            date_default_timezone_get(),
+        ];
+        if ($s->profiles->webKitWorkspace && ($pages[$s][0] ?? null) === $key) {
+            [, $sections, $more] = $pages[$s];
+        } else {
+            [$entries, $more] = self::entries($s);
+            $sections = self::sections($entries, $now, $week);
+            if ($s->profiles->webKitWorkspace) {
+                $pages[$s] = [$key, $sections, $more];
+            }
+        }
+        if ($sections === []) {
             $searching = trim($s->libraryQuery) !== '';
             // Not in Nook: a private window keeps no history and says so here.
             [$title, $detail] = match (true) {
@@ -165,7 +195,7 @@ final class BrowserSidebarMenuHistoryTab
                 ->id('library-history-empty')];
         }
         $rows = [];
-        foreach (self::sections($entries, time(), App::region()->firstWeekday) as $section) {
+        foreach ($sections as $section) {
             $rows[] = BrowserSidebarMenu::sectionTitle($section['title'])->id(
                 'library-history-section-' . $section['title'],
             );
@@ -183,7 +213,7 @@ final class BrowserSidebarMenuHistoryTab
                 ->frame(maxWidth: INF)
                 ->padding(Edge::vertical, 8)
                 ->onAppear(fn() => $s->libraryHistoryShown += self::PAGE)
-                ->id('library-history-more-' . count($entries));
+                ->id('library-history-more-' . $s->libraryHistoryShown);
         }
         return $rows;
     }
@@ -200,7 +230,7 @@ final class BrowserSidebarMenuHistoryTab
         $open = fn() => App::later(fn() => $s->openHistoryEntry($entry['id'], inCurrentTab: true));
         $openInNewTab = fn() => App::later(fn() => $s->openHistoryEntry($entry['id']));
         $remove = fn() => App::later(fn() => $s->deleteHistoryEntry($entry['id']));
-        return HStack(spacing: 8)(
+        $label = HStack(spacing: 8)(
             BrowserSidebarMenu::favicon($entry['icon']),
             VStack(alignment: HorizontalAlignment::leading, spacing: 0)(
                 Text(verbatim: $entry['title'])
@@ -212,6 +242,28 @@ final class BrowserSidebarMenuHistoryTab
                     ->foregroundStyle(Color::secondary)
                     ->lineLimit(1),
             )->frame(maxWidth: INF, alignment: Alignment::leading),
+        );
+        $commands = [
+            Button('Open', action: $open),
+            Button('Open in New Tab', action: $openInNewTab),
+            Divider(),
+            Button('Remove from History', action: $remove),
+        ];
+        if ($s->profiles->webKitWorkspace) {
+            // Keep navigation and secondary actions on independent touch targets.
+            return HStack(spacing: 0)(
+                Button(action: $open, label: $label)
+                    ->buttonStyle(ButtonStyle::plain)
+                    ->frame(maxWidth: INF, minHeight: 44)
+                    ->accessibilityLabel(Text(verbatim: $entry['title'])),
+                Menu('Actions', systemImage: 'ellipsis')(...$commands)
+                    ->labelStyle(\LabelStyle::iconOnly)
+                    ->accessibilityLabel('Actions')
+                    ->frame(width: 44, height: 44),
+            )->padding(Edge::horizontal, 8)->id($id);
+        }
+        return HStack(spacing: 8)(
+            $label,
             $isHovered
                 ? HStack(spacing: 0)(
                     BrowserSidebarMenu::iconButton(
@@ -241,12 +293,7 @@ final class BrowserSidebarMenuHistoryTab
             ->background(BrowserSidebarMenu::hoverFill($isHovered, 8))
             ->onTapGesture($open)
             ->onHover(BrowserSidebarMenu::hovers($s, $id))
-            ->contextMenu(
-                Button('Open', action: $open),
-                Button('Open in New Tab', action: $openInNewTab),
-                Divider(),
-                Button('Remove from History', action: $remove),
-            )
+            ->contextMenu(...$commands)
             ->id($id);
     }
 

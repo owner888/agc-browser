@@ -1915,5 +1915,21 @@ of disabling its parent. Require a validation message AND disabled OK
 after an invalid suffix. Cancel before removing the test item. No
 need to send the invalid URL to WebKit.
 
+### AGC-283 — Wire Library to session-only iPad visits
+
+Nook v1.7.0 `SidebarMenuHistoryTab.swift` queries a page at a time,
+opens in the current tab and removes an entry. Chromium separates
+HistoryService from navigation state and excludes off-the-record
+contexts. Preserve AGC's stricter iPad no-disk default: the normal
+profile catalog owns one separate in-memory MyPHP Data context for
+visits. Only admitted WebKit main-document commits count. Exclude
+blank, pending, rejected and private loads. Keep at most 200 per
+profile. Full committed URLs can include sensitive queries and
+fragments. Clear History does not clear WebKit's own stack, tabs,
+opt-in restoration or website data. Desktop storage is unchanged.
+Use indexed profile/URL lookup and sorted overflow fetch, bump
+revision on revisits and cache the latest iPad query/grouping against
+state, revision, filters and clock. No iPad row hover mutations. On 27.2 the original gesture row opened the context menu on two plain taps. Use separate Open and Actions controls on touch, as in the Chromium history list.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

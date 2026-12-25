@@ -19,6 +19,7 @@ final class BrowserHistory
 
     public function __construct(
         private readonly ModelContext $context,
+        private readonly int $capacity = self::MAX_PER_PROFILE,
     ) {
         $this->reload();
     }
@@ -72,16 +73,16 @@ final class BrowserHistory
         }
         $cleanTitle = trim($title);
         $now = $nowMs ?? (int) (microtime(true) * 1000);
-        foreach ($this->items as $row) {
-            if ($row->profileId === $profileId && $row->url === $url) {
-                $row->visitCount++;
-                $row->lastVisited = $now;
-                if ($cleanTitle !== '' && $cleanTitle !== $url) {
-                    $row->title = mb_substr($cleanTitle, 0, 512);
-                }
-                $this->save();
-                return $row->entryId;
+        $row = $this->byURL($profileId, $url);
+        if ($row !== null) {
+            $row->visitCount++;
+            $row->lastVisited = $now;
+            if ($cleanTitle !== '' && $cleanTitle !== $url) {
+                $row->title = mb_substr($cleanTitle, 0, 512);
             }
+            $this->save();
+            ++$this->revision;
+            return $row->entryId;
         }
         $row = new BrowserHistoryRecord(
             BrowserId::make(),
@@ -145,7 +146,7 @@ final class BrowserHistory
             BrowserHistoryRecord::class,
             predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId,
             sortBy: [new SortDescriptor('lastVisited', SortOrder::reverse), new SortDescriptor('entryId')],
-            fetchOffset: self::MAX_PER_PROFILE,
+            fetchOffset: $this->capacity,
         ));
         foreach ($overflow as $row) {
             $this->context->delete($row);
@@ -166,17 +167,25 @@ final class BrowserHistory
         if ($title === '' || $title === 'about:blank') {
             return;
         }
-        foreach ($this->items as $row) {
-            if ($row->profileId === $profileId && $row->url === $url) {
-                $short = mb_substr($title, 0, 512);
-                if ($row->title !== $short) {
-                    $row->title = $short;
-                    $this->save();
-                    ++$this->revision;
-                }
-                return;
-            }
+        $row = $this->byURL($profileId, $url);
+        $short = mb_substr($title, 0, 512);
+        if ($row !== null && $row->title !== $short) {
+            $row->title = $short;
+            $this->save();
+            ++$this->revision;
         }
+    }
+
+    private function byURL(?string $profileId, string $url): ?BrowserHistoryRecord
+    {
+        return (
+            $this->context->fetch(new FetchDescriptor(
+                BrowserHistoryRecord::class,
+                predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId && $r->url === $url,
+                fetchLimit: 1,
+                includePendingChanges: false,
+            ))[0] ?? null
+        );
     }
 
     /**
@@ -305,18 +314,16 @@ final class BrowserHistory
 
     private function prune(?string $profileId): void
     {
-        $forProfile = array_values(array_filter(
-            $this->items,
-            static fn(BrowserHistoryRecord $r) => $r->profileId === $profileId,
-        ));
-        if (count($forProfile) <= self::MAX_PER_PROFILE) {
+        if (count($this->items) <= $this->capacity) {
             return;
         }
-        usort(
-            $forProfile,
-            static fn(BrowserHistoryRecord $a, BrowserHistoryRecord $b) => $b->lastVisited <=> $a->lastVisited,
-        );
-        foreach (array_slice($forProfile, self::MAX_PER_PROFILE) as $old) {
+        $overflow = $this->context->fetch(new FetchDescriptor(
+            BrowserHistoryRecord::class,
+            predicate: fn(BrowserHistoryRecord $r) => $r->profileId === $profileId,
+            sortBy: [new SortDescriptor('lastVisited', SortOrder::reverse), new SortDescriptor('entryId')],
+            fetchOffset: $this->capacity,
+        ));
+        foreach ($overflow as $old) {
             $this->context->delete($old);
             unset($this->items[$old->entryId]);
         }

@@ -1081,7 +1081,13 @@ final class BrowserProfiles
 
     public function history(): BrowserHistory
     {
-        return $this->history ??= new BrowserHistory($this->context);
+        // Do not silently persist visits when enabling Library in the iPad preview.
+        return $this->history ??= $this->webKitWorkspace
+            ? new BrowserHistory(new ModelContext(new ModelContainer(
+                for: [BrowserHistoryRecord::class],
+                configuration: new ModelConfiguration(isStoredInMemoryOnly: true),
+            )), 200)
+            : new BrowserHistory($this->context);
     }
 
     public function downloadHistory(): BrowserDownloadHistory

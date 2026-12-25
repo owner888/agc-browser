@@ -3322,6 +3322,17 @@ final class BrowserState
                 );
             }
             $this->tabs->titleChanged($id, $title);
+            $tab = $this->tabs->items[$id] ?? null;
+            if (
+                $this->profiles->webKitWorkspace
+                && !$this->isPrivate()
+                && $tab !== null
+                && $tab['loadCommitted']
+                && $tab['pendingUrl'] === null
+                && self::restorableWebKitURL($tab['url'])
+            ) {
+                $this->history->updateTitle($tab['profileId'], $tab['url'], $title);
+            }
             return;
         }
         $this->tabs->titleChanged($id, $title);
@@ -3351,6 +3362,14 @@ final class BrowserState
                     'faviconOrigin' => FaviconCache::origin($url),
                 ]);
                 $this->tabs->commit($id, $url);
+                if (
+                    $this->profiles->webKitWorkspace
+                    && !$this->isPrivate()
+                    && isset($this->tabs->items[$id])
+                    && self::restorableWebKitURL($url)
+                ) {
+                    $this->history->recordVisit($this->tabs->items[$id]['profileId'], $url);
+                }
                 $this->syncAddress($id);
                 return;
             }

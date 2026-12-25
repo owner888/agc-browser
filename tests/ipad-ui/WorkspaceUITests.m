@@ -695,6 +695,51 @@
     XCTAssertTrue([renamed waitForNonExistenceWithTimeout:8]);
 }
 
+- (void)testHistory {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCTAssertTrue([app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCUIElement *visit = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([visit waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(app.buttons[@"Example Domains"].firstMatch.exists);
+    [self press:app named:@"Search history..." chinese:@"搜索历史记录…"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"example.com"];
+    XCTAssertTrue([visit waitForExistenceWithTimeout:8]);
+    [self capture:@"History search"];
+    [visit tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:20]);
+    [self capture:@"History reopened"];
+    [self press:app named:@"Actions" chinese:@"操作"];
+    [self press:app named:@"Remove from History" chinese:@"从历史记录中移除"];
+    XCTAssertTrue([visit waitForNonExistenceWithTimeout:8]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    [self press:app named:@"Reload" chinese:@"重新载入"];
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCTAssertTrue([visit waitForExistenceWithTimeout:10]);
+    [self press:app named:@"Clear History" chinese:@"清除历史记录"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue(visit.exists);
+    [self press:app named:@"Clear History" chinese:@"清除历史记录"];
+    XCUIElement *confirm = [app.alerts.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Clear History", @"清除历史记录"]]].firstMatch;
+    XCTAssertTrue([confirm waitForExistenceWithTimeout:8]);
+    [self capture:@"Clear visits"];
+    [confirm tap];
+    XCTAssertTrue([visit waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(body.exists);
+}
+
 #if AGC_TEST_WINDOW_RESIZE
 - (void)resize:(XCUIElement *)window by:(CGFloat)delta {
     XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
