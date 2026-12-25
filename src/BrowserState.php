@@ -3143,6 +3143,14 @@ final class BrowserState
                     return;
                 }
                 $page->goForward();
+            } elseif (
+                $retry
+                && $this->preview->browsing()
+                && ($this->tabs->items[$id]['loadError']['kind'] ?? null) === 'terminated'
+                && str_starts_with($this->tabs->items[$id]['url'], 'https://')
+            ) {
+                // Explicit recovery only. Never use the failed or pending destination.
+                $page->loadURL(WebKitPreview::destination($this->tabs->items[$id]['url']));
             } elseif ($retry && $page->url() === '') {
                 $this->preview->loadInitial($view);
             } elseif ($action === 'forceReload') {
@@ -3394,8 +3402,25 @@ final class BrowserState
             return;
         }
         $page = $view->page();
-        $this->tabs->addressChanged($id, BrowserTabs::withoutPdfToolbarParameter($url));
-        $this->syncFavicon($id);
+        if ($this->preview !== null) {
+            // KVO reports the current history item, not a second document.
+            // Do not let a queued address overwrite a pending host command.
+            if (
+                !$this->preview->browsing()
+                || !str_starts_with($url, 'https://')
+                || $page->url() !== $url
+                || isset($this->tabs->items[$id]['pendingUrl'])
+            ) {
+                return;
+            }
+            if (($this->linkOffer['tab'] ?? null) === $id) {
+                $this->linkOffer = null;
+            }
+            $this->tabs->addressChanged($id, $url);
+        } else {
+            $this->tabs->addressChanged($id, BrowserTabs::withoutPdfToolbarParameter($url));
+            $this->syncFavicon($id);
+        }
         $this->tabs->update($id, ['back' => $page->canGoBack(), 'forward' => $page->canGoForward()]);
         $this->syncAddress($id);
         Logger::debug("Browser $id main-frame address changed", 'browser');
@@ -3566,6 +3591,7 @@ final class BrowserState
             if (($this->toast['tabId'] ?? null) === $id) {
                 $this->dismissToast();
             }
+            $this->tabs->cancelNavigation($id);
             // A background tab must not interrupt the foreground window.
             // Keep the view and its store, but only remount it on a new commit.
             $this->tabs->update($id, [

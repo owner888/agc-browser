@@ -1369,5 +1369,17 @@ shared address editor, not automatic focus or new tabs. One outstanding
 offer belongs to the selected tab and its committed document. Navigation
 and selection invalidate it. No new database, IPC or opener relationship.
 
+### AGC-241 — Preserve real history and the committed address
+
+Nook v1.7.0 `PageSession+Navigation.swift` updates navigation state at
+finish and checks for a real back/forward item before assuming reload can
+recover a process. Chromium iOS `CRWWKNavigationHandler` separates
+same-document updates and provisional navigation. Keep history native.
+On iPad keep the actual fragment, even a literal `#toolbar=0`; that
+rewrite belongs only to the CEF PDF viewer. A lost process cannot replay
+a pending request. An explicit retry revalidates only the last committed
+HTTPS URL and issues a fresh GET, not a form submission. No session disk
+writes, PHP history reconstruction, or changes to the desktop path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

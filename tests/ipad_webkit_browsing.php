@@ -118,6 +118,54 @@ App::whenReady(static function () use ($window): void {
     );
     $s->dismissAddress();
     echo "PASS: cross-origin link offered without automatic navigation\n";
+    $commits = new ArrayObject();
+    $remove = $page->on('didNavigate', static function (string $url) use ($commits): void {
+        $commits[] = $url;
+    });
+    $root = 'https://example.com/';
+    $second = $root . '?second';
+    $settled = static function (string $url) use ($s, $page, $view, $check): void {
+        RunLoop::await(
+            static fn() => (
+                $s->tabs->displayAddress() === $url
+                && $page->url() === $url
+                && !$page->isLoading()
+                && !$s->tabs->active()['loading']
+            ),
+            10,
+        );
+        $check($s->activeView() === $view && $s->tabs->active()['pendingUrl'] === null, 'retained history view');
+    };
+    $page->eval("history.replaceState(null, '', '#toolbar=0'); true");
+    $settled($root . '#toolbar=0');
+    $page->eval("history.replaceState(null, '', '/'); true");
+    $settled($root);
+    $check(count($commits) === 0, 'same-document address is not a document commit');
+    $s->loadInSelectedTab($second);
+    $settled($second);
+    $check($s->tabs->active()['back'] && !$s->tabs->active()['forward'], 'Back enabled');
+    $s->back();
+    $settled($root);
+    $check($s->tabs->active()['forward'], 'Forward enabled');
+    $s->forward();
+    $settled($second);
+    $s->reload();
+    RunLoop::await(static fn() => count($commits) === 4, 10);
+    $settled($second);
+    $s->back();
+    $settled($root);
+    $check($commits->getArrayCopy() === [$second, $root, $second, $second, $root], 'real navigation order');
+    $host = FFI::cdef('int fixture_process_loss(int page_id);');
+    $check($host->fixture_process_loss($view->native()->page->id) === 1, 'simulated process loss');
+    RunLoop::await(static fn() => ($s->tabs->active()['loadError']['kind'] ?? '') === 'terminated', 4);
+    $check(!$s->tabs->active()['showWeb'] && $s->tabs->active()['pendingUrl'] === null, 'no automatic replay');
+    $s->retryFailedLoad();
+    $s->retryFailedLoad();
+    RunLoop::await(static fn() => count($commits) === 6 && $s->tabs->active()['showWeb'], 10);
+    $settled($root);
+    $check(count($commits) === 6 && $s->tabs->active()['loadError'] === null, 'one explicit recovery');
+    $remove();
+    echo "PASS: exact same-document fragment, Back, Forward, reload, same tab and view\n";
     // Verify the actual submit path without sending the query to a provider.
     $deny = MyPHP\ContentRules::compile('agc.test.deny', '[{"trigger":{"url-filter":".*"},"action":{"type":"block"}}]');
     $page->setContentRules($deny);

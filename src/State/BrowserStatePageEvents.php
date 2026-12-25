@@ -103,6 +103,9 @@ trait BrowserStatePageEvents
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
         $weak = new BrowserPageOwner($this->siblings, $id);
         if ($this->preview?->browsing()) {
+            $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {
+                $weak->get()?->addressChanged($id, $url);
+            });
             $view->page()->on('blockedLink', static function (string $url, bool $new) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, $new);
             });
