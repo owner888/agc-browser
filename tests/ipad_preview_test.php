@@ -271,6 +271,66 @@ check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runti
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
 // Public Page callback wiring, including the browser's weak owner, without an FFI host.
 $window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
+$regular = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+$regular->openTab();
+$regular->tabs->titleChanged('tab-1', 'Regular only');
+$workspace = new Headless(Content::file(__DIR__ . '/../view.php', $regular)->view, 1032, 1376);
+$workspace->rt->touch = true;
+$workspace->theme = MyPHP\UI\Theme::phone(false);
+$workspace->rt->clock = $ui->rt->clock;
+$workspace->frame(3);
+$workspace->clickLabel('Actions');
+$workspace->frame(3);
+check($workspace->byLabel('Private Browsing') !== null, 'iPad create menu offers private mode');
+$workspace->clickLabel('Private Browsing');
+App::dispatch();
+$workspace->frame(3);
+$private = new ReflectionProperty(BrowserState::class, 'privateWorkspace')->getValue($regular);
+check($private !== null && $private->isPrivate() && !$regular->isPrivate(), 'private with separate state');
+check($private->profiles !== $regular->profiles && $private->profiles->inMemory(), 'no regular data model');
+check($regular->startPrivateBrowsing() === null && $private->startPrivateBrowsing() === null, 'no nested sessions');
+$workspace->frame(4);
+check(
+    $workspace->byLabel('Regular only') === null && $workspace->byLabel('Close Private Tabs') !== null,
+    'one shared sidebar shows only private tabs',
+);
+$private->openTab();
+$private->address = 'private draft';
+[$workspace->w, $workspace->h] = [480, 800];
+$workspace->frame(2);
+$now += 300_000_000;
+$workspace->frame(2);
+check($workspace->byLabel('Back') !== null, 'private compact detail');
+$workspace->clickLabel('Back');
+App::dispatch();
+same('', $private->tabs->selection, 'private compact Back clears only its own selection');
+$workspace->frame(2);
+$now += 300_000_000;
+$workspace->frame(2);
+check(
+    $workspace->byLabel('Close Private Tabs') !== null && $workspace->byLabel('Regular only') === null,
+    'compact exit while private',
+);
+[$workspace->w, $workspace->h] = [1032, 1376];
+$workspace->frame(3);
+$workspace->clickLabel('Close Private Tabs');
+App::dispatch();
+$workspace->frame(4);
+check(
+    $regular->canStartPrivateBrowsing() && $workspace->byLabel('Regular only') !== null,
+    'sidebar action returns to original tab',
+);
+same([[], '', null], [$private->tabs->items, $private->address, $private->window], 'clear all private tabs and draft');
+$next = $regular->startPrivateBrowsing();
+$private->endPrivateBrowsing();
+$private->openTab();
+check(!$regular->canStartPrivateBrowsing() && $private->tabs->items === [], 'stale exit cannot close replacement');
+$next->closeTab('tab-1');
+check($regular->canStartPrivateBrowsing(), 'last private close ends session');
+$active = $regular->startPrivateBrowsing();
+$regular->windowClosed();
+check($active->tabs->items === [] && !$regular->canStartPrivateBrowsing(), 'host close retires private workspace');
+
 $unprepared = new WebKitPreview();
 try {
     $unprepared->create($window);

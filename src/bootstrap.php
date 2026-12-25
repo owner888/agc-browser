@@ -79,6 +79,7 @@ foreach ([
     'State/BrowserStateTools',
     'State/BrowserStateOnboardingHistory',
     'State/BrowserStateThemeSwipe',
+    'State/BrowserStateWebKit',
     'State/BrowserStateDragDrop',
     'State/BrowserStateProfilesPrivacy',
     'State/BrowserStateLibraryMotion',

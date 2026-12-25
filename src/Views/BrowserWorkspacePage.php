@@ -512,7 +512,11 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ))->help('Open in Space')]
             : [];
         $detail
-            ->navigationTitle(Text(verbatim: $tab['title'] ?? 'AGC Browser'))
+            ->navigationTitle(Text(
+                verbatim: $this->privateOwner !== null
+                    ? String(localized: '[Private] {title}', title: $tab['title'] ?? 'AGC Browser')
+                    : $tab['title'] ?? 'AGC Browser',
+            ))
             ->toolbar(...[
                 ...$navigation(),
                 ...$miniAdopt,

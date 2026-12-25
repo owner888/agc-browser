@@ -41,6 +41,7 @@ final class BrowserState
     use BrowserStateTools;
     use BrowserStateOnboardingHistory;
     use BrowserStateThemeSwipe;
+    use BrowserStateWebKit;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
     use BrowserStateLibraryMotion;
@@ -444,7 +445,19 @@ final class BrowserState
         ?BrowserFilterLists $filterLists = null,
         private readonly ?BrowserBundledBlocker $bundledBlocker = null,
         private readonly ?WebKitPreview $preview = null,
+        ?self $privateOwner = null,
     ) {
+        if ($privateOwner !== null) {
+            if (
+                $preview === null
+                || $privateOwner->preview !== $preview
+                || !$privateOwner->canStartPrivateBrowsing()
+                || $privateOwner->profiles === $profiles
+            ) {
+                throw new \LogicException('Private browsing requires a separate temporary WebKit workspace');
+            }
+            $this->privateOwner = WeakReference::create($privateOwner);
+        }
         if (
             $preview !== null
             && (
@@ -1957,7 +1970,7 @@ final class BrowserState
 
     public function isPrivate(): bool
     {
-        return $this->private !== null;
+        return $this->private !== null || $this->privateOwner !== null;
     }
 
     public function activeProfile(): ?string
@@ -3217,8 +3230,12 @@ final class BrowserState
             }
             unset($this->automaticPiP[$id], $this->translatedOriginals[$id]);
             $this->tabs->remove($id);
+            if ($this->privateOwner !== null && $this->tabs->items === []) {
+                $this->endPrivateBrowsing();
+                return;
+            }
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
-            if ($closing['savedId'] === null && $closedUrl !== 'about:blank') {
+            if ($this->privateOwner === null && $closing['savedId'] === null && $closedUrl !== 'about:blank') {
                 $this->closedTabs[] = [
                     'spaceId' => $closing['spaceId'],
                     'url' => $closedUrl,
@@ -3671,6 +3688,7 @@ final class BrowserState
      * private state regardless of any callbacks still holding this object. */
     public function windowClosed(): void
     {
+        $this->privateWorkspace?->endPrivateBrowsing();
         if ($this->themeEditorVisible) {
             $this->closeThemeEditor();
         }

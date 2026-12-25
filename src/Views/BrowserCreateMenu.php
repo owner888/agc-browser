@@ -50,6 +50,9 @@ final class BrowserCreateMenu
         ));
         $profiles = $s->namedProfiles();
         return VStack(spacing: 0)(
+            $s->canStartPrivateBrowsing()
+                ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
+                : null,
             $profiles === []
                 ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
                     fn() => $s->createSpace(null),

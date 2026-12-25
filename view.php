@@ -18,6 +18,9 @@ $selection = new Binding(
 );
 
 return function () use ($workspace, $tabRow, $openTab, $selection) {
+    if ($this->privateWorkspace !== null) {
+        return ($this->privateBody)()->id('private-workspace');
+    }
     $tab = $this->tabs->active();
     $web = $this->activeView();
     $closeTab = fn() => Button(

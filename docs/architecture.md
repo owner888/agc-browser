@@ -1423,5 +1423,19 @@ per BrowserState and profile, not per origin or shared by all windows.
 WebKit handles website storage. Only online tabs opt in; offline
 fixtures, desktop CEF and per-tab icons stay independent.
 
+### AGC-244 — A disposable private workspace
+
+Nook v1.7.0 `BrowserManager.createIncognitoWindow` creates the private
+tree and ephemeral profile **before** presenting a window, then ends its
+pages before releasing the store. Chromium `chrome/browser/profiles/profile.h`
+also scopes off-the-record data separately. On iPad MyPHP owns a single
+window, so present the same `view.php` bound to an independent BrowserState
+with a memory-only catalog, session map and tabs. Preserve the regular
+views but never show regular rows in the private tree. No second browser
+UI or width test. Last close and Close Private Tabs return to the owner;
+late events cannot close a replacement. The shared compact stack needed
+UI-SPLIT-03 to retain the bottom actions on Back. Existing sidebar and
+title styles retained; no touch or screenshot parity claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

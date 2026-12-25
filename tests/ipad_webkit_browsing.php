@@ -255,6 +255,33 @@ App::whenReady(static function () use ($window): void {
         $s->closeTab($s->tabs->selection);
     }
     $check($page->eval("localStorage.agc==='shared'") === true, 'storage recovered with view');
+    foreach ([1, 2] as $round) {
+        $private = $s->startPrivateBrowsing() ?? throw new RuntimeException($s->error);
+        $privateView = $private->activeView();
+        $privateView->native()->place([0, 0, 900, 700], null, 700);
+        $secret = $privateView->page();
+        RunLoop::await(static fn() => $secret->url() === 'about:blank' && !$secret->isLoading(), 5);
+        $private->address = 'example.com';
+        $private->navigate();
+        RunLoop::await(static fn() => $secret->url() === 'https://example.com/' && !$secret->isLoading(), 10);
+        $check(
+            $secret->eval("localStorage.getItem('agc') === null && !window.myphp") === true,
+            'no regular or prior private data',
+        );
+        $secret->eval("localStorage.agc = 'private'; true");
+        $check($page->eval("localStorage.agc==='shared'") === true, 'no changes to regular session');
+        if ($round === 1) {
+            $private->openTab();
+            $private->endPrivateBrowsing();
+        } else {
+            $private->closeTab($private->tabs->selection);
+        }
+        $check(
+            $secret->isDestroyed() && $window->webViewList() === [$view] && $s->activeView() === $view,
+            'release private pages only',
+        );
+    }
+    echo "PASS: separate private data, bulk close, fresh private re-entry, last close and regular continuity\n";
     $s->closeTab($id);
     $s->openTab();
     $fresh = $s->activeView()->page();

@@ -112,7 +112,15 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             // dots on the bar's center line whatever the sides hold, the wider side (a 30 pt button) and a 2 pt gap kept clear.
             ZStack()(
                 $this->isPrivate()
-                    ? Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
+                    ? (
+                        $this->privateOwner !== null
+                            ? Button('Close Private Tabs', action: fn() => App::later(
+                                fn() => $this->endPrivateBrowsing(),
+                            ))
+                                ->frame(maxWidth: INF)
+                                ->accessibilityLabel('Close Private Tabs')
+                            : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
+                    )
                     : GeometryReader(function (GeometryProxy $g) use ($spaceTheme) {
                         // Nook dock geometry: 4pt gaps, 8...24pt icons,
                         // scroll horizontally once the floor no longer fits.
