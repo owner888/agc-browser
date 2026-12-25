@@ -312,10 +312,27 @@ App::whenReady(static function () use ($window): void {
     foreach ($listeners as $remove) {
         $remove();
     }
+    // Unlike a link, replaceState changes the existing document's address.
+    // iOS 26's NSURL.absoluteString encodes the delimiter itself as %23.
+    $fragment = (object) ['addresses' => [], 'commits' => 0];
+    $offAddress = $page->on('addressChanged', static fn(string $url) => $fragment->addresses[] = $url);
+    $offCommit = $page->on('didNavigate', static fn() => $fragment->commits++);
+    $page->eval("history.replaceState(null, '', '#part%23two')");
+    RunLoop::await(static fn() => $fragment->addresses !== [], 3);
+    $offAddress();
+    $offCommit();
+    $check(
+        $fragment->addresses === ['about:blank#part%23two']
+        && !$fragment->commits
+        && $page->url() === $page->eval('location.href')
+        && $page->eval("document.querySelector('details').open") === true,
+        'history fragment preserves its delimiter, escaped content and original document',
+    );
     $check(
         $load('reload') === $first && $first->page()->eval("document.querySelector('details').open") === false,
         'reload reissues fixture without replacing WebView',
     );
+    echo "PASS: same-document fragment preserved, one local reload in the same view\n";
     $check($first->page()->eval("document.querySelector('details').open = true") === true, 'mark current DOM');
     $check(
         $load('reload', replace: true) === $first

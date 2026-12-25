@@ -1262,5 +1262,14 @@ error within six seconds, even with a restrictive server header. With
 the normal delegate it returned permission denied. This is not evidence
 that 26 denies access. Do not change trust or rely on absent usage text.
 
+### AGC-238c — Verify local fragments on the actual 26.0 runtime
+
+The installed iPadOS 26.0 simulator exposed a Foundation serialization
+difference not reproduced on 27.2 with reduced SDK capabilities. Keep
+the fix in MyPHP, not in the address bar. After `history.replaceState`
+the native page address must match the document URL exactly, with no
+second commit or loss of DOM state. A subsequent reload still uses the
+bundled document. No change to navigation grants, profile or UI.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
