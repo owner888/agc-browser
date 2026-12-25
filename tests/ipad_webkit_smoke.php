@@ -336,6 +336,8 @@ App::whenReady(static function () use ($window): void {
     // Two independent views, one pending evaluation. The simulator host invokes
     // the delegate without killing a process, then resolves the old promise.
     $host = FFI::cdef('
+        int fixture_ios_major(void);
+        int fixture_isolated_urls(void);
         int fixture_page_press(int page_id);
         int fixture_process_loss(int page_id);
         void fixture_before_commit(int page_id);
@@ -481,7 +483,10 @@ App::whenReady(static function () use ($window): void {
     $off = $fresh->page()->on('didFailLoad', static fn(MyPHP\LoadError $e) => $refused->errors[] = $e->getCode());
     $fresh->page()->eval("document.querySelector('details').open = true");
     $sdk = getenv('MYPHP_TEST_WEBKIT_SDK');
-    if ($sdk) {
+    $major = $host->fixture_ios_major();
+    $urls = (bool) $host->fixture_isolated_urls();
+    $check($urls === ($major >= 27 && !$sdk), 'isolated URL capability must match the OS and SDK');
+    if (!$urls) {
         $listener = stream_socket_server('tcp://127.0.0.1:0');
         try {
             $fresh->page()->loadURL('https://' . stream_socket_get_name($listener, false) . '/blocked');
@@ -516,7 +521,7 @@ App::whenReady(static function () use ($window): void {
     );
     $off();
     echo 'PASS: native URL refusal preserved the document and its reload source';
-    echo $sdk ? " (simulated SDK $sdk, HTTPS)\n" : " (file)\n";
+    echo $sdk ? " (simulated SDK $sdk, HTTPS)\n" : ($urls ? " (file)\n" : " (native iOS $major, HTTPS)\n");
     // Same production WebView, test-only HTML without CSP. This isolates the
     // factory's native rule from the document policy already checked above.
     $sink = stream_socket_server('tcp://127.0.0.1:0');

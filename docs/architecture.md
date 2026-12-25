@@ -1245,5 +1245,22 @@ qualify navigation ownership and location handling independently, without
 assuming a URL identifies a navigation or treating a missing permission
 callback as a denial. Keep the same workspace, no trusted view fallback.
 
+### AGC-238b — Separate the 26.x baseline from the full 27+ suite
+
+The full suite exercises real TLS, network receipts and the location
+delegate. Those probes assume the 27+ URL path works, so they cannot gate
+running even the local workspace on 26. Keep the full suite as the default.
+The opt-in local lane checks the actual runtime separately from the SDK.
+The browser fixture reads the OS major and URL capability from the test
+host, verifies the expected combination and tests refusal against an
+unused loopback listener on unsupported combinations.
+
+WebKit's `WebPageProxy::requestGeolocationPermissionForFrame` also has
+an iOS page-client path. A visible secure loopback page in a temporary
+27.2 CLI probe without the new delegate did not return a position or
+error within six seconds, even with a restrictive server header. With
+the normal delegate it returned permission denied. This is not evidence
+that 26 denies access. Do not change trust or rely on absent usage text.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
