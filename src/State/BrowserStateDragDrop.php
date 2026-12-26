@@ -632,12 +632,13 @@ trait BrowserStateDragDrop
     public function createFolder(
         ?string $parentId = null,
         string|bool|null $afterId = true,
-        string $title = 'New Folder',
+        ?string $title = null,
     ): ?string {
         if ($this->isPrivate() || $this->closed) {
             return null;
         }
         try {
+            $title ??= $this->preview === null ? 'New Folder' : String(localized: 'New Folder');
             return $this->saved->createFolder($this->spaces->selection, $title, $parentId, $afterId);
         } catch (Throwable $e) {
             $this->report($e->getMessage());
@@ -1607,21 +1608,44 @@ trait BrowserStateDragDrop
         $stride = 46.0; // 44 pt label and 2 pt source-list gap
         $steps = (int) round($dy / $stride);
         $target = $this->grip['index'] + $steps;
-        $valid = $steps !== 0 && isset($this->grip['keys'][$target]) && $dx <= 34 && $dx >= (34 - $this->sidebarWidth);
+        $key = $this->grip['keys'][$target] ?? null;
+        $valid = $steps !== 0 && $key !== null && $dx <= 34 && $dx >= (34 - $this->sidebarWidth);
+        $source = $pinned ? $this->saved->items[$id]->kind ?? null : 'ordinary';
+        if (
+            $source === null
+            || $valid
+            && $source === BrowserSavedItems::FOLDER
+            && in_array($id, $this->saved->folderChain($key) ?? [], true)
+        ) {
+            $valid = false; // a folder cannot enter its own subtree
+        }
+        // The middle half of a folder accepts a pin. Edges still reorder.
+        $into =
+            $valid
+            && $source === BrowserSavedItems::PINNED
+            && ($this->saved->items[$key]->kind ?? null) === BrowserSavedItems::FOLDER
+            && abs($dy - ($steps * $stride)) <= 11;
+        $this->dropTargetFolderId = $into ? $key : null;
         if (!$ended) {
             if (($input = $this->window?->runtime?->input) !== null && $input->mouseDown) {
                 $this->dragX = $input->mouseX;
                 $this->dragY = $input->mouseY;
             }
-            $this->dropLineY = $valid ? $this->dragY - $dy + (($steps + ($steps > 0 ? 0.5 : -0.5)) * $stride) : null;
+            $this->dropLineY = $valid && !$into
+                ? $this->dragY - $dy + (($steps + ($steps > 0 ? 0.5 : -0.5)) * $stride)
+                : null;
             return;
         }
         if (!$valid) {
             $this->cancelDrag();
             return;
         }
-        $kind = $pinned ? BrowserSavedItems::PINNED : 'ordinary';
-        $this->dropTargetSection = $kind;
+        if ($into) {
+            $this->dropTargetSection = 'folder';
+            $this->commitPointerDrop($id, $source);
+            return;
+        }
+        $this->dropTargetSection = $pinned ? 'pinned' : 'ordinary';
         $this->dropIndex = $target;
         $this->dropPlacement = $steps > 0 ? 'after' : 'before';
         $this->dropIndexInOutline(
@@ -1630,7 +1654,7 @@ trait BrowserStateDragDrop
                 ? $this->saved->pinnedOutline($this->spaces->selection)
                 : $this->ordinaryOutline(),
         );
-        $this->commitPointerDrop($id, $kind);
+        $this->commitPointerDrop($id, $source);
     }
 
     public function dragOrdinaryTab(string $id, float $dy, ?float $grabX = null, ?float $grabY = null): void

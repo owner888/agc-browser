@@ -15,15 +15,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     );
     // On touch the title is a scroll surface. Only the trailing grip
     // owns a drag; the rest of the row keeps its tap and context menu.
-    $withDrag = function (
-        string $id,
-        bool $pinned,
-        \MyPHP\UI\Declarative\Label $row,
-        \MyPHP\UI\Declarative\DragGesture $drag,
-    ) use ($touch) {
-        if (!$touch) {
-            return $row->gesture($drag);
-        }
+    $grip = function (string $id, bool $pinned) {
         $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragTabGrip(
             $id,
             $pinned,
@@ -35,22 +27,26 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
         $drag = DragGesture(minimumDistance: 6)
             ->onChanged(fn($v) => $move($v, false))
             ->onEnded(fn($v) => $move($v, true));
-        return $row->sidebarTrailing(
-            static fn() => ZStack()(
-                Image(systemName: 'line.3.horizontal')
-                    ->font(Font::system(13, Weight::medium))
-                    ->foregroundStyle(Color::primary->opacity(0.56))
-                    ->allowsHitTesting(false),
-                // Local value drag: let the enclosing list scroll near its edges
-                // without exporting a tab URL or starting a system data transfer.
-                Representable(static function (\MyPHP\UI\Context $c) use ($id) {
-                    $hit = $c->box(44, 44, 0);
-                    $hit->color = null;
-                    return $c->drag($hit, $id);
-                })->gesture($drag),
-            )->accessibilityHidden(true),
-        );
+        return ZStack()(
+            Image(systemName: 'line.3.horizontal')
+                ->font(Font::system(13, Weight::medium))
+                ->foregroundStyle(Color::primary->opacity(0.56))
+                ->allowsHitTesting(false),
+            // Local value drag: let the enclosing list scroll near its edges
+            // without exporting a tab URL or starting a system data transfer.
+            Representable(static function (\MyPHP\UI\Context $c) use ($id) {
+                $hit = $c->box(44, 44, 0);
+                $hit->color = null;
+                return $c->drag($hit, $id);
+            })->gesture($drag),
+        )->accessibilityHidden(true);
     };
+    $withDrag = static fn(
+        string $id,
+        bool $pinned,
+        \MyPHP\UI\Declarative\Label $row,
+        \MyPHP\UI\Declarative\DragGesture $drag,
+    ) => $touch ? $row->sidebarTrailing(static fn() => $grip($id, $pinned)) : $row->gesture($drag);
     // A folded pinned section still shows its selected tab, as Nook/Arc do; the split pair is one row.
     $pinnedOutline = $this->shownPinnedOutline();
     $folders = $this->isPrivate() ? [] : $this->saved->foldersInSpace($this->spaces->selection);
@@ -81,9 +77,10 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 $id,
                 $folder->title,
             ))),
-            Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(fn() => $this->openTab(
-                folderId: $id,
-            ))),
+            $this->preview === null
+                ? Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(fn() => $this->openTab(
+                    folderId: $id,
+                ))) : null,
             Button(
                 'New Folder',
                 systemImage: 'folder.badge.plus',
@@ -131,7 +128,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             ->onChange(of: $this->renameFocused, action: fn() => $this->renameFocusChanged()),
     )
         ->padding(Edge::horizontal, 10)
-        ->frame(maxWidth: INF, height: 36)
+        ->frame(maxWidth: INF, height: $rowHeight)
         ->cornerRadius(12)
         ->border($folderTint, 1.5)
         ->padding(Edge::leading, $indent);
@@ -300,6 +297,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     }
     $ordSelCount = $this->selectedTabsCount();
     $renderSavedRow = function (array $entry) use (
+        $grip,
         $withDrag,
         $touch,
         $rowHeight,
@@ -332,7 +330,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             if ($this->renamingId === $id) {
                 return $inlineRename($id, $open ? 'folder.fill' : 'folder', $folderTint, $indent);
             }
-            return HStack(spacing: 8)(
+            $label = HStack(spacing: 8)(
                 Image(systemName: $open ? 'chevron.down' : 'chevron.right')
                     ->font(Font::system(11, Weight::semibold))
                     ->foregroundStyle(Color::secondary->opacity(0.65))
@@ -342,7 +340,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     ->foregroundStyle($folderTint)
                     ->frame(width: 16, height: 16),
                 Text(verbatim: $row->title)
-                    ->font(Font::system(13, Weight::medium))
+                    ->font($rowFont(false))
                     ->foregroundStyle(Color::primary)
                     ->lineLimit(1),
                 Spacer(),
@@ -356,7 +354,23 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                         ->foregroundStyle(Color::secondary->opacity(0.75)),
             )
                 ->padding(Edge::horizontal, 8)
-                ->frame(maxWidth: INF, height: 36, alignment: Alignment::leading)
+                ->frame(maxWidth: INF, height: $rowHeight, alignment: Alignment::leading);
+            if ($touch) {
+                return HStack(spacing: 0)(
+                    Button(action: fn() => $this->openSaved($id), label: $label)
+                        ->buttonStyle(ButtonStyle::plain)
+                        ->accessibilityLabel(Text(verbatim: $row->title))
+                        ->contextMenu(...$folderMenu($row)),
+                    $row->kind === BrowserSavedItems::FOLDER ? $grip($id, true) : null,
+                )
+                    ->frame(maxWidth: INF, height: $rowHeight)
+                    ->background($targeted ? Color::primary->opacity(0.14) : Color::clear)
+                    ->cornerRadius(12)
+                    ->padding(Edge::leading, $indent)
+                    ->opacity($isDragging ? 0.3 : 1)
+                    ->id('saved-row-' . $id);
+            }
+            return $label
                 ->background(
                     $targeted
                         ? Color::primary->opacity(0.14)

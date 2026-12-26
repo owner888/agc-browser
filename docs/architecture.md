@@ -2335,5 +2335,18 @@ and stops a cancelled touch. Add the local start-position delta to
 window translation, then recheck the stable section keys on release.
 No application timer, scroll polling or per-frame tree search.
 
+### AGC-310 — Drop a pinned page into a touch folder
+
+Nook v1.7.0 `NookUI/Rows/TabFolderView.swift` separates disclosure
+from actions. Chromium `components/bookmarks/browser/bookmark_model.cc`
+checks ancestry on a move. Use the existing saved tree, keep its depth
+and owner validation and reject a folder over its own child. On touch,
+make folder rows and inline editors the same height as pins. Reserve
+the trailing grip for movement and the middle half of the destination
+header for filing a pin. New folders take a localized default title.
+Do not offer the desktop add-blank-to-folder action on WebKit: it does
+not bind a saved URL. Verify containment by collapse, restart and
+opening the child; indentation is inside the full-width accessible row.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

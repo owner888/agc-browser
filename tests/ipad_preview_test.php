@@ -533,6 +533,23 @@ same($tiles, $tileOrder(), 'a changed grid rejects stale drops');
 foreach ($tiles as $id) {
     $regular->removeSaved($id);
 }
+$folder = $regular->createFolder(title: 'Reading');
+$pin = $regular->saved->create($regular->spaces->selection, 'pinned', 'https://example.com/', 'Site');
+$workspace->frame(3);
+$header = $workspace->byLabel('Reading');
+same(44.0, $workspace->rect($header)[3], 'a folder header has the same height as its child');
+$regular->dragTabGrip($pin, true, 0, -46, false);
+same($folder, $regular->dropTargetFolderId, 'the middle of the folder previews a pin drop');
+same(null, $regular->saved->get($pin)->parentId, 'the hover does not mutate pinned ownership');
+$regular->dragTabGrip($pin, true, 0, -46, true);
+same($folder, $regular->saved->get($pin)->parentId, 'lifting over the header moves the pin inside');
+$regular->dragTabGrip($folder, true, 0, 46, false);
+$regular->dragTabGrip($folder, true, 0, 46, true);
+same(null, $regular->saved->get($folder)->parentId, 'dragging a folder over its own child is rejected');
+$regular->toggleFolder($folder, false);
+same(1, count($regular->shownPinnedOutline()), 'collapsed folder hides its pin');
+$regular->removeSaved($folder);
+$workspace->frame(3);
 $workspace->clickLabel('Actions');
 $workspace->frame(3);
 check($workspace->byLabel('Private Browsing') !== null, 'iPad create menu offers private mode');

@@ -734,6 +734,54 @@
         XCTAssertTrue([item waitForNonExistenceWithTimeout:8]);
     }
 }
+- (void)testPinFolder {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;
+    XCUIElement *folder = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
+    XCTAssertFalse(pin.exists || folder.exists, @"Use an empty workspace");
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:25]);
+    [pin pressForDuration:1.0];
+    [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([folder waitForExistenceWithTimeout:12]);
+    XCTAssertTrue(pin.exists);
+    NSLog(@"Folder before %@ / %@", NSStringFromCGRect(folder.frame), NSStringFromCGRect(pin.frame));
+    XCTAssertEqualWithAccuracy(folder.frame.size.height, 44, 1);
+    XCTAssertEqualWithAccuracy(fabs(CGRectGetMidY(folder.frame)-CGRectGetMidY(pin.frame)), 46, 1);
+    [self capture:@"Folder before"];
+    XCUICoordinate *grip = [pin coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
+    [grip pressForDuration:.12 thenDragToCoordinate:[grip coordinateWithOffset:
+        CGVectorMake(0,CGRectGetMidY(folder.frame)-CGRectGetMidY(pin.frame))]];
+    NSLog(@"Folder after %@ / %@", NSStringFromCGRect(folder.frame), NSStringFromCGRect(pin.frame));
+    // Indentation is inside the full-width row. Collapse proves ownership.
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(pin.frame)-CGRectGetMidY(folder.frame), 46, 1);
+    [self capture:@"Folder expanded"];
+    [folder tap];
+    XCTAssertTrue([pin waitForNonExistenceWithTimeout:5]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([folder waitForExistenceWithTimeout:12]);
+    XCTAssertFalse(pin.exists);
+    [self capture:@"Folder collapsed"];
+    [folder tap];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:5]);
+    [pin tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Folder opened"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([folder waitForExistenceWithTimeout:12]);
+    [pin pressForDuration:1.0];
+    [self press:app named:@"Remove Pin" chinese:@"取消固定"];
+    XCTAssertTrue([pin waitForNonExistenceWithTimeout:6]);
+    [folder pressForDuration:1.0];
+    [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+    XCTAssertTrue([folder waitForNonExistenceWithTimeout:6]);
+    [self capture:@"Folder removed"];
+}
+
 - (void)testPinReorder {
     XCUIApplication *app = [self openPreview];
     [self savePair:app action:@"Pin to Space" chinese:@"固定到空间"];
