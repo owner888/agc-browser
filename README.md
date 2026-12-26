@@ -193,6 +193,7 @@ With MyPHP `1dd5c328` or later, the current document follows your finger. The pr
 `testEdgeHistory` also verifies toolbar Reload after crossing back to a scrolled IANA document. Use MyPHP `ab41c259` or later for the iPadOS 27.2 late-reset repair.
 Use MyPHP `21a92b11` or later for stable link coordinates after cancellation. `testHistoryPreviewIsolation` checks the web link itself, not just the toolbar, after every rollback.
 `testReviewedLinks` and `testReviewedWindow` exercise host-approved link actions on IANA and Selenium. Use the matched MyPHP 2.1.0 CLI and launcher.
+Long press an eligible HTTPS link to open it here, in a new tab or in the background, or copy it. This requires the matching MyPHP `3b26abc5` launcher and PHP bridge (after 2.1.0). `testLinkHoldActions` verifies explicit actions; `testPageGestures` checks dismissal, text selection and zoom.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

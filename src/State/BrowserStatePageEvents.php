@@ -140,26 +140,42 @@ trait BrowserStatePageEvents
             $this->beginAddress($offer['new'], true, link: $offer['url']);
             return;
         }
+        $this->performLinkAction($offer['tab'], $offer['url'], $action, $offer['new']);
+    }
+
+    /** A long-press command and a confirmed toolbar offer use the same page and URL checks. */
+    private function performLinkAction(string $id, string $target, string $action, bool $newWindow = false): void
+    {
+        $tab = $this->tabs->active();
         $view = $this->activeView();
         if (
             !$this->preview?->browsing()
+            || $this->closed
+            || $this->privateWorkspace !== null
+            || $this->addressPanelVisible()
+            || ($tab['id'] ?? null) !== $id
+            || !$tab['showWeb']
+            || $tab['loading']
             || $view === null
             || $view->isDestroyed()
             || $view->page()->isLoading()
-            || $view->page()->url() !== $offer['source']
+            || $view->page()->url() !== $tab['url']
             || $this->libraryVisible
             || $this->historyVisible
         ) {
             return;
         }
         try {
-            $url = WebKitPreview::destination($offer['url']);
+            $url = WebKitPreview::destination($target);
         } catch (\InvalidArgumentException) {
             return;
         }
+        if (!($this->linkOffer['download'] ?? false)) {
+            $this->linkOffer = null;
+        }
         if ($action === 'copy') {
             $this->copiedURL($url);
-        } elseif ($action === 'open' && !$offer['new']) {
+        } elseif ($action === 'open' && !$newWindow) {
             $this->loadInSelectedTab($url);
         } elseif (($action === 'new' || $action === 'background') && $this->canOpenTab()) {
             $this->openTab($url, background: $action === 'background');
@@ -315,6 +331,9 @@ trait BrowserStatePageEvents
                     },
                     tabId: $id,
                 );
+            });
+            $view->page()->on('linkAction', static function (string $url, string $action) use ($weak, $id): void {
+                $weak->get()?->performLinkAction($id, $url, $action);
             });
             $view->page()->on('blockedLink', static function (string $url, bool $new) use ($weak, $id): void {
                 $weak->get()?->blockedLink($id, $url, $new);

@@ -176,6 +176,12 @@ final class WebKitPreview
         ));
         try {
             if ($this->browsing()) {
+                $view->page()->setLinkMenu(
+                    String(localized: 'Open'),
+                    String(localized: 'Open in New Tab'),
+                    String(localized: 'Open in Background'),
+                    String(localized: 'Copy Link'),
+                );
                 $view->page()->setFormResubmissionPrompt(
                     String(localized: 'Send this form again? This may repeat an action such as a purchase.'),
                     String(localized: 'Cancel'),

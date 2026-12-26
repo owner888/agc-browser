@@ -808,6 +808,29 @@
     XCTAssertFalse(offer.exists);
 }
 
+- (void)testLinkHoldActions {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCUIElement *other = app.buttons[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [link pressForDuration:1.0];
+    [self capture:@"Hold menu"];
+    XCTAssertFalse(other.exists);
+    [self linkAction:app en:@"Open in Background" zh:@"在后台打开"];
+    XCTAssertTrue([other waitForExistenceWithTimeout:20]);
+    XCTAssertTrue(link.exists && !app.keyboards.firstMatch.exists);
+    [self capture:@"Hold background"];
+    XCUIElement *cross = app.webViews.links[@"Public Technical Identifiers"].firstMatch;
+    [cross pressForDuration:1.0];
+    [self capture:@"Hold cross site"];
+    [self linkAction:app en:@"Open in New Tab" zh:@"在新标签页中打开"];
+    XCTAssertTrue([app.buttons[@"Public Technical Identifiers (PTI)"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(other.exists && app.buttons[@"Example Domains"].firstMatch.exists);
+    XCTAssertFalse(cross.exists);
+    [self capture:@"Hold foreground"];
+}
+
 - (void)testPageGestures {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
@@ -815,6 +838,7 @@
     XCTAssertTrue([link waitForExistenceWithTimeout:25]);
     [link pressForDuration:1.0];
     [self capture:@"Link hold"];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(.88,.18)] tap];
     XCTAssertTrue(app.buttons[@"Example Domains"].firstMatch.exists);
     XCUIElement *page = app.webViews.firstMatch;
     XCUIElement *heading = page.staticTexts[@"Example Domains"].firstMatch;

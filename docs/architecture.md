@@ -2517,5 +2517,26 @@ popup WebView, referrer forwarding, permission, storage or opener.
 This is an O(1) host action; native WebKit owns loading. The button is
 not automatic navigation, OAuth support or an anti-phishing guarantee.
 
+### AGC-322 — Use native link menus without a destination preview
+
+Nook v1.7.0 `WebContextMenuBridge.swift` distinguishes genuine commands
+from events sent by a page. Do not introduce its script channel here.
+Chromium iOS `ios/web/web_state/ui/crw_wk_ui_handler.mm` uses the public
+WKUIDelegate link callback. Its `context_menu_configuration_provider.mm`
+groups opening, background and copy actions; use native UIKit sizing and
+the existing explicit foreground/background choices. WebKit's
+`Source/WebKit/UIProcess/ios/WKContentViewInteraction.mm` registers the
+interaction under `allowsLinkPreview` and can fall back on a nil
+configuration. MyPHP 3b26abc5 returns a configuration with no preview
+provider, ignores suggested actions and sends the selected intent only.
+
+The browser revalidates the active page and public HTTPS policy using the
+same method as toolbar choices. No implicit navigation, second WebView,
+speculative destination request, clipboard write on hold or new PHP
+bridge. This is not a file permission or a trust signal. A cached HTTPS
+view can have no serverTrust; using the export predicate hid the menu on
+27.2. Do not change TLS validation, lock or export decisions. Off-site
+target selection, not dynamic PTI content, was verified on 26.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
