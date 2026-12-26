@@ -245,6 +245,10 @@ trait BrowserStatePageEvents
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
         $weak = new BrowserPageOwner($this->siblings, $id);
         if ($this->preview?->browsing()) {
+            $modes = $this->webKitContentModes[$this->tabs->items[$id]['profileId'] ?? ''] ?? [];
+            if ($modes !== []) {
+                $view->page()->setWebsiteContentModes($modes);
+            }
             $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void {
                 $weak->get()?->faviconChanged($id, $url, $png);
             });

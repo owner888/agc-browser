@@ -39,6 +39,13 @@ final class BrowserCreateMenu
                 ->foregroundStyle(Color::primary),
         )
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
+        if ($s->webKitDisplaySite !== null) {
+            $button->onChange(of: $s->webKitDisplayVisible, action: static function () use ($s): void {
+                if (!$s->webKitDisplayVisible) {
+                    $s->webKitDisplaySite = null;
+                }
+            });
+        }
         if ($s->canStartPrivateBrowsing()) {
             $button->sheet(isPresented: $s->websiteData->visible, content: fn() => BrowserWebsiteDataSheet::view($s))
                 ->onChange(of: $s->websiteData->visible, action: function () use ($s): void {
@@ -47,6 +54,27 @@ final class BrowserCreateMenu
                     }
                 });
             $button->sheet(isPresented: $s->webKitMediaVisible, content: fn() => BrowserMediaPermissions::view($s));
+        }
+        if ($s->webKitDisplayVisible && ($site = $s->webKitDisplaySite) !== null) {
+            $action = fn(string $title, string $mode) => Button(
+                $title,
+                action: fn() => $s->setWebKitSiteDisplay($site, $mode),
+            );
+            return $button->confirmationDialog(
+                $site['host'] . ' · '
+                    . String(localized: match ($site['mode']) {
+                        'desktop' => 'Request Desktop Site',
+                        'mobile' => 'Request Mobile Site',
+                        default => 'System Default',
+                    }),
+                isPresented: $s->webKitDisplayVisible,
+                actions: [
+                    $action('System Default', 'default'),
+                    $action('Request Desktop Site', 'desktop'),
+                    $action('Request Mobile Site', 'mobile'),
+                    Button('Cancel', role: \ButtonRole::cancel),
+                ],
+            );
         }
         if ($s->confirmKeepWebKit) {
             return $button->alert(
@@ -94,6 +122,7 @@ final class BrowserCreateMenu
             $s->shortcutFor($action),
         ));
         $profiles = $s->namedProfiles();
+        $site = $s->webKitSiteDisplay();
         $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
         $keep = new \Binding($s->keepsWebsiteData(...), static function (bool $on) use ($s): void {
             self::run($s, static function () use ($s, $on): void {
@@ -120,6 +149,15 @@ final class BrowserCreateMenu
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
                 : null,
+            $site === null ? null : self::row($s, 'site-view', 'Site Settings', 'display', '', static function () use (
+                    $s,
+                    $site,
+                ): void {
+                    if ($s->webKitSiteDisplay() === $site) {
+                        $s->webKitDisplaySite = $site;
+                        $s->webKitDisplayVisible = true;
+                    }
+                }),
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'media', 'Site Permissions…', 'hand.raised', '', $s->showWebKitMedia(...))
                 : null,

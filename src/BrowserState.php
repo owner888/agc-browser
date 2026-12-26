@@ -2533,6 +2533,8 @@ final class BrowserState
             }
             $this->webKitMediaVisible = false;
             $this->webKitMedia = [];
+            $this->webKitDisplayVisible = false;
+            $this->webKitDisplaySite = null;
         }
         if (isset($this->linkOffer['tab']) && $this->linkOffer['tab'] !== $this->tabs->selection) {
             $this->linkOffer = null;

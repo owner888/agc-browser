@@ -195,6 +195,8 @@ trait BrowserStateWebKit
         // Do not show an obsolete Ask selection or accept its queued action.
         $this->webKitMediaVisible = false;
         $this->webKitMedia = [];
+        $this->webKitDisplayVisible = false;
+        $this->webKitDisplaySite = null;
         $this->saveWebKitWorkspace();
     }
 
@@ -236,6 +238,82 @@ trait BrowserStateWebKit
         } catch (\Throwable) {
             $this->report('The operation couldn’t be completed.');
         }
+    }
+
+    /** @var array<string, array<string, 'desktop'|'mobile'>> In-memory preferences per profile and exact host. */
+    private array $webKitContentModes = [];
+    public bool $webKitDisplayVisible = false;
+    public ?array $webKitDisplaySite = null;
+
+    public function webKitSiteDisplay(): ?array
+    {
+        if (
+            !$this->preview?->browsing()
+            || $this->closed
+            || $this->privateWorkspace !== null
+            || $this->historyVisible
+        ) {
+            return null;
+        }
+        $tab = $this->tabs->active();
+        if (
+            !$tab
+            || !$tab['showWeb']
+            || $tab['loading']
+            || $tab['pendingUrl'] !== null
+            || $tab['loadError'] !== null
+            || !self::restorableWebKitURL($tab['url'])
+        ) {
+            return null;
+        }
+        $host = strtolower((string) parse_url($tab['url'], PHP_URL_HOST));
+        return [
+            'tab' => $tab['id'],
+            'url' => $tab['url'],
+            'host' => $host,
+            'profile' => $tab['profileId'] ?? '',
+            'mode' => $this->webKitContentModes[$tab['profileId'] ?? ''][$host] ?? 'default',
+        ];
+    }
+
+    public function setWebKitSiteDisplay(array $site, string $mode): void
+    {
+        if (
+            $this->webKitDisplaySite !== $site
+            || $this->webKitSiteDisplay() !== $site
+            || !in_array($mode, ['default', 'desktop', 'mobile'], true)
+            || $site['mode'] === $mode
+        ) {
+            return;
+        }
+        $view = $this->activeView();
+        if (!$view || $view->isDestroyed() || $view->page()->isLoading() || $view->page()->url() !== $site['url']) {
+            return;
+        }
+        $this->webKitDisplaySite = null;
+        $modes = $this->webKitContentModes[$site['profile']] ?? [];
+        unset($modes[$site['host']]);
+        if ($mode !== 'default') {
+            $modes[$site['host']] = $mode;
+            if (count($modes) > 64) {
+                array_shift($modes);
+            }
+        }
+        if (!$view->page()->setWebsiteContentModes($modes)) {
+            $this->report('The operation couldn’t be completed.');
+            return;
+        }
+        $this->webKitContentModes[$site['profile']] = $modes;
+        foreach ($this->views as $id => $other) {
+            if (
+                $other !== $view
+                && !$other->isDestroyed()
+                && ($this->tabs->items[$id]['profileId'] ?? '') === $site['profile']
+            ) {
+                $other->page()->setWebsiteContentModes($modes);
+            }
+        }
+        $this->reload($site['tab']);
     }
 
     public bool $webKitMediaVisible = false;
@@ -347,6 +425,7 @@ trait BrowserStateWebKit
             return;
         }
         $this->webKitSessions = [];
+        $this->webKitContentModes = [];
         $this->selectedBySpace = [];
         $this->closedTabs = [];
         $this->updateClosedMenu();
@@ -441,6 +520,7 @@ trait BrowserStateWebKit
             $view->destroy();
         }
         $this->webKitSessions = [];
+        $this->webKitContentModes = [];
         $this->linkOffer = null;
         $this->windowClosed();
     }

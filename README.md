@@ -194,6 +194,7 @@ With MyPHP `1dd5c328` or later, the current document follows your finger. The pr
 Use MyPHP `21a92b11` or later for stable link coordinates after cancellation. `testHistoryPreviewIsolation` checks the web link itself, not just the toolbar, after every rollback.
 `testReviewedLinks` and `testReviewedWindow` exercise host-approved link actions on IANA and Selenium. Use the matched MyPHP 2.1.0 CLI and launcher.
 Long press an eligible HTTPS link to open it here, in a new tab or in the background, or copy it. This requires the matching MyPHP `3b26abc5` launcher and PHP bridge (after 2.1.0). `testLinkHoldActions` verifies explicit actions; `testPageGestures` checks dismissal, text selection and zoom.
+On a loaded iPad page, choose **Actions → Site Settings** and request desktop, mobile or system default. The active page reloads. Up to 64 exact hosts per profile are remembered in this workspace until exit or a store reset. Private tabs have separate choices. `testSiteDisplay` checks a live HTTPS user-agent echo. Requires the matching MyPHP `e8e85a0c` launcher and PHP.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

@@ -2538,5 +2538,26 @@ view can have no serverTrust; using the export predicate hid the menu on
 27.2. Do not change TLS validation, lock or export decisions. Off-site
 target selection, not dynamic PTI content, was verified on 26.
 
+### AGC-323 — Request desktop or mobile sites per profile
+
+Nook v1.7.0 `PageSession.swift` and `PageSession+Navigation.swift`
+have no equivalent iPad content-mode selector. Chromium iOS
+`ios/web/navigation/navigation_manager_impl.mm` (`ReloadWithUserAgentType`)
+and `ios/web/navigation/crw_wk_navigation_handler.mm` apply a browsing
+preference to WebKit. Use the public WKWebpagePreferences path, not
+a spoofed header. MyPHP e8e85a0c keeps the original delegate decision,
+including rejection, request identity and `allowsContentJavaScript`.
+The app reloads through its normal command so a POST cannot be silently
+resubmitted. Do not reconstruct an initial GET.
+
+Use the existing Actions menu and MyPHP confirmation dialog. A nested
+picker inside the popover rendered but selection never reached the setter.
+Validate active page, profile and exact URL on selection. Store the
+last 64 explicit host choices per profile in memory, discard them on a
+store reset, and never share regular choices with private workspaces.
+Only explicit changes and view creation copy the small map. WebKit looks
+up each eligible main-frame request natively. Existing tabs do not reload
+in the background. A website may ignore its requested presentation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

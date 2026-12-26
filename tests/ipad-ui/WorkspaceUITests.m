@@ -761,6 +761,44 @@
     [action tap];
 }
 
+- (void)testSiteDisplay {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *desktop = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS 'Macintosh'"]].firstMatch;
+    XCUIElement *mobile = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS 'iPad' OR label CONTAINS 'Mobile/'"]].firstMatch;
+    [self navigate:app to:@"httpbingo.org/user-agent?source=agc-display"];
+    XCTAssertTrue([desktop waitForExistenceWithTimeout:25]);
+    [self capture:@"System site"];
+    [self menu:app choose:@"Site Settings" chinese:@"网站设置"];
+    [self capture:@"Site choices"];
+    [self linkAction:app en:@"Request Mobile Site" zh:@"请求移动网站"];
+    XCTAssertTrue([mobile waitForExistenceWithTimeout:20]);
+    XCTAssertFalse(desktop.exists);
+    [self capture:@"Mobile site"];
+    [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
+    XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    XCTAssertTrue([close waitForExistenceWithTimeout:10]);
+    [self navigate:app to:@"httpbingo.org/user-agent?source=agc-private"];
+    XCTAssertTrue([desktop waitForExistenceWithTimeout:20]);
+    XCTAssertFalse(mobile.exists);
+    [self capture:@"Private default site"];
+    [close tap];
+    XCTAssertTrue([mobile waitForExistenceWithTimeout:10]);
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self navigate:app to:@"httpbingo.org/user-agent?source=agc-repeat"];
+    XCTAssertTrue([mobile waitForExistenceWithTimeout:20]);
+    [self menu:app choose:@"Site Settings" chinese:@"网站设置"];
+    [self capture:@"Remembered mode"];
+    [self linkAction:app en:@"Request Desktop Site" zh:@"请求桌面网站"];
+    XCTAssertTrue([desktop waitForExistenceWithTimeout:20]);
+    XCTAssertFalse(mobile.exists);
+    [self capture:@"Desktop site"];
+    [self menu:app choose:@"Site Settings" chinese:@"网站设置"];
+    [self linkAction:app en:@"System Default" zh:@"跟随系统"];
+    XCTAssertTrue([desktop waitForExistenceWithTimeout:20]);
+}
+
 - (void)testReviewedLinks {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
