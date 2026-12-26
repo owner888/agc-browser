@@ -164,6 +164,7 @@ final class WebKitPreview
         $view = $window->newWebView(new WebViewOptions(
             page: new PageOptions(
                 untrusted: true,
+                allowsCrossOriginRedirects: $this->browsing(),
                 swipeNavigation: $this->browsing(),
                 swipeNavigationHost: $this->browsing() && $historyHosts,
                 session: $this->browsing() ? $session : null,

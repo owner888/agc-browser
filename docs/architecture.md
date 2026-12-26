@@ -2580,5 +2580,23 @@ the system action. Require the inline control to be hittable again.
 Only direct HTTPS MP4 is qualified here, not DRM, embedded third-party
 players, site scripts, sustained background playback or physical devices.
 
+### AGC-325 — Follow server redirects on approved HTTPS loads
+
+Nook v1.7.0 `PageSession+Navigation.swift` keeps document policy separate
+from link routing. Chromium iOS `ios/web/web_state/ui/crw_wk_ui_handler.mm`
+does not have a reliable activation bit for popups either. Do not turn
+`LinkActivated` into a permission. Enable MyPHP IOS-WK-64 (d2daf92d)
+only on online isolated pages. The native launcher tracks one host GET
+and at most eight HTTPS origin changes, retaining the 26 request label
+or 27 navigation identity. Every destination still passes the same PHP
+public-authority filter before the provisional origin changes. No POST
+replay, automatic window, form, history or script-navigation grant.
+
+The installed builds reached the canonical IANA document from the bare
+host, then required review for the PTI link. Loopback request receipts
+covered default refusal, bidirectional GET changes and a PHP-side policy
+veto simulated by the probe. The SDK still exposes the public geolocation
+decision from 27 only; the website-script control verified the 26 boundary.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

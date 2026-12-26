@@ -876,6 +876,17 @@
     XCTAssertTrue([desktop waitForExistenceWithTimeout:20]);
 }
 
+- (void)testServerRedirect {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"Public Technical Identifiers"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [self capture:@"Canonical host"];
+    [link tap];
+    XCTAssertTrue([[self button:app named:@"Open Link" chinese:@"打开链接"] waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(link.exists);
+}
+
 - (void)testReviewedLinks {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
