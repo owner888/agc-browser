@@ -182,6 +182,7 @@ With the resize flag, `testGestureBoundary` pans an IANA page across the sidebar
 On iPad, an explicit Favorite or Pin keeps its available WebKit icon with the saved URL. It survives relaunch without tab restoration or persistent website data. Editing the URL clears it. Sites without a supported icon keep the standard symbol. No external icon service or cross-tab cache.
 Drag a tab grip to the top or bottom of the touch sidebar and hold to scroll. Release over the intended row in that section. `testTabEdge` checks a full twelve-row move, reverse scrolling and release over the header.
 On touch, drag a pinned page by its grip to the center of a folder header to file it. Tap the title to expand or collapse. `testPinFolder` checks a fresh folder, child ownership across relaunch, HTTPS reopening, and cleanup.
+With an empty test catalog, `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_FAVORITE_GRID=1` enables `testFavoriteGrid`: save five public sites, move a tile across rows, relaunch and remove them. It depends on live titles; inspect and clean up the test sites if interrupted.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

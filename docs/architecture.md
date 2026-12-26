@@ -2348,5 +2348,15 @@ Do not offer the desktop add-blank-to-folder action on WebKit: it does
 not bind a saved URL. Verify containment by collapse, restart and
 opening the child; indentation is inside the full-width accessible row.
 
+### AGC-311 — Exercise two rows of real Favorites
+
+Nook v1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` uses a grid-wide
+destination and an item context menu. Retain the Arc-based four
+columns and precise slot move, rather than appending. Exercise two
+rows through public sites, not synthetic catalog rows. Re-query the
+same named buttons after a cold launch; verify both the dragged tile
+and displacement of its neighbor. Use the opt-in flag with a clean
+catalog; public page names and availability are external dependencies.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

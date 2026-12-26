@@ -815,6 +815,53 @@
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
 }
+// Opt-in: five public documents and an initially empty Favorites grid.
+#if AGC_TEST_FAVORITE_GRID
+- (void)testFavoriteGrid {
+    XCUIApplication *app = [self openPreview];
+    NSArray *sites = @[
+        @[@"example.com", @"Example Domain"],
+        @[@"docs.python.org/3/tutorial/", @"The Python Tutorial"],
+        @[@"www.php.net/manual/en/index.php", @"Preface"],
+        @[@"developer.mozilla.org/en-US/docs/Web/HTML", @"HTML"],
+        @[@"www.iana.org/help/example-domains", @"Example Domains"],
+    ];
+    NSMutableArray<NSString *> *labels = [NSMutableArray array];
+    for (NSArray *site in sites) {
+        if (labels.count) [self press:app named:@"New Tab" chinese:@"新标签页"];
+        [self navigate:app to:site[0]];
+        XCUIElement *row = [app.buttons matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label CONTAINS[c] %@", site[1]]].firstMatch;
+        XCTAssertTrue([row waitForExistenceWithTimeout:35], @"No title for %@",site[0]);
+        [labels addObject:row.label];
+        if (labels.count > 1) [row pressForDuration:1.0];
+        [self press:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    }
+    [self backgroundAndRelaunch:app];
+    XCUIElement *first = app.buttons[labels.firstObject].firstMatch;
+    XCUIElement *last = app.buttons[labels.lastObject].firstMatch;
+    XCTAssertTrue([last waitForExistenceWithTimeout:15]);
+    CGRect a = first.frame, b = last.frame;
+    NSLog(@"Grid start %@ / %@", NSStringFromCGRect(a), NSStringFromCGRect(b));
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(b)-CGRectGetMinY(a), 56, 1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(a), CGRectGetMinX(b), 1);
+    [self capture:@"Grid before"];
+    [last pressForDuration:0.12 thenDragToElement:first];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([last waitForExistenceWithTimeout:15]);
+    NSLog(@"Grid end %@ / %@", NSStringFromCGRect(first.frame), NSStringFromCGRect(last.frame));
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(last.frame), CGRectGetMinY(a), 1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(first.frame)-CGRectGetMinX(a), 63, 1);
+    [self capture:@"Grid restored"];
+    for (NSString *label in labels) {
+        XCUIElement *tile = app.buttons[label].firstMatch;
+        [tile pressForDuration:1.0];
+        [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
+        XCTAssertTrue([tile waitForNonExistenceWithTimeout:6]);
+    }
+}
+#endif
+
 - (void)testFavoriteReorder {
     XCUIApplication *app = [self openPreview];
     [self savePair:app action:@"Add to Favorites" chinese:@"添加到收藏"];
