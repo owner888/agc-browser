@@ -193,6 +193,7 @@
     "Collapse All Folders": "Fäll ihop alla mappar",
     "Expand All Folders": "Fäll ut alla mappar",
     "Delete Folder": "Radera mapp",
+    "All items in this folder will be deleted. Its open tabs will close.": "Alla objekt i den här mappen tas bort. Öppna flikar i mappen stängs.",
     "Folder Actions": "Mappåtgärder",
     "New Tab": "Ny flik",
     "Refresh Pull Requests": "Uppdatera pull-förfrågningar",

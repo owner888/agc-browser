@@ -193,6 +193,7 @@
     "Collapse All Folders": "Ciutkan semua folder",
     "Expand All Folders": "Luaskan semua folder",
     "Delete Folder": "Hapus folder",
+    "All items in this folder will be deleted. Its open tabs will close.": "Semua item dalam folder ini akan dihapus. Tab yang terbuka di dalamnya akan ditutup.",
     "Folder Actions": "Tindakan folder",
     "New Tab": "Tab baru",
     "Refresh Pull Requests": "Segarkan pull request",

@@ -193,6 +193,7 @@
     "Collapse All Folders": "收合所有資料夾",
     "Expand All Folders": "展開所有資料夾",
     "Delete Folder": "刪除資料夾",
+    "All items in this folder will be deleted. Its open tabs will close.": "此資料夾中的所有內容都會被刪除，已開啟的分頁也會關閉。",
     "Folder Actions": "資料夾動作",
     "New Tab": "新增標籤頁",
     "Refresh Pull Requests": "重新整理拉取請求",

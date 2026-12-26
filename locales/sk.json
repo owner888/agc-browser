@@ -193,6 +193,7 @@
     "Collapse All Folders": "Zbaliť všetky priečinky",
     "Expand All Folders": "Rozbaliť všetky priečinky",
     "Delete Folder": "Vymazať priečinok",
+    "All items in this folder will be deleted. Its open tabs will close.": "Všetky položky v tomto priečinku sa odstránia. Otvorené karty v ňom sa zatvoria.",
     "Folder Actions": "Akcie priečinka",
     "New Tab": "Nový panel",
     "Refresh Pull Requests": "Obnoviť pull requesty",

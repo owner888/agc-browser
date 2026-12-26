@@ -193,6 +193,7 @@
     "Collapse All Folders": "Replegar totes les carpetes",
     "Expand All Folders": "Desplegar totes les carpetes",
     "Delete Folder": "Eliminar la carpeta",
+    "All items in this folder will be deleted. Its open tabs will close.": "Se suprimiran tots els elements d’aquesta carpeta i es tancaran les pestanyes obertes que conté.",
     "Folder Actions": "Accions de la carpeta",
     "New Tab": "Pestanya nova",
     "Refresh Pull Requests": "Actualitzar les pull requests",

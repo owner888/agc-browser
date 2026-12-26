@@ -193,6 +193,7 @@
     "Collapse All Folders": "Skjul alle mapper",
     "Expand All Folders": "Udvid alle mapper",
     "Delete Folder": "Slet mappe",
+    "All items in this folder will be deleted. Its open tabs will close.": "Alle emner i denne mappe slettes. Åbne faner i mappen lukkes.",
     "Folder Actions": "Mappehandlinger",
     "New Tab": "Ny fane",
     "Refresh Pull Requests": "Opdater pull requests",

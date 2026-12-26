@@ -656,6 +656,11 @@ check(!$regular->showError, 'an invalid landing cancels rather than raising a sa
 $regular->dragTabGrip($branch, true, 0, -92, false);
 $regular->dragTabGrip($branch, true, 0, -92, true);
 same(4, $regular->saved->folderDepth($leaf), 'a five-level tree remains valid');
+$beforeDeletion = $regular->saved->subtree($books);
+$regular->requestFolderRemoval($books);
+same($beforeDeletion, $regular->saved->subtree($books), 'without a confirmation window the entire folder stays intact');
+$regular->requestFolderRemoval($leaf);
+check(!isset($regular->saved->items[$leaf]), 'an empty folder still deletes in one step');
 $regular->removeSaved($books);
 $workspace->frame(3);
 $workspace->clickLabel('Actions');

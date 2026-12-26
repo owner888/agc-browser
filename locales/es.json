@@ -193,6 +193,7 @@
     "Collapse All Folders": "Contraer todas las carpetas",
     "Expand All Folders": "Expandir todas las carpetas",
     "Delete Folder": "Eliminar carpeta",
+    "All items in this folder will be deleted. Its open tabs will close.": "Se eliminarán todos los elementos de esta carpeta y se cerrarán sus pestañas abiertas.",
     "Folder Actions": "Acciones de la carpeta",
     "New Tab": "Pestaña nueva",
     "Refresh Pull Requests": "Actualizar las pull requests",

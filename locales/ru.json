@@ -193,6 +193,7 @@
     "Collapse All Folders": "Свернуть все папки",
     "Expand All Folders": "Развернуть все папки",
     "Delete Folder": "Удалить папку",
+    "All items in this folder will be deleted. Its open tabs will close.": "Все элементы этой папки будут удалены, а открытые в ней вкладки закроются.",
     "Folder Actions": "Действия с папкой",
     "New Tab": "Новая вкладка",
     "Refresh Pull Requests": "Обновить pull request",

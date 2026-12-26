@@ -193,6 +193,7 @@
     "Collapse All Folders": "Tüm klasörleri daralt",
     "Expand All Folders": "Tüm klasörleri genişlet",
     "Delete Folder": "Klasörü sil",
+    "All items in this folder will be deleted. Its open tabs will close.": "Bu klasördeki tüm öğeler silinecek ve klasördeki açık sekmeler kapatılacak.",
     "Folder Actions": "Klasör eylemleri",
     "New Tab": "Yeni sekme",
     "Refresh Pull Requests": "Pull request’leri yenile",

@@ -193,6 +193,7 @@
     "Collapse All Folders": "Collapse All Folders",
     "Expand All Folders": "Expand All Folders",
     "Delete Folder": "Delete Folder",
+    "All items in this folder will be deleted. Its open tabs will close.": "All items in this folder will be deleted. Its open tabs will close.",
     "Folder Actions": "Folder Actions",
     "New Tab": "New Tab",
     "Refresh Pull Requests": "Refresh Pull Requests",

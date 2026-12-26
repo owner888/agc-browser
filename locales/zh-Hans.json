@@ -193,6 +193,7 @@
     "Collapse All Folders": "折叠所有文件夹",
     "Expand All Folders": "展开所有文件夹",
     "Delete Folder": "删除文件夹",
+    "All items in this folder will be deleted. Its open tabs will close.": "此文件夹中的所有内容都将被删除，已打开的标签页也会关闭。",
     "Folder Actions": "文件夹操作",
     "New Tab": "新标签页",
     "Refresh Pull Requests": "刷新拉取请求",

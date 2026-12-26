@@ -193,6 +193,7 @@
     "Collapse All Folders": "Restrânge toate dosarele",
     "Expand All Folders": "Extinde toate dosarele",
     "Delete Folder": "Șterge dosarul",
+    "All items in this folder will be deleted. Its open tabs will close.": "Toate elementele din acest dosar vor fi șterse. Filele deschise în dosar vor fi închise.",
     "Folder Actions": "Acțiuni pentru dosar",
     "New Tab": "Filă nouă",
     "Refresh Pull Requests": "Reîmprospătează pull requesturile",

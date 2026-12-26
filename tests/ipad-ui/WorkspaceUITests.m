@@ -857,6 +857,62 @@
     }
 }
 
+- (void)testFolderDelete {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertFalse(pin.exists || app.buttons[@"Books"].exists || app.buttons[@"Reading"].exists,
+                   @"Use an empty saved-items catalog");
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *books = [self renameNewFolder:app to:@"Books"];
+    [books pressForDuration:1.0];
+    [self press:app named:@"New Folder Inside" chinese:@"在其中新建文件夹"];
+    XCUIElement *reading = [self renameNewFolder:app to:@"Reading"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:25]);
+    [pin pressForDuration:1.0];
+    [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:12]);
+    [self dragGrip:pin atX:CGRectGetMaxX(pin.frame)-22 to:reading offset:0];
+    [pin tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [books tap];
+    XCTAssertTrue([pin waitForNonExistenceWithTimeout:6]);
+    XCUIElement *alert = app.alerts.firstMatch;
+    for (NSUInteger attempt = 0; attempt < 2; ++attempt) {
+        [books pressForDuration:1.0];
+        [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+        XCTAssertTrue([alert waitForExistenceWithTimeout:6]);
+        XCTAssertTrue([alert.label containsString:@"Books"]);
+        XCTAssertEqual(alert.buttons.count, 2);
+        XCUIElement *cancel = [alert.buttons matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label IN %@",@[@"Cancel",@"取消"]]].firstMatch;
+        XCUIElement *remove = [alert.buttons matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label IN %@",@[@"Delete Folder",@"删除文件夹"]]].firstMatch;
+        XCTAssertTrue(cancel.exists && remove.exists);
+        if (attempt == 0) {
+            [self capture:@"Confirm folder deletion"];
+            [cancel tap];
+            XCTAssertTrue([alert waitForNonExistenceWithTimeout:6]);
+            [books tap];
+            XCTAssertTrue([pin waitForExistenceWithTimeout:6]);
+            XCTAssertTrue(reading.exists && body.exists);
+            [self capture:@"Cancel keeps website"];
+        } else {
+            [remove tap];
+        }
+    }
+    XCTAssertTrue([books waitForNonExistenceWithTimeout:6]);
+    XCTAssertFalse(reading.exists || pin.exists);
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
+    [self capture:@"Folder deleted"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertFalse(books.exists || reading.exists || pin.exists);
+}
+
 - (void)testPinFolder {
     XCUIApplication *app = [self openPreview];
     XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;

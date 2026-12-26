@@ -193,6 +193,7 @@
     "Collapse All Folders": "ยุบโฟลเดอร์ทั้งหมด",
     "Expand All Folders": "ขยายโฟลเดอร์ทั้งหมด",
     "Delete Folder": "ลบโฟลเดอร์",
+    "All items in this folder will be deleted. Its open tabs will close.": "รายการทั้งหมดในโฟลเดอร์นี้จะถูกลบ และแท็บที่เปิดอยู่ในโฟลเดอร์จะถูกปิด",
     "Folder Actions": "การทำงานของโฟลเดอร์",
     "New Tab": "แถบใหม่",
     "Refresh Pull Requests": "รีเฟรชคำขอดึง",

@@ -193,6 +193,7 @@
     "Collapse All Folders": "Replier tous les dossiers",
     "Expand All Folders": "Déplier tous les dossiers",
     "Delete Folder": "Supprimer le dossier",
+    "All items in this folder will be deleted. Its open tabs will close.": "Tous les éléments de ce dossier seront supprimés et ses onglets ouverts seront fermés.",
     "Folder Actions": "Actions du dossier",
     "New Tab": "Nouvel onglet",
     "Refresh Pull Requests": "Actualiser les pull requests",

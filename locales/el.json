@@ -193,6 +193,7 @@
     "Collapse All Folders": "Σύμπτυξη όλων των φακέλων",
     "Expand All Folders": "Ανάπτυξη όλων των φακέλων",
     "Delete Folder": "Διαγραφή φακέλου",
+    "All items in this folder will be deleted. Its open tabs will close.": "Όλα τα στοιχεία σε αυτόν τον φάκελο θα διαγραφούν. Οι ανοιχτές καρτέλες του θα κλείσουν.",
     "Folder Actions": "Ενέργειες φακέλου",
     "New Tab": "Νέα καρτέλα",
     "Refresh Pull Requests": "Ανανέωση pull request",

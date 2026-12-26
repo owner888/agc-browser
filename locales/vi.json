@@ -193,6 +193,7 @@
     "Collapse All Folders": "Thu gọn tất cả thư mục",
     "Expand All Folders": "Mở rộng tất cả thư mục",
     "Delete Folder": "Xóa thư mục",
+    "All items in this folder will be deleted. Its open tabs will close.": "Mọi mục trong thư mục này sẽ bị xóa. Các thẻ đang mở trong thư mục sẽ đóng lại.",
     "Folder Actions": "Tác vụ thư mục",
     "New Tab": "Tab mới",
     "Refresh Pull Requests": "Làm mới yêu cầu kéo",

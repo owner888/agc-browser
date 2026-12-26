@@ -99,7 +99,9 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 fn() => $this->setAllFoldersOpen(true),
             ))->disabled($folders === []),
             Button('Delete Folder', systemImage: 'trash', role: ButtonRole::destructive, action: fn() => App::later(
-                fn() => $this->removeSaved($id),
+                fn() => $this->preview === null
+                    ? $this->removeSaved($id)
+                    : App::go(fn() => $this->requestFolderRemoval($id)),
             )),
         ];
     };

@@ -193,6 +193,7 @@
     "Collapse All Folders": "すべてのフォルダを閉じる",
     "Expand All Folders": "すべてのフォルダを開く",
     "Delete Folder": "フォルダを削除",
+    "All items in this folder will be deleted. Its open tabs will close.": "このフォルダ内のすべての項目が削除され、開いているタブも閉じられます。",
     "Folder Actions": "フォルダのアクション",
     "New Tab": "新規タブ",
     "Refresh Pull Requests": "プルリクエストを更新",

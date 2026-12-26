@@ -193,6 +193,7 @@
     "Collapse All Folders": "Kutista kaikki kansiot",
     "Expand All Folders": "Laajenna kaikki kansiot",
     "Delete Folder": "Poista kansio",
+    "All items in this folder will be deleted. Its open tabs will close.": "Kaikki tämän kansion kohteet poistetaan. Kansion avoimet välilehdet suljetaan.",
     "Folder Actions": "Kansion toiminnot",
     "New Tab": "Uusi välilehti",
     "Refresh Pull Requests": "Päivitä pull requestit",

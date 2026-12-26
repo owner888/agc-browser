@@ -193,6 +193,7 @@
     "Collapse All Folders": "Az összes mappa összecsukása",
     "Expand All Folders": "Az összes mappa kibontása",
     "Delete Folder": "Mappa törlése",
+    "All items in this folder will be deleted. Its open tabs will close.": "A mappa összes eleme törlődik. A benne lévő nyitott lapok bezárulnak.",
     "Folder Actions": "Mappaműveletek",
     "New Tab": "Új lap",
     "Refresh Pull Requests": "Pull requestek frissítése",

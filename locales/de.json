@@ -193,6 +193,7 @@
     "Collapse All Folders": "Alle Ordner zuklappen",
     "Expand All Folders": "Alle Ordner aufklappen",
     "Delete Folder": "Ordner löschen",
+    "All items in this folder will be deleted. Its open tabs will close.": "Alle Einträge in diesem Ordner werden gelöscht. Seine offenen Tabs werden geschlossen.",
     "Folder Actions": "Ordneraktionen",
     "New Tab": "Neuer Tab",
     "Refresh Pull Requests": "Pull-Requests aktualisieren",

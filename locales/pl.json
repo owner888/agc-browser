@@ -193,6 +193,7 @@
     "Collapse All Folders": "Zwiń wszystkie foldery",
     "Expand All Folders": "Rozwiń wszystkie foldery",
     "Delete Folder": "Usuń folder",
+    "All items in this folder will be deleted. Its open tabs will close.": "Wszystkie elementy w tym folderze zostaną usunięte, a otwarte w nim karty zostaną zamknięte.",
     "Folder Actions": "Czynności folderu",
     "New Tab": "Nowa karta",
     "Refresh Pull Requests": "Odśwież pull requesty",

@@ -2411,5 +2411,18 @@ a parent lifts an item out. The existing saved model checks the
 destination again when committing. No new native or database API.
 The maximum of five folder levels counts hidden descendants too.
 
+### AGC-316 — Confirm removal of nonempty folders before closing pages
+
+Nook v1.7.0 `Packages/NookUI/Sources/NookUI/ContextMenus/FolderContextMenu.swift`
+sends the close intent directly. Chromium iOS `bookmarks/ui_bundled/home/bookmarks_home_view_controller.mm`
+offers an undo snackbar. Our folder removal also closes live pages,
+which cannot be reconstructed by undoing a database edit. For iPad
+use a native warning before deleting a nonempty folder, not a promise
+to restore a closed session. Cancel is preferred. Recheck the window,
+selected space, item IDs, parents, titles and addresses after the
+dialog; reject changed branches. Only the explicit menu command walks
+the tree. Empty folders and desktop actions are unchanged. Use matching
+MyPHP a1d2e4a2 PHP and launcher so UIKit receives destructive roles.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

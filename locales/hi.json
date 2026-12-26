@@ -193,6 +193,7 @@
     "Collapse All Folders": "सभी फ़ोल्डर संक्षिप्त करें",
     "Expand All Folders": "सभी फ़ोल्डर विस्तृत करें",
     "Delete Folder": "फ़ोल्डर डिलीट करें",
+    "All items in this folder will be deleted. Its open tabs will close.": "इस फ़ोल्डर की सभी आइटम मिट जाएँगी। इसमें खुले टैब बंद हो जाएँगे।",
     "Folder Actions": "फ़ोल्डर क्रियाएँ",
     "New Tab": "नया टैब",
     "Refresh Pull Requests": "पुल रिक्वेस्ट रीफ़्रेश करें",

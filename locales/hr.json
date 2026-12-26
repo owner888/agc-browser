@@ -193,6 +193,7 @@
     "Collapse All Folders": "Sažmi sve direktorije",
     "Expand All Folders": "Proširi sve direktorije",
     "Delete Folder": "Izbriši direktorij",
+    "All items in this folder will be deleted. Its open tabs will close.": "Sve stavke u ovoj mapi bit će izbrisane, a njezine otvorene kartice zatvorene.",
     "Folder Actions": "Radnje direktorija",
     "New Tab": "Nova kartica",
     "Refresh Pull Requests": "Osvježi pull requestove",

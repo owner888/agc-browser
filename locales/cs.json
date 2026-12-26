@@ -193,6 +193,7 @@
     "Collapse All Folders": "Sbalit všechny složky",
     "Expand All Folders": "Rozbalit všechny složky",
     "Delete Folder": "Smazat složku",
+    "All items in this folder will be deleted. Its open tabs will close.": "Všechny položky v této složce budou smazány. Otevřené panely v ní se zavřou.",
     "Folder Actions": "Akce složky",
     "New Tab": "Nový panel",
     "Refresh Pull Requests": "Obnovit pull requesty",

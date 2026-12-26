@@ -193,6 +193,7 @@
     "Collapse All Folders": "모든 폴더 접기",
     "Expand All Folders": "모든 폴더 펼치기",
     "Delete Folder": "폴더 삭제",
+    "All items in this folder will be deleted. Its open tabs will close.": "이 폴더의 모든 항목이 삭제되고 폴더에 열려 있는 탭이 닫힙니다.",
     "Folder Actions": "폴더 동작",
     "New Tab": "새로운 탭",
     "Refresh Pull Requests": "풀 리퀘스트 새로 고침",

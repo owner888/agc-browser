@@ -193,6 +193,7 @@
     "Collapse All Folders": "Klap alle mappen in",
     "Expand All Folders": "Klap alle mappen uit",
     "Delete Folder": "Verwijder map",
+    "All items in this folder will be deleted. Its open tabs will close.": "Alle onderdelen in deze map worden verwijderd. De geopende tabbladen in de map worden gesloten.",
     "Folder Actions": "Mapacties",
     "New Tab": "Nieuw tabblad",
     "Refresh Pull Requests": "Vernieuw pullrequests",

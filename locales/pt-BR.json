@@ -193,6 +193,7 @@
     "Collapse All Folders": "Recolher todas as pastas",
     "Expand All Folders": "Expandir todas as pastas",
     "Delete Folder": "Apagar pasta",
+    "All items in this folder will be deleted. Its open tabs will close.": "Todos os itens desta pasta serão excluídos. As abas abertas nela serão fechadas.",
     "Folder Actions": "Ações da pasta",
     "New Tab": "Nova aba",
     "Refresh Pull Requests": "Atualizar os pull requests",

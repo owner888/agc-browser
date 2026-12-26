@@ -599,6 +599,61 @@ trait BrowserStateDragDrop
         $this->selectionChanged();
     }
 
+    /** Recheck after the native dialog: the branch may no longer be the one shown. */
+    private function folderRemovalSnapshot(string $id): ?array
+    {
+        $row = $this->saved->items[$id] ?? null;
+        if (
+            $this->closed
+            || $this->isPrivate()
+            || $this->privateWorkspace !== null
+            || $row === null
+            || !BrowserSavedItems::isFolder($row->kind)
+            || $row->spaceId !== $this->spaces->selection
+        ) {
+            return null;
+        }
+        $branch = [];
+        foreach ($this->saved->subtree($id) as $key) {
+            $item = $this->saved->get($key);
+            $branch[$key] = [$item->spaceId, $item->parentId, $item->title, $item->url];
+        }
+        return $branch;
+    }
+
+    public function requestFolderRemoval(string $id): void
+    {
+        $branch = $this->folderRemovalSnapshot($id);
+        if ($branch === null) {
+            return;
+        }
+        if (count($branch) > 1) {
+            $window = $this->window;
+            if ($window === null || $window->isDestroyed()) {
+                return;
+            }
+            $choice = Dialog::message(new MessageOptions(
+                parent: $window,
+                type: 'warning',
+                title: String(localized: 'Delete {name}?', name: $this->saved->get($id)->title),
+                detail: String(localized: 'All items in this folder will be deleted. Its open tabs will close.'),
+                buttons: [String(localized: 'Delete Folder'), String(localized: 'Cancel')],
+                defaultButton: 1,
+                cancelButton: 1,
+                destructiveButtons: [0],
+            ));
+            if (
+                $choice->button !== 0
+                || $this->window !== $window
+                || $window->isDestroyed()
+                || $this->folderRemovalSnapshot($id) !== $branch
+            ) {
+                return;
+            }
+        }
+        $this->removeSaved($id);
+    }
+
     public function removeSaved(string $id): void
     {
         if ($this->isPrivate() || $this->closed) {

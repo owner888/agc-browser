@@ -193,6 +193,7 @@
     "Collapse All Folders": "طي كل المجلدات",
     "Expand All Folders": "توسيع كل المجلدات",
     "Delete Folder": "حذف المجلد",
+    "All items in this folder will be deleted. Its open tabs will close.": "سيتم حذف جميع عناصر هذا المجلد وإغلاق علامات التبويب المفتوحة فيه.",
     "Folder Actions": "إجراءات المجلد",
     "New Tab": "علامة تبويب جديدة",
     "Refresh Pull Requests": "تحديث طلبات السحب",
