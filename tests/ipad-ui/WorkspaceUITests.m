@@ -685,6 +685,24 @@
     [self waitForExpectationsWithTimeout:15 handler:nil];
     NSLog(@"Edge scroll %.1f -> %.1f restored %.1f",before,scrolled,CGRectGetMidY(marker.frame));
     [self capture:@"Edge restored"];
+
+    // Leave this reading position for another origin. The native probe
+    // exercises a reload in the same event turn; here use the real toolbar.
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    [self panPage:page start:.015 travel:.72];
+    [self expectationForPredicate:restored evaluatedWithObject:marker handler:nil];
+    [self waitForExpectationsWithTimeout:18 handler:nil];
+    CGFloat returned = CGRectGetMidY(marker.frame);
+    [self press:app named:@"Reload" chinese:@"重新载入"];
+    XCTAssertTrue([[self button:app named:@"Reload" chinese:@"重新载入"] waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([marker waitForExistenceWithTimeout:18]);
+    NSLog(@"Reload marker %.1f after returning to %.1f",CGRectGetMidY(marker.frame),returned);
+    [self capture:@"First reload layout"];
+    [self expectationForPredicate:restored evaluatedWithObject:marker handler:nil];
+    [self waitForExpectationsWithTimeout:18 handler:nil];
+    NSLog(@"History reload %.1f returned %.1f reloaded %.1f",scrolled,returned,CGRectGetMidY(marker.frame));
+    [self capture:@"History reload"];
 }
 
 // Capture the held portion externally with simctl: the protected card

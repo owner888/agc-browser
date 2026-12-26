@@ -2466,5 +2466,24 @@ or titles. An ordinary domain can itself identify a sensitive site;
 this is not a detector. A hidden or superseded view drops its own card.
 No second live page, snapshot cache, additional request or PHP renderer.
 
+### AGC-319 — Keep the reading position through a history reload
+
+A live WebKit history return can have the correct reading position
+without a host correction. On the next toolbar reload the DOM can
+report zero while UIKit still reports the old offset, or UIKit can
+animate all the way back to zero after that initial report. The
+27.2 trace measured 261, 261, 230.5, 139.5, 45.5 and later 3 pt.
+Consuming the observer at the first change still lost the position.
+Following AGC-318's Nook `PageSession+SwipeBack+macOS.swift` finding,
+never keep a preview over the document to mask a late layout update.
+
+MyPHP ab41c259 observes only the exact returned history item and a
+reload with automatic restoration. It acts at the top, not at a
+deadline, and refuses a correction during dragging, zoom, changed
+geometry or after a replacement. The isolated native probe compares
+the synthetic DOM and native view together and verifies observer
+cleanup. `testEdgeHistory` leaves a scrolled IANA page for example.com,
+swipes back, uses the actual Reload button and checks the section again.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
