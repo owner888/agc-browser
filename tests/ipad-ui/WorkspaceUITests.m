@@ -761,6 +761,35 @@
     [action tap];
 }
 
+- (void)testHLSPlayback {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8"];
+    XCUIElement *page = app.webViews.firstMatch;
+    XCUIElement *play = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Play", @"播放", @"Play Video", @"播放视频"]]].firstMatch;
+    XCUIElement *pause = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause",@"暂停"]]].firstMatch;
+    XCTAssertTrue([page waitForExistenceWithTimeout:25]);
+    XCUICoordinate *center = [page coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    XCUIElement *transport = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause",@"暂停",@"Play",@"播放",@"Play Video",@"播放视频"]]].firstMatch;
+    XCTAssertTrue([transport waitForExistenceWithTimeout:25]);
+    if (!pause.exists) [center tap];
+    XCTAssertTrue([pause waitForExistenceWithTimeout:8]);
+    [self capture:@"Streaming"];
+    // Apple's first segment is 9.97667 seconds. Wait for actual progress.
+    XCUIElement *elapsed = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"value MATCHES %@", @"0?0:(1[1-9]|2[0-9])"]].firstMatch;
+    XCTAssertTrue([elapsed waitForExistenceWithTimeout:25]);
+    NSLog(@"HLS elapsed %@",elapsed.value);
+    [self capture:@"Second segment"];
+    // Reveal hidden controls outside the central playback targets.
+    [[page coordinateWithNormalizedOffset:CGVectorMake(.28,.40)] tap];
+    if (!play.exists) [center tap];
+    XCTAssertTrue([play waitForExistenceWithTimeout:6]);
+    [self capture:@"Paused HLS"];
+}
+
 - (void)testVideoPlayback {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"];

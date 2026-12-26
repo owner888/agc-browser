@@ -2617,5 +2617,18 @@ relying site, not the browser, checks the callback. No real credential,
 token exchange or interactive provider login. The installed test uses a
 synthetic fragment on IANA and an ordinary Example Domain history control.
 
+### AGC-327 — Verify segmented HLS playback through a segment boundary
+
+Nook v1.7.0 `PageSession+Media.swift` samples DOM state; Chromium iOS
+`wk_web_view_configuration_provider.mm` relies on inline WebKit playback.
+Keep decoding and control handling in WebKit. Test Apple's public BipBop
+4:3 HLS test-pattern master playlist in the signed app. A direct media
+document may already be playing when observed. The initial Play-only
+wait failed on 26; a center tap with hidden controls revealed rather
+than paused them on 27. Observe actual playback, require advancement
+past the 9.97667-second first segment, then reveal controls and pause.
+Both rendered Gear 4 at 00:00:11.14. This is clear HLS VOD, not encrypted
+media, a third-party web player, ABR switching or live latency evidence.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
