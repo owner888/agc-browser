@@ -538,7 +538,7 @@ final class BrowserSavedItems
     }
 
     /** Arc's Edit Pinned URL: the page a Favorite or pinned tab opens first, an HTTP(S) address as create() takes it. */
-    public function setUrl(string $id, string $url): void
+    public function setUrl(string $id, string $url, bool $clearIcon = false): void
     {
         $row = $this->get($id);
         if (self::isFolder($row->kind)) {
@@ -552,6 +552,9 @@ final class BrowserSavedItems
             return;
         }
         $row->url = $url;
+        if ($clearIcon) {
+            $row->favicon = null;
+        }
         $this->save();
     }
 

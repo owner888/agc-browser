@@ -780,7 +780,12 @@
     [self backgroundAndRelaunch:app];
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     XCTAssertTrue([b waitForExistenceWithTimeout:12]);
+    XCTAssertEqual(app.webViews.count, 0, @"Dormant tiles must not open a website to retrieve their icons");
     [self capture:@"Tiles restored"];
+    XCTAttachment *tileIcon = [XCTAttachment attachmentWithScreenshot:b.screenshot];
+    tileIcon.name = @"IANA cold tile";
+    tileIcon.lifetime = XCTAttachmentLifetimeKeepAlways;
+    [self addAttachment:tileIcon];
     NSLog(@"Tiles after %@ / %@", NSStringFromCGRect(a.frame), NSStringFromCGRect(b.frame));
     CGFloat moved = CGRectGetMidX(a.frame) - CGRectGetMidX(b.frame);
     XCUICoordinate *tile = [a coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];

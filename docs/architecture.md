@@ -2299,5 +2299,18 @@ started on the second touch. A broad veto was for diagnosis only. MyPHP
 inside an enabled toolbar button. No retries, closures on touch-down, private
 selectors, or app-specific timers. Keep the old count check with plain taps.
 
+### AGC-307 — Restore icons for explicitly saved WebKit sites
+
+AGC-242b used per-view images only. Unlike Nook v1.7.0
+`NookWeb/FaviconCache.swift`, do not share a disk cache by host.
+Chromium `components/favicon/core/favicon_handler.cc` discards stale
+candidates. Retain WebKit's isolated 32 px raster by weak image identity
+in the regular iPad workspace. No new HTTP client or page script. Match
+the committed document, ownership and current decode generation. Use
+the existing saved-record PNG on explicit Favorite/Pin or when the
+matching callback arrives after saving. Never refresh a populated record
+while browsing; invalidate on saved URL edits. Reuse the native decoder
+at workspace startup without restoring tabs or touching WebKit's store.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

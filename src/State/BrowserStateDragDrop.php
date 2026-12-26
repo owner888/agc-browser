@@ -325,12 +325,13 @@ trait BrowserStateDragDrop
                 }
                 return;
             }
+            $png = $this->preview === null ? $row['faviconPng'] : $this->webKitSavedPNG($row);
             $id = $this->saved->create(
                 $row['spaceId'],
                 $kind,
                 $row['url'],
                 $row['title'],
-                $row['faviconPng'],
+                $png,
                 $parentId,
                 $afterId,
             );
@@ -341,7 +342,7 @@ trait BrowserStateDragDrop
                 $this->saved->toggleFolder($parentId, true);
             }
             $this->tabs->update($tab, ['savedId' => $id]);
-            if ($row['favicon'] !== null) {
+            if ($row['favicon'] !== null && ($this->preview === null || $png !== null)) {
                 $this->savedImages[$id] = $row['favicon'];
             }
             $this->updateSavedMenu();
@@ -519,6 +520,14 @@ trait BrowserStateDragDrop
         }
     }
 
+    private function changeSavedAddress(string $id, string $url): void
+    {
+        $this->saved->setUrl($id, $url, clearIcon: $this->preview !== null);
+        if ($this->preview !== null && $this->saved->items[$id]->favicon === null) {
+            unset($this->savedImages[$id]);
+        }
+    }
+
     /** Arc's Edit Pinned Page › Edit Pinned URL…: the page it opens first. */
     public function promptEditSavedURL(string $id): void
     {
@@ -546,7 +555,7 @@ trait BrowserStateDragDrop
             return;
         }
         try {
-            $this->saved->setUrl($id, $url);
+            $this->changeSavedAddress($id, $url);
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }
@@ -561,7 +570,7 @@ trait BrowserStateDragDrop
         }
         $tab = $this->tabs->items[$live];
         try {
-            $this->saved->setUrl($id, (string) ($tab['pendingUrl'] ?? $tab['url']));
+            $this->changeSavedAddress($id, (string) ($tab['pendingUrl'] ?? $tab['url']));
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }

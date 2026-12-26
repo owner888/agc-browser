@@ -15,6 +15,53 @@ trait BrowserStateWebKit
     private ?self $privateWorkspace = null;
     private ?\Closure $privateBody = null;
 
+    /** @var ?\WeakMap<\MyPHP\UI\Image,array{string,string}> document and WebKit's raster, only while its image lives */
+    private ?\WeakMap $webKitIcons = null;
+
+    private function acceptWebKitIcon(string $id, string $url, string $png, \MyPHP\UI\Image $image): void
+    {
+        $tab = $this->tabs->items[$id] ?? null;
+        if ($tab === null || $tab['url'] !== $url || !$tab['showWeb'] || $tab['pendingUrl'] !== null) {
+            return;
+        }
+        $this->tabs->update($id, ['favicon' => $image]);
+        if (!$this->profiles->webKitWorkspace || $this->isPrivate() || !self::restorableWebKitURL($url)) {
+            return;
+        }
+        // A user may save before or after WebKit supplies its 32 px raster.
+        // Do not key by origin: another page or login can have a different icon.
+        $this->webKitIcons ??= new \WeakMap();
+        $this->webKitIcons[$image] = [$url, $png];
+        $saved = $this->saved->items[$tab['savedId']] ?? null;
+        if (
+            $saved !== null
+            && $saved->favicon === null
+            && $saved->url === $url
+            && isset($this->spaces->items[$saved->spaceId])
+            && $this->spaces->items[$saved->spaceId]->profileId === $tab['profileId']
+            && $this->webKitSavedPNG($this->tabs->items[$id]) !== null
+        ) {
+            $this->updateSavedIcon($id, $url, $png, $image);
+        }
+    }
+
+    private function webKitSavedPNG(array $tab): ?string
+    {
+        if (
+            $this->isPrivate()
+            || !$tab['loadCommitted']
+            || !$tab['showWeb']
+            || $tab['pendingUrl'] !== null
+            || $tab['loadError'] !== null
+            || $tab['blockedUrl'] !== null
+            || $tab['favicon'] === null
+        ) {
+            return null;
+        }
+        $source = $this->webKitIcons[$tab['favicon']] ?? null;
+        return $source !== null && $source[0] === $tab['url'] ? $source[1] : null;
+    }
+
     private function webKitSession(?string $profile): ?Session
     {
         if (!$this->preview?->browsing()) {
@@ -98,6 +145,7 @@ trait BrowserStateWebKit
         if ($this->preview === null || $this->closed || $this->isPrivate()) {
             return;
         }
+        $this->prepareSavedIcons();
         if ($this->websiteStorage?->clearing) {
             $this->clearWebKitData();
             return;

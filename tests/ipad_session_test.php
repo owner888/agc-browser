@@ -22,6 +22,49 @@ $open = static function () use ($dir): BrowserState {
     return $state;
 };
 try {
+    $icons = $open();
+    $icons->openTab();
+    $url = 'https://example.com/home';
+    $png = base64_decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGO4o6HxHwAFPAIsDsQvxQAAAABJRU5ErkJggg==',
+    );
+    $deliver = new ReflectionMethod(BrowserState::class, 'acceptWebKitIcon');
+    $send = static function (BrowserState $state, string $address) use ($deliver, $png): void {
+        $deliver->invoke($state, $state->tabs->selection, $address, $png, MyPHP\UI\Image::fromBytes($png));
+    };
+    $icons->tabs->commit('tab-1', $url);
+    $icons->tabs->update('tab-1', ['showWeb' => true]);
+    $send($icons, $url);
+    same([], $open()->saved->items, 'a live icon writes no saved site');
+    $icons->pinTab('tab-1', 'favorite');
+    $favorite = $icons->tabs->active()['savedId'];
+    $icons->openTab();
+    $icons->tabs->commit('tab-2', $url);
+    $icons->tabs->update('tab-2', ['showWeb' => true]);
+    $icons->pinTab('tab-2', 'pinned');
+    $pin = $icons->tabs->active()['savedId'];
+    $send($icons, $url . '/stale');
+    same(null, $icons->saved->get($pin)->favicon, 'no same-origin sharing or stale decode');
+    $send($icons, $url);
+    $cold = $open();
+    $cold->startWebKitWorkspace();
+    foreach ([$favorite, $pin] as $key) {
+        same(
+            $png,
+            $cold->saved->get($key)->favicon?->bytes,
+            'the saved item owns its raster regardless of callback order',
+        );
+        check($cold->savedIcon($key) !== null && $cold->savedTab($key) === null, 'cold icon without a live website');
+    }
+    $icons->tabs->commit('tab-2', $url . '/elsewhere');
+    $icons->replaceSavedURLWithCurrent($pin);
+    same(null, $icons->savedIcon($pin), 'editing the saved destination invalidates the old icon');
+    $send($icons, $url);
+    same(null, $open()->saved->get($pin)->favicon, 'old callback cannot repopulate the new destination');
+    $icons->removeSaved($favorite);
+    $icons->removeSaved($pin);
+    same([], $open()->saved->items, 'deleting both destinations removes both icon records');
+
     $s = $open();
     check(!$s->restoreSession && !$s->isPrivate(), 'fresh regular catalog does not opt into restoring addresses');
     try {

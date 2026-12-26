@@ -412,6 +412,7 @@ final class BrowserState
         'recordedDownloads',
         'closedTabs',
         'savedImages',
+        'webKitIcons',
         'iconRequests',
         'navigationRequests',
         'autoReloads',
@@ -2370,11 +2371,7 @@ final class BrowserState
                 return;
             }
             if ($state->preview !== null) {
-                // The website store is per-view; never share icons through
-                // the desktop profile cache, saved items or session restore.
-                if (($state->tabs->items[$id]['url'] ?? null) === $url && $state->tabs->items[$id]['showWeb']) {
-                    $state->tabs->update($id, ['favicon' => $image]);
-                }
+                $state->acceptWebKitIcon($id, $url, $png, $image);
                 return;
             }
             $state->favicons->put($key, $image, $digest, $png);
