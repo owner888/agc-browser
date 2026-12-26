@@ -2288,6 +2288,7 @@ final class BrowserState
                 $this->window,
                 $this->webKitSession($profile),
                 uploads: !$this->isPrivate(),
+                historyHosts: !$this->isPrivate(),
             );
         } catch (Throwable $error) {
             $this->report($error->getMessage());

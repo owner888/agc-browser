@@ -146,6 +146,7 @@ final class WebKitPreview
         ?\MyPHP\Session $session = null,
         bool $initial = true,
         bool $uploads = false,
+        bool $historyHosts = false,
     ): array {
         $number = ++$this->sequence;
         $title = $this->browsing() ? 'New Tab' : "Preview $number";
@@ -164,6 +165,7 @@ final class WebKitPreview
             page: new PageOptions(
                 untrusted: true,
                 swipeNavigation: $this->browsing(),
+                swipeNavigationHost: $this->browsing() && $historyHosts,
                 session: $this->browsing() ? $session : null,
                 allowsFileUploads: $this->browsing() && $uploads,
                 devTools: DevTools::Disabled,

@@ -687,6 +687,50 @@
     [self capture:@"Edge restored"];
 }
 
+// Capture the held portion externally with simctl: the protected card
+// deliberately exposes neither a history label nor web pixels to AX.
+- (void)holdPreview:(XCUIElement *)page label:(NSString *)label {
+    CGRect frame = page.frame;
+    XCUICoordinate *start = [page coordinateWithNormalizedOffset:CGVectorMake(.015,.54)];
+    NSLog(@"Preview hold %@ %@", label, NSStringFromCGRect(frame));
+    [start pressForDuration:.08 thenDragToCoordinate:[start coordinateWithOffset:
+        CGVectorMake(frame.size.width*.46,0)] withVelocity:530 thenHoldForDuration:1.0];
+}
+
+- (void)testHistoryPreviewIsolation {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *page = app.webViews.firstMatch;
+    XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCUIElement *forward = [self button:app named:@"Forward" chinese:@"前进"];
+    XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    for (NSString *mode in @[@"regular", @"query", @"private"]) {
+        if ([mode isEqual:@"query"]) [self press:app named:@"New Tab" chinese:@"新标签页"];
+        if ([mode isEqual:@"private"]) {
+            [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
+            XCTAssertTrue([close waitForExistenceWithTimeout:10]);
+        }
+        [self navigate:app to:[mode isEqual:@"query"] ? @"example.com/?preview=fixture" : @"example.com"];
+        XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+        [self navigate:app to:@"www.iana.org/help/example-domains"];
+        XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+        CGRect original = link.frame;
+        [self holdPreview:page label:mode];
+        XCTAssertTrue(link.exists && !forward.enabled);
+        XCTAssertEqualWithAccuracy(original.origin.x, link.frame.origin.x, 1);
+        [self capture:[@"Settled " stringByAppendingString:mode]];
+    }
+    [self panPage:page start:.015 travel:.72];
+    XCTAssertTrue([example waitForExistenceWithTimeout:18]);
+    XCTAssertTrue(forward.enabled);
+    [close tap];
+    XCTAssertTrue([close waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue([link waitForExistenceWithTimeout:15]);
+    XCTAssertFalse(forward.enabled);
+    [self capture:@"Regular restored"];
+}
+
 - (void)testPageGestures {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];

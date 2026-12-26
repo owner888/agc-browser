@@ -189,6 +189,7 @@ Use MyPHP `37743757` for viewport-bounded lists. For the long-grid variant of th
 Drag a folder’s trailing grip onto the center of another folder to move the whole branch. Drag a nested folder or pin to the upper edge of its parent to move it out. `testFolderMoves` uses an empty catalog and example.com.
 Deleting a nonempty folder in the iPad preview asks before closing its pages. `testFolderDelete` verifies both cancellation and confirmation with a nested example.com pin. Repackage with MyPHP `a1d2e4a2` or a matching later launcher and PHP bridge.
 For live iPad pages, swipe inward from the leading 20 pt of the page for Back, or from the trailing edge for Forward. Release past the threshold to commit; short swipes cancel. Zoomed content keeps horizontal panning. `testEdgeHistory` exercises live sites and reading position. Build with the matching MyPHP `870176e8` launcher and PHP bridge.
+With MyPHP `1dd5c328` or later, the current document follows your finger. The preview is a direction and, on eligible regular pages, a hostname, not a cached screenshot. Private tabs and URLs with queries or fragments use direction only. Run `testHistoryPreviewIsolation` and capture the held portion with Simulator to compare all three modes.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

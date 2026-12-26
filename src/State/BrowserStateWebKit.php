@@ -180,6 +180,7 @@ trait BrowserStateWebKit
             $this->webKitSession($tab['profileId']),
             initial: false,
             uploads: !$this->isPrivate(),
+            historyHosts: !$this->isPrivate(),
         );
         if ($view !== null) {
             $this->views[$id] = $view;

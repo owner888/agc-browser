@@ -2446,5 +2446,25 @@ with the sidebar visible. Zoom and horizontal scroll views retain
 panning. Tested direct touch in LTR only; embedded custom carousels,
 RTL, hardware and snapshots are not qualified.
 
+### AGC-318 — Show protected destination feedback during history swipes
+
+Nook v1.7.0 `Packages/NookWeb/Sources/NookWeb/PageSession.swift`
+and `PageSession+SwipeBack+macOS.swift` guard cleanup against a newer
+swipe and describe a stranded snapshot over a restored page. Avoid
+the private workaround. Chromium iOS `ios/chrome/browser/side_swipe/
+ui_bundled/side_swipe_ui_controller.mm` and `side_swipe_navigation_view.mm`
+separate snapshot and directional feedback. Use a 64 pt direction
+badge and 100 ms rollback, but slide the actual clipped document;
+use a 250 ms departure, revalidate, then fade the cover on commit.
+This is not a replica of a cached-page transition.
+
+MyPHP 1dd5c328 handles all per-frame updates in UIKit. The two regular
+page creation paths opt into eligible hostname labels. Normal and
+private workspaces may both be ephemeral, so use `isPrivate()`, not
+store persistence. Never project document pixels, form contents, paths
+or titles. An ordinary domain can itself identify a sensitive site;
+this is not a detector. A hidden or superseded view drops its own card.
+No second live page, snapshot cache, additional request or PHP renderer.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
