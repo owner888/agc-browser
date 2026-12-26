@@ -2559,5 +2559,26 @@ Only explicit changes and view creation copy the small map. WebKit looks
 up each eligible main-frame request natively. Existing tabs do not reload
 in the background. A website may ignore its requested presentation.
 
+### AGC-324 — Qualify native video playback and picture in picture
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` delegates entering and
+leaving full-screen video to the owning macOS window. Chromium iOS
+`ios/web/web_state/ui/wk_web_view_configuration_provider.mm` opts into
+inline playback and `crw_wk_ui_handler.mm` considers fullscreen during
+permissions. On the two iPad simulators the system WebKit media document
+and AVKit already supply these controls. No JS player, new fullscreen
+permission, media decoder, audio entitlement or PHP per-frame work.
+
+Use MDN's public CC0 flower sample. ffprobe reported H.264, 960×540,
+5.005 seconds and a silent AAC track. The WebKit play and seek frames
+overlap, so use the center of the rendered video. Verify playback by
+elapsed time and Pause, not just the button. AVKit can keep the inline
+view in the accessibility tree, so measure the system media rectangle.
+PiP controls belong to SpringBoard; the short clip can end before a
+Pause tap arrives, so observe playback then completion and restore via
+the system action. Require the inline control to be hittable again.
+Only direct HTTPS MP4 is qualified here, not DRM, embedded third-party
+players, site scripts, sustained background playback or physical devices.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

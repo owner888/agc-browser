@@ -761,6 +761,83 @@
     [action tap];
 }
 
+- (void)testVideoPlayback {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"];
+    XCUIElement *page = app.webViews.firstMatch;
+    XCTAssertTrue([page waitForExistenceWithTimeout:25]);
+    XCUIElement *play = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Play", @"播放", @"Play Video", @"播放视频"]]].firstMatch;
+    XCTAssertTrue([play waitForExistenceWithTimeout:18]);
+    [self capture:@"Player ready"];
+    XCUIElement *pause = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause",@"暂停"]]].firstMatch;
+    // WebKit reports overlapping seek and play button frames. Use the visible video center.
+    XCUICoordinate *center = [page coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [center tap];
+    XCTAssertTrue([pause waitForExistenceWithTimeout:3]);
+    XCUIElement *elapsed = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"value IN %@", @[@"0:01",@"00:01",@"0:02",@"00:02"]]].firstMatch;
+    XCTAssertTrue([elapsed waitForExistenceWithTimeout:3]);
+    NSLog(@"Playback time %@",elapsed.value);
+    [self capture:@"Player running"];
+    [center tap];
+    XCTAssertTrue([play waitForExistenceWithTimeout:4]);
+    XCUIElement *expand = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Enter Full Screen",@"Enter Fullscreen",@"进入全屏幕"]]].firstMatch;
+    XCTAssertTrue([expand waitForExistenceWithTimeout:8]);
+    [expand tap];
+    // WebKit may keep the inline view in the accessibility tree while AVKit is presenting.
+    XCUIElement *done = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Done",@"Close",@"Exit Full Screen",@"完成",@"关闭",@"退出全屏幕"]]].firstMatch;
+    XCUIElement *movie = app.otherElements[@"Media"].firstMatch;
+    CGFloat width = app.frame.size.width;
+    NSPredicate *wide = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && fabs(item.frame.size.width - width) <= 1;
+    }];
+    [self expectationForPredicate:wide evaluatedWithObject:movie handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+    NSLog(@"Movie covers %.1f pt; inline %.1f pt", movie.frame.size.width, page.frame.size.width);
+    [self capture:@"Full movie"];
+    if (!done.exists) [[app coordinateWithNormalizedOffset:CGVectorMake(.5,.5)] tap];
+    XCTAssertTrue([done waitForExistenceWithTimeout:5]);
+    [self capture:@"Full controls"];
+    [done tap];
+    XCTAssertTrue([expand waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([movie waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue([[self button:app named:@"Address" chinese:@"地址"] waitForExistenceWithTimeout:6]);
+    XCTAssertLessThan(page.frame.size.width,width);
+    [self capture:@"Inline return"];
+}
+
+- (void)testPictureInPicture {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4"];
+    XCUIElement *pip = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Enter Picture in Picture",@"进入“画中画”"]]].firstMatch;
+    XCTAssertTrue([pip waitForExistenceWithTimeout:18]);
+    [pip tap];
+    XCUIApplication *system = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    XCUIElement *end = [system.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Exit Picture in Picture",@"Restore Full Screen",@"Return to App",@"返回App",@"恢复全屏幕",@"退出“画中画”"]]].firstMatch;
+    XCTAssertTrue([end waitForExistenceWithTimeout:5]);
+    XCUIElement *playing = [system.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause", @"暂停"]]].firstMatch;
+    XCTAssertTrue([playing waitForExistenceWithTimeout:3]);
+    [self capture:@"Picture in Picture"];
+    // This five-second clip may already end between querying Pause and tapping it.
+    // Wait for the system player to finish, then use its return action.
+    XCUIElement *paused = [system.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Play", @"播放"]]].firstMatch;
+    XCTAssertTrue([paused waitForExistenceWithTimeout:8]);
+    [end tap];
+    // Check for the restored player at the destination. The system UI
+    // process can keep an old PiP control in the accessibility hierarchy.
+    XCTAssertTrue([pip waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(pip.hittable);
+    [self capture:@"Picture return"];
+}
+
 - (void)testSiteDisplay {
     XCUIApplication *app = [self openPreview];
     XCUIElement *desktop = [app.webViews.staticTexts matchingPredicate:
