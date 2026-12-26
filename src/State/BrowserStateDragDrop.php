@@ -1590,14 +1590,26 @@ trait BrowserStateDragDrop
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
     }
 
-    /** @var array{keys:list<string>,index:int,originY?:float}|null Stable slots from press until lift. */
+    /** @var array{keys:list<string>,index:int,originY?:float,depths?:list<int>,height?:int}|null Stable slots from press until lift. */
     private ?array $grip = null;
 
     /** UIKit clears hover on lift. Resolve from translation in the source
      * section, not the last hover point or the desktop 38 pt row pitch. */
-    public function dragTabGrip(string $id, bool $pinned, float $dx, float $dy, bool $ended, float $originY = 0.0): void
-    {
-        if ($this->closed || !is_finite($dx) || !is_finite($dy) || $pinned && $this->isPrivate()) {
+    public function dragTabGrip(
+        string $id,
+        bool $pinned,
+        float $dx,
+        float $dy,
+        bool $ended,
+        float $originY = 22.0,
+    ): void {
+        if (
+            $this->closed
+            || !is_finite($dx)
+            || !is_finite($dy)
+            || !is_finite($originY)
+            || $pinned && $this->isPrivate()
+        ) {
             $this->cancelDrag();
             return;
         }
@@ -1605,19 +1617,32 @@ trait BrowserStateDragDrop
             $rows = $pinned ? $this->shownPinnedOutline() : $this->shownOrdinaryOutline();
             $keys = $pinned ? array_map(static fn(array $r) => $r['row']->savedId, $rows) : array_column($rows, 'key');
             $index = array_search($pinned ? $id : 'tab:' . $id, $keys, true);
-            if ($index === false || $ended && ($this->grip['keys'] ?? null) !== $keys) {
+            $depths = $pinned ? array_column($rows, 'depth') : [];
+            if (
+                $index === false
+                || $ended && (($this->grip['keys'] ?? null) !== $keys || ($this->grip['depths'] ?? null) !== $depths)
+            ) {
                 $this->cancelDrag();
                 return;
             }
             if (!$ended) {
-                $this->grip = ['keys' => $keys, 'index' => $index, 'originY' => $originY];
+                $this->grip = [
+                    'keys' => $keys,
+                    'index' => $index,
+                    'originY' => $originY,
+                    'depths' => $depths,
+                    // Includes collapsed children. Never walk a subtree on each move.
+                    'height' => $pinned ? $this->saved->folderHeight($id) : 0,
+                ];
                 $this->draggingRowId = $id;
                 $this->updateDragPointer(
                     $pinned ? $this->savedDisplayTitle($id) : $this->tabLabel($rows[$index]['tab']),
                     $pinned ? $this->savedDisplayIcon($id) : $rows[$index]['tab']['favicon'],
-                    $pinned ? 'pin.fill' : 'globe',
+                    !$pinned
+                        ? 'globe'
+                        : ($rows[$index]['row']->kind === BrowserSavedItems::FOLDER ? 'folder.fill' : 'pin.fill'),
                     null,
-                    22.0,
+                    $originY,
                 );
                 $this->dragGrabX = max(0.0, $this->sidebarWidth - 42.0);
             }
@@ -1629,6 +1654,9 @@ trait BrowserStateDragDrop
         // Translation is in window coordinates. The original press in the
         // source's current coordinates also tracks movement under a still finger.
         $dy += $originY - $this->grip['originY'];
+        if ($pinned) {
+            $dy += $this->grip['originY'] - 22.0; // measure the landing from the source row's center
+        }
         $stride = 46.0; // 44 pt label and 2 pt source-list gap
         $steps = (int) round($dy / $stride);
         $target = $this->grip['index'] + $steps;
@@ -1643,12 +1671,22 @@ trait BrowserStateDragDrop
         ) {
             $valid = false; // a folder cannot enter its own subtree
         }
-        // The middle half of a folder accepts a pin. Edges still reorder.
+        // The middle half accepts a pin or an entire folder. The line
+        // below an expanded header belongs to its first child level.
         $into =
             $valid
-            && $source === BrowserSavedItems::PINNED
+            && $pinned
             && ($this->saved->items[$key]->kind ?? null) === BrowserSavedItems::FOLDER
             && abs($dy - ($steps * $stride)) <= 11;
+        $depths = $this->grip['depths'];
+        $depth = $depths[$target] ?? 0;
+        if ($into || $steps > 0 && ($depths[$target + 1] ?? 0) > $depth) {
+            ++$depth;
+        }
+        if (($depth + $this->grip['height']) > BrowserSavedItems::MAX_FOLDER_DEPTH) {
+            $valid = $into = false;
+        }
+        $this->dropDepth = $valid ? $depth : 0;
         $this->dropTargetFolderId = $into ? $key : null;
         if (!$ended) {
             if (($input = $this->window?->runtime?->input) !== null && $input->mouseDown) {

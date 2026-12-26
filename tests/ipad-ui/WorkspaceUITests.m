@@ -777,6 +777,86 @@
     XCTAssertTrue([parent waitForNonExistenceWithTimeout:6]);
 }
 
+- (void)dragGrip:(XCUIElement *)source atX:(CGFloat)x to:(XCUIElement *)target offset:(CGFloat)dy {
+    CGRect row = source.frame;
+    CGFloat y = CGRectGetMidY(target.frame) + dy;
+    NSLog(@"Grip %@ -> %@ offset %.0f",NSStringFromCGRect(row),NSStringFromCGRect(target.frame),dy);
+    XCUICoordinate *grip = [[source coordinateWithNormalizedOffset:CGVectorMake(0,.5)]
+                            coordinateWithOffset:CGVectorMake(x-CGRectGetMinX(row),0)];
+    [grip pressForDuration:.12 thenDragToCoordinate:[grip coordinateWithOffset:CGVectorMake(0,y-CGRectGetMidY(row))]];
+}
+
+- (void)testFolderMoves {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertFalse(pin.exists || app.buttons[@"Books"].exists || app.buttons[@"Reading"].exists,
+                   @"Use an empty saved-items catalog");
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *books = [self renameNewFolder:app to:@"Books"];
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *reading = [self renameNewFolder:app to:@"Reading"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:25]);
+    [pin pressForDuration:1.0];
+    [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:12]);
+    CGFloat x = CGRectGetMaxX(pin.frame)-22;
+    [self dragGrip:pin atX:x to:reading offset:0];
+    [reading tap];
+    XCTAssertTrue([pin waitForNonExistenceWithTimeout:6]);
+    [books tap]; // a closed, empty destination
+    [self dragGrip:reading atX:x to:books offset:0];
+    [self capture:@"Moved branch"];
+    XCTAssertTrue(reading.exists);
+    XCTAssertFalse(pin.exists);
+    [books tap];
+    XCTAssertTrue([reading waitForNonExistenceWithTimeout:6]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([books waitForExistenceWithTimeout:12]);
+    XCTAssertFalse(reading.exists || pin.exists);
+    [books tap];
+    XCTAssertTrue([reading waitForExistenceWithTimeout:6]);
+    XCTAssertFalse(pin.exists);
+    [reading tap];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:6]);
+    [pin tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Nested website"];
+    [self dragGrip:books atX:x to:reading offset:0]; // invalid parent cycle
+    XCTAssertTrue(books.exists && reading.exists && pin.exists);
+    [self dragGrip:pin atX:x to:books offset:0];
+    [reading tap];
+    XCTAssertTrue(pin.exists && body.exists);
+    [self capture:@"Parent website"];
+    [self dragGrip:pin atX:x to:books offset:-17];
+    XCTAssertLessThan(CGRectGetMidY(pin.frame),CGRectGetMidY(books.frame));
+    [books tap];
+    XCTAssertTrue([reading waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue(pin.exists && body.exists);
+    [self capture:@"Root website"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([pin waitForExistenceWithTimeout:12]);
+    XCTAssertFalse(reading.exists);
+    [books tap];
+    XCTAssertTrue([reading waitForExistenceWithTimeout:6]);
+    [self dragGrip:reading atX:x to:books offset:-17];
+    [books tap];
+    XCTAssertTrue(reading.exists);
+    XCTAssertLessThan(CGRectGetMidY(reading.frame),CGRectGetMidY(books.frame));
+    [self capture:@"Root folders"];
+    [pin pressForDuration:1.0];
+    [self press:app named:@"Remove Pin" chinese:@"取消固定"];
+    XCTAssertTrue([pin waitForNonExistenceWithTimeout:6]);
+    for (XCUIElement *folder in @[reading,books]) {
+        [folder pressForDuration:1.0];
+        [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+        XCTAssertTrue([folder waitForNonExistenceWithTimeout:6]);
+    }
+}
+
 - (void)testPinFolder {
     XCUIApplication *app = [self openPreview];
     XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;

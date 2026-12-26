@@ -186,6 +186,7 @@ With an empty test catalog, `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_FAVORITE_GRID
 On touch, swipe to scroll Favorites beyond three rows. Pause briefly before dragging to reorder, or hold still for the menu. This requires MyPHP `77d92f1f` or later with local value drags. To run `testFavoriteOverflow`, stop a disposable preview with one space and no saved items, apply `tests/ipad-ui/favorite-overflow.sql` to its workspace store (expect 13 inserts), enable `AGC_TEST_FAVORITE_OVERFLOW=1`, and discard the fixture afterwards. Opening the last tile requires live IANA HTTPS.
 Use MyPHP `37743757` for viewport-bounded lists. For the long-grid variant of the disposable fixture, set `.parameter set :total 81` in the SQLite CLI before reading the SQL (expect 81 inserts) and run `testFavoriteLongGrid` with `AGC_TEST_FAVORITE_LONG=1`. For the headless timing sample run `AGC_BENCH_FAVORITES=1 myphp test tests/ipad_preview_test.php`.
 `testNestedFolders` uses a clean preview to rename a parent and its child with the soft keyboard, verify collapsed state after restart, and remove both.
+Drag a folder’s trailing grip onto the center of another folder to move the whole branch. Drag a nested folder or pin to the upper edge of its parent to move it out. `testFolderMoves` uses an empty catalog and example.com.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

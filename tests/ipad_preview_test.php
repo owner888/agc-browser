@@ -605,6 +605,58 @@ $regular->toggleFolder($folder, false);
 $regular->toggleFolder($folder, true);
 check(!$regular->saved->get($inner)->open, 'parent disclosure preserves the independent child state');
 $regular->removeSaved($folder);
+
+$books = $regular->createFolder(title: 'Books');
+$reading = $regular->createFolder(title: 'Reading');
+$site = $regular->saved->create(
+    $regular->spaces->selection,
+    'pinned',
+    'https://example.com/',
+    'Site',
+    parentId: $reading,
+);
+$regular->toggleFolder($books, false);
+$regular->dragTabGrip($reading, true, 0, -46, false);
+same($books, $regular->dropTargetFolderId, 'a folder grip previews a move inside a closed sibling');
+$regular->dragTabGrip($reading, true, 0, -46, true);
+same([$reading, $books], $regular->saved->folderChain($site), 'moving a folder preserves its pin');
+check($regular->saved->get($books)->open, 'moving inside reveals the destination');
+$regular->dragTabGrip($books, true, 0, 46, false);
+same(null, $regular->dropTargetFolderId, 'a descendant never highlights as a parent');
+$regular->dragTabGrip($books, true, 0, 46, true);
+same(null, $regular->saved->get($books)->parentId, 'a folder cannot enter a child folder');
+$regular->dragTabGrip($site, true, 0, -92, false);
+$regular->dragTabGrip($site, true, 0, -92, true);
+same([$books], $regular->saved->folderChain($site), 'a pin can move from child to parent');
+$regular->dragTabGrip($site, true, 0, -109, false);
+$regular->dragTabGrip($site, true, 0, -109, true);
+same([], $regular->saved->folderChain($site), 'the upper edge of the parent releases the pin to the root');
+$regular->removeSaved($site);
+$regular->dragTabGrip($reading, true, 0, -63, false);
+$regular->moveSaved($reading, 'folder', null, $books); // same visible IDs, different nesting
+$regular->dragTabGrip($reading, true, 0, -63, true);
+same(
+    $books,
+    $regular->shownPinnedOutline()[0]['row']->savedId,
+    'changing depth invalidates even a visually identical drop',
+);
+$regular->removeSaved($reading);
+$deep = $books;
+foreach (range(2, 4) as $level) {
+    $deep = $regular->createFolder($deep, title: "Level $level");
+}
+$branch = $regular->createFolder(title: 'Branch');
+$leaf = $regular->createFolder($branch, title: 'Leaf');
+$regular->toggleFolder($branch, false);
+$regular->dragTabGrip($branch, true, 0, -46, false);
+same(null, $regular->dropTargetFolderId, 'depth check includes hidden descendants');
+$regular->dragTabGrip($branch, true, 0, -46, true);
+same([$branch], $regular->saved->folderChain($leaf), 'an over-depth move leaves the subtree intact');
+check(!$regular->showError, 'an invalid landing cancels rather than raising a save error');
+$regular->dragTabGrip($branch, true, 0, -92, false);
+$regular->dragTabGrip($branch, true, 0, -92, true);
+same(4, $regular->saved->folderDepth($leaf), 'a five-level tree remains valid');
+$regular->removeSaved($books);
 $workspace->frame(3);
 $workspace->clickLabel('Actions');
 $workspace->frame(3);

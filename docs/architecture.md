@@ -2398,5 +2398,18 @@ rather than adding another sheet. The existing touch editor selected
 the localized title and submitted the replacement with Return. Verify
 parent and child independently, including a cold start while folded.
 
+### AGC-315 — Move pinned folders with their children on touch
+
+Nook v1.7.0 `Packages/NookUI/Sources/NookUI/Rows/TabFolderView.swift`
+highlights the destination independently of disclosure. Chromium
+`components/bookmarks/browser/bookmark_model.cc` rejects moves to
+descendants. Keep our 20 pt indentation and 44 pt grips. Snapshot
+the visible keys and depths and the moving subtree height once, not
+on every frame. Use the actual grab offset. Center highlights a
+folder, the insertion line follows its target depth. A drop above
+a parent lifts an item out. The existing saved model checks the
+destination again when committing. No new native or database API.
+The maximum of five folder levels counts hidden descendants too.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
