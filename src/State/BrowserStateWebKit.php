@@ -296,11 +296,49 @@ trait BrowserStateWebKit
         ];
     }
 
+    public function openWebKitSiteSettings(array $site): void
+    {
+        if ($this->webKitSiteDisplay() !== $site) {
+            return;
+        }
+        $view = $this->activeView();
+        $context =
+            !$this->isPrivate() && $view && !$view->isDestroyed() && $view->page()->url() === $site['url']
+                ? $view->page()->popupContext()
+                : 0;
+        $this->webKitDisplaySite = $site + ['popup' => $context];
+        $this->webKitDisplayVisible = true;
+    }
+
+    public function allowWebKitPopup(array $site): void
+    {
+        if ($this->webKitDisplaySite !== $site || $this->isPrivate() || ($site['popup'] ?? 0) <= 0) {
+            return;
+        }
+        $this->webKitDisplaySite = null;
+        $context = $site['popup'];
+        unset($site['popup']);
+        if ($this->webKitSiteDisplay() !== $site) {
+            return;
+        }
+        $view = $this->activeView();
+        if (!$view || $view->isDestroyed() || !$view->page()->allowNextSameOriginPopup($context)) {
+            $this->report('The operation couldn’t be completed.');
+            return;
+        }
+        $this->showToast(
+            'macwindow',
+            String(localized: 'Allow One Same-Site Pop-Up (20s)'),
+            $site['host'],
+            tabId: $site['tab'],
+        );
+    }
+
     public function setWebKitSiteDisplay(array $site, string $mode): void
     {
         if (
             $this->webKitDisplaySite !== $site
-            || $this->webKitSiteDisplay() !== $site
+            || $this->webKitSiteDisplay() !== array_diff_key($site, ['popup' => true])
             || !in_array($mode, ['default', 'desktop', 'mobile'], true)
             || $site['mode'] === $mode
         ) {

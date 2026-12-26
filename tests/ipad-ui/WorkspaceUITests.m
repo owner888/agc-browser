@@ -908,6 +908,46 @@
     [self capture:@"Picture return"];
 }
 
+- (void)testRelatedPopup {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/javascriptPage.html"];
+    XCUIElement *link = app.webViews.links[@"Click me to open a new window"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Site Settings" chinese:@"网站设置"];
+    [self capture:@"Popup choice"];
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27) {
+        XCTAssertTrue([[self button:app named:@"Request Desktop Site" chinese:@"请求桌面网站"] waitForExistenceWithTimeout:6]);
+        XCTAssertFalse([self button:app named:@"Allow One Same-Site Pop-Up (20s)" chinese:@"允许一次同站弹窗（20 秒）"].exists);
+        [self press:app named:@"Cancel" chinese:@"取消"];
+        return;
+    }
+    [self linkAction:app en:@"Allow One Same-Site Pop-Up (20s)" zh:@"允许一次同站弹窗（20 秒）"];
+    [link tap];
+    XCUIElement *close = app.webViews.links[@"this"].firstMatch;
+    XCTAssertTrue([close waitForExistenceWithTimeout:12]);
+    [self capture:@"Related window"];
+    // The link can report non-hittable while the form sheet is presenting.
+    CGRect target = close.frame;
+    [[[app coordinateWithNormalizedOffset:CGVectorMake(0,0)]
+        coordinateWithOffset:CGVectorMake(CGRectGetMidX(target), CGRectGetMidY(target))] tap];
+    XCTAssertTrue([close waitForNonExistenceWithTimeout:5]);
+    XCTAssertTrue([link waitForExistenceWithTimeout:6]);
+    [self capture:@"Opener return"];
+    [link tap];
+    XCTAssertFalse([close waitForExistenceWithTimeout:4]);
+    XCTAssertTrue(link.exists);
+    [self menu:app choose:@"Site Settings" chinese:@"网站设置"];
+    [self linkAction:app en:@"Allow One Same-Site Pop-Up (20s)" zh:@"允许一次同站弹窗（20 秒）"];
+    [link tap];
+    XCTAssertTrue([close waitForExistenceWithTimeout:12]);
+    XCUIElement *bar = app.navigationBars[@"www.selenium.dev"].firstMatch;
+    XCTAssertTrue([bar waitForExistenceWithTimeout:6]);
+    [bar.buttons.firstMatch tap];
+    XCTAssertTrue([close waitForNonExistenceWithTimeout:6]);
+    XCTAssertTrue([link waitForExistenceWithTimeout:6]);
+    [self capture:@"Native close"];
+}
+
 - (void)testSiteDisplay {
     XCUIApplication *app = [self openPreview];
     XCUIElement *desktop = [app.webViews.staticTexts matchingPredicate:

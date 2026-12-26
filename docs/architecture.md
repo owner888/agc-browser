@@ -2649,5 +2649,26 @@ termination for a further 65 seconds before activating. Both clocks advanced
 not acoustic output, a guarantee of continuous audio, lock screen controls
 or multi-hour physical-device operation.
 
+### AGC-329 — Offer a single same-origin related window in site settings
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` creates a related view
+for sign-in flows. Chromium iOS `crw_wk_ui_handler.mm` also requires
+the configuration supplied by WebKit and documents the gesture gap.
+An independent tab cannot reconstitute the opener. Do not infer trust
+from a URL pattern or private gesture metadata. A regular iPadOS 27+
+user may grant the current secure foreground document one `window.open`
+GET to the exact same origin within 20 seconds. The site may spend
+that grant; do not offer it in private browsing or for hosts over
+32 characters. Ordinary links and target=_blank retain their own policy.
+
+The PHP settings dialog captures the native context. Recheck at selection
+and window creation. MyPHP owns the system form sheet, shows the host,
+uses the opener's isolated store and content controller, and keeps the
+normal TLS, response and permission checks. No child PHP events or app
+bridge. One child, no nested window, foreign navigation or file grant.
+The child can communicate with its opener as a same-origin web page;
+it is not a fresh security principal. This is not a general provider,
+paywall, banking, or payment integration.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

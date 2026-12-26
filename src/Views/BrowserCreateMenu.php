@@ -72,6 +72,11 @@ final class BrowserCreateMenu
                     $action('System Default', 'default'),
                     $action('Request Desktop Site', 'desktop'),
                     $action('Request Mobile Site', 'mobile'),
+                    ...(
+                        ($site['popup'] ?? 0) > 0
+                            ? [Button('Allow One Same-Site Pop-Up (20s)', action: fn() => $s->allowWebKitPopup($site))]
+                            : []
+                    ),
                     Button('Cancel', role: \ButtonRole::cancel),
                 ],
             );
@@ -149,15 +154,9 @@ final class BrowserCreateMenu
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
                 : null,
-            $site === null ? null : self::row($s, 'site-view', 'Site Settings', 'display', '', static function () use (
-                    $s,
-                    $site,
-                ): void {
-                    if ($s->webKitSiteDisplay() === $site) {
-                        $s->webKitDisplaySite = $site;
-                        $s->webKitDisplayVisible = true;
-                    }
-                }),
+            $site === null
+                ? null
+                : self::row($s, 'site-view', 'Site Settings', 'display', '', fn() => $s->openWebKitSiteSettings($site)),
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'media', 'Site Permissions…', 'hand.raised', '', $s->showWebKitMedia(...))
                 : null,
