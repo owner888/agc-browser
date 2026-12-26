@@ -2670,5 +2670,26 @@ The child can communicate with its opener as a same-origin web page;
 it is not a fresh security principal. This is not a general provider,
 paywall, banking, or payment integration.
 
+### AGC-330 — Return from provider-hosted consent on a single navigation
+
+Nook v1.7.0 `PageSession+Navigation.swift` considers completion when
+an OAuth page finishes. Chromium iOS `crw_wk_navigation_handler.mm`
+separates provisional redirects from commits. Do not infer identity
+from a callback parameter, copy a form, or consider a redirect proof
+of sign-in. Enable MyPHP IOS-WK-67 only on the standard iPad path.
+
+The direct host load must land exactly one origin away. Its landing
+page may POST to itself. The native delegate binds the form navigation
+to one WKNavigation and can accept a bodyless server GET back to the
+original origin, still subject to public HTTPS policy. The first attempt
+failed: the 303 and clean GET retained FormSubmitted, not Other. The
+two-host server checked exact request receipts, including no third-site
+or method-preserving cross-site POST. On 26 the host's original GET label
+cannot authenticate a separate web form, so that return stays off.
+
+These are synthetic provider and relying-site endpoints. No real account,
+credentials, paid transaction, multi-step provider, token exchange or
+unrestricted cross-origin window is implied.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -165,6 +165,7 @@ final class WebKitPreview
             page: new PageOptions(
                 untrusted: true,
                 allowsCrossOriginRedirects: $this->browsing(),
+                allowsFormReturn: $this->mode === 'standard',
                 swipeNavigation: $this->browsing(),
                 swipeNavigationHost: $this->browsing() && $historyHosts,
                 session: $this->browsing() ? $session : null,
