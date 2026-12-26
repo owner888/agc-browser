@@ -42,9 +42,9 @@ try {
         $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
         $info = (array) $target->ios->infoPlist;
         same(
-            ['processing'],
+            ['processing', 'audio'],
             $info['UIBackgroundModes'] ?? null,
-            'continued downloads only, no location background mode',
+            'continued downloads and media playback only, no background location',
         );
         same(
             [$target->identifier . '.myphp.download.*'],

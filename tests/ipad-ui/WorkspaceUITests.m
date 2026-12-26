@@ -761,6 +761,47 @@
     [action tap];
 }
 
+- (void)testBackgroundAudio {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/gear0/prog_index.m3u8"];
+    XCUIElement *page = app.webViews.firstMatch;
+    XCTAssertTrue([page waitForExistenceWithTimeout:25]);
+    XCUIElement *transport = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause",@"暂停",@"Play",@"播放"]]].firstMatch;
+    XCTAssertTrue([transport waitForExistenceWithTimeout:20]);
+    [self addTeardownBlock:^{ [app terminate]; }];
+    [self capture:@"Audio start"];
+    XCUIElement *pause = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Pause",@"暂停"]]].firstMatch;
+    if (!pause.exists) [transport tap];
+    XCTAssertTrue([pause waitForExistenceWithTimeout:6]);
+    XCUIElement *elapsed = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"value MATCHES %@", @"[0-9]+:[0-9]{2}"]].firstMatch;
+    XCTAssertTrue([elapsed waitForExistenceWithTimeout:8]);
+    NSInteger (^seconds)(NSString *) = ^NSInteger(NSString *clock) {
+        NSArray *parts = [clock componentsSeparatedByString:@":"];
+        return [parts.firstObject integerValue]*60 + [parts.lastObject integerValue];
+    };
+    NSInteger before = seconds(elapsed.value);
+    NSLog(@"Before Home %@",elapsed.value);
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10]);
+    // A background endurance window, not a delay to make the controls appear.
+    // WebKit media runs out of process. Suspension of the UI process is
+    // allowed; compare the player clock across a full minute of suspension.
+    BOOL suspended = [app waitForState:XCUIApplicationStateRunningBackgroundSuspended timeout:45];
+    NSLog(@"Host suspended %d", suspended);
+    XCTAssertFalse([app waitForState:XCUIApplicationStateNotRunning timeout:65]);
+    [app activate];
+    XCTAssertTrue([elapsed waitForExistenceWithTimeout:8]);
+    NSLog(@"After Home %@",elapsed.value);
+    [self capture:@"Audio return"];
+    NSInteger progress = seconds(elapsed.value) - before;
+    XCTAssertGreaterThanOrEqual(progress, 60);
+    XCTAssertTrue(pause.exists);
+    [pause tap];
+}
+
 - (void)testHLSPlayback {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8"];

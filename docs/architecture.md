@@ -2630,5 +2630,24 @@ past the 9.97667-second first segment, then reveal controls and pause.
 Both rendered Gear 4 at 00:00:11.14. This is clear HLS VOD, not encrypted
 media, a third-party web player, ABR switching or live latency evidence.
 
+### AGC-328 — Declare and exercise WebKit background audio playback
+
+Chromium iOS `ios/chrome/app/resources/Info.plist` and Apple's
+[media playback guide](https://developer.apple.com/documentation/avfoundation/configuring-your-app-for-media-playback)
+declare background audio. Nook v1.7.0 `PageSession+AudioDevice+iOS.swift`
+relies on page observations, not hardware output. Add the `audio` mode
+alongside `processing`; leave session activation, streaming and routing
+to WebKit. No artificial keepalive, forced app audio session, background
+location or new capture grant. MyPHP still resets capture on background.
+
+The baseline advanced 19 seconds around Home, too short to assess
+suspension. An initial test incorrectly required the UI process not to
+suspend. Both suspended around 33 seconds. The corrected test uses Apple's
+audio-only BipBop HLS rendition, observes suspension, then watches for
+termination for a further 65 seconds before activating. Both clocks advanced
+99 seconds and still offered Pause. This measures the player timeline,
+not acoustic output, a guarantee of continuous audio, lock screen controls
+or multi-hour physical-device operation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

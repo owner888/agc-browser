@@ -199,6 +199,7 @@ On a loaded iPad page, choose **Actions → Site Settings** and request desktop,
 An explicit iPad URL load can follow up to eight public HTTPS origin changes on its server GET chain. Web clicks and new windows still require review.
 Known OAuth endpoints and common authorization response fields are excluded from automatic iPad history and tab restore. This is a heuristic, not a guarantee against sensitive URLs.
 `testHLSPlayback` verifies the Apple BipBop test pattern through the second segment on both simulators. No encrypted media or subscription-service claim.
+The iPad target declares background audio for WebKit playback. `testBackgroundAudio` checks the HLS player clock through Home and host suspension, not actual sound or device lock.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
