@@ -611,6 +611,82 @@
     XCTAssertTrue([self startSearch:app].exists);
 }
 
+- (void)waitForPan:(XCUIElement *)item from:(CGFloat)origin {
+    NSPredicate *moved = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *element, NSDictionary *bindings) {
+        return element.exists && CGRectGetMidY(element.frame) < origin - 60;
+    }];
+    [self expectationForPredicate:moved evaluatedWithObject:item handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+}
+
+// Gesture coordinates belong to the visible page, not the entire window.
+- (void)panPage:(XCUIElement *)page start:(CGFloat)fraction travel:(CGFloat)distance {
+    CGRect frame = page.frame;
+    NSLog(@"History pan %@ x %.02f dx %.02f",NSStringFromCGRect(frame),fraction,distance);
+    XCUICoordinate *start = [page coordinateWithNormalizedOffset:CGVectorMake(fraction,.52)];
+    [start pressForDuration:.08 thenDragToCoordinate:[start coordinateWithOffset:
+        CGVectorMake(frame.size.width*distance,0)] withVelocity:660 thenHoldForDuration:.15];
+}
+
+- (void)testEdgeHistory {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCUIElement *page = app.webViews.firstMatch;
+    XCUIElement *back = [self button:app named:@"Back" chinese:@"后退"];
+    XCUIElement *forward = [self button:app named:@"Forward" chinese:@"前进"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(back.enabled);
+    XCTAssertFalse(forward.enabled);
+    [self capture:@"Edge origin"];
+    [self panPage:page start:.015 travel:.17]; // short: cancel
+    [self panPage:page start:.28 travel:.63]; // not an edge
+    XCTAssertTrue(link.exists && !forward.enabled);
+    [self capture:@"Edge cancelled"];
+    [self panPage:page start:.015 travel:.72];
+    XCTAssertTrue([example waitForExistenceWithTimeout:18]);
+    XCTAssertTrue(forward.enabled);
+    [self capture:@"Edge back"];
+    [self panPage:page start:.985 travel:-.72];
+    XCTAssertTrue([link waitForExistenceWithTimeout:18]);
+    XCTAssertTrue(back.enabled && !forward.enabled);
+    [self capture:@"Edge forward"];
+    [link tap];
+    XCUIElement *reserved = app.buttons[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([reserved waitForExistenceWithTimeout:25]);
+    [self panPage:page start:.015 travel:.72];
+    XCTAssertTrue([link waitForExistenceWithTimeout:18]);
+    [self panPage:page start:.985 travel:-.72];
+    XCTAssertTrue([reserved waitForExistenceWithTimeout:18]);
+    [self capture:@"Edge same origin"];
+
+    // A vertical drag from the same leading edge still scrolls the document.
+    XCUIElement *marker = page.staticTexts[@"Policy-reserved domains"].firstMatch;
+    XCTAssertTrue([marker waitForExistenceWithTimeout:8]);
+    CGFloat before = CGRectGetMidY(marker.frame);
+    XCUICoordinate *edge = [page coordinateWithNormalizedOffset:CGVectorMake(.015,.76)];
+    [edge pressForDuration:.08 thenDragToCoordinate:[edge coordinateWithOffset:CGVectorMake(5,-275)]
+           withVelocity:280 thenHoldForDuration:.3];
+    [self waitForPan:marker from:before];
+    CGFloat scrolled = CGRectGetMidY(marker.frame);
+    XCTAssertLessThan(scrolled,before-70);
+    [self capture:@"Edge scrolled"];
+    [self panPage:page start:.015 travel:.72];
+    XCTAssertTrue([link waitForExistenceWithTimeout:18]);
+    [self panPage:page start:.985 travel:-.72];
+    NSPredicate *restored = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && fabs(CGRectGetMidY(item.frame)-scrolled) < 10;
+    }];
+    [self expectationForPredicate:restored evaluatedWithObject:marker handler:nil];
+    [self waitForExpectationsWithTimeout:15 handler:nil];
+    NSLog(@"Edge scroll %.1f -> %.1f restored %.1f",before,scrolled,CGRectGetMidY(marker.frame));
+    [self capture:@"Edge restored"];
+}
+
 - (void)testPageGestures {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
@@ -645,6 +721,15 @@
     [self waitForExpectationsWithTimeout:6 handler:nil];
     [self capture:@"Pinch zoom"];
     XCTAssertGreaterThan(heading.frame.size.height, original * 1.2);
+    // With a forward item, a trailing-edge swipe on the magnified page
+    // must pan the content instead of advancing through history.
+    CGFloat x = CGRectGetMinX(heading.frame);
+    [self panPage:page start:.985 travel:-.72];
+    XCTAssertTrue(heading.exists && link.exists);
+    NSLog(@"Zoom pan %.1f -> %.1f",x,CGRectGetMinX(heading.frame));
+    XCTAssertLessThan(CGRectGetMinX(heading.frame),x-50);
+    XCTAssertTrue([self button:app named:@"Forward" chinese:@"前进"].enabled);
+    [self capture:@"Edge zoom pan"];
 }
 
 - (void)testFindInPage {
@@ -1727,13 +1812,6 @@
     }];
     [self expectationForPredicate:resized evaluatedWithObject:window handler:nil];
     [self waitForExpectationsWithTimeout:10 handler:nil];
-}
-- (void)waitForPan:(XCUIElement *)item from:(CGFloat)origin {
-    NSPredicate *moved = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *element, NSDictionary *bindings) {
-        return element.exists && CGRectGetMidY(element.frame) < origin - 60;
-    }];
-    [self expectationForPredicate:moved evaluatedWithObject:item handler:nil];
-    [self waitForExpectationsWithTimeout:8 handler:nil];
 }
 - (void)testTabScroll {
     XCUIApplication *app = [self openPreview];

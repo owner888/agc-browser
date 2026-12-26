@@ -163,6 +163,7 @@ final class WebKitPreview
         $view = $window->newWebView(new WebViewOptions(
             page: new PageOptions(
                 untrusted: true,
+                swipeNavigation: $this->browsing(),
                 session: $this->browsing() ? $session : null,
                 allowsFileUploads: $this->browsing() && $uploads,
                 devTools: DevTools::Disabled,

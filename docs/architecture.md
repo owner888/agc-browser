@@ -2424,5 +2424,27 @@ dialog; reject changed branches. Only the explicit menu command walks
 the tree. Empty folders and desktop actions are unchanged. Use matching
 MyPHP a1d2e4a2 PHP and launcher so UIKit receives destructive roles.
 
+### AGC-317 — Navigate live history from the edges of the web page
+
+Nook v1.7.0 d4cc502a `Packages/NookWeb/Sources/NookWeb/PageSession.swift`
+turns on implicit WebKit navigation. Its `PageSession+SwipeBack+macOS.swift`
+distinguishes an unconsumed wheel swipe from page scrolling. For an
+isolated page, implicit cross-origin history lacks a host token before
+the WebKit cursor moves. Do not change those checks. Chromium iOS
+`ios/chrome/browser/side_swipe/ui_bundled/side_swipe_ui_controller.mm`
+and `side_swipe_navigation_view.mm` inform the page-edge width (20 pt),
+minimum distance (32 pt), velocity projection (100 ms) and threshold
+(53%). No saved screenshot or interactive transition is presented.
+
+Use the existing `PageOptions` opt-in for real iPad browsing only.
+MyPHP 870176e8 owns movement and cancellation in UIKit, validates
+the visible page, frame, decision ticket and exact adjacent entries
+again on release and calls the same native traversal as the toolbar.
+There is no PHP per-move work, simulated link visit, JavaScript IPC,
+or new origin exception. The leading edge starts at the document even
+with the sidebar visible. Zoom and horizontal scroll views retain
+panning. Tested direct touch in LTR only; embedded custom carousels,
+RTL, hardware and snapshots are not qualified.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
