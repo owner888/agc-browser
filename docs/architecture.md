@@ -2485,5 +2485,18 @@ the synthetic DOM and native view together and verifies observer
 cleanup. `testEdgeHistory` leaves a scrolled IANA page for example.com,
 swipes back, uses the actual Reload button and checks the section again.
 
+### AGC-320 — Verify link coordinates after a cancelled swipe
+
+A visible rollback did not prove a usable page. On 27.2 WebKit could
+keep the link at x=497 instead of x=325 after the pixels had settled.
+Waiting for the frame did not fix it. As in the AGC-318 Chromium and
+Nook review, keep the visual transition separate from the real document.
+MyPHP 21a92b11 now translates only the Core Animation presentation layer.
+The model stays at identity. The app test requires the actual link frame
+to settle within 1 pt in regular, query and private cases. Compare the
+held card separately: the final 26.0/27.2 captures had 1,824/1,811 dark
+label pixels on regular pages and zero on both redacted cards. This is
+a simulator accessibility geometry check, not a VoiceOver speech test.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -736,7 +736,11 @@
         CGRect original = link.frame;
         [self holdPreview:page label:mode];
         XCTAssertTrue(link.exists && !forward.enabled);
-        XCTAssertEqualWithAccuracy(original.origin.x, link.frame.origin.x, 1);
+        NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+            return item.exists && fabs(item.frame.origin.x - original.origin.x) <= 1;
+        }];
+        [self expectationForPredicate:settled evaluatedWithObject:link handler:nil];
+        [self waitForExpectationsWithTimeout:5 handler:nil];
         [self capture:[@"Settled " stringByAppendingString:mode]];
     }
     [self panPage:page start:.015 travel:.72];

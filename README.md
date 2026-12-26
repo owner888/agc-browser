@@ -191,6 +191,7 @@ Deleting a nonempty folder in the iPad preview asks before closing its pages. `t
 For live iPad pages, swipe inward from the leading 20 pt of the page for Back, or from the trailing edge for Forward. Release past the threshold to commit; short swipes cancel. Zoomed content keeps horizontal panning. `testEdgeHistory` exercises live sites and reading position. Build with the matching MyPHP `870176e8` launcher and PHP bridge.
 With MyPHP `1dd5c328` or later, the current document follows your finger. The preview is a direction and, on eligible regular pages, a hostname, not a cached screenshot. Private tabs and URLs with queries or fragments use direction only. Run `testHistoryPreviewIsolation` and capture the held portion with Simulator to compare all three modes.
 `testEdgeHistory` also verifies toolbar Reload after crossing back to a scrolled IANA document. Use MyPHP `ab41c259` or later for the iPadOS 27.2 late-reset repair.
+Use MyPHP `21a92b11` or later for stable link coordinates after cancellation. `testHistoryPreviewIsolation` checks the web link itself, not just the toolbar, after every rollback.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
