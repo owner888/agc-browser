@@ -183,6 +183,7 @@ On iPad, an explicit Favorite or Pin keeps its available WebKit icon with the sa
 Drag a tab grip to the top or bottom of the touch sidebar and hold to scroll. Release over the intended row in that section. `testTabEdge` checks a full twelve-row move, reverse scrolling and release over the header.
 On touch, drag a pinned page by its grip to the center of a folder header to file it. Tap the title to expand or collapse. `testPinFolder` checks a fresh folder, child ownership across relaunch, HTTPS reopening, and cleanup.
 With an empty test catalog, `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_FAVORITE_GRID=1` enables `testFavoriteGrid`: save five public sites, move a tile across rows, relaunch and remove them. It depends on live titles; inspect and clean up the test sites if interrupted.
+On touch, swipe to scroll Favorites beyond three rows. Pause briefly before dragging to reorder, or hold still for the menu. This requires MyPHP `77d92f1f` or later with local value drags. To run `testFavoriteOverflow`, stop a disposable preview with one space and no saved items, apply `tests/ipad-ui/favorite-overflow.sql` to its workspace store (expect 13 inserts), enable `AGC_TEST_FAVORITE_OVERFLOW=1`, and discard the fixture afterwards. Opening the last tile requires live IANA HTTPS.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

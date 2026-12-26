@@ -1355,9 +1355,33 @@ trait BrowserStateDragDrop
             return;
         }
         $this->cancelDrag();
-        if (!$valid || $index === $target || array_column($this->profileFavorites(), 'savedId') !== $keys) {
+        if ($valid) {
+            $this->commitFavoriteMove($keys, $index, $target);
+        }
+    }
+
+    /** @param array<mixed> $payload Window-local tile data; never accept an external URL. */
+    public function dropFavoriteTile(array $payload, string $destination): void
+    {
+        $keys = $payload['order'] ?? null;
+        if ($this->closed || $this->isPrivate() || !is_array($keys) || !is_string($payload['source'] ?? null)) {
             return;
         }
+        $index = array_search($payload['source'], $keys, true);
+        $target = array_search($destination, $keys, true);
+        if (is_int($index) && is_int($target)) {
+            $this->commitFavoriteMove($keys, $index, $target);
+            $this->window?->invalidate(); // deferred drop, after the last scrolling frame
+        }
+    }
+
+    /** @param list<string> $keys */
+    private function commitFavoriteMove(array $keys, int $index, int $target): void
+    {
+        if ($index === $target || array_column($this->profileFavorites(), 'savedId') !== $keys) {
+            return;
+        }
+        $id = $keys[$index];
         array_splice($keys, $index, 1);
         array_splice($keys, $target, 0, [$id]);
         try {

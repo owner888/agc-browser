@@ -815,6 +815,77 @@
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
 }
+// Opt-in: 13 named Favorites in a disposable preview (see README).
+#if AGC_TEST_FAVORITE_OVERFLOW
+- (void)testFavoriteOverflow {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *first = app.buttons[@"Tile 01"].firstMatch;
+    XCUIElement *fifth = app.buttons[@"Tile 05"].firstMatch;
+    XCUIElement *ninth = app.buttons[@"Tile 09"].firstMatch;
+    XCUIElement *last = app.buttons[@"Tile 13"].firstMatch;
+    XCTAssertTrue([ninth waitForExistenceWithTimeout:10]);
+    CGRect a = first.frame, b = ninth.frame;
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(b)-CGRectGetMinY(a),112,1);
+    [self capture:@"Overflow top"];
+    [ninth pressForDuration:0.08 thenDragToElement:first];
+    NSPredicate *bottom = [NSPredicate predicateWithBlock:^BOOL(id obj, NSDictionary *bindings) {
+        return last.exists && fabs(CGRectGetMinY(last.frame) - CGRectGetMinY(b)) <= 1 &&
+               fifth.exists && fabs(CGRectGetMinY(fifth.frame) - CGRectGetMinY(a)) <= 1;
+    }];
+    XCTNSPredicateExpectation *scrolled = [[XCTNSPredicateExpectation alloc] initWithPredicate:bottom object:app];
+    XCTWaiterResult result = [XCTWaiter waitForExpectations:@[scrolled] timeout:6];
+    [self capture:@"Overflow bottom"];
+    NSLog(@"Overflow 05 %@ 09 %@ 13 %@",NSStringFromCGRect(fifth.frame),NSStringFromCGRect(ninth.frame),
+          last.exists ? NSStringFromCGRect(last.frame) : @"absent");
+    XCTAssertEqual(result, XCTWaiterResultCompleted, @"Swipe across tiles should scroll, not move the source");
+    XCTAssertEqual(app.webViews.count, 0);
+    [last tap];
+    XCTAssertTrue([app.webViews.staticTexts[@"Example Domains"].firstMatch waitForExistenceWithTimeout:30]);
+    [self capture:@"Overflow opened"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([first waitForExistenceWithTimeout:10]);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(a),1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(ninth.frame),CGRectGetMinY(b),1);
+
+    // Hold, then drag into the bottom edge. Drop onto the newly revealed
+    // fourth row, restart, and bring the first tile back from the bottom.
+    XCUICoordinate *start = [first coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [start pressForDuration:0.31 thenDragToCoordinate:[start coordinateWithOffset:CGVectorMake(0,125)]
+               withVelocity:220 thenHoldForDuration:0.8];
+    XCTAssertTrue([first waitForExistenceWithTimeout:5]);
+    [self capture:@"Overflow moved"];
+    NSLog(@"Overflow move 01 %@ 13 %@",NSStringFromCGRect(first.frame),NSStringFromCGRect(last.frame));
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(b),1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(first.frame),CGRectGetMinX(a),1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(last.frame),CGRectGetMinX(a)+189,1);
+    [self backgroundAndRelaunch:app];
+    XCUIElement *second = app.buttons[@"Tile 02"].firstMatch;
+    XCTAssertTrue([second waitForExistenceWithTimeout:10]);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(second.frame),CGRectGetMinX(a),1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(second.frame),CGRectGetMinY(a),1);
+    [app.buttons[@"Tile 10"].firstMatch pressForDuration:0.08 thenDragToElement:second];
+    XCTAssertTrue([first waitForExistenceWithTimeout:6]);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(b),1);
+    XCUICoordinate *back = [first coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [back pressForDuration:0.31 thenDragToCoordinate:[back coordinateWithOffset:CGVectorMake(0,-125)]
+              withVelocity:220 thenHoldForDuration:0.8];
+    XCTAssertTrue([first waitForExistenceWithTimeout:6]);
+    [self capture:@"Overflow returned"];
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(a),1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(second.frame),CGRectGetMinX(a)+63,1);
+    XCUICoordinate *outside = [fifth coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [outside pressForDuration:0.31 thenDragToCoordinate:[outside coordinateWithOffset:CGVectorMake(300,0)]];
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(fifth.frame),CGRectGetMinX(a),1);
+    [fifth pressForDuration:1.0];
+    XCUIElement *remove = [self button:app named:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertTrue([remove waitForExistenceWithTimeout:5]);
+    [self capture:@"Overflow menu"];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(.8,.5)] tap];
+    XCTAssertTrue([remove waitForNonExistenceWithTimeout:5]);
+    XCTAssertEqual(app.webViews.count,0);
+}
+#endif
+
 // Opt-in: five public documents and an initially empty Favorites grid.
 #if AGC_TEST_FAVORITE_GRID
 - (void)testFavoriteGrid {

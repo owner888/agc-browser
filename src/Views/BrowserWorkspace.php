@@ -259,8 +259,16 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                 \MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2),
                 $focused ? 1 : 0.2,
             );
-        $grid = LazyVGrid(columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)), spacing: 8)(
-            Each($displayItems, id: 'id')(function (array $entry) use (
+        $maxHeight = (3 * 48) + (2 * 8);
+        $scrollable = \MyPHP\Device::isTouch() && $height > $maxHeight;
+        $order = $scrollable ? array_column($favorites, 'savedId') : [];
+        $grid = fn(array $items) => LazyVGrid(
+            columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)),
+            spacing: 8,
+        )(
+            Each($items, id: 'id')(function (array $entry) use (
+                $scrollable,
+                $order,
                 $savedMenu,
                 $rowAction,
                 $fill,
@@ -306,7 +314,9 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                         Alignment::center,
                     );
                 }
-                if (\MyPHP\Device::isTouch()) {
+                if ($scrollable) {
+                    $drag = null;
+                } elseif (\MyPHP\Device::isTouch()) {
                     $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragFavoriteTile(
                         $id,
                         $columns,
@@ -349,8 +359,17 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                     ->animation($favSpring, value: $favOrderKey)
                     ->accessibilityLabel(Text(verbatim: $title))
                     ->help(Text(verbatim: $title))
-                    ->contextMenu(...$savedMenu($row))
-                    ->gesture($drag);
+                    ->contextMenu(...$savedMenu($row));
+                if ($drag === null) {
+                    // Let a swipe scroll. A held tile lifts locally, and the
+                    // visible destination owns the drop even after scrolling.
+                    return $tile
+                        ->draggable(value: ['source' => $id, 'order' => $order])
+                        ->dropDestination(for: 'array', action: fn(array $payload) => App::later(
+                            fn() => $this->dropFavoriteTile($payload, $id),
+                        ));
+                }
+                $tile->gesture($drag);
                 if (\MyPHP\Device::isTouch()) {
                     return $tile;
                 }
@@ -378,14 +397,24 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                 }
                 return $tile;
             }),
-        )
+        );
+        if ($scrollable) {
+            $rows = array_chunk($displayItems, $columns);
+            return ScrollView()(LazyVStack(spacing: 8)(
+                Each($rows, id: static fn(array $row) => $row[0]['id'])(
+                    static fn(array $row) => $grid($row)->frame(maxWidth: INF, height: 48),
+                ),
+            ))
+                ->frame(height: $maxHeight)
+                ->id('fav-grid-scroll');
+        }
+        $grid = $grid($displayItems)
             ->frame(height: $height)
             ->id('fav-grid')
             ->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())
             ->animation($favSpring, value: $favOrderKey);
         // Beyond three tile rows, scroll the dock so tabs stay reachable
         // even at the minimum window height.
-        $maxHeight = (3 * 48) + (2 * 8);
         return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {

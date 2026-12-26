@@ -530,6 +530,27 @@ $regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, false);
 $regular->removeSaved(array_pop($tiles));
 $regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, true);
 same($tiles, $tileOrder(), 'a changed grid rejects stale drops');
+foreach (range(5, 13) as $i) {
+    $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
+}
+$workspace->frame(4);
+$topTile = $workspace->rect($workspace->byLabel('Tile 1'));
+$thirdRow = $workspace->rect($workspace->byLabel('Tile 9'));
+same(
+    [55.0, 48.0, 112.0],
+    [$topTile[2], $topTile[3], $thirdRow[1] - $topTile[1]],
+    'overflow retains grid pitch and width',
+);
+$payload = ['source' => $tiles[0], 'order' => $tiles];
+$regular->dropFavoriteTile($payload, $tiles[12]);
+same([...array_slice($tiles, 1), $tiles[0]], $tileOrder(), 'a held local drag can land in the final row');
+$regular->dropFavoriteTile($payload, $tiles[3]);
+same([...array_slice($tiles, 1), $tiles[0]], $tileOrder(), 'a stale local drop cannot undo a newer order');
+$regular->dropFavoriteTile(['order' => $tileOrder(), 'source' => $tiles[0]], $tiles[1]);
+same($tiles, $tileOrder(), 'the newly visible tile can move back to the first slot');
+$regular->dropFavoriteTile(['source' => 'gone', 'order' => $tiles], $tiles[2]);
+$regular->dropFavoriteTile($payload, 'gone');
+same($tiles, $tileOrder(), 'an absent source or target cannot move a tile');
 foreach ($tiles as $id) {
     $regular->removeSaved($id);
 }

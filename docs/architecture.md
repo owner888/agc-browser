@@ -2358,5 +2358,22 @@ same named buttons after a cold launch; verify both the dragged tile
 and displacement of its neighbor. Use the opt-in flag with a clean
 catalog; public page names and availability are external dependencies.
 
+### AGC-312 — Scroll overflowing Favorites without changing order
+
+Nook v1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` selects a live
+session on tap and appends a dropped ID, with no three-row viewport.
+Chromium iOS `bookmarks/ui_bundled/home/bookmarks_home_view_controller.mm`
+separates URL drops from mutable bookmark rows. Neither owns this
+Arc dock. Keep the same 55×48 pt cells, 8 pt gaps and 16 pt icons.
+In touch overflow only, build rows in a direct lazy stack, using
+the same tile content. Hand the window a local order and source ID,
+never a URL. Resolve the cell under the lift, validate the order
+against the active profile and persist once, outside rendering. Ask
+for a frame after the deferred commit. Direct gestures on smaller
+grids and desktop drop semantics are unchanged. No new per-move
+PHP scans or database reads. Headless 81-tile scrolling still built
+the tail (8.19 ms median vs 8.08 before): MyPHP's lazy row budget
+currently uses the larger of the list and window heights.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
