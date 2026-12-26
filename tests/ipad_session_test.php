@@ -95,6 +95,16 @@ try {
     $s->tabs->beginNavigation('tab-3', 'https://example.com/unfinished');
     $s->openTab(background: true);
     $s->tabs->commit('tab-4', 'http://localhost/unsafe');
+    foreach ([
+        'oauth/authorize?client_id=fixture',
+        'callback?c%6fde=fixture',
+        'callback#error=access_denied&state=fixture',
+        '#/return?access_token=fixture',
+        '?SAMLResponse=fixture',
+    ] as $i => $response) {
+        $s->openTab(background: true);
+        $s->tabs->commit('tab-' . ($i + 5), 'https://example.com/' . $response);
+    }
     $s->enterSplit('tab-1');
     $s->splitFraction = 0.65;
     $transfer = new MyPHP\DownloadProgress(77, MyPHP\DownloadStatus::Downloading, '', received: 1024, total: 4096);
@@ -109,6 +119,7 @@ try {
     check(!$s->webKitMediaVisible && $s->webKitMedia === [], 'resign retires the permission sheet and late replies');
     same($transfer, $s->webKitTransfers['tab-1'], 'resign/activate does not synthesize a download result');
     $reopened = $open();
+    same(2, count($s->sessionTabs->items), 'authorization endpoints and callback fields never reach session records');
     check(
         $reopened->webKitTransfers === [] && $reopened->pastDownloads() === [],
         'no transfer replay or receipt on relaunch',

@@ -97,7 +97,27 @@ trait BrowserStateWebKit
         return Session::newSession('agc-ipad:' . $this->websiteStorage->token . ':' . ($profile ?? 'default'));
     }
 
+    /** Keep authorization requests and single-use responses out of automatic history and tab snapshots. */
     private static function restorableWebKitURL(string $url): bool
+    {
+        if (!self::validWebKitURL($url) || BrowserRouting::isLikelyOAuth($url)) {
+            return false;
+        }
+        foreach ([PHP_URL_QUERY, PHP_URL_FRAGMENT] as $part) {
+            $fields = rawurldecode((string) parse_url($url, $part));
+            if (
+                preg_match(
+                    '/(?:^|[?&;])(?:code|state|client_id|redirect_uri|response_type|access_token|id_token|refresh_token|oauth_token|oauth_verifier|session_state|samlresponse|samlrequest|relaystate)=/i',
+                    $fields,
+                ) !== 0
+            ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static function validWebKitURL(string $url): bool
     {
         try {
             return str_starts_with($url, 'https://') && WebKitPreview::destination($url) === $url;
@@ -171,7 +191,7 @@ trait BrowserStateWebKit
             || $this->window->isDestroyed()
             || !$this->preview?->browsing()
             || !$tab
-            || !self::restorableWebKitURL($tab['url'])
+            || !self::validWebKitURL($tab['url'])
         ) {
             return null;
         }
@@ -262,7 +282,7 @@ trait BrowserStateWebKit
             || $tab['loading']
             || $tab['pendingUrl'] !== null
             || $tab['loadError'] !== null
-            || !self::restorableWebKitURL($tab['url'])
+            || !self::validWebKitURL($tab['url'])
         ) {
             return null;
         }
@@ -331,7 +351,7 @@ trait BrowserStateWebKit
             || $tab['loading']
             || ($tab['secureContent'] ?? false) !== true
             || $tab['pendingUrl'] !== null
-            || !self::restorableWebKitURL($tab['url'])
+            || !self::validWebKitURL($tab['url'])
         ) {
             $this->webKitMediaVisible = false;
             $this->webKitMedia = [];

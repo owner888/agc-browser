@@ -197,6 +197,7 @@ Long press an eligible HTTPS link to open it here, in a new tab or in the backgr
 On a loaded iPad page, choose **Actions → Site Settings** and request desktop, mobile or system default. The active page reloads. Up to 64 exact hosts per profile are remembered in this workspace until exit or a store reset. Private tabs have separate choices. `testSiteDisplay` checks a live HTTPS user-agent echo. Requires the matching MyPHP `e8e85a0c` launcher and PHP.
 `testVideoPlayback` and `testPictureInPicture` cover a public direct MP4, the system fullscreen player, and PiP restoration. They do not qualify streaming services or background audio.
 An explicit iPad URL load can follow up to eight public HTTPS origin changes on its server GET chain. Web clicks and new windows still require review.
+Known OAuth endpoints and common authorization response fields are excluded from automatic iPad history and tab restore. This is a heuristic, not a guarantee against sensitive URLs.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

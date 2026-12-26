@@ -2598,5 +2598,24 @@ covered default refusal, bidirectional GET changes and a PHP-side policy
 veto simulated by the probe. The SDK still exposes the public geolocation
 decision from 27 only; the website-script control verified the 26 boundary.
 
+### AGC-326 — Exclude authorization callbacks from automatic visits and restore
+
+Nook v1.7.0 `PageSession+UIDelegate.swift` checks provider paths and
+completion parameters for detached pages. Chromium iOS `crw_wk_navigation_handler.mm`
+separates provisional redirects and committed destinations. Do not infer
+login success from those fields. Reuse BrowserRouting's OAuth detector
+and check decoded query/fragment names at the history and snapshot gate,
+including restore of existing records. This bounded URL check is not on
+a scrolling path. Keep URL admissibility for display and media separate.
+A heuristic can exclude ordinary pages using `state` or `code`, and
+cannot detect secrets in arbitrary paths or titles. It does not scrub
+WebKit's live history, explicit bookmarks, site data or older backups.
+
+MyPHP a2322aef drives two loopback hosts through an existing-provider-session
+GET flow (wrong state, denial, code and clean account URL). The simulated
+relying site, not the browser, checks the callback. No real credential,
+token exchange or interactive provider login. The installed test uses a
+synthetic fragment on IANA and an ordinary Example Domain history control.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

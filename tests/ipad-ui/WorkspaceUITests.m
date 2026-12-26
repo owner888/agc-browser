@@ -1628,6 +1628,20 @@
     XCTAssertTrue([renamed waitForNonExistenceWithTimeout:8]);
 }
 
+- (void)testAuthorizationHistory {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self navigate:app to:@"www.iana.org/help/example-domains#access_token=fixture"];
+    XCTAssertTrue([app.webViews.links[@"Public Technical Identifiers"].firstMatch waitForExistenceWithTimeout:25]);
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(app.buttons[@"Example Domains"].firstMatch.exists);
+    [self capture:@"Callback omitted"];
+}
+
 - (void)testHistory {
     XCUIApplication *app = [self openPreview];
     [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
