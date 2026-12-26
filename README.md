@@ -130,6 +130,10 @@ set `SIMCTL_CHILD_AGC_TEST_IPAD_TAB_CYCLES=1` for the `ipad_webkit_smoke.php`
 Embed command. Expect 24 distinct isolated views released. This requires
 a matching MyPHP test host (IOS-WK-57) and real SDK capabilities, but
 does not request external URLs. Omit that variable for standard smoke.
+For the longer repeat use `AGC_TEST_TAB_CYCLES=25`. Check 26 complete
+cycles including warm-up and 25 physical memory samples; compare the
+first/last values, medians of five and last ten range. This measures the
+app process, not WebContent or total device pressure.
 
 `testWindowResize` is opt-in: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_WINDOW_RESIZE=1`
 to xcodebuild on a dedicated 13-inch iPad in Windowed Apps mode, starting

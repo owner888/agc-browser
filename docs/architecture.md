@@ -2312,5 +2312,16 @@ matching callback arrives after saving. Never refresh a populated record
 while browsing; invalidate on saved URL edits. Reuse the native decoder
 at workspace startup without restoring tabs or touching WebKit's store.
 
+### AGC-308 — Follow up the memory step using ordinary taps
+
+Repeat AGC-287/305 on 9678e12 + UI-TAP-01 with 25 measured
+samples after one warm-up. Look at consecutive blocks of five rather
+than attributing every step to retained tabs. Medians of absolute
+physical memory in kB: 26.0 304434, 305090, 306269, 306007, 306024;
+27.2 110824, 111168, 112119, 111693, 111529. Neither sequence
+repeated the earlier 27.2 sample-eight jump. Both stepped at sample
+13 and subsequently fell. No causal or leak-free claim. Re-run the
+separate two-burst Embed lifetime probe after GUI measurement.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
