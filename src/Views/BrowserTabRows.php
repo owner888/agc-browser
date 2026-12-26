@@ -30,18 +30,25 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             $v->translation->width,
             $v->translation->height,
             $ended,
+            $v->startLocation->y,
         );
         $drag = DragGesture(minimumDistance: 6)
             ->onChanged(fn($v) => $move($v, false))
             ->onEnded(fn($v) => $move($v, true));
         return $row->sidebarTrailing(
-            static fn() => Image(systemName: 'line.3.horizontal')
-                ->font(Font::system(13, Weight::medium))
-                ->foregroundStyle(Color::primary->opacity(0.56))
-                ->frame(width: 44, height: 44)
-                ->background(Color::clear)
-                ->gesture($drag)
-                ->accessibilityHidden(true),
+            static fn() => ZStack()(
+                Image(systemName: 'line.3.horizontal')
+                    ->font(Font::system(13, Weight::medium))
+                    ->foregroundStyle(Color::primary->opacity(0.56))
+                    ->allowsHitTesting(false),
+                // Local value drag: let the enclosing list scroll near its edges
+                // without exporting a tab URL or starting a system data transfer.
+                Representable(static function (\MyPHP\UI\Context $c) use ($id) {
+                    $hit = $c->box(44, 44, 0);
+                    $hit->color = null;
+                    return $c->drag($hit, $id);
+                })->gesture($drag),
+            )->accessibilityHidden(true),
         );
     };
     // A folded pinned section still shows its selected tab, as Nook/Arc do; the split pair is one row.

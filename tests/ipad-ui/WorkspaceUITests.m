@@ -1402,6 +1402,53 @@
     }
     XCTAssertGreaterThanOrEqual(window.frame.size.height, full.size.height - 2);
 }
+- (void)testTabEdge {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *window = app.windows.firstMatch;
+    if (window.frame.size.height < 1300) [self setShort:NO window:window];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:25]);
+    XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
+    for (NSUInteger i = 1; i < 12; ++i) [add tap];
+    XCTAssertFalse(add.enabled);
+    @try {
+        [self setShort:YES window:window];
+        XCUIElement *dock = [self button:app named:@"Library" chinese:@"资料库"];
+        CGRect fixed = dock.frame;
+        CGFloat initial = CGRectGetMidY(original.frame);
+        [self capture:@"Before edge"];
+        XCUICoordinate *grip = [original coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
+        CGFloat edge = CGRectGetMinY(fixed) - 16;
+        NSLog(@"Edge first %@ dock %@ target %g", NSStringFromCGRect(original.frame), NSStringFromCGRect(fixed), edge);
+        [grip pressForDuration:0.12 thenDragToCoordinate:[grip coordinateWithOffset:CGVectorMake(0,edge-initial)]
+                    withVelocity:300 thenHoldForDuration:1.5];
+        NSLog(@"Edge after %@ add %@ dock %@", NSStringFromCGRect(original.frame), NSStringFromCGRect(add.frame), NSStringFromCGRect(dock.frame));
+        XCTAssertTrue([self startSearch:app].hittable);
+        XCTAssertEqualWithAccuracy(CGRectGetMinY(dock.frame), CGRectGetMinY(fixed), 2);
+        XCTAssertLessThan(CGRectGetMidY(add.frame), initial - 150);
+        XCTAssertLessThan(fabs(CGRectGetMidY(original.frame) - edge), 46);
+        [self capture:@"After edge"];
+        // Reverse at the top edge. Releasing over the header is outside
+        // the tab section, so it must not commit a second reorder.
+        XCUICoordinate *bottom = [original coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
+        CGFloat top = initial - 88;
+        [bottom pressForDuration:0.12 thenDragToCoordinate:[bottom coordinateWithOffset:
+            CGVectorMake(0,top-CGRectGetMidY(original.frame))] withVelocity:300 thenHoldForDuration:1.5];
+        NSLog(@"Edge return add %@", NSStringFromCGRect(add.frame));
+        XCTAssertEqualWithAccuracy(CGRectGetMidY(add.frame), initial - 48, 2);
+        XCTAssertTrue([self startSearch:app].hittable);
+        [self capture:@"Edge return"];
+    } @finally {
+        [self setShort:NO window:window];
+    }
+    NSLog(@"Edge expanded %@ add %@", NSStringFromCGRect(original.frame), NSStringFromCGRect(add.frame));
+    [self capture:@"Order expanded"];
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(original.frame) - CGRectGetMidY(add.frame), 48 + 11 * 46, 2);
+    [original tap];
+    XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:8]);
+}
+
 - (void)testGestureBoundary {
     XCUIApplication *app = [self openPreview];
     if (app.windows.firstMatch.frame.size.height < 1300) [self setShort:NO window:app.windows.firstMatch];

@@ -180,6 +180,7 @@ After relaunch tap a Favorite or a pin to open its saved HTTPS home. Selecting a
 With the resize flag, `testGestureBoundary` pans an IANA page across the sidebar edge, then a tab row across the WebKit edge. Each gesture scrolls only its starting surface. It checks explicit Back and restores the window. Use a full-size windowed 13-inch simulator.
 `testTabCycles` uses ordinary Close taps and checks every tab count after returning to the foreground. Use the matching MyPHP launcher (UI-TAP-01) and PHP sources. The earlier 120 ms press was a diagnostic control, not the fix. Inspect per-sample physical memory, not just the mean peak.
 On iPad, an explicit Favorite or Pin keeps its available WebKit icon with the saved URL. It survives relaunch without tab restoration or persistent website data. Editing the URL clears it. Sites without a supported icon keep the standard symbol. No external icon service or cross-tab cache.
+Drag a tab grip to the top or bottom of the touch sidebar and hold to scroll. Release over the intended row in that section. `testTabEdge` checks a full twelve-row move, reverse scrolling and release over the header.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

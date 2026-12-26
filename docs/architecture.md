@@ -2323,5 +2323,17 @@ repeated the earlier 27.2 sample-eight jump. Both stepped at sample
 13 and subsequently fell. No causal or leak-free claim. Re-run the
 separate two-burst Embed lifetime probe after GUI measurement.
 
+### AGC-309 — Scroll the sidebar while dragging a tab grip
+
+Nook v1.7.0 `NookTabsCore/TabReorderPreview.swift` keeps a preview
+separate from its tree until release. Chromium Views
+`tabs/dragging/dragging_tabs_session.cc` distinguishes pointer travel
+from a reorder. Neither exposes this iPad sidebar to us. Keep a transparent
+Representable grip as a MyPHP in-app drag source only, not a native data
+transfer. MyPHP f7c36330 updates local coordinates as the list scrolls
+and stops a cancelled touch. Add the local start-position delta to
+window translation, then recheck the stable section keys on release.
+No application timer, scroll polling or per-frame tree search.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

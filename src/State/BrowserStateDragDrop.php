@@ -1565,12 +1565,12 @@ trait BrowserStateDragDrop
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
     }
 
-    /** @var array{keys:list<string>,index:int}|null Stable slots from press until lift. */
+    /** @var array{keys:list<string>,index:int,originY?:float}|null Stable slots from press until lift. */
     private ?array $grip = null;
 
     /** UIKit clears hover on lift. Resolve from translation in the source
      * section, not the last hover point or the desktop 38 pt row pitch. */
-    public function dragTabGrip(string $id, bool $pinned, float $dx, float $dy, bool $ended): void
+    public function dragTabGrip(string $id, bool $pinned, float $dx, float $dy, bool $ended, float $originY = 0.0): void
     {
         if ($this->closed || !is_finite($dx) || !is_finite($dy) || $pinned && $this->isPrivate()) {
             $this->cancelDrag();
@@ -1585,7 +1585,7 @@ trait BrowserStateDragDrop
                 return;
             }
             if (!$ended) {
-                $this->grip = ['keys' => $keys, 'index' => $index];
+                $this->grip = ['keys' => $keys, 'index' => $index, 'originY' => $originY];
                 $this->draggingRowId = $id;
                 $this->updateDragPointer(
                     $pinned ? $this->savedDisplayTitle($id) : $this->tabLabel($rows[$index]['tab']),
@@ -1601,6 +1601,9 @@ trait BrowserStateDragDrop
             $this->cancelDrag();
             return;
         }
+        // Translation is in window coordinates. The original press in the
+        // source's current coordinates also tracks movement under a still finger.
+        $dy += $originY - $this->grip['originY'];
         $stride = 46.0; // 44 pt label and 2 pt source-list gap
         $steps = (int) round($dy / $stride);
         $target = $this->grip['index'] + $steps;
