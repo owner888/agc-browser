@@ -165,6 +165,16 @@ $preview->linkOffer = ['tab' => 'tab-1', 'source' => 'about:blank', 'url' => 'ht
 $settle();
 check($ui->byLabel('Open Link') !== null, 'uncertain link does not take focus; review is in the toolbar');
 $tap('Open Link');
+check(!$preview->addressPanelVisible() && count($tabs->items) === 1, 'menu alone does not navigate or focus');
+check(in_array('# example.invalid', $ui->menuLabels() ?? [], true), 'destination host shown in link controls');
+check(
+    in_array('Open in New Tab', $ui->menuLabels() ?? [], true) && !in_array('Open', $ui->menuLabels() ?? [], true),
+    'new window stays independent',
+);
+check($ui->chooseMenuItem('Edit'), 'edit preserves the explicit address review path');
+App::dispatch(); // toolbar menu action
+App::dispatch(); // deferred command palette
+$settle();
 check(
     $preview->addressPanelVisible()
     && $preview->address === 'https://example.invalid/'
@@ -174,7 +184,35 @@ check(
     'review fills a draft without opening a tab',
 );
 $preview->dismissAddress();
+$offer = [
+    'tab' => 'tab-1',
+    'source' => 'about:blank',
+    'url' => 'https://example.invalid/',
+    'new' => false,
+    'sequence' => 7,
+];
+$preview->linkOffer = $offer;
 $settle();
+$tap('Open Link');
+check(
+    in_array('Open', $ui->menuLabels() ?? [], true) && in_array('Open in Background', $ui->menuLabels() ?? [], true),
+    'regular link gives explicit tab actions',
+);
+$preview->linkOffer = [...$offer, 'sequence' => 8];
+$preview->reviewLink($offer, 'dismiss');
+same(8, $preview->linkOffer['sequence'] ?? null, 'an identical later offer is not consumed');
+$ui->closeMenu();
+$preview->linkOffer = [...$offer, 'url' => 'https://' . str_repeat('a', 48) . '.invalid/'];
+$settle();
+$tap('Open Link');
+check(
+    !in_array('Open', $ui->menuLabels() ?? [], true) && !in_array('Open in New Tab', $ui->menuLabels() ?? [], true),
+    'long host requires full address review',
+);
+check($ui->chooseMenuItem('Dismiss'), 'dismiss action');
+App::dispatch();
+$settle();
+check($preview->linkOffer === null && count($tabs->items) === 1, 'dismiss without a new tab');
 $tap('Address');
 check($preview->addressPanelVisible(), 'sidebar opens the shared address editor');
 $checkKeyboard = static function () use ($ui): void {

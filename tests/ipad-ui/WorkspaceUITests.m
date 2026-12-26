@@ -753,6 +753,61 @@
     [self capture:@"Regular restored"];
 }
 
+- (void)linkAction:(XCUIApplication *)app en:(NSString *)en zh:(NSString *)zh {
+    XCUIElement *action = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@ AND (elementType == %d OR elementType == %d)",
+         @[en,zh],XCUIElementTypeMenuItem,XCUIElementTypeButton]].firstMatch;
+    XCTAssertTrue([action waitForExistenceWithTimeout:6], @"Missing link action %@", en);
+    [action tap];
+}
+
+- (void)testReviewedLinks {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"Public Technical Identifiers"].firstMatch;
+    XCUIElement *offer = [self button:app named:@"Open Link" chinese:@"打开链接"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [link tap];
+    XCTAssertTrue([offer waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(link.exists && !app.keyboards.firstMatch.exists);
+    [offer tap];
+    [self capture:@"Cross site choices"];
+    [self linkAction:app en:@"Open in Background" zh:@"在后台打开"];
+    XCUIElement *other = app.buttons[@"Public Technical Identifiers (PTI)"].firstMatch;
+    XCTAssertTrue([other waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(link.exists && !offer.exists);
+    [self capture:@"Background destination"];
+    [link tap];
+    XCTAssertTrue([offer waitForExistenceWithTimeout:8]);
+    [offer tap];
+    [self linkAction:app en:@"Open" zh:@"打开"];
+    XCTAssertTrue([link waitForNonExistenceWithTimeout:20]);
+    XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:10]);
+    [self capture:@"Cross site open"];
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:18]);
+}
+
+- (void)testReviewedWindow {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/xhtmlTest.html"];
+    XCUIElement *link = app.webViews.links[@"Create a new anonymous window"].firstMatch;
+    XCUIElement *offer = [self button:app named:@"Open Link" chinese:@"打开链接"];
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    [link tap];
+    XCTAssertTrue([offer waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(link.exists && !app.keyboards.firstMatch.exists);
+    [offer tap];
+    [self capture:@"New window choices"];
+    [self linkAction:app en:@"Open in New Tab" zh:@"在新标签页中打开"];
+    XCTAssertTrue([app.buttons[@"This page has iframes"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertTrue(app.buttons[@"XHTML Test Page"].firstMatch.exists);
+    [self capture:@"Independent new tab"];
+    [app.buttons[@"XHTML Test Page"].firstMatch tap];
+    XCTAssertTrue([link waitForExistenceWithTimeout:10]);
+    XCTAssertFalse(offer.exists);
+}
+
 - (void)testPageGestures {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];

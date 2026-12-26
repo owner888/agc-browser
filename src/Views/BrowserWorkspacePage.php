@@ -542,6 +542,43 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             }
             $commands = [new \AgcBrowser\BrowserNavigationCommands($commands)];
         }
+        $linkControl = null;
+        $offer = $this->linkOffer;
+        if ($offer !== null && $offer['tab'] === ($tab['id'] ?? null)) {
+            if ($offer['download'] ?? false) {
+                $linkControl = Button(
+                    action: fn() => $this->reviewLink($offer),
+                    label: Label('Save Download', systemImage: 'arrow.down.circle'),
+                )->help('Save Download');
+            } else {
+                $host = strtolower((string) parse_url($offer['url'], PHP_URL_HOST));
+                $choose = fn(string $action) => App::later(fn() => $this->reviewLink($offer, $action));
+                // A cancelled anchor is not a user gesture. Present its actual
+                // destination in browser chrome. Never abbreviate a long host
+                // into an apparent approval of a different site.
+                $quick = $host !== '' && strlen($host) <= 32;
+                $linkControl = Menu('Open Link', systemImage: 'link')(
+                    Section($host)(
+                        $quick && !$offer['new']
+                            ? Button('Open', systemImage: 'arrow.right', action: fn() => $choose('open'))
+                            : null,
+                        $quick
+                            ? Button('Open in New Tab', systemImage: 'plus.square', action: fn() => $choose('new'))
+                                ->disabled(!$this->canOpenTab())
+                            : null,
+                        $quick
+                            ? Button('Open in Background', systemImage: 'square.on.square', action: fn() => $choose(
+                                'background',
+                            ))
+                                ->disabled(!$this->canOpenTab())
+                            : null,
+                        Button('Edit', systemImage: 'pencil', action: fn() => $choose('edit')),
+                        Button('Copy Link', systemImage: 'link', action: fn() => $choose('copy')),
+                    ),
+                    Button('Dismiss', systemImage: 'xmark', action: fn() => $choose('dismiss')),
+                )->id('link-offer-' . ($offer['sequence'] ?? 0));
+            }
+        }
         $detail
             ->navigationTitle(Text(
                 verbatim: $this->privateOwner !== null
@@ -560,16 +597,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         )]
                         : []
                 ),
-                ...(
-                    ($offer = $this->linkOffer) !== null && $offer['tab'] === ($tab['id'] ?? null)
-                        ? [Button(
-                            action: fn() => $this->reviewLink($offer),
-                            label: $offer['download'] ?? false
-                                ? Label('Save Download', systemImage: 'arrow.down.circle')
-                                : Label('Open Link', systemImage: 'link'),
-                        )->help($offer['download'] ?? false ? 'Save Download' : 'Open Link')]
-                        : []
-                ),
+                ...($linkControl === null ? [] : [$linkControl]),
                 Button(
                     action: fn() => $this->openCommandBar(),
                     label: Label('Address', systemImage: 'magnifyingglass'),

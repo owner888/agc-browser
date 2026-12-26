@@ -10,7 +10,8 @@ use MyPHP\{DownloadProgress, LoadError, TitleEvent, WebView};
 /** Document lifecycle shared by the two engines; engine-specific services stay at creation. */
 trait BrowserStatePageEvents
 {
-    /** @var ?array{tab:string,source:string,url:string,new:bool,download?:bool} Never a gesture or permission. */
+    private int $linkSequence = 0;
+    /** @var ?array{tab:string,source:string,url:string,new:bool,download?:bool,sequence?:int} Never a gesture or permission. */
     public ?array $linkOffer = null;
     /** @var array<string,array{host:string,started:int,profile:string}> Never retain a download URL or a Files path. */
     private array $pendingExports = [];
@@ -71,7 +72,13 @@ trait BrowserStatePageEvents
         if ($download && FaviconCache::origin($url) !== FaviconCache::origin($tab['url'])) {
             return;
         }
-        $this->linkOffer = ['tab' => $id, 'source' => $tab['url'], 'url' => $url, 'new' => $new];
+        $this->linkOffer = [
+            'tab' => $id,
+            'source' => $tab['url'],
+            'url' => $url,
+            'new' => $new,
+            'sequence' => ++$this->linkSequence,
+        ];
         if ($download) {
             $this->linkOffer['download'] = true;
             $this->showToast(
@@ -85,8 +92,8 @@ trait BrowserStatePageEvents
         $this->showToast('link', String(localized: 'Open Link'), parse_url($url, PHP_URL_HOST), tabId: $id);
     }
 
-    /** An anchor can be clicked by script. Let the user inspect/edit it and submit separately. */
-    public function reviewLink(array $offer): void
+    /** Script can activate a link. Only a separate host action may use this exact offer. */
+    public function reviewLink(array $offer, string $action = 'edit'): void
     {
         if ($this->linkOffer !== $offer || $this->closed) {
             return;
@@ -96,6 +103,7 @@ trait BrowserStatePageEvents
         if (
             ($tab['id'] ?? null) !== $offer['tab']
             || $tab['url'] !== $offer['source']
+            || $this->privateWorkspace !== null
             || $tab['loading']
             || !$tab['showWeb']
             || $this->addressPanelVisible()
@@ -103,8 +111,11 @@ trait BrowserStatePageEvents
             return;
         }
         $this->dismissToast();
+        if ($action === 'dismiss') {
+            return;
+        }
         if ($offer['download'] ?? false) {
-            if ($this->privateWorkspace !== null || $this->isPrivate() || ($tab['secureContent'] ?? false) !== true) {
+            if ($action !== 'edit' || $this->isPrivate() || ($tab['secureContent'] ?? false) !== true) {
                 return;
             }
             $view = $this->activeView();
@@ -125,7 +136,34 @@ trait BrowserStatePageEvents
             }
             return;
         }
-        $this->beginAddress($offer['new'], true, link: $offer['url']);
+        if ($action === 'edit') {
+            $this->beginAddress($offer['new'], true, link: $offer['url']);
+            return;
+        }
+        $view = $this->activeView();
+        if (
+            !$this->preview?->browsing()
+            || $view === null
+            || $view->isDestroyed()
+            || $view->page()->isLoading()
+            || $view->page()->url() !== $offer['source']
+            || $this->libraryVisible
+            || $this->historyVisible
+        ) {
+            return;
+        }
+        try {
+            $url = WebKitPreview::destination($offer['url']);
+        } catch (\InvalidArgumentException) {
+            return;
+        }
+        if ($action === 'copy') {
+            $this->copiedURL($url);
+        } elseif ($action === 'open' && !$offer['new']) {
+            $this->loadInSelectedTab($url);
+        } elseif (($action === 'new' || $action === 'background') && $this->canOpenTab()) {
+            $this->openTab($url, background: $action === 'background');
+        }
     }
 
     /** Null keeps the desktop presentation. A pending iPad address never gets a lock. */

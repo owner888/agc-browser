@@ -2498,5 +2498,24 @@ held card separately: the final 26.0/27.2 captures had 1,824/1,811 dark
 label pixels on regular pages and zero on both redacted cards. This is
 a simulator accessibility geometry check, not a VoiceOver speech test.
 
+### AGC-321 — Offer explicit cross-site and new-tab actions
+
+Rechecked Nook v1.7.0 `PageSession+Navigation.swift`,
+`PageSession+UIDelegate.swift` and `WebContextMenuBridge.swift`: scripted
+activation may be labelled a link; opener-dependent sign-in is distinct
+from an independent tab. Chromium iOS `ios/web/web_state/ui/crw_wk_ui_handler.mm`
+notes the same public gesture ambiguity. Its `ios/chrome/browser/context_menu/
+ui_bundled/context_menu_configuration_provider.mm` uses grouped link actions,
+background opening and explicit copy. Use MyPHP's native menu and existing
+Arc toolbar slot; do not infer consent from recent touch or a URL pattern.
+
+Only a deliberate menu action consumes the cancelled GET offer. The item
+ID includes a monotonic sequence, even for two identical URLs. Recheck
+the current visible tab, URL and loading state. Full draft review stays
+available; longer hosts (>32 bytes) have no shortcut. No new IPC,
+popup WebView, referrer forwarding, permission, storage or opener.
+This is an O(1) host action; native WebKit owns loading. The button is
+not automatic navigation, OAuth support or an anti-phishing guarantee.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
