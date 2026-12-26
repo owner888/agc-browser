@@ -2287,5 +2287,17 @@ separate failure open. Compare only the application process. Native
 Embed lifetime checks run after the GUI run to avoid interference;
 no engine changes, eviction policy or broader memory claim.
 
+### AGC-306 — Preserve rapid Close actions after Home
+
+Nook v1.7.0 `TabsController+Intents.swift` closes a specific item and moves
+selection, as Chromium iOS `web_state_list.mm` resolves the next active
+index for a close. Retain the original ID and delayed action. Instrumented
+27.2 builds showed touchesBegan then touchesCancelled (no release, click or
+second close); shifting Close left did not help. A cancelling UITapGestureRecognizer
+started on the second touch. A broad veto was for diagnosis only. MyPHP
+`e3954f9f` uses UIView.gestureRecognizerShouldBegin to reserve repeated taps
+inside an enabled toolbar button. No retries, closures on touch-down, private
+selectors, or app-specific timers. Keep the old count check with plain taps.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

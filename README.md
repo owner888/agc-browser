@@ -174,7 +174,7 @@ In regular-width touch sidebars drag over a tab title to scroll; a separate trai
 `testFavoriteReorder` exchanges two 48 pt Favorite tiles, checks relaunch, cancels a drop over the page, checks again and removes both. It asserts positions by accessible name even when both icons are generic.
 After relaunch tap a Favorite or a pin to open its saved HTTPS home. Selecting a live pin retains its current page. `testFavoriteReorder` checks the actual document after relaunch; `testPinReorder` navigates inside the pin, switches to another, returns and goes Back. This does not enable automatic browsing on startup or importing CEF history.
 With the resize flag, `testGestureBoundary` pans an IANA page across the sidebar edge, then a tab row across the WebKit edge. Each gesture scrolls only its starting surface. It checks explicit Back and restores the window. Use a full-size windowed 13-inch simulator.
-The capacity run checks each row count and uses a 120 ms Close press after returning to the foreground. The 27.2 simulator also missed a rapid synthetic Close tap in a separate run; this is not a fix for rapid taps. Inspect per-sample physical memory, not just the mean peak.
+`testTabCycles` uses ordinary Close taps and checks every tab count after returning to the foreground. Use the matching MyPHP launcher (UI-TAP-01) and PHP sources. The earlier 120 ms press was a diagnostic control, not the fix. Inspect per-sample physical memory, not just the mean peak.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

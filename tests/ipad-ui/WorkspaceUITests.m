@@ -1270,7 +1270,7 @@
         [self expectButtons:buttons count:baseline + 11];
         for (NSUInteger i = 1; i < 12; i++) {
             XCTAssertTrue(close.hittable);
-            [close pressForDuration:0.12];
+            [close tap];
             [self expectButtons:buttons count:baseline + 11 - i];
         }
         XCTAssertTrue([body waitForExistenceWithTimeout:15]);
