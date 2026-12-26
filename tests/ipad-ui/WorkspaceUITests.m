@@ -815,6 +815,47 @@
     XCTAssertTrue([a waitForExistenceWithTimeout:12]);
     [self removePair:app action:@"Remove Pin" chinese:@"取消固定"];
 }
+// Same fixture with :total = 81. Force the drag source out of the
+// rendered rows in both directions, then verify the persisted order.
+#if AGC_TEST_FAVORITE_LONG
+- (void)testFavoriteLongGrid {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *first = app.buttons[@"Tile 01"].firstMatch;
+    XCUIElement *second = app.buttons[@"Tile 02"].firstMatch;
+    XCUIElement *tail = app.buttons[@"Tile 81"].firstMatch;
+    XCTAssertTrue([first waitForExistenceWithTimeout:10]);
+    CGRect start = first.frame;
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    CGRect fixed = address.frame;
+    XCTAssertFalse(tail.exists);
+    XCUICoordinate *grip = [first coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [grip pressForDuration:0.31 thenDragToCoordinate:[grip coordinateWithOffset:CGVectorMake(0,127)]
+              withVelocity:220 thenHoldForDuration:2.6];
+    XCTAssertTrue([tail waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([first waitForExistenceWithTimeout:5]);
+    NSLog(@"Long bottom 01 %@ 81 %@",NSStringFromCGRect(first.frame),NSStringFromCGRect(tail.frame));
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(tail.frame),CGRectGetMinX(start)+189,1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(start)+112,1);
+    XCTAssertFalse(second.exists);
+    XCTAssertTrue(CGRectEqualToRect(address.frame, fixed));
+    [self capture:@"Long bottom"];
+    XCUICoordinate *back = [first coordinateWithNormalizedOffset:CGVectorMake(.5,.5)];
+    [back pressForDuration:0.31 thenDragToCoordinate:[back coordinateWithOffset:CGVectorMake(0,-127)]
+              withVelocity:220 thenHoldForDuration:2.6];
+    XCTAssertTrue([first waitForExistenceWithTimeout:5]);
+    XCTAssertTrue([second waitForExistenceWithTimeout:5]);
+    XCTAssertFalse(tail.exists);
+    XCTAssertEqualWithAccuracy(CGRectGetMinX(second.frame),CGRectGetMinX(start)+63,1);
+    XCTAssertEqualWithAccuracy(CGRectGetMinY(first.frame),CGRectGetMinY(start),1);
+    [self capture:@"Long returned"];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([first waitForExistenceWithTimeout:10]);
+    XCTAssertTrue(CGRectEqualToRect(first.frame,start));
+    XCTAssertFalse(tail.exists);
+    XCTAssertEqual(app.webViews.count,0);
+}
+#endif
+
 // Opt-in: 13 named Favorites in a disposable preview (see README).
 #if AGC_TEST_FAVORITE_OVERFLOW
 - (void)testFavoriteOverflow {

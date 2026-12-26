@@ -551,6 +551,26 @@ same($tiles, $tileOrder(), 'the newly visible tile can move back to the first sl
 $regular->dropFavoriteTile(['source' => 'gone', 'order' => $tiles], $tiles[2]);
 $regular->dropFavoriteTile($payload, 'gone');
 same($tiles, $tileOrder(), 'an absent source or target cannot move a tile');
+foreach (range(14, 81) as $i) {
+    $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
+}
+$workspace->frame(6);
+check(
+    $workspace->byLabel('Tile 12') !== null
+    && $workspace->byLabel('Tile 21') === null
+    && $workspace->byLabel('Tile 81') === null,
+    'after layout a three-row dock does not render the full height of the iPad',
+);
+if (getenv('AGC_BENCH_FAVORITES') === '1') {
+    $times = [];
+    for ($i = 0; $i < 100; $i++) {
+        $start = hrtime(true);
+        $workspace->wheel(32, $topTile[1] + 58, 0, ($i % 40) < 20 ? -16 : 16);
+        $times[] = (hrtime(true) - $start) / 1e6;
+    }
+    sort($times);
+    printf("81 Favorites, 100 scrolling frames: median %.2f ms, p95 %.2f ms\n", $times[50], $times[94]);
+}
 foreach ($tiles as $id) {
     $regular->removeSaved($id);
 }

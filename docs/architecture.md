@@ -2375,5 +2375,18 @@ PHP scans or database reads. Headless 81-tile scrolling still built
 the tail (8.19 ms median vs 8.08 before): MyPHP's lazy row budget
 currently uses the larger of the list and window heights.
 
+### AGC-313 — Verify viewport-bounded Favorites across 81 cells
+
+Keep the shared grid and the AGC-312 references. The cost was not
+image processing or storage but row construction. MyPHP 37743757
+uses the list height after layout, with the existing gap correction
+on expansion. This limits rendered rows, not the size of the model.
+Headless with 1032×1376 pt and 81 tiles, 100 wheel frames, against
+77d92f1f: median 8.07→3.10 ms, p95 9.14→3.32 ms. The previous build
+also failed the tail-absent check. No 1000-node warnings in either
+sample. Not a physical frame-rate measurement. The UI test checks
+opposite-edge drags after the source leaves the rendered rows and
+relaunches; use a disposable fixture, never a real saved catalog.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
