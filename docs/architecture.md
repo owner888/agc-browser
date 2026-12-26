@@ -2388,5 +2388,15 @@ sample. Not a physical frame-rate measurement. The UI test checks
 opposite-edge drags after the source leaves the rendered rows and
 relaunches; use a disposable fixture, never a real saved catalog.
 
+### AGC-314 — Verify inline rename and nested folder disclosure
+
+At Nook v1.7.0 (d4cc502a), `Packages/NookUI/Sources/NookUI/Rows/TabFolderView.swift`
+uses a focused draft, submission, focus loss and escape. `ContextMenus/FolderContextMenu.swift`
+distinguishes a sibling from a child. Chromium iOS `bookmarks/ui_bundled/home/bookmarks_home_view_controller.mm`
+presents a folder editor. Keep our shared Arc-calibrated inline field
+rather than adding another sheet. The existing touch editor selected
+the localized title and submitted the replacement with Return. Verify
+parent and child independently, including a cold start while folded.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -734,6 +734,49 @@
         XCTAssertTrue([item waitForNonExistenceWithTimeout:8]);
     }
 }
+- (XCUIElement *)renameNewFolder:(XCUIApplication *)app to:(NSString *)name {
+    XCUIElement *folder = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
+    XCTAssertTrue([folder waitForExistenceWithTimeout:8]);
+    [folder pressForDuration:1.0];
+    [self press:app named:@"Rename Folder" chinese:@"重命名文件夹"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:6]);
+    [self capture:@"Folder editor"];
+    [app typeText:name];
+    [app typeText:@"\n"];
+    XCUIElement *renamed = app.buttons[name].firstMatch;
+    XCTAssertTrue([renamed waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:6]);
+    return renamed;
+}
+
+- (void)testNestedFolders {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *fresh = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
+    XCTAssertFalse(fresh.exists || app.buttons[@"Books"].exists || app.buttons[@"Reading"].exists,
+                   @"Use an empty saved-items catalog");
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *parent = [self renameNewFolder:app to:@"Books"];
+    [parent pressForDuration:1.0];
+    [self press:app named:@"New Folder Inside" chinese:@"在其中新建文件夹"];
+    XCUIElement *child = [self renameNewFolder:app to:@"Reading"];
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(child.frame)-CGRectGetMidY(parent.frame),46,1);
+    [self capture:@"Nested open"];
+    [parent tap];
+    XCTAssertTrue([child waitForNonExistenceWithTimeout:5]);
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([parent waitForExistenceWithTimeout:12]);
+    XCTAssertFalse(child.exists || fresh.exists);
+    [self capture:@"Nested closed"];
+    [parent tap];
+    XCTAssertTrue([child waitForExistenceWithTimeout:6]);
+    [child pressForDuration:1.0];
+    [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+    XCTAssertTrue([child waitForNonExistenceWithTimeout:6]);
+    [parent pressForDuration:1.0];
+    [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+    XCTAssertTrue([parent waitForNonExistenceWithTimeout:6]);
+}
+
 - (void)testPinFolder {
     XCUIApplication *app = [self openPreview];
     XCUIElement *pin = app.buttons[@"Example Domain"].firstMatch;
