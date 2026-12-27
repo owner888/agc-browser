@@ -189,6 +189,7 @@ final class WebKitPreview
                     String(localized: 'Open in New Tab'),
                     String(localized: 'Open in Background'),
                     String(localized: 'Copy Link'),
+                    download: $uploads ? String(localized: 'Save Download') : null,
                 );
                 $view->page()->setFormResubmissionPrompt(
                     String(localized: 'Send this form again? This may repeat an action such as a purchase.'),

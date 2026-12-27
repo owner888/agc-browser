@@ -146,24 +146,8 @@ trait BrowserStatePageEvents
             return;
         }
         if ($offer['download'] ?? false) {
-            if ($action !== 'edit' || $this->isPrivate() || ($tab['secureContent'] ?? false) !== true) {
-                return;
-            }
-            $view = $this->activeView();
-            if ($view === null || $view->isDestroyed()) {
-                return;
-            }
-            try {
-                $url = WebKitPreview::destination($offer['url']);
-                $this->pendingExports[$offer['tab']] = [
-                    'host' => strtolower(parse_url($url, PHP_URL_HOST)),
-                    'started' => (int) (microtime(true) * 1000),
-                    'profile' => self::downloadProfile($tab['profileId']),
-                ];
-                $view->page()->downloadURL($url);
-            } catch (\Throwable) {
-                unset($this->pendingExports[$offer['tab']]);
-                $this->report('The operation couldn’t be completed.');
+            if ($action === 'edit') {
+                $this->performLinkAction($offer['tab'], $offer['url'], 'download');
             }
             return;
         }
@@ -222,7 +206,28 @@ trait BrowserStatePageEvents
         if (!($this->linkOffer['download'] ?? false)) {
             $this->linkOffer = null;
         }
-        if ($action === 'copy') {
+        if ($action === 'download') {
+            if (
+                $this->isPrivate()
+                || ($tab['secureContent'] ?? false) !== true
+                || isset($this->pendingExports[$id])
+                || FaviconCache::origin($url) !== FaviconCache::origin($tab['url'])
+            ) {
+                return;
+            }
+            $this->linkOffer = null;
+            $this->pendingExports[$id] = [
+                'host' => strtolower(parse_url($url, PHP_URL_HOST)),
+                'started' => (int) (microtime(true) * 1000),
+                'profile' => self::downloadProfile($tab['profileId']),
+            ];
+            try {
+                $view->page()->downloadURL($url);
+            } catch (\Throwable) {
+                unset($this->pendingExports[$id]);
+                $this->report('The operation couldn’t be completed.');
+            }
+        } elseif ($action === 'copy') {
             $this->copiedURL($url);
         } elseif ($action === 'open' && !$newWindow) {
             $this->loadInSelectedTab($url);

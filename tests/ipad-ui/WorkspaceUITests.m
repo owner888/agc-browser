@@ -362,6 +362,22 @@
     XCTAssertTrue([file waitForExistenceWithTimeout:10]);
     return file;
 }
+- (void)testLinkMenuExport {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.selenium.dev/selenium/web/downloads/download.html"];
+    XCUIElement *file = app.webViews.links[@"File 1"].firstMatch;
+    XCTAssertTrue([file waitForExistenceWithTimeout:25]);
+    [file pressForDuration:1.0];
+    XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
+    XCTAssertFalse(save.exists);
+    [self capture:@"Download action"];
+    [self linkAction:app en:@"Save Download" zh:@"保存下载"];
+    XCTAssertTrue([save waitForExistenceWithTimeout:20]);
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([file waitForExistenceWithTimeout:10]);
+}
+
 - (void)testCancelExport {
     XCUIApplication *app = [self openPreview];
     [self cancelExport:app];

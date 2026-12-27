@@ -2762,5 +2762,19 @@ resume validators or checkpoints. There is no URL forwarding in PHP.
 The offline fixture compares staged bytes and server receipts. The
 installed Selenium test cancels Files without overwriting prior tests.
 
+### AGC-336 — Save eligible files from the native link menu
+
+Nook v1.7.0 `NookiOS/Downloads.swift` and `WebContextMenuBridge.swift`
+separate the link interaction and transfer. Chromium iOS's web context
+menu provider checks download restrictions. Use MyPHP 39ed5696's
+optional fifth label only in regular online views. The candidate must
+still be current, same-origin, in a secure foreground view at selection,
+and approved for this tab when PHP receives the native event. Reuse the
+toolbar download checks and one-shot WKDownload candidate; never load
+the link in advance or grant arbitrary downloads via a web event.
+XCTest waited for menu quiescence twice; process samples showed a
+sleeping main run loop and the test waiting on automation, not product
+work. Reviewed the menus at the same scale; no layout change to desktop.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
