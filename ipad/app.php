@@ -32,7 +32,7 @@ App::whenReady(static function () use ($preview): void {
     $states = [];
     $primary = null;
     iOS::windows(
-        connect: static function (int $id, string $session) use (&$states, &$primary, $preview): void {
+        connect: static function (int $id, string $session, string $ticket) use (&$states, &$primary, $preview): void {
             if (!$states) {
                 $primary = $session;
             }
@@ -62,6 +62,13 @@ App::whenReady(static function () use ($preview): void {
                 unset($states[$id]);
                 $state->windowClosed();
             });
+            if ($ticket !== '') {
+                foreach ($states as $other) {
+                    if ($other !== $state && $other->deliverPadTab($ticket, $state)) {
+                        break;
+                    }
+                }
+            }
             $state->startWebKitWorkspace();
         },
         resign: static function (int $id) use (&$states): void {

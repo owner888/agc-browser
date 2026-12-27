@@ -159,6 +159,16 @@ final class BrowserCreateMenu
                     fn() => $s->openPadWindow(),
                 )
                 : null,
+            $site && App::isIOS() && $s->canMovePadTab()
+                ? self::row(
+                    $s,
+                    'move-window',
+                    'Move Tab to Temporary Window',
+                    'rectangle.portrait.and.arrow.right',
+                    '',
+                    fn() => $s->requestPadMove($site['tab']),
+                )
+                : null,
             $s->profiles->webKitWorkspace
                 ? Toggle('Restore tabs on startup', isOn: $restore)
                     ->accessibilityLabel('Restore tabs on startup')

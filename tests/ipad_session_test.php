@@ -31,6 +31,34 @@ try {
     $secondary->openTab();
     $primary->tabs->commit('tab-1', 'https://example.com/first');
     $secondary->tabs->commit('tab-1', 'https://example.org/second');
+    $model = new AgcBrowser\BrowserTabs();
+    $model->acceptInEmptyWindow($primary->tabs, 'tab-1', 'scratch');
+    same('tab-1', $model->selection, 'the receiving model keeps the callback ID');
+    same('scratch', $model->active()['spaceId'], 'use only the destination space');
+    same('tab-2', $model->add('about:blank'), 'a new tab cannot overwrite the transferred page');
+    try {
+        $model->acceptInEmptyWindow($primary->tabs, 'tab-1', 'scratch');
+        check(false, 'never merge into a used model');
+    } catch (LogicException) {
+        same(2, count($model->items), 'refused handoff preserves destination');
+    }
+    $move = new ReflectionProperty($primary, 'padTransfer');
+    $move->setValue($primary, [
+        'ticket',
+        hrtime(true) - 16_000_000_000,
+        'tab-1',
+        'https://example.com/first',
+        WeakReference::create($preview),
+    ]);
+    check(
+        !$primary->deliverPadTab('other', $secondary) && $move->getValue($primary) !== null,
+        'foreign request cannot consume transfer',
+    );
+    check(
+        !$primary->deliverPadTab('ticket', $secondary) && $move->getValue($primary) === null,
+        'retire a stale request without attaching',
+    );
+    check(!$primary->deliverPadTab('ticket', $secondary), 'single use');
     $secondary->startPrivateBrowsing();
     $secondary->resignWebKitWorkspace();
     $secondary->windowClosed();

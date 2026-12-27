@@ -92,6 +92,7 @@ foreach ([
     'State/BrowserStateWebKit',
     'State/BrowserStateWebKitSleep',
     'State/BrowserStateTabOverview',
+    'State/BrowserStatePadWindows',
     'State/BrowserStateAddressMatches',
     'State/BrowserStateDragDrop',
     'State/BrowserStateProfilesPrivacy',

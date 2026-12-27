@@ -44,6 +44,7 @@ final class BrowserState
     use BrowserStateWebKit;
     use BrowserStateWebKitSleep;
     use BrowserStateTabOverview;
+    use BrowserStatePadWindows;
     use BrowserStateAddressMatches;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
@@ -3326,7 +3327,12 @@ final class BrowserState
 
     public function closeTab(string $id): void
     {
-        if (!isset($this->tabs->items[$id]) || !$this->mayCloseDownloads($id)) {
+        $this->removeTab($id, false);
+    }
+
+    private function removeTab(string $id, bool $moved): void
+    {
+        if (!isset($this->tabs->items[$id]) || !$moved && !$this->mayCloseDownloads($id)) {
             return;
         }
         try {
@@ -3369,7 +3375,8 @@ final class BrowserState
             }
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
             if (
-                $this->privateOwner === null
+                !$moved
+                && $this->privateOwner === null
                 && $closing['savedId'] === null
                 && $closedUrl !== 'about:blank'
                 && ($this->preview === null || $this->canRememberWebKitTab($closing))
@@ -3640,6 +3647,9 @@ final class BrowserState
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
+        if ($loading && ($this->padTransfer[2] ?? null) === $id) {
+            $this->padTransfer = null;
+        }
         if ($loading && ($this->linkOffer['tab'] ?? null) === $id) {
             $this->linkOffer = null;
         }

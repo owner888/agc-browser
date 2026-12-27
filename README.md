@@ -234,6 +234,7 @@ The iPad address button exposes the host to assistive technology. Switch Tab ide
 A small UTF-8 `.txt` from Files can supply a short single-line draft, not a local file URL. To repeat `testLocalTextDrop`, use a disposable simulator, run `sh scripts/check-ipad-files.sh <UDID> after` before and after, leave the verified Download.txt visible in a floating local Files window clear of the browser address button and set `AGC_TEST_LOCAL_FILE_DROP=1`. Do not submit the draft.
 The preview requires the MyPHP scene delegate and only registers its review scheme.
 In a regular iPad workspace choose **Actions → New Temporary Window** or ⌘N. Only the first window writes the saved workspace. Additional windows start empty, use separate temporary website storage and lose their tabs on disconnect. Use UIKit window controls to close them. `AGC_TEST_SCENES=1` enables `testIndependentWindows` on disposable Windowed Apps simulators. No default HTTP(S) registration.
+Use **Actions → Move Tab to Temporary Window** for a settled, eligible regular HTTPS tab with Keep website data off. The live page retains its original transient website session and Back history. It is removed from the saved workspace, not archived, and will not be restored when the temporary window closes. The command does not target existing windows.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

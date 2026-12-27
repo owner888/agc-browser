@@ -32,6 +32,17 @@ final class BrowserTabs
         $this->nextId = $next;
     }
 
+    /** Keep the page listener's stable ID and never recycle it in the receiving window. */
+    public function acceptInEmptyWindow(self $source, string $id, string $space): void
+    {
+        if ($this->items || !isset($source->items[$id])) {
+            throw new \LogicException('Expected an existing tab and an empty destination');
+        }
+        $this->nextId = max($this->nextId, $source->nextId);
+        $this->items[$id] = ['spaceId' => $space, 'ordPos' => null] + $source->items[$id];
+        $this->selection = $id;
+    }
+
     public function add(
         string $url,
         bool $select = true,

@@ -314,6 +314,8 @@ trait BrowserStatePageEvents
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
         $weak = new BrowserPageOwner($this->siblings, $id, $this->preview ? \WeakReference::create($view) : null);
         if ($this->preview?->browsing()) {
+            $this->padOwners ??= new \WeakMap();
+            $this->padOwners[$view] = $weak;
             $modes = $this->webKitContentModes[$this->tabs->items[$id]['profileId'] ?? ''] ?? [];
             if ($modes !== []) {
                 $view->page()->setWebsiteContentModes($modes);

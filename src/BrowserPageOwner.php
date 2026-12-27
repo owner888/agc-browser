@@ -22,6 +22,12 @@ final class BrowserPageOwner
         $this->windows = &$windows;
     }
 
+    /** @internal Follow a successful native move without registering duplicate page listeners. */
+    public function rebind(array &$windows): void
+    {
+        $this->windows = &$windows;
+    }
+
     public function get(): ?BrowserState
     {
         foreach ($this->windows as $ref) {

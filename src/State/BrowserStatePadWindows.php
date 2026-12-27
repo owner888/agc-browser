@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AgcBrowser;
+
+use MyPHP\{App, Native\iOS};
+use WeakReference;
+
+trait BrowserStatePadWindows
+{
+    /** @var ?array{string,int,string,string,WeakReference} A single outstanding, process-local move. */
+    private ?array $padTransfer = null;
+    private ?\WeakMap $padOwners = null;
+
+    public function canMovePadTab(): bool
+    {
+        $tab = $this->tabs->active();
+        $id = $this->tabs->selection;
+        return (
+            $this->profiles->webKitWorkspace
+            && $this->webKitShareURL() !== null
+            && $this->canRememberWebKitTab($tab)
+            && ($tab['secureContent'] ?? false) === true
+            && $tab['savedId'] === null
+            && $tab['profileId'] === null
+            && !$this->isSplit()
+            && !$this->find->visible
+            && !$this->changingStorage
+            && !$this->keepsWebsiteData()
+            && $this->linkOffer === null
+            && !isset($this->pendingExports[$id])
+            && !isset($this->webKitTransfers[$id])
+            && !isset($this->webKitCapture[$id])
+            && !$tab['audible']
+        );
+    }
+
+    public function requestPadMove(string $id): void
+    {
+        if (
+            !App::isIOS()
+            || !$this->canUsePadCommands()
+            || !$this->canMovePadTab()
+            || $id !== $this->tabs->selection
+            || !$this->holdsPage($id)
+        ) {
+            return;
+        }
+        $ticket = bin2hex(random_bytes(16));
+        $this->padTransfer = [
+            $ticket,
+            hrtime(true),
+            $id,
+            $this->tabs->items[$id]['url'],
+            WeakReference::create($this->views[$id]),
+        ];
+        if (!iOS::openWindow($ticket)) {
+            $this->padTransfer = null;
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
+
+    /** A new connection may consume a matching request once, before it builds its start tab. */
+    public function deliverPadTab(string $ticket, self $target): bool
+    {
+        if ($ticket === '' || ($this->padTransfer[0] ?? null) !== $ticket) {
+            return false;
+        }
+        [, $at, $id, $url, $ref] = $this->padTransfer;
+        $this->padTransfer = null;
+        $view = $ref->get();
+        if (
+            (hrtime(true) - $at) > 15_000_000_000
+            || !$this->canUsePadCommands()
+            || !$this->canMovePadTab()
+            || $id !== $this->tabs->selection
+            || $url !== $this->tabs->items[$id]['url']
+            || !$this->ownsWebKitView($id, $view)
+            || !$this->holdsPage($id)
+            || !isset($this->padOwners[$view])
+            || $view->isDestroyed()
+            || $target->preview !== $this->preview
+            || !$target->profiles->inMemory()
+            || !$target->canStartPrivateBrowsing()
+            || $target->tabs->items !== []
+            || !$target->window
+            || $target->window === $this->window
+            || $target->window->isDestroyed()
+        ) {
+            return false;
+        }
+
+        // No yield between the preflight, synchronous native move and ownership change.
+        try {
+            $view->moveTo($target->window);
+        } catch (\Throwable) {
+            $this->report('The operation couldn’t be completed.');
+            return false;
+        }
+        $target->tabs->acceptInEmptyWindow($this->tabs, $id, $target->spaces->selection);
+        $target->views[$id] = $view;
+        $this->padOwners[$view]->rebind($target->siblings);
+        unset($this->padOwners[$view], $this->views[$id]);
+        $this->removeTab($id, true);
+        $target->selectionChanged();
+        if (!$this->tabs->items) {
+            $this->openTab();
+        }
+        $this->saveWebKitWorkspace();
+        return true;
+    }
+}
