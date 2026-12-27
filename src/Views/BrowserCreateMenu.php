@@ -157,6 +157,9 @@ final class BrowserCreateMenu
             $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
                 ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())
                 : null,
+            $site !== null && $s->webKitShareURL() !== null
+                ? self::row($s, 'print', 'Print…', 'printer', '', fn() => $s->printWebKitSite($site))
+                : null,
             $site !== null && $s->isCurrentPagePdf() && $s->webKitShareURL() !== null
                 ? self::row($s, 'save-pdf', 'Save PDF', 'arrow.down.doc', '', fn() => $s->saveWebKitPDF($site))
                 : null,

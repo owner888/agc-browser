@@ -1903,6 +1903,25 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testPrintPage {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Print…" chinese:@"打印…"];
+    XCUIElement *printer = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS[c] 'printer' OR label CONTAINS '打印机'"]].firstMatch;
+    XCTAssertTrue([printer waitForExistenceWithTimeout:12]);
+    [self capture:@"Print options"];
+    XCUIElement *dismiss = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN {'Close','Cancel','关闭','取消'}"]].firstMatch;
+    XCTAssertTrue([dismiss waitForExistenceWithTimeout:6]);
+    [dismiss tap];
+    XCTAssertTrue([printer waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(body.exists);
+}
+
 - (void)testSharePage {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

@@ -426,7 +426,7 @@ trait BrowserStateWindowing
         try {
             $view->page()->print();
         } catch (Throwable $e) {
-            $this->report($e->getMessage());
+            $this->report($this->preview === null ? $e->getMessage() : 'The operation couldn’t be completed.');
         }
     }
 

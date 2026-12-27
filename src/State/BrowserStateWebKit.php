@@ -390,6 +390,14 @@ trait BrowserStateWebKit
         return $site && !$this->isPrivate() && self::restorableWebKitURL($site['url']) ? $site['url'] : null;
     }
 
+    public function printWebKitSite(array $site): void
+    {
+        if ($site !== $this->webKitSiteDisplay() || $this->webKitShareURL() === null) {
+            return;
+        }
+        $this->printCurrentPage();
+    }
+
     public function shareWebKitSite(array $site): void
     {
         if ($site !== $this->webKitSiteDisplay() || ($url = $this->webKitShareURL()) === null) {

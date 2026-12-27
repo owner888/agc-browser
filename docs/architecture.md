@@ -2833,5 +2833,9 @@ Nook 1.7.0 PageSession+PDF+macOS.swift relies on the document viewer, Chromium i
 
 Nook 1.7.0 PageSession+PDF+macOS.swift saves main resource bytes via a platform-specific path. Chromium iOS activity_service_coordinator.mm uses MIME and file activity. With public WebKit use MyPHP 99269c94 to re-fetch the exact PDF on explicit action. The .pdf path only selects the affordance. Check a matching native PDF commit, HTTPS security and the actual response MIME, no redirects; the file can have changed. Restrict the desktop HUD to desktop; its hidden commands conflict with touch actions.
 
+### AGC-347 — Print a visible regular iPad page through UIKit
+
+Nook 1.7.0 WKWebView+Print+macOS.swift attaches an operation to the window; Chromium iOS print_tab_helper.mm and print_activity.mm wait for a valid presenter. Use the existing shared printCurrentPage after Actions closes, with an exact tab and URL recheck. MyPHP a11a78a2 attaches the WebKit formatter directly to UIKit. No script-triggered host jobs, frame SPI or alternative engine.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

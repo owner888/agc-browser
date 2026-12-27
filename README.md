@@ -220,6 +220,7 @@ Regular iPad workspaces support up to 48 tab rows. Twelve live WebKit views is a
 On a regular eligible iPad page choose Actions → Share to open system activities with the full committed address.
 Inline PDFs stay in WebKit. Find in page searches selectable PDF text; no OCR or local file access.
 For eligible regular .pdf pages, Actions → Save PDF downloads a new copy from the same URL for Files. The server may return different bytes. No private export.
+Actions → Print… opens the iPad system preview on eligible regular HTTPS documents.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
