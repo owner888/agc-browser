@@ -1734,6 +1734,35 @@
     [self removePair:app action:@"Remove Favorite" chinese:@"移除收藏"];
     XCTAssertEqualWithAccuracy(moved, delta, 1);
 }
+- (void)testSavedAddressMatch {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertFalse(tab.exists);
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCTAssertTrue([[self button:app named:@"Add to Favorites" chinese:@"添加到收藏"] waitForNonExistenceWithTimeout:6]);
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"exam"];
+    XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
+    [self expectationForPredicate:[NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && CGRectGetHeight(item.frame) > 140;
+    }] evaluatedWithObject:panel handler:nil];
+    [self waitForExpectationsWithTimeout:8 handler:nil];
+    [self capture:@"Local address matches"];
+    [[[panel coordinateWithNormalizedOffset:CGVectorMake(.6,0)] coordinateWithOffset:CGVectorMake(0,123)] tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [tab pressForDuration:1.0];
+    [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertTrue([[self button:app named:@"Add to Favorites" chinese:@"添加到收藏"] waitForExistenceWithTimeout:10]);
+}
+
 - (void)testSavedSites {
     XCUIApplication *app = [self openPreview];
     XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;

@@ -48,6 +48,7 @@ final class BrowserSavedItems
             $items[$row->savedId] = $row;
         }
         $this->items = $items;
+        ++$this->revision;
         foreach ($this->items as $row) {
             if ($row->parentId !== null && $this->folderChain($row->savedId) === null) {
                 throw new RuntimeException('Invalid saved folder parent or cycle');
@@ -56,6 +57,29 @@ final class BrowserSavedItems
                 throw new RuntimeException('Saved folder nesting exceeds maximum depth');
             }
         }
+    }
+
+    public int $revision = 0;
+
+    /** @return list<BrowserSavedRecord> */
+    public function addressMatches(string $space, array $spaces, string $typed): array
+    {
+        $needle = mb_strtolower($typed);
+        return $this->context->fetch(new FetchDescriptor(
+            BrowserSavedRecord::class,
+            predicate: fn(BrowserSavedRecord $r) => (
+                (
+                    $r->kind === 'pinned'
+                    && $r->spaceId === $space
+                    || $r->kind === 'favorite'
+                    && in_array($r->spaceId, $spaces, true)
+                )
+                && (str_contains(strtolower($r->title), $needle) || str_contains(strtolower($r->url), $needle))
+            ),
+            sortBy: [new SortDescriptor('position'), new SortDescriptor('savedId')],
+            fetchLimit: 6,
+            includePendingChanges: false,
+        ));
     }
 
     public function get(string $id): BrowserSavedRecord
@@ -260,6 +284,7 @@ final class BrowserSavedItems
     {
         try {
             $this->context->save();
+            ++$this->revision;
         } catch (\Throwable $e) {
             $this->context->rollback();
             throw $e;

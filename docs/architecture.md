@@ -2807,5 +2807,9 @@ Nook v1.7.0 TabsController+Intents.swift reopens in the original container or a 
 
 Nook v1.7.0 SiteSettingsButton.swift addresses the current page store; no equivalent preferredContentMode persistence found. Chromium components/content_settings/core/browser/host_content_settings_map.cc handles off-record inheritance separately. Do not inherit here. Persist only explicitly selected host and mode in a unique per-profile record bounded to the 64 native entries. Apply before navigation, roll back on save failure, and remove on System Default or full store reset. Permission, popup and link grants remain transient.
 
+### AGC-341 — Rank local saved and frequent destinations in the address panel
+
+Nook v1.7.0 CommandPaletteView.swift and HistoryManager.autofillHost use local tabs, visits and a repeat threshold. Chromium components/omnibox/browser/history_url_provider.cc scores typed and host-only matches separately. Keep the Arc layout and original Go action; offer an explicit root row for a repeated visit, local pinned pages and profile favorites ahead of history, deduplicated against tabs. No inline IME mutation or speculative request. SQLite selects at most six saved rows; the last candidate set is keyed on query, profile, spaces and both revisions. In 300 warm repeated queries over 200 entries, 0.967 ms before vs 0.003 ms after (not cold search time).
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

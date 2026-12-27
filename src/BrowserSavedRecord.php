@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
-use MyPHP\Data\{Model, PersistentModel, Unique};
+use MyPHP\Data\{Index, Model, PersistentModel, Unique};
 use MyPHP\Plugins\Sqlite\Blob;
 
 /** A durable favorite or pinned destination. Live renderer IDs are never saved. */
-#[Model, Unique(['savedId'])]
+#[Model, Unique(['savedId']), Index(['spaceId', 'kind', 'position'])]
 final class BrowserSavedRecord
 {
     use PersistentModel;

@@ -42,6 +42,7 @@ final class BrowserState
     use BrowserStateOnboardingHistory;
     use BrowserStateThemeSwipe;
     use BrowserStateWebKit;
+    use BrowserStateAddressMatches;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
     use BrowserStateLibraryMotion;
@@ -2973,7 +2974,25 @@ final class BrowserState
             }
         }
         $limit = $palette ? 5 : 6;
-        if (!$initial && !$this->isPrivate() && count($rows) < $limit) {
+        if (!$initial && !$this->isPrivate() && count($rows) < $limit && $this->profiles->webKitWorkspace) {
+            foreach ($this->webKitAddressMatches($typed) as $url => [$key, $title, $symbol]) {
+                if (isset($seenUrls[$url])) {
+                    continue;
+                }
+                $host = (string) parse_url($url, PHP_URL_HOST);
+                $rows[] = [
+                    'id' => $key,
+                    'title' => $title,
+                    'detail' => $host,
+                    'host' => $title === $host ? '' : $host,
+                    'symbol' => $symbol,
+                    'favicon' => null,
+                ];
+                if (count($rows) >= $limit) {
+                    break;
+                }
+            }
+        } elseif (!$initial && !$this->isPrivate() && count($rows) < $limit) {
             foreach ($this->history->search($this->activeProfile(), $typed, $limit) as $entry) {
                 if (isset($seenUrls[$entry->url])) {
                     continue;
@@ -3031,6 +3050,10 @@ final class BrowserState
         $id ??= $this->selectedAddressSuggestion($this->addressSuggestions());
         if ($id === null || $id === 'typed') {
             $this->navigate();
+            return;
+        }
+        if ($this->profiles->webKitWorkspace && (str_starts_with($id, 'saved:') || str_starts_with($id, 'host:'))) {
+            $this->chooseWebKitMatch($id);
             return;
         }
         if (str_starts_with($id, 'history:')) {

@@ -214,6 +214,7 @@ On iPadOS 27+ a provider may present up to three consecutive same-origin POST st
 Under **Library → History**, confirm **Save new visits on this iPad** to start a fresh persistent list. **Stop saving and clear all history** resets it for all regular profiles; Clear History alone keeps the setting.
 **Library → History → Reopen Closed Tab** lists up to ten recent ordinary tabs in the current space. Choose a title and host to open its address afresh. The list is in memory only.
 Requesting a mobile or desktop site records the hostname, not the page path. **System Default** removes that preference. It does not persist permission grants.
+Typing in the iPad address panel now includes profile favorites, pins in this space, and a host shortcut for repeated visits. Tap a suggestion to use it. These matches stay local and do not appear in private browsing.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
