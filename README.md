@@ -257,6 +257,7 @@ In the regular iPad window, open **Actions → Switch Tab → Unload inactive ta
 Direct HTTPS tabs no longer load a competing start document. For the optional capacity test run `tests/ipad_webkit_restore.php` with `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1`, `SIMCTL_CHILD_AGC_TEST_VISITS=1` and `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` (MyPHP IOS-WK-90, simulator Embed watchdog 110 seconds rather than 15). Use the same watchdog with `SIMCTL_CHILD_AGC_TEST_IDLE_TICK=1` and `tests/ipad_webkit_sleep.php` to check the real minute timer instead. It opens one cacheable HTTPS document in 48 separate tabs with distinct fragments, not 48 unrelated sites.
 `testSplitPanes` checks the actual window-width change after rotation. With windowing enabled, a landscape window can be narrower than the previous portrait window.
 `testColdCommand` now requires a submitted example.com navigation and process exit on each pass. Keyboard tests submit via a text newline. `testAddressAfterHome` independently exercises the software Go button. These are simulator checks, not physical key presses.
+`testFullWorkspace` uses a clean regular Space with one example.com page and 47 start tabs. It tests the signed app at capacity, closing and refilling a slot, returning from Home and selecting both ends with keyboard commands.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

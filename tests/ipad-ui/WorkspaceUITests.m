@@ -3095,6 +3095,46 @@
     [self waitForExpectationsWithTimeout:5 handler:nil];
     XCTAssertEqual(buttons.count, expected);
 }
+- (void)expectTabCount:(NSString *)count app:(XCUIApplication *)app {
+    // Count in the overview header, not the virtualized sidebar or the set of mounted pages.
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCTAssertTrue([app.staticTexts[count].firstMatch waitForExistenceWithTimeout:8]);
+    [self capture:[@"Workspace count " stringByAppendingString:count]];
+    [self press:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([app.staticTexts[count].firstMatch waitForNonExistenceWithTimeout:8]);
+}
+- (void)testFullWorkspace {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    XCUIElement *start = [self startSearch:app];
+    for (int i = 1; i < 48; ++i) {
+        [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    }
+    XCTAssertTrue([start waitForExistenceWithTimeout:12]);
+    [self expectTabCount:@"48" app:app];
+    [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabCount:@"48" app:app];
+    [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabCount:@"47" app:app];
+    [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabCount:@"48" app:app];
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                  app.state == XCUIApplicationStateRunningBackgroundSuspended);
+    [app activate];
+    XCTAssertTrue([start waitForExistenceWithTimeout:12]);
+    [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([body waitForExistenceWithTimeout:20]);
+    [self capture:@"First page at capacity"];
+    [app typeKey:@"9" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForExistenceWithTimeout:10]);
+    [self capture:@"Last page at capacity"];
+}
+
 - (void)testBeyondTwelve {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
