@@ -2937,5 +2937,9 @@ Nook v1.7.0 BrowserManager.swift and ExtensionManager.swift explicitly use cloud
 
 AGC-363 follow-up: accessibility alone found both titles while one iPadOS 26 scene could remain black after a forced foreground process restart. Scene logs said active, display clock unpaused; providing requestingScene, deferring the activation to a manual command or maximizing did not reliably repair it. The symptom also appeared before a second activation request. Removed these experiments. No change to the shipping scene model. Even from Home the 26 simulator sometimes presented a black group. Keep the failing forced-launch case visible, and separately allow an actual reboot between creating the two fixtures and testing the reconnected pair. Exercise a Home transition before launch using SpringBoard visibility, close the front window and require the survivor to open the address keyboard with the actual remaining host before a second relaunch. This is not a fix claim for forced foreground termination.
 
+### AGC-373 — Verify staged Range progress under delayed WebKit updates
+
+Nook v1.7.0 NookiOS/Downloads.swift relies on completion, its desktop DownloadManager samples progress. Chromium ios/web/download/download_task_impl.mm distinguishes completion from intermediate state. Keep the existing controls and checkpoint ownership. MyPHP IOS-WK-87 (70aa6c44) samples only regular, partial, validator-backed private segment sizes at the existing cadence. Do not infer success from bytes or weaken the descriptor, response, origin or Files checks.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
