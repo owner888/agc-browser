@@ -159,22 +159,45 @@
     [self prepareWindowPair];
 }
 #endif
+// Home can just move a floating group to the screen edges, leaving it foreground.
+- (void)testReconnectMinimizedWindows {
+    XCUIApplication *app = [self prepareWindowPair];
+    XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    for (NSString *title in @[@"Example Domains", @"Example Domain"]) {
+        XCUIElement *window = [app.windows containingType:XCUIElementTypeButton identifier:title].firstMatch;
+        XCTAssertTrue([window waitForExistenceWithTimeout:10]);
+        [[[window coordinateWithNormalizedOffset:CGVectorMake(0,0)] coordinateWithOffset:CGVectorMake(40,31)] tap];
+        XCUIElement *minimize = board.buttons[@"Minimize-button"].firstMatch;
+        XCTAssertTrue([minimize waitForExistenceWithTimeout:5]);
+        XCTAssertTrue(CGRectContainsPoint(window.frame, CGPointMake(CGRectGetMidX(minimize.frame), CGRectGetMidY(minimize.frame))));
+        [minimize tap];
+        XCTAssertTrue([minimize waitForNonExistenceWithTimeout:5]);
+    }
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                  app.state == XCUIApplicationStateRunningBackgroundSuspended);
+    [app terminate];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateNotRunning timeout:10]);
+    [app launch];
+    [self verifyReconnectedWindows:app];
+}
 - (void)testReconnectWindows {
 #if AGC_TEST_AFTER_SIMULATOR_REBOOT
     // Resume the same two opted-in fixtures after a simulator shutdown and boot.
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
     [app activate];
-    XCUIElement *front = app.windows.firstMatch;
 #else
     XCUIApplication *app = [self prepareWindowPair];
-    XCUIElement *front = app.windows.firstMatch;
-    // Let UIKit put the window group away before the simulated process restart.
+    // Deliberately exercise the foreground restart hazard even if Home only reveals the desktop.
     [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
     XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
     XCTAssertTrue([board.icons.firstMatch waitForExistenceWithTimeout:10]);
     [app launch];
 #endif
+    [self verifyReconnectedWindows:app];
+}
+- (void)verifyReconnectedWindows:(XCUIApplication *)app {
+    XCUIElement *front = app.windows.firstMatch;
     XCTAssertTrue([front waitForExistenceWithTimeout:15]);
     [self capture:@"After reconnect"];
     XCTAssertTrue([app.buttons[@"Example Domains"].firstMatch waitForExistenceWithTimeout:25]);
