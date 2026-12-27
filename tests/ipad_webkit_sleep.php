@@ -30,6 +30,7 @@ App::whenReady(static function () use ($window): void {
     $dir = sys_get_temp_dir() . '/agc-sleep-' . bin2hex(random_bytes(8));
     mkdir($dir, 0700);
     $s = new BrowserState(BrowserProfiles::iPad($dir), preview: $preview);
+    $s->setIdleUnloadMinutes(0);
     $s->window = $window;
     $s->startWebKitWorkspace();
     $host = FFI::cdef('void fixture_memory_warning(void); int fixture_page_press(int page_id);');
@@ -37,6 +38,18 @@ App::whenReady(static function () use ($window): void {
         if (!$ok)
             throw new RuntimeException($msg);
     };
+    $timer = new ReflectionProperty($s, 'idleTimer');
+    $check($timer->getValue($s) === null, 'Never at startup');
+    $s->setIdleUnloadMinutes(15);
+    $id = $timer->getValue($s);
+    $check($id > 0, 'enable idle checks from Never');
+    $s->setIdleUnloadMinutes(30);
+    $check($timer->getValue($s) === $id, 'one check even after a threshold change');
+    $s->setIdleUnloadMinutes(0);
+    $check($timer->getValue($s) === null, 'Never cancels the pending check');
+    $s->setIdleUnloadMinutes(30);
+    $check($timer->getValue($s) > $id, 'reenable schedules a new check');
+    echo "PASS: idle timer starts, stays single, cancels and rearms\n";
     $first = $s->tabs->selection;
     $url = 'https://example.com/';
     $initial = $s->activeView();
@@ -84,7 +97,16 @@ App::whenReady(static function () use ($window): void {
     $s->tabs->selection = $second;
     $s->selectionChanged();
     $s->touchTab($first, 1);
-    $check($s->hibernateIdleTabs(2) === 0 && $s->hibernateIdleTabs(2000) === 1, 'idle deadline');
+    if (getenv('AGC_TEST_IDLE_TICK') === '1') {
+        // Use the production minute tick with one backdated visit, not an injected timer callback.
+        $before = $timer->getValue($s);
+        $s->touchTab($first, (hrtime(true) / 1e9) - 1800);
+        RunLoop::await(static fn() => !$s->isTabLoaded($first), 70);
+        $check(!$s->isTabLoaded($first) && $s->activeView() === $active && $timer->getValue($s) > $before, 'idle tick');
+        echo "PASS: wall-clock idle tick, active page retained and next check scheduled\n";
+    } else {
+        $check($s->hibernateIdleTabs(2) === 0 && $s->hibernateIdleTabs(2000) === 1, 'idle deadline');
+    }
     $s->tabs->selection = $first;
     $s->selectionChanged();
     RunLoop::await($ready, 18);
@@ -191,6 +213,7 @@ App::whenReady(static function () use ($window): void {
     }
     $check($window->webViewList() === [], 'all pages detached');
     $s->windowClosed();
+    $check($timer->getValue($s) === null, 'close cancels the idle check');
     foreach (glob($dir . '/*') as $path)
         unlink($path);
     rmdir($dir);

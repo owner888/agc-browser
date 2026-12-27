@@ -41,7 +41,11 @@ trait BrowserStateWebKitSleep
 
     private function scheduleWebKitIdleCheck(): void
     {
-        if ($this->closed || $this->idleUnloadMinutes <= 0 || !$this->stopMemoryWatch) {
+        if ($this->idleUnloadMinutes <= 0 && $this->idleTimer !== null) {
+            App::cancelTimer($this->idleTimer);
+            $this->idleTimer = null;
+        }
+        if ($this->closed || $this->idleTimer !== null || $this->idleUnloadMinutes <= 0 || !$this->stopMemoryWatch) {
             return;
         }
         $weak = WeakReference::create($this);

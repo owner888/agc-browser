@@ -663,6 +663,9 @@ trait BrowserStateOnboardingHistory
             $this->idleUnloadMinutes = $this->profiles->idleUnloadMinutes();
             $this->report($e->getMessage());
         }
+        if ($this->profiles->webKitWorkspace) {
+            $this->scheduleWebKitIdleCheck();
+        }
     }
 
     public function setAutoArchiveHours(int $hours): void
