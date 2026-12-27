@@ -2921,5 +2921,9 @@ Nook 1.7.0 NookWeb/PageSession+UIDelegate.swift checks quiet readers and each ca
 
 Nook 1.7.0 AuthenticationManager.swift handles HTTP authentication, not WKWebView password-field storage. Chromium iOS ios_chrome_password_manager_client.mm and passwords_in_other_apps_coordinator.mm have their own credential backend. Do not expose the desktop vault to pages or inject scripts. Preserve WebKit native login fields on both SDK modes. Apple Password AutoFill and ASSettingsHelper.openCredentialProviderAppSettingsWithCompletionHandler: leave matching, unlock and provider selection with iPadOS. Do not present the shortcut in private browsing. No provider status inferred from field type or from launching Settings.
 
+### AGC-369 — Verify fresh scene IDs and stable keys when restoring a split
+
+AGC-364 introduced scene-local callback IDs to retain a live page across windows. As in Nook TabsController.attach, session selection must use saved keys, not transient callback names. The iOS Embed fixture still selected tab-1 by literal name and therefore never formed the split. Resolve actual identities separately before and after restoring, and compare the ordered persisted keys.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

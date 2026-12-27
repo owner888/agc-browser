@@ -242,6 +242,7 @@ To move an eligible active page to another existing iPad window, hold the traili
 **Site Permissions → Certificate Chain** displays the chain provided for the current secure page, with subject, validity dates in UTC and SHA-256 fingerprints. No exception action. The link is absent when WebKit cannot provide a matching trust object.
 When camera or microphone is set to Ask, **Reset Permissions** switches both back to Block on that document. This does not modify system privacy settings.
 Choose **Actions → Password AutoFill…** in a regular window to review iPadOS providers. Website password fields remain native WebKit controls. The OS decides whether suggestions are available. `AGC_TEST_AUTOFILL_SETTINGS=1` enables a Settings round trip without changing a provider. Credential fill/save and passkey sign-in are not certified.
+`tests/ipad_webkit_restore.php` checks that saved tab keys survive while live view callback IDs change after workspace restoration.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

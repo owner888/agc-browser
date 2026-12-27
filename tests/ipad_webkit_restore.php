@@ -56,9 +56,11 @@ App::whenReady(static function () use ($window): void {
         $page = $s->activeView()->page();
         RunLoop::await(static fn() => $page->url() === $url && !$page->isLoading(), 10);
     }
-    $s->tabs->selection = 'tab-1';
+    [$first, $second] = array_keys($s->tabs->items);
+    $keys = array_column($s->tabs->items, 'sessionKey');
+    $s->tabs->selection = $first;
     $s->selectionChanged();
-    $s->enterSplit('tab-2');
+    $s->enterSplit($second);
     $s->splitFraction = 0.6;
     $page->eval("localStorage.restoreProbe='temporary'; true");
     $s->saveWebKitWorkspace();
@@ -68,19 +70,22 @@ App::whenReady(static function () use ($window): void {
     $s->windowClosed();
     $s = $open();
     $check($window->webViewList() === [] && $s->isSplit() && $s->splitFraction === 0.6, 'lazy split metadata');
+    $check($keys === array_column($s->tabs->items, 'sessionKey'), 'stable session keys after reopening');
+    [$left, $right, $background] = array_keys($s->tabs->items);
+    $check($first !== $left && $second !== $right, 'fresh scene-local callback identifiers');
     $s->startWebKitWorkspace();
     RunLoop::await(
         static fn() => (
             count($window->webViewList()) === 2
-            && $s->tabs->items['tab-1']['loadCommitted']
-            && $s->tabs->items['tab-2']['loadCommitted']
-            && !$s->tabs->items['tab-1']['loading']
-            && !$s->tabs->items['tab-2']['loading']
+            && $s->tabs->items[$left]['loadCommitted']
+            && $s->tabs->items[$right]['loadCommitted']
+            && !$s->tabs->items[$left]['loading']
+            && !$s->tabs->items[$right]['loading']
         ),
         10,
     );
     $check(
-        $s->activeView()->page()->url() === $urls[0] && !$s->tabs->items['tab-3']['showWeb'],
+        $s->activeView()->page()->url() === $urls[0] && !$s->tabs->items[$background]['showWeb'],
         'only visible pair restored',
     );
     $check(
@@ -88,10 +93,10 @@ App::whenReady(static function () use ($window): void {
         'no website data restored',
     );
     $checkRegularTabs(2);
-    $s->tabs->selection = 'tab-3';
+    $s->tabs->selection = $background;
     $s->selectionChanged();
     RunLoop::await(
-        static fn() => $s->tabs->items['tab-3']['loadCommitted'] && !$s->tabs->items['tab-3']['loading'],
+        static fn() => $s->tabs->items[$background]['loadCommitted'] && !$s->tabs->items[$background]['loading'],
         10,
     );
     $check(count($window->webViewList()) === 3 && $s->activeView()->page()->url() === $urls[2], 'lazy background tab');
