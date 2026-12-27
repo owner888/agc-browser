@@ -212,6 +212,7 @@ On the standard iPadOS 27+ path, a site reached by one server origin change can 
 Long-press an eligible same-origin link and select **Save Download** to request an export without relying on the site’s download attribute. This uses the same file limits as the toolbar action.
 On iPadOS 27+ a provider may present up to three consecutive same-origin POST steps before one GET return to the initiating site. `testPublicLoginPage` checks that GitHub presents account fields in a private tab, without typing or submitting credentials.
 Under **Library → History**, confirm **Save new visits on this iPad** to start a fresh persistent list. **Stop saving and clear all history** resets it for all regular profiles; Clear History alone keeps the setting.
+**Library → History → Reopen Closed Tab** lists up to ten recent ordinary tabs in the current space. Choose a title and host to open its address afresh. The list is in memory only.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

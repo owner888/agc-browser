@@ -1837,6 +1837,28 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testReopenFromHistory {
+    XCUIApplication *app = [self openPreview];
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Close Tab" chinese:@"关闭标签页"];
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:8]);
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    [self press:app named:@"Reopen Closed Tab" chinese:@"重新打开关闭的标签页"];
+    XCUIElement *entry = app.buttons[@"Example Domain — example.com"].firstMatch;
+    XCTAssertTrue([entry waitForExistenceWithTimeout:8]);
+    [self capture:@"Recently closed"];
+    [entry tap];
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    XCTAssertFalse([self button:app named:@"Reopen Closed Tab" chinese:@"重新打开关闭的标签页"].exists);
+}
+
 - (void)testKeepHistory {
     XCUIApplication *app = [self openPreview];
     NSString *save = @"Save new visits on this iPad", *zhSave = @"在此 iPad 上保存新访问记录";

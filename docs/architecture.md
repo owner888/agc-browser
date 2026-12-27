@@ -2799,5 +2799,9 @@ account, paid transaction, token exchange or general SSO claim.
 
 Nook v1.7.0 HistoryManager.swift skips ephemeral visits and pages results by profile. Chromium components/history/core/browser/history_backend.cc separates AddPage and deletion; WKWebView provides no shared Library. Use the existing indexed MyPHP Data queries and 200-entry per-profile bound, never a page-text index. A workspace-only marker enables future visits, not retrospective import. Revocation deletes all regular profiles’ visits in the same save. Website storage and session restoration remain separate.
 
+### AGC-339 — Reopen a recent regular tab by stable identity
+
+Nook v1.7.0 TabsController+Intents.swift reopens in the original container or a fallback. Chromium components/sessions/core/tab_restore_service_impl.cc separates historical tabs from restoring by ID. No WKWebView tab-restore service. Use the existing 50-row memory stack and a 10-item menu, rechecking identity, space and profile; no cross-space fallback. Consume on accepted open, never replay a form body, draft, or unconfirmed URL. Clearing history also clears matching closed items.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

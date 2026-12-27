@@ -211,6 +211,7 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->history->delete($entryId);
+            $this->forgetClosedVisits($entry->url);
             $idx = array_search($entryId, $this->historySelectedIds, true);
             if ($idx !== false) {
                 array_splice($this->historySelectedIds, $idx, 1);
@@ -227,6 +228,7 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->history->clearProfile($this->activeProfile());
+            $this->forgetClosedVisits();
             $this->historySelectedIds = [];
         } catch (Throwable $e) {
             $this->report($e->getMessage());
@@ -263,6 +265,7 @@ trait BrowserStateOnboardingHistory
         }
         try {
             $this->history = $this->profiles->changeVisitStorage($enable);
+            $this->closedTabs = [];
             $this->historySelectedIds = [];
             $this->libraryQuery = '';
             $this->libraryHistoryShown = BrowserSidebarMenuHistoryTab::PAGE;

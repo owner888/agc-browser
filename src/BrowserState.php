@@ -96,7 +96,7 @@ final class BrowserState
     private array $tabLastActive = [];
     /** @var array<int,true> session download IDs already persisted to downloadHistory */
     private array $recordedDownloads = [];
-    /** @var list<array{spaceId:?string,url:string,title:string}> newest last, capped at 50 */
+    /** @var list<array{spaceId:?string,url:string,title:string,profileId:?string,key:string}> newest last, capped at 50 */
     private array $closedTabs = [];
     /** @var array<string,Image> decoded saved destination icons */
     private array $savedImages = [];
@@ -1082,7 +1082,7 @@ final class BrowserState
 
     public function canReopenClosedTab(): bool
     {
-        return $this->closedTabs !== [];
+        return $this->preview === null ? $this->closedTabs !== [] : $this->recentWebKitTabs() !== [];
     }
 
     public function updateClosedMenu(bool $force = false): void
@@ -1099,6 +1099,13 @@ final class BrowserState
     public function reopenClosedTab(): void
     {
         if ($this->closed || $this->window?->isDestroyed() || $this->closedTabs === []) {
+            return;
+        }
+        if ($this->preview !== null) {
+            $key = $this->recentWebKitTabs()[0]['key'] ?? null;
+            if ($key !== null) {
+                $this->reopenWebKitTab($key);
+            }
             return;
         }
         $entry = array_pop($this->closedTabs);
@@ -3292,8 +3299,15 @@ final class BrowserState
                 return;
             }
             $closedUrl = $closing['pendingUrl'] ?? $closing['url'];
-            if ($this->privateOwner === null && $closing['savedId'] === null && $closedUrl !== 'about:blank') {
+            if (
+                $this->privateOwner === null
+                && $closing['savedId'] === null
+                && $closedUrl !== 'about:blank'
+                && ($this->preview === null || $this->canRememberWebKitTab($closing))
+            ) {
                 $this->closedTabs[] = [
+                    'key' => $id,
+                    'profileId' => $closing['profileId'],
                     'spaceId' => $closing['spaceId'],
                     'url' => $closedUrl,
                     'title' => $closing['title'],

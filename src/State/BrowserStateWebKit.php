@@ -209,6 +209,91 @@ trait BrowserStateWebKit
         return $view;
     }
 
+    private function canRememberWebKitTab(array $tab): bool
+    {
+        return (
+            $this->profiles->webKitWorkspace
+            && !$this->isPrivate()
+            && !$this->changingStorage
+            && $tab['pendingUrl'] === null
+            && $tab['loadError'] === null
+            && $tab['blockedUrl'] === null
+            && !$tab['loading']
+            && $tab['loadCommitted']
+            && self::restorableWebKitURL($tab['url'])
+        );
+    }
+
+    /** Space-local menu, newest first. A tab ID never repeats during this session. */
+    public function recentWebKitTabs(): array
+    {
+        if (
+            !$this->profiles->webKitWorkspace
+            || $this->closed
+            || $this->privateWorkspace !== null
+            || $this->isPrivate()
+        ) {
+            return [];
+        }
+        $profile = $this->activeProfile();
+        $space = $this->spaces->selection;
+        return array_slice(
+            array_values(array_filter(
+                array_reverse($this->closedTabs),
+                static fn(array $row) => $row['profileId'] === $profile && $row['spaceId'] === $space,
+            )),
+            0,
+            10,
+        );
+    }
+
+    public function reopenWebKitTab(string $key): void
+    {
+        if (
+            !$this->preview?->browsing()
+            || !$this->canOpenTab()
+            || !in_array($key, array_column($this->recentWebKitTabs(), 'key'), true)
+        ) {
+            return;
+        }
+        foreach ($this->closedTabs as $i => $row) {
+            if ($row['key'] !== $key || !self::restorableWebKitURL($row['url'])) {
+                continue;
+            }
+            $id = $this->openPreviewTab(false);
+            if ($id === null) {
+                return;
+            }
+            try {
+                if ($this->navigateTab($id, $row['url']) === null) {
+                    $this->closeTab($id);
+                    return;
+                }
+            } catch (\Throwable) {
+                $this->closeTab($id);
+                $this->report('The operation couldn’t be completed.');
+                return;
+            }
+            array_splice($this->closedTabs, $i, 1);
+            $this->syncAddress($id);
+            if ($this->libraryVisible) {
+                $this->closeLibrary();
+            }
+            return;
+        }
+    }
+
+    private function forgetClosedVisits(?string $url = null): void
+    {
+        if ($this->profiles->webKitWorkspace) {
+            $profile = $this->activeProfile();
+            $this->closedTabs = array_values(array_filter(
+                $this->closedTabs,
+                static fn(array $row) => $row['profileId'] !== $profile || $url !== null && $row['url'] !== $url,
+            ));
+        }
+    }
+
     public function resignWebKitWorkspace(): void
     {
         $this->directWebKitLinks = null;

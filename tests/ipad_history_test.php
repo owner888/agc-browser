@@ -18,6 +18,29 @@ mkdir($dir, 0700);
 try {
     $s = new BrowserState(BrowserProfiles::iPad($dir), preview: new WebKitPreview());
     $history = $s->history;
+    foreach (['one', 'two', 'bad#access_token=test', 'pending', 'error'] as $path) {
+        $s->openTab();
+        $id = $s->tabs->selection;
+        $s->tabs->commit($id, 'https://example.com/' . $path);
+        $s->tabs->update($id, ['loadCommitted' => true, 'loading' => false]);
+        if ($path === 'pending') {
+            $s->tabs->beginNavigation($id, 'https://example.com/other');
+        }
+        if ($path === 'error') {
+            $s->tabs->update($id, ['blockedUrl' => 'https://example.com/blocked']);
+        }
+        $s->closeTab($id);
+    }
+    same(
+        ['https://example.com/two', 'https://example.com/one'],
+        array_column($s->recentWebKitTabs(), 'url'),
+        'only finished non-callback pages, newest first',
+    );
+    check(BrowserSidebarMenuHistoryTab::body($s) instanceof MyPHP\UI\Declarative\View, 'closed pages build as a menu');
+    $s->reopenClosedTab();
+    same(2, count($s->recentWebKitTabs()), 'offline refusal retains entries');
+    $s->clearCurrentProfileHistory();
+    same([], $s->recentWebKitTabs(), 'clear also forgets closed pages');
     $now = (int) (microtime(true) * 1000);
     for ($i = 1; $i <= 201; ++$i) {
         $history->recordVisit(null, "https://site$i.example/", "Title $i", $now + $i);

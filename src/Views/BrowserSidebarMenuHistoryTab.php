@@ -43,6 +43,7 @@ final class BrowserSidebarMenuHistoryTab
 
     private static function header(BrowserState $s): View
     {
+        $recent = $s->recentWebKitTabs();
         $shown = $s->libraryFiltersShown;
         $lit = $shown || $s->libraryHover === 'library-filters';
         return VStack(spacing: 8)(
@@ -69,6 +70,16 @@ final class BrowserSidebarMenuHistoryTab
                     ->id('library-filters'),
             ),
             $shown ? self::filters($s) : null,
+            $recent === []
+                ? null
+                : Menu('Reopen Closed Tab', systemImage: 'arrow.uturn.backward')(
+                    ...array_map(static fn(array $tab) => Button(
+                        $tab['title'] . ' — ' . parse_url($tab['url'], PHP_URL_HOST),
+                        action: fn() => App::later(fn() => $s->reopenWebKitTab($tab['key'])),
+                    ), $recent),
+                )
+                    ->accessibilityLabel('Reopen Closed Tab')
+                    ->disabled(!$s->canOpenTab()),
             $s->profiles->webKitWorkspace && !$s->isPrivate()
                 ? Button(
                     $s->profiles->savesVisits() ? 'Stop saving and clear all history' : 'Save new visits on this iPad',
@@ -81,7 +92,7 @@ final class BrowserSidebarMenuHistoryTab
             $s->profiles->webKitWorkspace && !$s->isPrivate()
                 ? Button('Clear History', systemImage: 'trash', action: fn() => App::later(fn() => App::go(
                     $s->confirmClearHistory(...),
-                )))->disabled($s->history->items === [])
+                )))->disabled($s->history->items === [] && $recent === [])
                 : null,
         );
     }
