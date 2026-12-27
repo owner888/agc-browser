@@ -1191,6 +1191,21 @@
     [self capture:@"Edge zoom pan"];
 }
 
+- (void)testSavePDF {
+    XCUIApplication *app = [self openPreview];
+    NSString *url = [@"www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf?visit="
+        stringByAppendingString:NSUUID.UUID.UUIDString];
+    [self navigate:app to:url];
+    XCTAssertTrue([app.staticTexts[@"dummy.pdf"].firstMatch waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Save PDF" chinese:@"存储 PDF"];
+    XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
+    XCTAssertTrue([save waitForExistenceWithTimeout:25]);
+    [self capture:@"PDF Files"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue(app.staticTexts[@"dummy.pdf"].firstMatch.exists);
+}
+
 - (void)testReadPDF {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"];

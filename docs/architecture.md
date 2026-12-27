@@ -2829,5 +2829,9 @@ Nook 1.7.0 BrowserManager+UI.swift shares the current URL, Chromium iOS sharing/
 
 Nook 1.7.0 PageSession+PDF+macOS.swift relies on the document viewer, Chromium iOS ActivityServiceCoordinator distinguishes document MIME. Keep the actual WebKit viewer and its native search aggregator. The URL suffix here only shortens the title, never grants a content capability. A long untitled PDF URL had displaced the toolbar actions entirely. Use a bounded document basename instead; never change the address or desktop commands.
 
+### AGC-346 — Save inline PDFs through the regular Files workflow
+
+Nook 1.7.0 PageSession+PDF+macOS.swift saves main resource bytes via a platform-specific path. Chromium iOS activity_service_coordinator.mm uses MIME and file activity. With public WebKit use MyPHP 99269c94 to re-fetch the exact PDF on explicit action. The .pdf path only selects the affordance. Check a matching native PDF commit, HTTPS security and the actual response MIME, no redirects; the file can have changed. Restrict the desktop HUD to desktop; its hidden commands conflict with touch actions.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

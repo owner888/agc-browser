@@ -176,7 +176,18 @@ trait BrowserStatePageEvents
         $this->performLinkAction($offer['tab'], $offer['url'], $action, $offer['new']);
     }
 
-    /** A long-press command and a confirmed toolbar offer use the same page and URL checks. */
+    public function saveWebKitPDF(array $site): void
+    {
+        if ($site === $this->webKitSiteDisplay() && $this->webKitShareURL() !== null && $this->isCurrentPagePdf()) {
+            if (($this->tabs->active()['secureContent'] ?? false) !== true) {
+                $this->report('The operation couldn’t be completed.');
+                return;
+            }
+            $this->performLinkAction($site['tab'], $site['url'], 'pdf');
+        }
+    }
+
+    /** Toolbar and long-press actions use the same live page and URL checks. */
     private function performLinkAction(string $id, string $target, string $action, bool $newWindow = false): void
     {
         $tab = $this->tabs->active();
@@ -206,7 +217,7 @@ trait BrowserStatePageEvents
         if (!($this->linkOffer['download'] ?? false)) {
             $this->linkOffer = null;
         }
-        if ($action === 'download') {
+        if ($action === 'download' || $action === 'pdf') {
             if (
                 $this->isPrivate()
                 || ($tab['secureContent'] ?? false) !== true
@@ -222,7 +233,11 @@ trait BrowserStatePageEvents
                 'profile' => self::downloadProfile($tab['profileId']),
             ];
             try {
-                $view->page()->downloadURL($url);
+                if ($action === 'pdf') {
+                    $view->page()->downloadCurrentPDF($url);
+                } else {
+                    $view->page()->downloadURL($url);
+                }
             } catch (\Throwable) {
                 unset($this->pendingExports[$id]);
                 $this->report('The operation couldn’t be completed.');

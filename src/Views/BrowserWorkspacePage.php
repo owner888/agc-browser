@@ -486,7 +486,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                                                                     ->padding(14)
                                                                     ->allowsHitTesting(false)
                                                                 : null,
-                                                            $this->isCurrentPagePdf()
+                                                            $this->preview === null && $this->isCurrentPagePdf()
                                                                 ? \AgcBrowser\BrowserPdfControls::view($this)
                                                                 : null,
                                                         )
