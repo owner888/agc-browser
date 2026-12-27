@@ -32,6 +32,7 @@ foreach ([
     'BrowserThemeTexture',
     'BrowserPreferences',
     'BrowserWebsiteStorage',
+    'BrowserHistoryConsent',
     'State/BrowserWebsiteData',
     'Views/BrowserWebsiteDataSheet',
     'Views/BrowserMediaPermissions',

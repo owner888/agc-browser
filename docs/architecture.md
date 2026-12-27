@@ -2795,5 +2795,9 @@ on a third origin or a method-preserving redirect. A public GitHub
 login page test is distinct from signing into an account. No real
 account, paid transaction, token exchange or general SSO claim.
 
+### AGC-338 — Opt in to local visit retention from Library
+
+Nook v1.7.0 HistoryManager.swift skips ephemeral visits and pages results by profile. Chromium components/history/core/browser/history_backend.cc separates AddPage and deletion; WKWebView provides no shared Library. Use the existing indexed MyPHP Data queries and 200-entry per-profile bound, never a page-text index. A workspace-only marker enables future visits, not retrospective import. Revocation deletes all regular profiles’ visits in the same save. Website storage and session restoration remain separate.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

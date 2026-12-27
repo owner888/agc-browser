@@ -233,6 +233,44 @@ trait BrowserStateOnboardingHistory
         }
     }
 
+    public function confirmVisitStorage(bool $enable): void
+    {
+        if (
+            !$this->profiles->webKitWorkspace
+            || $this->isPrivate()
+            || $this->privateWorkspace !== null
+            || $this->closed
+            || !$this->window
+            || $this->window->isDestroyed()
+            || $this->profiles->savesVisits() === $enable
+        ) {
+            return;
+        }
+        $label = $enable
+            ? String(localized: 'Save new visits on this iPad')
+            : String(localized: 'Stop saving and clear all history');
+        $answer = Dialog::message(new MessageOptions(
+            parent: $this->window,
+            type: 'warning',
+            title: String(localized: 'Browsing History'),
+            message: $label,
+            buttons: [String(localized: 'Cancel'), $label],
+            defaultButton: 0,
+            cancelButton: 0,
+        ));
+        if ($answer->button !== 1 || $this->closed || $this->privateWorkspace !== null) {
+            return;
+        }
+        try {
+            $this->history = $this->profiles->changeVisitStorage($enable);
+            $this->historySelectedIds = [];
+            $this->libraryQuery = '';
+            $this->libraryHistoryShown = BrowserSidebarMenuHistoryTab::PAGE;
+        } catch (Throwable) {
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
+
     public function confirmClearHistory(): void
     {
         if ($this->isPrivate() || $this->closed || $this->window === null || $this->window->isDestroyed()) {

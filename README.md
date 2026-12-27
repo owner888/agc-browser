@@ -26,7 +26,7 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 Both entries now use [view.php](view.php), [BrowserState](src/BrowserState.php) and the full [BrowserWorkspace](src/Views/BrowserWorkspace.php). The iPad entry keeps its own spaces and preferences in app storage. Tab restoration is off by default. Submit a public HTTPS hostname or search terms in the shared address panel. The field requests the web-search keyboard with **Go**, no automatic capitalization and no autocorrection. For a verified search without website JavaScript, use `!ddg IANA example domains`. This requests DuckDuckGo HTML explicitly; no automatic change to the default provider. Only DNS-style HTTPS URLs on the default port are admitted. Same-origin links stay in WebKit. For an eligible cross-site link, tap the link icon in the toolbar and check the destination. Choose **Open**, **Open in New Tab**, **Open in Background**, **Edit**, **Copy Link** or **Dismiss**. A new-window link opens only in an independent tab. Longer hosts require full address review with Edit. The address lock requires WebKit server trust and secure content after a document finishes; pending addresses use a globe. Back and Forward use the original WebKit view, not a reconstructed history list. By default, tabs in the same profile share temporary website data until the last tab in that profile closes. Each tab has its own icon. WebKit reads the first declared same-origin PNG/ICO or inline PNG; other sites keep the default icon. URL rules do not check resolved IPs. The default offline test factory still blocks all network URLs. There is no desktop profile import or sync.
 
 **Library → History** keeps the last 200 distinct regular addresses per
-profile in memory until process exit. These include queries and fragments.
+profile in memory until process exit by default. These include queries and fragments.
 Search, tap to revisit, choose the row’s Actions menu to remove it, or confirm **Clear History**.
 Private visits are excluded. Clearing the list leaves open tabs, saved
 items, tab restoration, cookies and each page's Back list alone.
@@ -211,6 +211,7 @@ On the standard iPadOS 27+ path, a site reached by one server origin change can 
 `testCancelExport` exercises the installed download and Files confirmation without creating a file. The two-origin native tests separately check the redirect chain, final bytes and refusal paths.
 Long-press an eligible same-origin link and select **Save Download** to request an export without relying on the site’s download attribute. This uses the same file limits as the toolbar action.
 On iPadOS 27+ a provider may present up to three consecutive same-origin POST steps before one GET return to the initiating site. `testPublicLoginPage` checks that GitHub presents account fields in a private tab, without typing or submitting credentials.
+Under **Library → History**, confirm **Save new visits on this iPad** to start a fresh persistent list. **Stop saving and clear all history** resets it for all regular profiles; Clear History alone keeps the setting.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

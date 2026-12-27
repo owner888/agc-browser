@@ -50,6 +50,23 @@ try {
     same([], $history->search(null, 'latest'), 'remove by identity');
     $s->clearCurrentProfileHistory();
     same([], $history->search(null), 'empty after clear');
+    $history->recordVisit(null, 'https://temporary.example/');
+    $disk = $s->profiles->changeVisitStorage(true);
+    same([], $disk->items, 'no retrospective recording');
+    $disk->recordVisit(null, 'https://regular.example/');
+    $other = AgcBrowser\BrowserId::make();
+    $disk->recordVisit($other, 'https://work.example/');
+    $next = BrowserProfiles::iPad($dir);
+    $saved = $next->history();
+    check($next->savesVisits(), 'consent survives restart');
+    same(['https://regular.example/'], array_column($saved->search(null), 'url'), 'regular only after restart');
+    $saved->clearProfile(null);
+    same(1, count($saved->search($other)), 'profile clear preserves work');
+    $next->changeVisitStorage(false)->recordVisit(null, 'https://temporary.example/');
+    $last = BrowserProfiles::iPad($dir);
+    same([], $last->history()->items, 'off after restart');
+    check(!$last->savesVisits(), 'choice revoked');
+    same([], $last->changeVisitStorage(true)->items, 'other profiles removed and no memory backfill');
 } finally {
     foreach (glob($dir . '/*') as $file) {
         unlink($file);

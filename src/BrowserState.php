@@ -58,7 +58,7 @@ final class BrowserState
     public readonly BrowserSpaces $spaces;
     public readonly BrowserSavedItems $saved;
     public readonly BrowserSessionTabs $sessionTabs;
-    public readonly BrowserHistory $history;
+    public BrowserHistory $history;
     public readonly BrowserDownloadHistory $downloadHistory;
     public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;

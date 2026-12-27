@@ -85,7 +85,7 @@ final class BrowserProfiles
             BrowserArchiveRecord::class,
             BrowserNoteRecord::class,
             BrowserPreferences::class,
-            ...($webKit ? [BrowserWebsiteStorage::class] : []),
+            ...($webKit ? [BrowserWebsiteStorage::class, BrowserHistoryConsent::class] : []),
         ], configuration: new ModelConfiguration(url: $path))), $webKit);
     }
 
@@ -1081,13 +1081,70 @@ final class BrowserProfiles
 
     public function history(): BrowserHistory
     {
-        // Do not silently persist visits when enabling Library in the iPad preview.
-        return $this->history ??= $this->webKitWorkspace
-            ? new BrowserHistory(new ModelContext(new ModelContainer(
-                for: [BrowserHistoryRecord::class],
-                configuration: new ModelConfiguration(isStoredInMemoryOnly: true),
-            )), 200)
-            : new BrowserHistory($this->context);
+        if (!$this->webKitWorkspace) {
+            return $this->history ??= new BrowserHistory($this->context);
+        }
+        if (!$this->history) {
+            $rows = $this->context->fetch(new FetchDescriptor(BrowserHistoryConsent::class, fetchLimit: 2));
+            if ($rows !== [] && (count($rows) !== 1 || $rows[0]->key !== 'regular')) {
+                throw new RuntimeException('Invalid visit storage preference');
+            }
+            $this->visitConsent = $rows[0] ?? null;
+            $this->history = $this->ipadHistory($this->visitConsent !== null);
+        }
+        return $this->history;
+    }
+
+    private ?BrowserHistoryConsent $visitConsent = null;
+
+    private function ipadHistory(bool $disk): BrowserHistory
+    {
+        return new BrowserHistory(
+            $disk
+                ? $this->context
+                : new ModelContext(new ModelContainer(
+                    for: [BrowserHistoryRecord::class],
+                    configuration: new ModelConfiguration(isStoredInMemoryOnly: true),
+                )),
+            200,
+        );
+    }
+
+    public function savesVisits(): bool
+    {
+        return $this->visitConsent !== null;
+    }
+
+    public function changeVisitStorage(bool $enable): BrowserHistory
+    {
+        if (!$this->webKitWorkspace) {
+            throw new \LogicException('Expected an iPad workspace');
+        }
+        $old = $this->history();
+        if ($this->savesVisits() === $enable) {
+            return $old;
+        }
+        // Do not backfill visits made before consent. Revocation and deletion
+        // are one save, so interruption cannot leave the flag and rows apart.
+        $new = $this->ipadHistory($enable);
+        $consent = $enable ? new BrowserHistoryConsent() : null;
+        try {
+            if ($consent) {
+                $this->context->insert($consent);
+            } else {
+                foreach ($old->items as $row) {
+                    $this->context->delete($row);
+                }
+                $this->context->delete($this->visitConsent);
+            }
+            $this->context->save();
+        } catch (\Throwable $e) {
+            $this->context->rollback();
+            throw $e;
+        }
+        $this->visitConsent = $consent;
+        $new->revision = $old->revision + 1;
+        return $this->history = $new;
     }
 
     public function downloadHistory(): BrowserDownloadHistory

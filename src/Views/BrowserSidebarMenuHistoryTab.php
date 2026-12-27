@@ -70,6 +70,15 @@ final class BrowserSidebarMenuHistoryTab
             ),
             $shown ? self::filters($s) : null,
             $s->profiles->webKitWorkspace && !$s->isPrivate()
+                ? Button(
+                    $s->profiles->savesVisits() ? 'Stop saving and clear all history' : 'Save new visits on this iPad',
+                    systemImage: $s->profiles->savesVisits() ? 'clock.badge.xmark' : 'clock',
+                    action: fn() => App::later(fn() => App::go(fn() => $s->confirmVisitStorage(
+                        !$s->profiles->savesVisits(),
+                    ))),
+                )
+                : null,
+            $s->profiles->webKitWorkspace && !$s->isPrivate()
                 ? Button('Clear History', systemImage: 'trash', action: fn() => App::later(fn() => App::go(
                     $s->confirmClearHistory(...),
                 )))->disabled($s->history->items === [])

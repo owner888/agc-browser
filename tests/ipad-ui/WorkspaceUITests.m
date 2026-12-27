@@ -1837,6 +1837,41 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testKeepHistory {
+    XCUIApplication *app = [self openPreview];
+    NSString *save = @"Save new visits on this iPad", *zhSave = @"在此 iPad 上保存新访问记录";
+    NSString *stop = @"Stop saving and clear all history", *zhStop = @"停止保存并清除所有历史记录";
+    void (^history)(void) = ^{
+        [self press:app named:@"Library" chinese:@"资料库"];
+        [self press:app named:@"History" chinese:@"历史记录"];
+    };
+    void (^change)(NSString *,NSString *) = ^(NSString *title,NSString *zh){
+        [self press:app named:title chinese:zh];
+        XCUIElement *confirm = [app.alerts.buttons matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label IN %@", @[title, zh]]].firstMatch;
+        XCTAssertTrue([confirm waitForExistenceWithTimeout:8]);
+        [confirm tap];
+    };
+    history();
+    change(save,zhSave);
+    XCTAssertTrue([[self button:app named:stop chinese:zhStop] waitForExistenceWithTimeout:8]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [app terminate];
+    [app launch];
+    history();
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:10]);
+    [self capture:@"Visits after restart"];
+    change(stop,zhStop);
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForNonExistenceWithTimeout:8]);
+    [app terminate];
+    [app launch];
+    history();
+    XCTAssertTrue([[self button:app named:save chinese:zhSave] waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(app.buttons[@"Example Domain"].firstMatch.exists);
+}
+
 - (void)testHistory {
     XCUIApplication *app = [self openPreview];
     [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
