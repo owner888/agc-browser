@@ -234,6 +234,19 @@ check(
     in_array('Open', $ui->menuLabels() ?? [], true) && in_array('Open in Background', $ui->menuLabels() ?? [], true),
     'regular link gives explicit tab actions',
 );
+$pairOffer = [...$offer, 'source' => 'https://docs.example/a', 'url' => 'https://www.example/b'];
+same('docs.example → www.example', $preview->webKitLinkPair($pairOffer), 'explicit directional host pair');
+foreach ([
+    ['new' => true],
+    ['download' => true],
+    ['source' => 'https://docs.example/?code=example'],
+    ['url' => 'https://www.example/#access_token=example'],
+    ['url' => 'https://docs.example/b'],
+    ['url' => 'http://www.example/'],
+    ['url' => 'https://' . str_repeat('x', 40) . '.example/'],
+] as $change) {
+    same(null, $preview->webKitLinkPair([...$pairOffer, ...$change]), 'no implicit navigation for exceptional offers');
+}
 $preview->linkOffer = [...$offer, 'sequence' => 8];
 $preview->reviewLink($offer, 'dismiss');
 same(8, $preview->linkOffer['sequence'] ?? null, 'an identical later offer is not consumed');

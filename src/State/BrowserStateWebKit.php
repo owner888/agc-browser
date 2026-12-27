@@ -211,6 +211,7 @@ trait BrowserStateWebKit
 
     public function resignWebKitWorkspace(): void
     {
+        $this->directWebKitLinks = null;
         // WebKit invalidates the document prompt token on background entry.
         // Do not show an obsolete Ask selection or accept its queued action.
         $this->webKitMediaVisible = false;

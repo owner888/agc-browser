@@ -2720,5 +2720,18 @@ Selenium child into example.com, verifies the parent cannot inspect its
 DOM, then locates text through the native page find API. A separate
 two-port fixture records GETs and verifies no foreign POST.
 
+### AGC-333 — Remember one approved link direction in a live tab
+
+Nook v1.7.0 `PageSession+Navigation.swift` and Chromium iOS
+`crw_wk_ui_handler.mm` distinguish requested windows and links; neither
+action type proves a physical click. Keep review by default. The optional
+pair action authorizes that source host to open links to one specific
+destination host in this tab, including site-activated links. Both pass
+the public HTTPS checks. Reuse the selected-tab load; no popup, download,
+private tab, overlong host or recognized authorization endpoint is eligible.
+A WeakMap tracks just one direction per live view. A new choice replaces
+it and resigning the workspace clears it. Server redirects still use
+their separate checks; this is not a final destination guarantee.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

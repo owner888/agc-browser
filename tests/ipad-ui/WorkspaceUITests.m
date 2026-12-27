@@ -997,6 +997,36 @@
     XCTAssertTrue(link.exists);
 }
 
+- (void)testDirectLinkPair {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"Public Technical Identifiers"].firstMatch;
+    XCUIElement *offer = [self button:app named:@"Open Link" chinese:@"打开链接"];
+    XCUIElement *target = app.buttons[@"Public Technical Identifiers (PTI)"].firstMatch;
+    for (int i = 0; i < 2; i++) {
+        XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+        [link tap];
+        if (!i) {
+            XCTAssertTrue([offer waitForExistenceWithTimeout:8]);
+            [offer tap];
+            [self capture:@"Link pair"];
+            [self linkAction:app en:@"Open Links Directly in This Tab" zh:@"在此标签页直接打开链接"];
+        }
+        XCTAssertTrue([target waitForExistenceWithTimeout:25]);
+        XCTAssertFalse(offer.exists);
+        [self press:app named:@"Back" chinese:@"后退"];
+    }
+    XCTAssertTrue([link waitForExistenceWithTimeout:20]);
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10]);
+    [app activate];
+    XCTAssertTrue([link waitForExistenceWithTimeout:10]);
+    [link tap];
+    XCTAssertTrue([offer waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(link.exists);
+    [self capture:@"Review restored"];
+}
+
 - (void)testReviewedLinks {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];

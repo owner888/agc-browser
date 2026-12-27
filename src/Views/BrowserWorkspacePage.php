@@ -557,6 +557,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 // destination in browser chrome. Never abbreviate a long host
                 // into an apparent approval of a different site.
                 $quick = $host !== '' && strlen($host) <= 32;
+                $pair = $this->webKitLinkPair($offer);
                 $linkControl = Menu('Open Link', systemImage: 'link')(
                     Section($host)(
                         $quick && !$offer['new']
@@ -575,6 +576,15 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         Button('Edit', systemImage: 'pencil', action: fn() => $choose('edit')),
                         Button('Copy Link', systemImage: 'link', action: fn() => $choose('copy')),
                     ),
+                    $pair === null
+                        ? null
+                        : Section($pair)(
+                            Button(
+                                'Open Links Directly in This Tab',
+                                systemImage: 'arrow.right.circle',
+                                action: fn() => $choose('remember'),
+                            ),
+                        ),
                     Button('Dismiss', systemImage: 'xmark', action: fn() => $choose('dismiss')),
                 )->id('link-offer-' . ($offer['sequence'] ?? 0));
             }

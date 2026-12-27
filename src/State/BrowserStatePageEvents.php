@@ -11,6 +11,28 @@ use MyPHP\{DownloadProgress, LoadError, TitleEvent, WebView};
 trait BrowserStatePageEvents
 {
     private int $linkSequence = 0;
+    /** @var ?\WeakMap<WebView, string> One explicit direction per live regular tab. */
+    private ?\WeakMap $directWebKitLinks = null;
+
+    public function webKitLinkPair(array $offer): ?string
+    {
+        if (
+            $offer['new']
+            || ($offer['download'] ?? false)
+            || $this->isPrivate()
+            || !self::restorableWebKitURL($offer['source'])
+            || !self::restorableWebKitURL($offer['url'])
+        ) {
+            return null;
+        }
+        $from = strtolower((string) parse_url($offer['source'], PHP_URL_HOST));
+        $to = strtolower((string) parse_url($offer['url'], PHP_URL_HOST));
+        if ($to === $from || strlen($from) > 32 || strlen($to) > 32) {
+            return null;
+        }
+        return "$from → $to";
+    }
+
     /** @var ?array{tab:string,source:string,url:string,new:bool,download?:bool,sequence?:int} Never a gesture or permission. */
     public ?array $linkOffer = null;
     /** @var array<string,array{host:string,started:int,profile:string}> Never retain a download URL or a Files path. */
@@ -89,10 +111,19 @@ trait BrowserStatePageEvents
             );
             return;
         }
+        $view = $this->activeView();
+        if (
+            $view
+            && isset($this->directWebKitLinks[$view])
+            && $this->directWebKitLinks[$view] === $this->webKitLinkPair($this->linkOffer)
+        ) {
+            $this->reviewLink($this->linkOffer, 'open');
+            return;
+        }
         $this->showToast('link', String(localized: 'Open Link'), parse_url($url, PHP_URL_HOST), tabId: $id);
     }
 
-    /** Script can activate a link. Only a separate host action may use this exact offer. */
+    /** Even scripted links need an exact offer and explicit per-link or per-pair approval. */
     public function reviewLink(array $offer, string $action = 'edit'): void
     {
         if ($this->linkOffer !== $offer || $this->closed) {
@@ -139,6 +170,24 @@ trait BrowserStatePageEvents
         if ($action === 'edit') {
             $this->beginAddress($offer['new'], true, link: $offer['url']);
             return;
+        }
+        if ($action === 'remember') {
+            $pair = $this->webKitLinkPair($offer);
+            $view = $this->activeView();
+            if (
+                !$pair
+                || !$view
+                || $view->isDestroyed()
+                || $view->page()->url() !== $offer['source']
+                || $view->page()->isLoading()
+                || $this->historyVisible
+                || $this->libraryVisible
+            ) {
+                return;
+            }
+            $this->directWebKitLinks ??= new \WeakMap();
+            $this->directWebKitLinks[$view] = $pair;
+            $action = 'open';
         }
         $this->performLinkAction($offer['tab'], $offer['url'], $action, $offer['new']);
     }
