@@ -17,6 +17,7 @@ final class BrowserPageOwner
     public function __construct(
         array &$windows,
         private readonly string $id,
+        private readonly ?WeakReference $source = null,
     ) {
         $this->windows = &$windows;
     }
@@ -25,7 +26,11 @@ final class BrowserPageOwner
     {
         foreach ($this->windows as $ref) {
             $s = $ref->get();
-            if ($s !== null && $s->holdsPage($this->id)) {
+            if (
+                $s !== null
+                && $s->holdsPage($this->id)
+                && ($this->source === null || $s->ownsWebKitView($this->id, $this->source->get()))
+            ) {
                 return $s;
             }
         }

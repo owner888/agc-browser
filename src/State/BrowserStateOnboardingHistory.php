@@ -799,9 +799,11 @@ trait BrowserStateOnboardingHistory
     /** Releases a tab's CEF renderer while keeping its tab row, URL, title and saved identity intact. */
     public function unloadTab(string $id): bool
     {
+        if ($this->preview !== null) {
+            return $this->sleepWebKitTab($id);
+        }
         if (
-            $this->preview !== null
-            || !isset($this->tabs->items[$id])
+            !isset($this->tabs->items[$id])
             || $this->downloads->active($id) > 0
             || ($this->tabs->items[$id]['audible'] ?? false)
         ) {

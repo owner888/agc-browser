@@ -165,6 +165,7 @@ trait BrowserStateWebKit
         if ($this->preview === null || $this->closed || $this->isPrivate()) {
             return;
         }
+        $this->watchWebKitMemory();
         $this->prepareSavedIcons();
         if ($this->websiteStorage?->clearing) {
             $this->clearWebKitData();

@@ -154,6 +154,9 @@ final class BrowserCreateMenu
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
                 : null,
+            $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
+                ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())
+                : null,
             $site === null
                 ? null
                 : self::row($s, 'site-view', 'Site Settings', 'display', '', fn() => $s->openWebKitSiteSettings($site)),

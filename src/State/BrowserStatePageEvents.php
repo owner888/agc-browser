@@ -297,7 +297,7 @@ trait BrowserStatePageEvents
     private function observePage(WebView $view, string $id): BrowserPageOwner
     {
         // The page's events reach the window it is in, which the page can move between (Nook's TabsController.window(for:)).
-        $weak = new BrowserPageOwner($this->siblings, $id);
+        $weak = new BrowserPageOwner($this->siblings, $id, $this->preview ? \WeakReference::create($view) : null);
         if ($this->preview?->browsing()) {
             $modes = $this->webKitContentModes[$this->tabs->items[$id]['profileId'] ?? ''] ?? [];
             if ($modes !== []) {

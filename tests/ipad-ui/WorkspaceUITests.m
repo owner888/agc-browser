@@ -1873,6 +1873,24 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testSleepAndWake {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([tab waitForExistenceWithTimeout:8]);
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [self menu:app choose:@"Unload Inactive Tabs" chinese:@"卸载闲置的标签页"];
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:8]);
+    [self capture:@"Idle tab retained"];
+    [tab tap];
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Awake tab"];
+}
+
 - (void)testReopenFromHistory {
     XCUIApplication *app = [self openPreview];
     [self press:app named:@"New Tab" chinese:@"新标签页"];

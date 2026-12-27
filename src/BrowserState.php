@@ -42,6 +42,7 @@ final class BrowserState
     use BrowserStateOnboardingHistory;
     use BrowserStateThemeSwipe;
     use BrowserStateWebKit;
+    use BrowserStateWebKitSleep;
     use BrowserStateAddressMatches;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
@@ -2126,6 +2127,7 @@ final class BrowserState
      */
     public function pageMouseDown(string $id): void
     {
+        unset($this->sleepableVisits[$id]);
         if (
             $this->closed
             || $this->tabs->selection === $id
@@ -2250,11 +2252,23 @@ final class BrowserState
                 return null;
             }
             $url = WebKitPreview::destination($url);
-            $view = $this->views[$id] ?? $this->mountRestoredWebKitPage($id);
+            $existing = $this->views[$id] ?? null;
+            $view = $existing ?? $this->mountRestoredWebKitPage($id);
             if ($view === null || $view->isDestroyed()) {
                 return null;
             }
             $view->page()->loadURL($url);
+            if (
+                $this->profiles->webKitWorkspace
+                && !$this->isPrivate()
+                && ($existing === null || $this->tabs->items[$id]['url'] === 'about:blank')
+            ) {
+                // WebKit adds the root slash for a bare host. Do not relax path or redirect identity.
+                $this->sleepableVisits[$id] = preg_match('~^https://[^/?#]+$~D', $url) ? $url . '/' : $url;
+                $this->touchTab($id);
+            } else {
+                unset($this->sleepableVisits[$id]);
+            }
             $this->tabs->beginNavigation($id, $url);
             return $view;
         }
@@ -2534,6 +2548,7 @@ final class BrowserState
             return;
         }
         if ($this->preview !== null && $this->handledSelection !== $this->tabs->selection) {
+            $this->touchTab($this->handledSelection);
             if (
                 isset($this->webKitCapture[$this->handledSelection])
                 || ($this->webKitMedia['tab'] ?? '') === $this->handledSelection
@@ -3302,6 +3317,7 @@ final class BrowserState
                 $this->iconRequests[$id],
                 $this->navigationRequests[$id],
                 $this->tabLastActive[$id],
+                $this->sleepableVisits[$id],
                 $this->selectedTabIds[$id],
                 $this->autoReloads[$id],
                 $this->rendererCrashes[$id],
@@ -3597,6 +3613,7 @@ final class BrowserState
         $changes = ['loading' => $loading, 'back' => $back, 'forward' => $forward];
         if ($loading && !($this->tabs->items[$id]['loading'] ?? true)) {
             $changes['loadCommitted'] = false;
+            unset($this->sleepableVisits[$id]);
         } // a load the page started itself
         $this->tabs->update($id, $changes);
         Logger::debug("Browser $id loading " . ($loading ? 'started' : 'ended'), 'browser');
@@ -3803,6 +3820,10 @@ final class BrowserState
      * private state regardless of any callbacks still holding this object. */
     public function windowClosed(): void
     {
+        if ($this->idleTimer !== null) {
+            App::cancelTimer($this->idleTimer);
+            $this->idleTimer = null;
+        }
         $this->websiteData->dismiss();
         $this->privateWorkspace?->endPrivateBrowsing();
         $this->saveWebKitWorkspace();
@@ -3865,6 +3886,8 @@ final class BrowserState
         $this->selectedBySpace = [];
         $this->closedTabs = [];
         $this->tabLastActive = [];
+        $this->sleepableVisits = [];
+        $this->addressMatches = [];
         $this->recentTabIds = [];
         $this->selectedTabIds = [];
         $this->tabSwitcher = null;

@@ -2811,5 +2811,9 @@ Nook v1.7.0 SiteSettingsButton.swift addresses the current page store; no equiva
 
 Nook v1.7.0 CommandPaletteView.swift and HistoryManager.autofillHost use local tabs, visits and a repeat threshold. Chromium components/omnibox/browser/history_url_provider.cc scores typed and host-only matches separately. Keep the Arc layout and original Go action; offer an explicit root row for a repeated visit, local pinned pages and profile favorites ahead of history, deduplicated against tabs. No inline IME mutation or speculative request. SQLite selects at most six saved rows; the last candidate set is keyed on query, profile, spaces and both revisions. In 300 warm repeated queries over 200 entries, 0.967 ms before vs 0.003 ms after (not cold search time).
 
+### AGC-342 — Sleep untouched background visits on idle or memory warning
+
+Nook v1.7.0 NookiOS/MemoryPressure.swift unloads hidden views on warning. Chromium ios/chrome/browser/tabs/model/inactive_tabs/utils.mm separates inactive, pinned and active tabs. Use MyPHP 89561a1a UIKit warning delivery after page events, the existing idle threshold and manual action. Only disposable first host visits with the same address and no recorded press, split, history traversal, transfer, capture, error, zoom or active selection qualify. Retain the last session holder. On wake allocate a fresh page and reject events from the old view by weak identity. This is not a DOM snapshot or a universal detector of unsaved drafts or playback; UIKit can still terminate without warning.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
