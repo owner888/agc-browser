@@ -28,6 +28,10 @@ try {
         ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['agcbrowser', 'https']]]],
         ['CFBundleURLTypes-iphoneos' => [['CFBundleURLSchemes' => ['http']]]],
         ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['agcbrowser']], ['CFBundleURLSchemes' => ['other']]]],
+        ['com.apple.developer.web-browser' => true],
+        ['com.apple.developer.web-browser.public-key-credential' => true],
+        ['com.apple.developer.associated-domains' => ['webcredentials:example.invalid']],
+        ['com.apple.developer.authentication-services.autofill-credential-provider' => true],
         ['NSLocationWhenInUseUsageDescription' => ''],
         ['NSLocationAlwaysAndWhenInUseUsageDescription~ipad' => 'Fixture'],
         ['NSLocationTemporaryUsageDescriptionDictionary' => ['key' => 'Fixture']],
@@ -92,6 +96,7 @@ try {
         foreach ([
             ['UIApplicationSceneManifest' => ['UIApplicationSupportsMultipleScenes' => true]],
             ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['https', 'http']]]],
+            ['CFBundleExecutable' => 'Unsigned'],
         ] as $unexpected) {
             file_put_contents($plist, json_encode($unexpected + $base, JSON_THROW_ON_ERROR));
             same(1, $verify($bundle), 'reject unsupported merged capabilities');

@@ -2925,5 +2925,9 @@ Nook 1.7.0 AuthenticationManager.swift handles HTTP authentication, not WKWebVie
 
 AGC-364 introduced scene-local callback IDs to retain a live page across windows. As in Nook TabsController.attach, session selection must use saved keys, not transient callback names. The iOS Embed fixture still selected tab-1 by literal name and therefore never formed the split. Resolve actual identities separately before and after restoring, and compare the ordered persisted keys.
 
+### AGC-370 — Audit signed browser privileges separately from WebAuthn availability
+
+Nook 1.7.0 NookWeb/BrowserConfig.swift suppresses platform authenticator discovery pending approval. Chromium iOS ios_chrome_password_manager_client.mm dispatches to IOSWebAuthnCredentialsDelegateFactory and PasskeyTabHelper. Do neither in the preview: no credential IPC, JavaScript override, ASAuthorization request, credential creation or assertion. Apple [browser credentials](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser.public-key-credential) require separate approval for arbitrary relying parties; [associated domains](https://developer.apple.com/documentation/authenticationservices/supporting-passkeys) are not a universal grant. Verify the signature and its actual entitlements in addition to Info.plist. Keep the custom review scheme; default [browser entitlement](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.developer.web-browser) and HTTP(S) routing require an approved separate target.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

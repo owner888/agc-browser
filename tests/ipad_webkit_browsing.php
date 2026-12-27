@@ -99,6 +99,23 @@ App::whenReady(static function () use ($window): void {
         );
     };
     $checkScripts($view);
+    // API shape is not entitlement, provider authorization or a successful assertion.
+    if ($mode === 'standard') {
+        $surface = $page->eval(<<<'JS'
+        (() => [
+            typeof window.PublicKeyCredential === 'function',
+            typeof navigator.credentials?.get === 'function',
+            typeof navigator.credentials?.create === 'function'
+        ])()
+        JS);
+        $check(
+            is_array($surface) && count($surface) === 3 && array_all($surface, static fn($item) => is_bool($item)),
+            'capability booleans only',
+        );
+        echo 'WebAuthn: secure document interface, get, create: ' . json_encode($surface) . "\n";
+    } else {
+        echo "WebAuthn: content scripts disabled, no page ceremony\n";
+    }
     if (getenv('AGC_TEST_IPAD_WSS') === '1') {
         // Only a fixed test message leaves the ephemeral view. Never send host or profile state.
         $echo = $page->eval(<<<'JS'

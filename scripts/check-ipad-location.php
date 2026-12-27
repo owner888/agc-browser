@@ -8,6 +8,13 @@ $check = static function (mixed $info): void {
         throw new RuntimeException('Expected an Info.plist dictionary.');
     }
     foreach ($info as $key => $value) {
+        if (
+            str_starts_with($key, 'com.apple.developer.web-browser')
+            || str_starts_with($key, 'com.apple.developer.associated-domains')
+            || str_starts_with($key, 'com.apple.developer.authentication-services.autofill-credential-provider')
+        ) {
+            throw new RuntimeException('Managed browser and credential privileges are not preview capabilities.');
+        }
         // Also cover platform/device variants (-iphoneos, ~ipad).
         if (preg_match('/^UIApplicationSceneManifest(?:[-~]|$)/', $key)) {
             $roles = $value->UISceneConfigurations->UIWindowSceneSessionRoleApplication ?? null;
@@ -74,6 +81,32 @@ try {
         || ($info->CFBundleIdentifier ?? '') !== $target->identifier
     ) {
         throw new RuntimeException('Expected an iPad-only application.');
+    }
+    // The signing profile, not the Info.plist, controls WebAuthn browser privileges.
+    // Metadata-only test directories have no executable or signature.
+    if (isset($info->CFBundleExecutable) || is_dir("$path/_CodeSignature")) {
+        $bundlePath = escapeshellarg(realpath($path) ?: throw new RuntimeException('No application path.'));
+        exec("/usr/bin/codesign --verify --strict --deep $bundlePath 2>&1", $output, $status);
+        if ($status !== 0) {
+            throw new RuntimeException('Invalid iPad application signature.');
+        }
+        $entitlements = [];
+        exec("/usr/bin/codesign -d --entitlements - $bundlePath 2>/dev/null", $entitlements, $status);
+        if ($status !== 0) {
+            throw new RuntimeException('Cannot inspect signed entitlements.');
+        }
+        if ($entitlements !== []) {
+            $file = tempnam(sys_get_temp_dir(), 'agc-capabilities-');
+            if ($file === false) {
+                throw new RuntimeException('Missing entitlement inspection path.');
+            }
+            try {
+                file_put_contents($file, implode("\n", $entitlements));
+                $check($read($file));
+            } finally {
+                unlink($file);
+            }
+        }
     }
     foreach (new DirectoryIterator($path) as $entry) {
         if ($entry->isDir() && $entry->getExtension() === 'lproj') {
