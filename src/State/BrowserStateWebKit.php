@@ -384,6 +384,22 @@ trait BrowserStateWebKit
         ];
     }
 
+    public function webKitShareURL(): ?string
+    {
+        $site = $this->webKitSiteDisplay();
+        return $site && !$this->isPrivate() && self::restorableWebKitURL($site['url']) ? $site['url'] : null;
+    }
+
+    public function shareWebKitSite(array $site): void
+    {
+        if ($site !== $this->webKitSiteDisplay() || ($url = $this->webKitShareURL()) === null) {
+            return;
+        }
+        if (\MyPHP\App::isIOS() && !\MyPHP\Native\iOS::share($url)) {
+            $this->report(String(localized: 'Share') . ' · ' . String(localized: 'Try Again'));
+        }
+    }
+
     public function openWebKitSiteSettings(array $site): void
     {
         if ($this->webKitSiteDisplay() !== $site) {

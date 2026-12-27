@@ -125,7 +125,11 @@ try {
         check(true, 'desktop profile rejected');
     }
     $s->openTab();
+    same(null, $s->webKitShareURL(), 'start page cannot share');
+    $s->tabs->commit('tab-1', 'https://example.com/return?code=credential');
+    same(null, $s->webKitShareURL(), 'no callback sharing');
     $s->tabs->commit('tab-1', 'https://example.com/first');
+    same(null, $s->webKitShareURL(), 'offline catalogs cannot present system shares');
     $s->saveWebKitWorkspace();
     same([], $open()->tabs->items, 'no session without opt-in');
 
@@ -178,6 +182,7 @@ try {
     unset($s->webKitTransfers['tab-1']);
     $private = $s->startPrivateBrowsing();
     $private->tabs->commit('tab-1', 'https://example.com/private');
+    same(null, $private->webKitShareURL(), 'private share not offered');
     $private->saveWebKitWorkspace();
     $off = App::onDidResignActive($s->resignWebKitWorkspace(...));
     App::activeChanged(false);

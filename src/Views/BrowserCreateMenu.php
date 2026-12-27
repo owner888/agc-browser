@@ -157,6 +157,9 @@ final class BrowserCreateMenu
             $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
                 ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())
                 : null,
+            $site !== null && $s->webKitShareURL() !== null
+                ? self::row($s, 'share', 'Share', 'square.and.arrow.up', '', fn() => $s->shareWebKitSite($site))
+                : null,
             $site === null
                 ? null
                 : self::row($s, 'site-view', 'Site Settings', 'display', '', fn() => $s->openWebKitSiteSettings($site)),

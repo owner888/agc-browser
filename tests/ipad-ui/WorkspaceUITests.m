@@ -1873,6 +1873,22 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testSharePage {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Share" chinese:@"共享"];
+    XCUIElement *copy = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN {'Copy', '拷贝', '复制'}"]].firstMatch;
+    XCTAssertTrue([copy waitForExistenceWithTimeout:12]);
+    [self capture:@"System Share"];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(0.95,0.1)] tap];
+    XCTAssertTrue([copy waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(body.exists);
+}
+
 - (void)testSleepAndWake {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

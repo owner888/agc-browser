@@ -2821,5 +2821,9 @@ Nook v1.7.0 TabsController.swift and TabsController+Intents.swift separate visib
 
 On a busy host the first forced full headless rebuild benchmark reached 22.32 ms at 48 rows. A repeat gave 6.13 ms and the final headless restore test 7.66 ms at 1032 pt and 2.10 ms at 480 pt. No 1000-node warnings; these are not display frame times. Physical scroll throughput and memory peaks with many interactive sites remain open.
 
+### AGC-344 — Share the committed regular page with iPad activities
+
+Nook 1.7.0 BrowserManager+UI.swift shares the current URL, Chromium iOS sharing/ui_bundled/activity_services/activity_service_coordinator.mm presents UIActivityViewController. Use that native controller through MyPHP 923ccf1a after closing Actions and matching tab, profile, URL and mode again. Exclude private tabs, uncommitted loads and known OAuth fields; explicit sharing sends the full eligible URL, not a clipped display label. The window-centered popover has no app-specific services. No clipboard fallback.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
