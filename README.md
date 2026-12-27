@@ -259,6 +259,7 @@ Direct HTTPS tabs no longer load a competing start document. For the optional ca
 `testColdCommand` now requires a submitted example.com navigation and process exit on each pass. Keyboard tests submit via a text newline. `testAddressAfterHome` independently exercises the software Go button. These are simulator checks, not physical key presses.
 `testFullWorkspace` uses a clean regular Space with one example.com page and 47 start tabs. It tests the signed app at capacity, closing and refilling a slot, returning from Home and selecting both ends with keyboard commands.
 To measure download inactivity without a shortened test deadline, use `MYPHP_TEST_DOWNLOAD_DEADLINE=1 bash ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-UDID>` with MyPHP IOS-WK-91 or later. Append `--ios26` on 26.0. This is a loopback simulator test, not an actual system background grant.
+When a progress notification lags, an ordinary download can catch up from the partial bytes staged by WebKit. This does not enable pause without a validator, imply a background grant or confirm a save.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

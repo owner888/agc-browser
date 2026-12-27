@@ -2989,5 +2989,9 @@ Extend AGC-343/377/381. Nook v1.7.0 TabsController.swift and Chromium iOS inacti
 
 Follow AGC-373/374 (Nook v1.7.0 download lifecycle, Chromium download state and WKDownloadDelegate). A one-second test double cannot establish production elapsed time. MyPHP IOS-WK-91 (6f32eba4) omits the override on request and measures the two actual terminal callbacks using monotonic uptime. The loopback server waits for peer close; the transfer assertion still requires failure, no published receipt, no leased space, removal of staged bytes and no replay. These timings cannot attribute a callback to WebKit versus the owner timer. The first 26.0 run passed both stall cases but a later, separate non-Range continued progress check failed. Do not use the rerun to discard that failure.
 
+### AGC-386 — Verify non-resumable progress in the foreground and a continued task
+
+Follow the AGC-373/385 download lifecycle comparison. The initial 26.0 production-deadline run failed on the subsequent simulated continued task. A capped WKDownload counter at 249856 for a 262144-byte staged prefix reproduced that assertion on 26.0 and 27.2. This is a demonstrated failure mode, not proof of the original timeout’s cause. In MyPHP de6a6d99, regular advancing samples avoid an extra file check. A stalled count can catch up from a private nonempty partial regular file, excluding symlinks and full-length files. Compare against the recipient’s own progress, so continued system updates do not publish foreground bytes. Pause still requires a validator. No new permission, no receipt from file size, no background scheduler guarantee.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
