@@ -118,9 +118,14 @@ trait BrowserStateWebKitSleep
             || isset($this->pendingExports[$id])
             || isset($this->webKitTransfers[$id])
             || isset($this->webKitCapture[$id])
-            || $view->page()->isLoading()
-            || $view->page()->url() !== $tab['url']
         ) {
+            return false;
+        }
+        // Only the bundled start page can be retired before its first commit.
+        // A host-issued request already has a pending URL or a visit marker.
+        $page = $view->page();
+        $initial = $start && $page->url() === '' && !isset($this->sleepableVisits[$id]);
+        if (!$initial && ($page->isLoading() || $page->url() !== $tab['url'])) {
             return false;
         }
         // Never retire the last holder of a temporary profile while tabs still refer to it.
@@ -139,7 +144,7 @@ trait BrowserStateWebKitSleep
                 );
                 $view->destroy();
                 \MyPHP\Logger::debug("Released inactive WebKit view $id", 'browser');
-                $this->tabs->update($id, ['showWeb' => false, 'secureContent' => null]);
+                $this->tabs->update($id, ['showWeb' => false, 'secureContent' => null, 'loading' => false]);
                 return true;
             }
         }

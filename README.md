@@ -250,6 +250,7 @@ With MyPHP IOS-WK-87, a validated Range download samples its staged prefix even 
 A download without network activity for 30 seconds fails and releases the staging area. This is not a total duration limit and does not apply while paused or choosing a destination in Files.
 The live window registry also protects other connected windows during a partial UIKit session listing. To stage the independent cold-boot check, run `testPrepareWindowReboot` with `AGC_TEST_SCENES=1 AGC_TEST_PREPARE_WINDOW_REBOOT=1` on a disposable preview with both restore switches initially off.
 `testAddressAfterHome` requires a visible, tappable software Go key before submitting, both with a retained draft and after opening the editor again. Run with the simulator software keyboard enabled.
+The regular workspace can now retire a background start page before its bundled content finishes loading. `tests/ipad_webkit_sleep.php` exercises the 48-row limit, early wake, pending HTTPS protection and teardown. This is not a hard cap on all live network pages.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

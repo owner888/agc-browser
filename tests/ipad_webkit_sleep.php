@@ -137,6 +137,54 @@ App::whenReady(static function () use ($window): void {
         count($s->tabs->items),
         count($window->webViewList()),
     );
+    $peak = count($window->webViewList());
+    $start = hrtime(true);
+    for ($n = 15; $n < WebKitPreview::WORKSPACE_LIMIT; ++$n) {
+        $s->openTab();
+        $peak = max($peak, count($window->webViewList()));
+    }
+    $ids = array_keys($s->tabs->items);
+    $selected = $s->tabs->selection;
+    $s->openTab();
+    $check(
+        count($ids) === 48
+        && !$s->canOpenTab()
+        && $ids === array_keys($s->tabs->items)
+        && $s->tabs->selection === $selected,
+        'refuse the forty-ninth tab without changing selection',
+    );
+    RunLoop::await($bounded, 8);
+    printf(
+        "Burst: %d rows, peak %d attached, settled %d, %.0f ms\n",
+        count($ids),
+        $peak,
+        count($window->webViewList()),
+        (hrtime(true) - $start) / 1e6,
+    );
+    $check($peak <= WebKitPreview::LIVE_TARGET && $bounded(), 'burst respects the attached view target');
+    $check($s->viewForTab($first) === $firstTouched, 'full workspace protects touched document');
+    $early = $ids[15];
+    $check(!$s->isTabLoaded($early) && !$s->tabs->items[$early]['loading'], 'discarded start has no pending spinner');
+    $s->tabs->selection = $early;
+    $s->selectionChanged();
+    $wake = $s->activeView();
+    $settled = static fn() => $wake->page()->url() === 'about:blank' && !$wake->page()->isLoading();
+    RunLoop::await($settled, 6);
+    $check(
+        $settled()
+        && $wake->page()->eval('document.title') === 'New Tab'
+        && $s->ownsWebKitView($early, $wake)
+        && $bounded(),
+        'late events cannot replace a reopened start',
+    );
+    // Retire the last batch without pumping the event queue first.
+    $s->closeTab($ids[20]);
+    $s->closeTab($ids[21]);
+    $s->openTab($url);
+    $remote = $s->tabs->selection;
+    $s->openTab();
+    $check($s->isTabLoaded($remote) && $s->tabs->items[$remote]['pendingUrl'] === $url, 'protect pending HTTPS');
+    echo "PASS: 48-tab burst, admission limit, early wake, original page and pending HTTPS\n";
     $s->tabs->selection = '';
     foreach (array_keys($s->tabs->items) as $id) {
         $s->closeTab($id);
