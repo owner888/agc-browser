@@ -56,13 +56,14 @@ App::whenReady(static function () use ($window): void {
         $page = $s->activeView()->page();
         RunLoop::await(static fn() => $page->url() === $url && !$page->isLoading(), 10);
     }
-    [$first, $second] = array_keys($s->tabs->items);
+    [$first, $second, $third] = array_keys($s->tabs->items);
     $keys = array_column($s->tabs->items, 'sessionKey');
     $s->tabs->selection = $first;
     $s->selectionChanged();
     $s->enterSplit($second);
     $s->splitFraction = 0.6;
     $page->eval("localStorage.restoreProbe='temporary'; true");
+    $check($s->unloadTab($third) && !$s->unloadTab($second), 'direct HTTPS visit can sleep, split pane cannot');
     $s->saveWebKitWorkspace();
     foreach ($window->webViewList() as $view) {
         $view->destroy();
@@ -108,6 +109,9 @@ App::whenReady(static function () use ($window): void {
     }
     $s->windowClosed();
     $check($open()->tabs->items === [], 'opt-out persisted');
+    if (getenv('AGC_TEST_VISITS') === '1') {
+        (require __DIR__ . '/ipad_webkit_visits.php')($open, $window, $check);
+    }
     foreach (glob($dir . '/*') as $file) {
         unlink($file);
     }

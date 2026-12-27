@@ -146,7 +146,7 @@ trait BrowserStateWebKit
         $id = null;
         try {
             $url = WebKitPreview::destination($row->url);
-            $id = $this->openPreviewTab($background, $copy ? null : $row->savedId);
+            $id = $this->openPreviewTab($background, $copy ? null : $row->savedId, initial: false);
             if ($id === null) {
                 return null;
             }
@@ -323,7 +323,7 @@ trait BrowserStateWebKit
             if ($row['key'] !== $key || !self::restorableWebKitURL($row['url'])) {
                 continue;
             }
-            $id = $this->openPreviewTab(false);
+            $id = $this->openPreviewTab(false, initial: false);
             if ($id === null) {
                 return;
             }

@@ -122,7 +122,7 @@ trait BrowserStateWindowing
                 if ($url !== 'about:blank') {
                     $url = \AgcBrowser\IPad\WebKitPreview::destination($url);
                 }
-                if (($id = $this->openPreviewTab(true)) !== null) {
+                if (($id = $this->openPreviewTab(true, initial: $url === 'about:blank')) !== null) {
                     if ($url !== 'about:blank') {
                         $this->navigateTab($id, $url);
                     }

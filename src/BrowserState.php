@@ -2331,7 +2331,7 @@ final class BrowserState
     /** @var array<string,\MyPHP\Session> Session::detach drops the store with the last view. */
     private array $webKitSessions = [];
 
-    private function openPreviewTab(bool $background, ?string $savedId = null): ?string
+    private function openPreviewTab(bool $background, ?string $savedId = null, bool $initial = true): ?string
     {
         if ($this->preview === null || !$this->canOpenTab() || $this->window?->isDestroyed()) {
             return null;
@@ -2341,6 +2341,8 @@ final class BrowserState
             [$title, $view] = $this->preview->create(
                 $this->window,
                 $this->webKitSession($profile),
+                // A bundled navigation immediately followed by HTTPS can clear the first-visit marker.
+                initial: $initial,
                 uploads: !$this->isPrivate(),
                 historyHosts: !$this->isPrivate(),
             );

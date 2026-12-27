@@ -628,7 +628,7 @@ trait BrowserStateThemeSwipe
             } else {
                 try {
                     $url = WebKitPreview::destination($url);
-                    if (($id = $this->openPreviewTab($background)) !== null) {
+                    if (($id = $this->openPreviewTab($background, initial: false)) !== null) {
                         if (!$background) {
                             $this->dismissAddress();
                             $this->draftNewTab = false;
