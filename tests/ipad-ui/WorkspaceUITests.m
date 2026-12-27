@@ -1981,6 +1981,32 @@
     [self capture:@"Original page"];
 }
 
+- (void)testIndirectInput {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
+    [add hover];
+    [self capture:@"Hover new tab"];
+    [add click];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
+    for (NSUInteger i=0; i<3; ++i) [add tap];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    for (NSUInteger i=0; i<12; ++i) [add tap];
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:10]);
+    XCUIElement *marker = [self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"];
+    XCTAssertTrue([marker waitForExistenceWithTimeout:8]);
+    [self capture:@"Before wheel"];
+    CGFloat y = CGRectGetMidY(marker.frame);
+    [marker scrollByDeltaX:0 deltaY:180];
+    [self capture:@"After wheel"];
+    NSLog(@"Pointer wheel marker %.2f -> %.2f",y,CGRectGetMidY(marker.frame));
+    [self waitForPan:marker from:y];
+    XCTAssertTrue(done.exists);
+    [done click];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
+}
 - (void)testOverview {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

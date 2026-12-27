@@ -8,6 +8,7 @@
     "ios": {
         "infoPlist": {
             "UIDeviceFamily": [2],
+            "UIApplicationSupportsIndirectInputEvents": true,
             "CFBundleURLTypes": [
                 {"CFBundleURLName": "com.agc.browser.ipad.preview.address", "CFBundleURLSchemes": ["agcbrowser"]}
             ],

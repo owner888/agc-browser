@@ -2865,5 +2865,9 @@ Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift shares space ownership with the si
 
 Nook 1.7.0 KeyboardShortcut.swift defines numbered tabs, last tab, undo-close and zoom. Chromium iOS keyboard/ui_bundled/key_commands_provider.mm uses active UIKeyCommand registrations. Keep editing commands for the responder. Request exact modifiers on the regular workspace; resolve ordinary positions in this Space only. Recheck the owner and modal state before dispatch. No global hotkey, layout breakpoint or interpreting plain letters as commands.
 
+### AGC-355 — Enable pointer input and scroll the tab sheet on iPad
+
+Nook 1.7.0 sidebar TopBarView tracks hover while NookiOS relies on the platform. Chromium iOS extended_touch_target_button.mm enables pointer interaction. Let UIKit route indirect pointer events through MyPHP on the Metal surface and retain native WebKit handling in page holes. Do not change Arc geometry or introduce hover state on moving rows.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
