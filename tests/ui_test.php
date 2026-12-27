@@ -7667,6 +7667,32 @@ $pwState->neverPasswordPrompt();
 same(\MyPHP\PasswordPromptDecision::NEVER, $pwDecisions[1]->action, 'Passwords: Never sends NEVER decision');
 same('key.slash', $pwState->toast['icon'] ?? null, 'Passwords: Never toast passes SF Symbol icon first');
 
+// Guard: every showToast($icon, $text, ...) call in src/ must pass an SF Symbol first, never localized text.
+$badToasts = [];
+$srcIter = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
+    __DIR__ . '/../src',
+    FilesystemIterator::SKIP_DOTS,
+));
+foreach ($srcIter as $file) {
+    if (!$file->isFile() || $file->getExtension() !== 'php') {
+        continue;
+    }
+    $code = (string) file_get_contents($file->getPathname());
+    if (preg_match_all('/->showToast\(\s*([^,\n]+)/', $code, $tm)) {
+        foreach ($tm[1] as $firstArg) {
+            $trim = trim($firstArg);
+            if (
+                str_starts_with($trim, 'String(')
+                || str_starts_with($trim, '$isUpdate')
+                || str_starts_with($trim, '$entry->')
+            ) {
+                $badToasts[] = $file->getFilename() . ': ' . $trim;
+            }
+        }
+    }
+}
+same([], $badToasts, 'showToast() always receives SF Symbol icon before localized text');
+
 // Private window refuses password save prompt immediately
 $pwPriv = new BrowserState(
     BrowserProfiles::memory(),
