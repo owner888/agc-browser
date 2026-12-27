@@ -464,6 +464,23 @@
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
     XCTAssertFalse(payload.exists);
 }
+- (void)testTrackerBlocking {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:22]);
+    XCUIElement *toggle = [app.switches matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Block ads and trackers','拦截广告和跟踪器'}"]].firstMatch;
+    for (int i = 0; i < 3; ++i) {
+        [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+        XCTAssertTrue([toggle waitForExistenceWithTimeout:7]);
+        XCTAssertEqual([toggle.value boolValue], i != 1);
+        if (i == 0) [self capture:@"Blocking active"];
+        if (i == 1) [self capture:@"Temporary exception"];
+        if (i < 2) [toggle tap];
+        [self press:app named:@"Done" chinese:@"完成"];
+        XCTAssertTrue([toggle waitForNonExistenceWithTimeout:7]);
+    }
+}
 - (void)testDocumentPermissions {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

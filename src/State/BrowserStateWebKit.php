@@ -696,9 +696,35 @@ trait BrowserStateWebKit
             [
                 'tab' => $tab['id'],
                 'host' => parse_url($tab['url'], PHP_URL_HOST),
+                'privacy' => $view && $this->preview->blocksTrackers($view),
                 'url' => $tab['url'],
             ] + ($choices ?? ['context' => 0, 'camera' => false, 'microphone' => false]);
         $this->webKitMediaVisible = true;
+    }
+
+    public function toggleWebKitPrivacy(array $policy, bool $on): void
+    {
+        $view = $this->activeView();
+        if (
+            !$this->webKitMediaVisible
+            || !$this->canStartPrivateBrowsing()
+            || !$policy
+            || $this->webKitMedia !== $policy
+            || !$view
+            || $view->isDestroyed()
+            || $policy['tab'] !== $this->tabs->selection
+            || $view->page()->url() !== $policy['url']
+            || $this->webKitSiteDisplay() === null
+            || ($this->tabs->active()['secureContent'] ?? false) !== true
+        ) {
+            return;
+        }
+        try {
+            $this->preview->blockTrackers($view, $on);
+            $this->webKitMedia['privacy'] = $on;
+        } catch (\Throwable) {
+            $this->report('The operation couldn’t be completed.');
+        }
     }
 
     public function chooseWebKitMedia(array $policy, string $kind, string $choice): void

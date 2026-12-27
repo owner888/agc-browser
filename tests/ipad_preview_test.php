@@ -44,6 +44,19 @@ foreach ([
     }
 }
 check(!new WebKitPreview(online: true)->browsing(), 'a requested mode alone cannot grant navigation');
+$privacy = json_decode(WebKitPreview::privacyRules(), true, flags: JSON_THROW_ON_ERROR);
+$blocks = static fn(string $url) => array_any(
+    $privacy,
+    static fn(array $row) => $row['action']['type'] === 'block'
+    && preg_match('~' . $row['trigger']['url-filter'] . '~i', $url),
+);
+foreach (\AgcBrowser\BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS as $domain) {
+    check($blocks("https://$domain/") && $blocks("wss://cdn.ad.$domain/pixel"), 'block root and subdomains');
+    check(
+        !$blocks("https://not$domain.org/") && !$blocks("https://example.com/?host=$domain/"),
+        'match authority only',
+    );
+}
 $onlineRules = new ReflectionMethod(WebKitPreview::class, 'onlineRules');
 foreach (['standard', 'scriptless'] as $mode) {
     $networkRules = json_decode($onlineRules->invoke(null, $mode), true, flags: JSON_THROW_ON_ERROR);

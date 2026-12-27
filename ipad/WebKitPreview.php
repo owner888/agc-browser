@@ -58,6 +58,43 @@ final class WebKitPreview
 
     private int $sequence = 0;
     private ?ContentRules $networkBlock = null;
+    private ?ContentRules $privacyBlock = null;
+    private \WeakMap $exceptions;
+
+    /** A separate list cannot undo the transport restrictions with an allow rule. */
+    public static function privacyRules(): string
+    {
+        $rules = [];
+        foreach (\AgcBrowser\BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS as $domain) {
+            $pattern = str_replace('.', '[.]', $domain);
+            foreach (['', '[a-z0-9.-]+[.]'] as $prefix) {
+                $rules[] = [
+                    'trigger' => ['url-filter' => "^[a-z]+://{$prefix}{$pattern}[.]?/"],
+                    'action' => ['type' => 'block'],
+                ];
+            }
+        }
+        return json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
+    public function blocksTrackers(WebView $view): bool
+    {
+        return $this->privacyBlock !== null && isset($this->numbers[$view]) && !isset($this->exceptions[$view]);
+    }
+
+    public function blockTrackers(WebView $view, bool $on): void
+    {
+        if (!$this->networkBlock || !$this->privacyBlock || !isset($this->numbers[$view]) || $view->isDestroyed()) {
+            throw new \LogicException('No online page');
+        }
+        $view->page()->setContentRules($this->networkBlock, $on ? $this->privacyBlock : null);
+        if ($on) {
+            unset($this->exceptions[$view]);
+        } else {
+            $this->exceptions[$view] = true;
+        }
+    }
+
     private ?string $mode = null;
 
     public function scriptless(): bool
@@ -124,6 +161,7 @@ final class WebKitPreview
     {
         if ($this->online) {
             $mode = iOS::isolatedURLMode() ?? throw new \LogicException('This launcher cannot open isolated websites.');
+            $this->privacyBlock ??= ContentRules::compile('agc.ipad.privacy', self::privacyRules());
             $this->networkBlock ??= ContentRules::compile('agc.ipad.https', self::onlineRules($mode));
             $this->mode = $mode;
             return;
@@ -144,6 +182,7 @@ final class WebKitPreview
         private readonly bool $online = false,
     ) {
         $this->numbers = new \WeakMap();
+        $this->exceptions = new \WeakMap();
         $this->persistent = new \WeakMap();
     }
 
@@ -181,7 +220,7 @@ final class WebKitPreview
                 session: $this->browsing() ? $session : null,
                 allowsFileUploads: $this->browsing() && $uploads,
                 devTools: DevTools::Disabled,
-                contentRules: [$this->networkBlock],
+                contentRules: $this->privacyBlock ? [$this->networkBlock, $this->privacyBlock] : [$this->networkBlock],
                 allowsContentJavaScript: $this->mode !== 'scriptless',
             ),
             engine: WebEngine::System,

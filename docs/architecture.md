@@ -2905,5 +2905,9 @@ Nook 1.7.0 Packages/NookWeb/Sources/NookWeb/TabsController.swift attach/detach s
 
 Nook v1.7.0 NookDragItem.swift and NookDragSessionManager.swift track a drag source and drop zone. Chromium iOS drag_item_util.mm uses UIDragItem.localObject; use that distinction without its external URL representation. MyPHP 63db86ed routes a long press on a local object only within this app and revalidates the source and destination. Per-window ID prefixes prevent collisions; commit only after synchronous WebKit transfer. Short pulls keep local sorting. No private, pinned, split, busy, named-store or cross-app moves. This does not merge cookie stores.
 
+### AGC-365 — Filter curated ad and tracking hosts with WebKit content rules
+
+Nook v1.7.0 NookiOS/BrowserModel.swift enables its blocker initially and NookBlocker/ContentRuleListCompiler.swift caches prepared lists. Chromium components/subresource_filter/core/browser/subresource_filter_features.cc gates a distinct Safe Browsing feature, not a WKWebView API. Use the existing 41 product domains, 82 root/subdomain block rules and the MyPHP ContentRules cache. Keep isolation rules first and immutable. WebKit handles request matching, not PHP. No downloaded list, injected script, tracking log or click counts. A WeakMap follows only the live view, including a move. Opting out does not replay a POST, remove the transport policy or grant a private exception.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

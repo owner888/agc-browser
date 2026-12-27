@@ -28,6 +28,10 @@ final class BrowserMediaPermissions
                     ->disabled(!($policy['context'] ?? 0)),
             )->frame(height: 44);
         };
+        $privacy = new \Binding(
+            fn() => $s->webKitMedia['privacy'] ?? false,
+            fn(bool $on) => $s->toggleWebKitPrivacy($policy, $on),
+        );
         return VStack(spacing: 12)(
             HStack()(
                 Text('Site Permissions')->font(Font::headline),
@@ -36,6 +40,9 @@ final class BrowserMediaPermissions
             ),
             Text(verbatim: $policy['host'] ?? '')->font(Font::subheadline)->lineLimit(1),
             Divider(),
+            Toggle('Block ads and trackers', isOn: $privacy)
+                ->accessibilityLabel('Block ads and trackers')
+                ->frame(height: 44),
             $row('camera', 'Camera', 'video'),
             $row('microphone', 'Microphone', 'mic'),
             HStack()(
