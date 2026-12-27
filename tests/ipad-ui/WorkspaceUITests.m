@@ -2304,7 +2304,6 @@
     XCTAssertTrue([field waitForExistenceWithTimeout:12]);
 }
 
-#if AGC_TEST_TAB_CYCLES
 // New Tab is both the add action and each blank row. Count changes
 // confirm the preceding tap reached the application, never retry a tap.
 - (void)expectButtons:(XCUIElementQuery *)buttons count:(NSUInteger)expected {
@@ -2316,6 +2315,34 @@
     [self waitForExpectationsWithTimeout:5 handler:nil];
     XCTAssertEqual(buttons.count, expected);
 }
+- (void)testBeyondTwelve {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:25]);
+    XCUIElementQuery *buttons = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"New Tab", @"新标签页"]]];
+    NSUInteger baseline = buttons.count;
+    XCUIElement *add = buttons.firstMatch;
+    for (NSUInteger i = 1; i < 15; ++i) {
+        XCTAssertTrue(add.enabled);
+        [add tap];
+        [self expectButtons:buttons count:baseline + i];
+    }
+    XCTAssertTrue(add.enabled);
+    [self capture:@"Fifteen tabs"];
+    [original tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:20]);
+    [[buttons elementBoundByIndex:baseline] tap];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCTAssertTrue([app.webViews.links[@"Public Technical Identifiers"].firstMatch waitForExistenceWithTimeout:25]);
+    [self capture:@"Resumed start tab"];
+}
+
+#if AGC_TEST_TAB_CYCLES
 - (void)testTabCycles {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
@@ -2340,7 +2367,7 @@
             [self expectButtons:buttons count:baseline + i];
         }
         XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
-        XCTAssertTrue(add.exists && !add.enabled);
+        XCTAssertTrue(add.exists && add.enabled);
         if (!cycles) [self capture:@"Twelve tabs"];
         [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
         XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
@@ -2427,7 +2454,7 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:25]);
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     for (NSUInteger i = 1; i < 12; ++i) [add tap];
-    XCTAssertFalse(add.enabled);
+    XCTAssertTrue(add.enabled);
     XCUIElement *window = app.windows.firstMatch;
     CGRect full = window.frame;
     @try {
@@ -2481,7 +2508,7 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:25]);
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     for (NSUInteger i = 1; i < 12; ++i) [add tap];
-    XCTAssertFalse(add.enabled);
+    XCTAssertTrue(add.enabled);
     @try {
         [self setShort:YES window:window];
         XCUIElement *dock = [self button:app named:@"Library" chinese:@"资料库"];

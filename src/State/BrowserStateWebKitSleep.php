@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AgcBrowser;
 
+use AgcBrowser\IPad\WebKitPreview;
 use MyPHP\{App, MemoryPressure};
 use WeakReference;
 
@@ -57,15 +58,44 @@ trait BrowserStateWebKitSleep
 
     private function releaseWebKitVisits(): void
     {
-        foreach (array_keys($this->sleepableVisits) as $id) {
-            $this->sleepWebKitTab($id);
+        foreach (array_keys($this->views) as $id) {
+            $this->sleepWebKitTab($id, true);
         }
     }
 
-    private function sleepWebKitTab(string $id): bool
+    /** Prefer a bundled start page over a real visit, then the least recently active. */
+    private function trimWebKitViews(?string $creating = null): void
+    {
+        if (!$this->profiles->webKitWorkspace || $this->closed || count($this->views) <= WebKitPreview::LIVE_TARGET) {
+            return;
+        }
+        $order = [];
+        foreach ($this->views as $id => $_) {
+            if ($id !== $creating && !$this->shows($id)) {
+                $order[$id] = [$this->tabs->items[$id]['url'] !== 'about:blank', $this->tabLastActive[$id] ?? 0.0];
+            }
+        }
+        asort($order);
+        foreach ($order as $id => $_) {
+            if (count($this->views) <= WebKitPreview::LIVE_TARGET) {
+                break;
+            }
+            $this->sleepWebKitTab($id, true);
+        }
+    }
+
+    private function sleepWebKitTab(string $id, bool $includeStart = false): bool
     {
         $tab = $this->tabs->items[$id] ?? null;
         $view = $this->views[$id] ?? null;
+        $start =
+            $includeStart
+            && $tab
+            && $tab['url'] === 'about:blank'
+            && $tab['pendingUrl'] === null
+            && $tab['loadError'] === null
+            && $tab['blockedUrl'] === null
+            && $this->preview?->browsing();
         if (
             !$tab
             || !$view
@@ -75,8 +105,7 @@ trait BrowserStateWebKitSleep
             || !$this->profiles->webKitWorkspace
             || $this->isPrivate()
             || $this->changingStorage
-            || ($this->sleepableVisits[$id] ?? null) !== $tab['url']
-            || !$this->canRememberWebKitTab($tab)
+            || !$start && (($this->sleepableVisits[$id] ?? null) !== $tab['url'] || !$this->canRememberWebKitTab($tab))
             || !$tab['showWeb']
             || $tab['savedId'] !== null
             || $tab['back']

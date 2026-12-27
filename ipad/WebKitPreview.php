@@ -10,7 +10,10 @@ use MyPHP\Native\iOS;
 /** In-memory iPad WebKit factory. Tests default to a completely offline workspace. */
 final class WebKitPreview
 {
+    /** Fixed bound for isolated fixtures and private workspaces. */
     public const int TAB_LIMIT = 12;
+    public const int WORKSPACE_LIMIT = 48;
+    public const int LIVE_TARGET = 12;
     public const string LOCAL_ONLY = 'This preview only opens built-in test pages.';
 
     public const array PROCESS_ERROR = [

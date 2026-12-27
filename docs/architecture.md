@@ -2815,5 +2815,11 @@ Nook v1.7.0 CommandPaletteView.swift and HistoryManager.autofillHost use local t
 
 Nook v1.7.0 NookiOS/MemoryPressure.swift unloads hidden views on warning. Chromium ios/chrome/browser/tabs/model/inactive_tabs/utils.mm separates inactive, pinned and active tabs. Use MyPHP 89561a1a UIKit warning delivery after page events, the existing idle threshold and manual action. Only disposable first host visits with the same address and no recorded press, split, history traversal, transfer, capture, error, zoom or active selection qualify. Retain the last session holder. On wake allocate a fresh page and reject events from the old view by weak identity. This is not a DOM snapshot or a universal detector of unsaved drafts or playback; UIKit can still terminate without warning.
 
+### AGC-343 — Separate the iPad tab budget from live WebKit views
+
+Nook v1.7.0 TabsController.swift and TabsController+Intents.swift separate visible pages and unloadable identities. Chromium iOS inactive_tabs/utils.mm also protects special tabs. Keep the Arc-calibrated shared ListView and the explicit 12-row private/fixture bound. A regular iPad catalog can now have 48 rows, including lazy restored rows. Target 12 attached views, preferring bundled starts, then least recently used eligible visits. Never force-discard protected documents to hit that target. Remount a selected start page in its original session. The row and native budgets are safety choices, not device capacity estimates.
+
+On a busy host the first forced full headless rebuild benchmark reached 22.32 ms at 48 rows. A repeat gave 6.13 ms and the final headless restore test 7.66 ms at 1032 pt and 2.10 ms at 480 pt. No 1000-node warnings; these are not display frame times. Physical scroll throughput and memory peaks with many interactive sites remain open.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

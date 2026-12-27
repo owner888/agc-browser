@@ -127,8 +127,8 @@ It also exercises Actions, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
-and select `testTabCycles`. Each pass grows an example.com tab to the
-12-tab cap with bundled pages, backgrounds and reactivates, then closes
+and select `testTabCycles`. Each pass grows an example.com tab to
+12 tabs with bundled pages, backgrounds and reactivates, then closes
 the eleven new tabs. Use a separate run for the native lifetime test:
 set `SIMCTL_CHILD_AGC_TEST_IPAD_TAB_CYCLES=1` for the `ipad_webkit_smoke.php`
 Embed command. Expect 24 distinct isolated views released. This requires
@@ -216,6 +216,7 @@ Under **Library → History**, confirm **Save new visits on this iPad** to start
 Requesting a mobile or desktop site records the hostname, not the page path. **System Default** removes that preference. It does not persist permission grants.
 Typing in the iPad address panel now includes profile favorites, pins in this space, and a host shortcut for repeated visits. Tap a suggestion to use it. These matches stay local and do not appear in private browsing.
 **Actions → Unload Inactive Tabs** releases eligible untouched background visits. The same checks run on iOS memory warnings and after the idle interval (default 30 minutes). Selecting a sleeping row fetches the address again; page state is not saved.
+Regular iPad workspaces support up to 48 tab rows. Twelve live WebKit views is a target, not a hard limit when pages are protected. Private workspaces and isolated fixtures retain their 12-tab cap. `testBeyondTwelve` checks a 15-tab round trip.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

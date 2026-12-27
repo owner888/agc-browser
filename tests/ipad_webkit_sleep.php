@@ -110,8 +110,37 @@ App::whenReady(static function () use ($window): void {
     );
     $stop();
     echo "PASS: wake twice, idle deadline, touch exclusion and observer removal\n";
-    $s->closeTab($first);
-    $s->closeTab($second);
+    $firstTouched = $s->viewForTab($first);
+    $s->tabs->selection = $first;
+    $s->selectionChanged();
+    for ($i = 0; $i < 13; ++$i) {
+        $s->openTab();
+    }
+    $check(count($s->tabs->items) === 15, 'fifteen ordinary rows');
+    $bounded = static fn() => count($window->webViewList()) <= WebKitPreview::LIVE_TARGET;
+    RunLoop::await($bounded, 8);
+    $check(
+        $bounded() && !$s->isTabLoaded($second) && $s->viewForTab($first) === $firstTouched,
+        'trim blank before touched',
+    );
+    $s->tabs->selection = $second;
+    $s->selectionChanged();
+    $new = $s->activeView();
+    $check($new && $new !== $active && $active->isDestroyed(), 'recreate a bundled page under the same tab key');
+    $new->native()->place([0, 0, 900, 700], null, 700);
+    $finished = new ArrayObject();
+    $new->page()->on('didFinishLoad', static fn() => $finished->append(true));
+    RunLoop::await(static fn() => count($finished) > 0 && $bounded(), 6);
+    $check($new->page()->eval('document.title') === 'New Tab' && $bounded(), 'new bundled page loaded within budget');
+    printf(
+        "PASS: %d rows, %d live views after blank wake, touched view unchanged\n",
+        count($s->tabs->items),
+        count($window->webViewList()),
+    );
+    $s->tabs->selection = '';
+    foreach (array_keys($s->tabs->items) as $id) {
+        $s->closeTab($id);
+    }
     $check($window->webViewList() === [], 'all pages detached');
     $s->windowClosed();
     foreach (glob($dir . '/*') as $path)

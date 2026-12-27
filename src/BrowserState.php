@@ -560,7 +560,7 @@ final class BrowserState
                     continue;
                 } // a Favorite since removed
                 if ($preview !== null) {
-                    if (count($this->tabs->items) >= WebKitPreview::TAB_LIMIT) {
+                    if (!$this->canOpenTab()) {
                         break;
                     }
                     if ($saved !== null || !self::restorableWebKitURL($row->url)) {
@@ -1060,6 +1060,23 @@ final class BrowserState
             return;
         }
         $tab = $this->tabs->items[$id] ?? null;
+        if (
+            $tab
+            && $tab['url'] === 'about:blank'
+            && $this->profiles->webKitWorkspace
+            && $this->shows($id)
+            && !isset($this->views[$id])
+            && $this->tabVisibleInSpace($tab, $this->spaces->selection)
+        ) {
+            try {
+                if ($this->mountRestoredWebKitPage($id) !== null) {
+                    $this->tabs->update($id, ['showWeb' => true]);
+                }
+            } catch (Throwable $error) {
+                $this->report($error->getMessage());
+            }
+            return;
+        }
         if (
             $tab === null
             || !$this->tabVisibleInSpace($tab, $this->spaces->selection)
@@ -2293,7 +2310,15 @@ final class BrowserState
             !$this->closed
             && !$this->changingStorage
             && !$this->websiteStorage?->clearing
-            && ($this->preview === null || count($this->tabs->items) < WebKitPreview::TAB_LIMIT)
+            && (
+                $this->preview === null
+                || count($this->tabs->items)
+                < (
+                    $this->profiles->webKitWorkspace
+                        ? WebKitPreview::WORKSPACE_LIMIT
+                        : WebKitPreview::TAB_LIMIT
+                )
+            )
         );
     }
 
@@ -2333,6 +2358,7 @@ final class BrowserState
         if ($this->tabs->selection === $id) {
             $this->selectionChanged();
         }
+        $this->trimWebKitViews($id);
         return $id;
     }
 
@@ -3635,6 +3661,9 @@ final class BrowserState
             'zoom' => $page->zoomFactor(),
         ]);
         Logger::debug("Browser $id main frame finished", 'browser');
+        if ($this->profiles->webKitWorkspace && count($this->views) > WebKitPreview::LIVE_TARGET) {
+            App::later(fn() => $this->trimWebKitViews());
+        }
         if ($this->backgroundLoading === $id && !$page->isLoading()) {
             App::later(fn() => $this->backgroundLoadEnded($id));
         }

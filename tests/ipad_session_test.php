@@ -22,6 +22,34 @@ $open = static function () use ($dir): BrowserState {
     return $state;
 };
 try {
+    $capacity = $open();
+    for ($i = 0; $i < 50; ++$i) {
+        $capacity->openTab();
+    }
+    same(48, count($capacity->tabs->items), 'regular workspace grows beyond twelve with bounded metadata');
+    check(!$capacity->canOpenTab(), 'guard at workspace bound');
+    foreach (array_keys($capacity->tabs->items) as $tabId) {
+        $capacity->tabs->commit($tabId, "https://example.com/$tabId");
+    }
+    $capacity->setRestoreSession(true);
+    $restored = $open();
+    same(48, count($restored->tabs->items), 'all regular addresses can be restored');
+    same('https://example.com/tab-48', $restored->tabs->displayAddress(), 'last selection survives above twelve');
+    check(!$restored->isTabLoaded('tab-48'), 'no renderer allocated by restoration');
+    $wide = new Headless(Content::file(__DIR__ . '/../view.php', $restored)->view, 1032, 1376);
+    $wide->rt->touch = true;
+    $wide->theme = MyPHP\UI\Theme::phone(false);
+    foreach ([[1032, 1376], [480, 800]] as [$wide->w, $wide->h]) {
+        $wide->frame(4);
+        $start = hrtime(true);
+        $wide->frame(60);
+        printf("48 iPad tabs at %d pt: %.2f ms/frame\n", $wide->w, (hrtime(true) - $start) / 60e6);
+    }
+    unset($wide, $restored);
+    $capacity->setRestoreSession(false);
+    $capacity->closeTab($capacity->tabs->selection);
+    check($capacity->canOpenTab(), 'closing reclaims capacity');
+    $capacity->windowClosed();
     $settings = $open()->profiles;
     $settings->saveSiteDisplay('', ['example.com' => 'mobile']);
     same(['' => ['example.com' => 'mobile']], $open()->profiles->siteDisplayChoices(), 'exact host survives restart');

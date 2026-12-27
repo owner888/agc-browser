@@ -32,7 +32,7 @@ trait BrowserStateWebKit
         // Do not key by origin: another page or login can have a different icon.
         $this->webKitIcons ??= new \WeakMap();
         $this->webKitIcons[$image] = [$url, $png];
-        $saved = $this->saved->items[$tab['savedId']] ?? null;
+        $saved = $tab['savedId'] === null ? null : $this->saved->items[$tab['savedId']] ?? null;
         if (
             $saved !== null
             && $saved->favicon === null
@@ -192,20 +192,21 @@ trait BrowserStateWebKit
             || $this->window->isDestroyed()
             || !$this->preview?->browsing()
             || !$tab
-            || !self::validWebKitURL($tab['url'])
+            || $tab['url'] !== 'about:blank' && !self::validWebKitURL($tab['url'])
         ) {
             return null;
         }
         [, $view] = $this->preview->create(
             $this->window,
             $this->webKitSession($tab['profileId']),
-            initial: false,
+            initial: $tab['url'] === 'about:blank',
             uploads: !$this->isPrivate(),
             historyHosts: !$this->isPrivate(),
         );
         if ($view !== null) {
             $this->views[$id] = $view;
             $this->observePage($view, $id);
+            $this->trimWebKitViews($id);
         }
         return $view;
     }
