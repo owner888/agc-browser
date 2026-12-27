@@ -106,7 +106,11 @@
     [self navigate:app to:@"example.com"];
     XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
     [self floatBrowser:app];
+#if AGC_TEST_WINDOW_COMMAND
+    [app typeKey:@"n" modifierFlags:XCUIKeyModifierCommand];
+#else
     [self menu:app choose:@"New Temporary Window" chinese:@"新建临时窗口"];
+#endif
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:12]);
     [self capture:@"Second window"];
     XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
@@ -798,6 +802,31 @@
         CGVectorMake(frame.size.width*distance,0)] withVelocity:660 thenHoldForDuration:.15];
 }
 
+- (void)testFirstAddressDeparture {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/domains/reserved"];
+    XCUIElement *page = app.webViews.firstMatch;
+    XCUIElement *marker = page.staticTexts[@"Policy-reserved domains"].firstMatch;
+    XCTAssertTrue([marker waitForExistenceWithTimeout:25]);
+    CGFloat before = CGRectGetMidY(marker.frame);
+    XCUICoordinate *start = [page coordinateWithNormalizedOffset:CGVectorMake(.42,.76)];
+    [start pressForDuration:.08 thenDragToCoordinate:[start coordinateWithOffset:CGVectorMake(0,-275)]
+            withVelocity:280 thenHoldForDuration:.3];
+    [self waitForPan:marker from:before];
+    CGFloat scrolled = CGRectGetMidY(marker.frame);
+    XCTAssertLessThan(scrolled, before-70);
+    [self capture:@"First departure"];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    NSPredicate *restored = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+        return item.exists && fabs(CGRectGetMidY(item.frame)-scrolled) < 10;
+    }];
+    [self expectationForPredicate:restored evaluatedWithObject:marker handler:nil];
+    [self waitForExpectationsWithTimeout:18 handler:nil];
+    NSLog(@"First address return %.1f -> %.1f restored %.1f",before,scrolled,CGRectGetMidY(marker.frame));
+    [self capture:@"First return"];
+}
 - (void)testEdgeHistory {
     XCUIApplication *app = [self openPreview];
     XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
