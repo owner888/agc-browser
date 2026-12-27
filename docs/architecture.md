@@ -2707,5 +2707,18 @@ view on example.com. A host evaluation on 26 only tests the negative
 rule and is not evidence of site scripting. A loopback listener checks
 that the TLS attempt did not even connect.
 
+### AGC-332 — Admit isolated cross-origin HTTPS frames
+
+Nook v1.7.0 `PageSession+Navigation.swift` limits tab routing to the
+main frame. Chromium iOS `crw_wk_navigation_handler.mm` distinguishes
+subframes for navigation and error presentation. Use MyPHP 762fbc86 on
+the online target only. Do not expose top-level navigation, PHP IPC,
+capture or file grants to an iframe. WebKit applies the document's script
+policy, framing restrictions and existing native network rules; there
+is no PHP request interceptor. The opt-in Embed test inserts a public
+Selenium child into example.com, verifies the parent cannot inspect its
+DOM, then locates text through the native page find API. A separate
+two-port fixture records GETs and verifies no foreign POST.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -124,6 +124,28 @@ App::whenReady(static function () use ($window): void {
             fclose($sink);
         }
     }
+    if (getenv('AGC_TEST_IPAD_FRAME') === '1') {
+        $isolated = $page->eval(<<<'JS'
+            new Promise(resolve => {
+                const frame = document.createElement('iframe');
+                frame.src = 'https://www.selenium.dev/selenium/web/simpleTest.html';
+                frame.onload = () => resolve(frame.contentDocument === null);
+                frame.onerror = () => resolve(false);
+                document.body.append(frame);
+            })
+        JS);
+        $s->showFind();
+        $s->find->query = 'A single line of text';
+        $s->searchFind();
+        RunLoop::await(static fn() => !$s->find->searching, 5);
+        $check(
+            $isolated === true && $s->find->matches === 1 && $page->url() === 'https://example.com/',
+            'WebKit found the child text without parent DOM access or a main-frame commit',
+        );
+        $s->closeFind(false);
+        $page->eval("document.querySelector('iframe').remove(); true");
+        echo "PASS: live foreign frame, isolated DOM and native find on $mode\n";
+    }
     $s->showWebKitMedia();
     $check(
         $s->webKitMediaVisible && !$s->webKitMedia['context'] && $page->mediaCapturePrompts() === null,

@@ -101,6 +101,8 @@ For an **optional online** framework test, run `../myphp/scripts/check-ios-webki
 
 Standard iPad pages allow `wss://` with the same URL host and port restrictions as HTTPS. Plain WS, scriptless and offline sockets remain blocked. Add `SIMCTL_CHILD_AGC_TEST_IPAD_WSS=1` to the online browsing fixture to send a fixed message to `wss://echo.websocket.org/` and check a loopback refusal.
 
+The online iPad preview accepts public HTTPS GET embeds but not cross-origin form submissions to frames or frame-initiated top-level navigation. Add `SIMCTL_CHILD_AGC_TEST_IPAD_FRAME=1` to check a public Selenium iframe from example.com in the browsing fixture.
+
 Use `tests/ipad_webkit_restore.php` instead of the browsing fixture with the same HTTPS opt-in to check regular session recovery in a disposable database. It only loads example.com.
 
 For an installed simulator run (verified on 26.0 and 27.2), boot an iPad Simulator in Xcode and run from the repository root:
