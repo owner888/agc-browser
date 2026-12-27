@@ -2901,5 +2901,9 @@ Nook 1.7.0 PageSession+SwipeBack+macOS.swift respects a document's manual scroll
 
 Nook 1.7.0 Packages/NookWeb/Sources/NookWeb/TabsController.swift attach/detach separates private trees and mirrors window selection. Chromium iOS scene_controller.mm distinguishes restored origins from new scenes. Use UIKit openSessions, not connection order or connectedScenes: a retained but disconnected scene can be reactivated by requestWithSession: after first paint. Include the live connection in the session set even during startup; an earlier 26 relaunch occasionally fell through to scratch storage. The primary owns SQLite. A second window has a separate, default-off switch: atomically save up to twelve ordinary HTTPS destinations and selection in its own session file, never copy titles, form state, named stores or private history. Validate before creating lazy tabs; remove abandoned snapshots on next connection. This is not a promise that UIKit retains discarded sessions or honors activation requests.
 
+### AGC-364 — Drag a live ordinary tab into an existing iPad window
+
+Nook v1.7.0 NookDragItem.swift and NookDragSessionManager.swift track a drag source and drop zone. Chromium iOS drag_item_util.mm uses UIDragItem.localObject; use that distinction without its external URL representation. MyPHP 63db86ed routes a long press on a local object only within this app and revalidates the source and destination. Per-window ID prefixes prevent collisions; commit only after synchronous WebKit transfer. Short pulls keep local sorting. No private, pinned, split, busy, named-store or cross-app moves. This does not merge cookie stores.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

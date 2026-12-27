@@ -275,7 +275,7 @@ trait BrowserStateWebKit
     private function canRememberWebKitTab(array $tab): bool
     {
         return (
-            $this->profiles->webKitWorkspace
+            $this->canRestorePadTabs()
             && !$this->isPrivate()
             && !$this->changingStorage
             && $tab['pendingUrl'] === null

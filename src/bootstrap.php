@@ -7,6 +7,7 @@ require_once __DIR__ . '/../locales/Locales.php'; // the catalogs of locales/, w
 foreach ([
     'BrowserId',
     'BrowserPadSessions',
+    'BrowserPadDrag',
     'BrowserTabs',
     'FindState',
     'CommandPaletteState',

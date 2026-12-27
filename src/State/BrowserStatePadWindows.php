@@ -89,7 +89,7 @@ trait BrowserStatePadWindows
         $tab = $this->tabs->active();
         $id = $this->tabs->selection;
         return (
-            $this->profiles->webKitWorkspace
+            $this->canRestorePadTabs()
             && $this->webKitShareURL() !== null
             && $this->canRememberWebKitTab($tab)
             && ($tab['secureContent'] ?? false) === true
@@ -105,6 +105,64 @@ trait BrowserStatePadWindows
             && !isset($this->webKitCapture[$id])
             && !$tab['audible']
         );
+    }
+
+    private ?BrowserPadDrag $padDrag = null;
+
+    public function padGrip(string $id): BrowserPadDrag|string
+    {
+        if (
+            $id !== $this->tabs->selection
+            || !$this->canUsePadCommands()
+            || !$this->canMovePadTab()
+            || !$this->holdsPage($id)
+        ) {
+            return $id;
+        }
+        $url = $this->tabs->items[$id]['url'];
+        if (
+            $this->padDrag?->id !== $id
+            || $this->padDrag->url !== $url
+            || $this->padDrag->page->get() !== $this->views[$id]
+        ) {
+            $this->padDrag = new BrowserPadDrag(
+                WeakReference::create($this),
+                WeakReference::create($this->views[$id]),
+                $id,
+                $url,
+            );
+        }
+        return $this->padDrag;
+    }
+
+    public function acceptsPadDrop(): bool
+    {
+        return (
+            $this->canUsePadCommands()
+            && $this->canOpenTab()
+            && !$this->keepsWebsiteData()
+            && !$this->isSplit()
+            && !$this->find->visible
+            && $this->linkOffer === null
+            && $this->activeProfile() === null
+        );
+    }
+
+    public function receivePadDrag(BrowserPadDrag $drag, string $selected): void
+    {
+        $origin = $drag->origin->get();
+        if (
+            !$origin
+            || $origin === $this
+            || $origin->padDrag !== $drag
+            || !$this->acceptsPadDrop()
+            || $this->tabs->selection !== $selected
+            || isset($this->tabs->items[$drag->id])
+        ) {
+            return;
+        }
+        $origin->padDrag = null;
+        $origin->movePadPage($this, $drag->id, $drag->url, $drag->page);
     }
 
     public function requestPadMove(string $id): void
@@ -140,10 +198,19 @@ trait BrowserStatePadWindows
         }
         [, $at, $id, $url, $ref] = $this->padTransfer;
         $this->padTransfer = null;
+        return (
+            (hrtime(true) - $at) <= 15_000_000_000
+            && $target->profiles->inMemory()
+            && !$target->tabs->items
+            && $this->movePadPage($target, $id, $url, $ref)
+        );
+    }
+
+    private function movePadPage(self $target, string $id, string $url, WeakReference $ref): bool
+    {
         $view = $ref->get();
         if (
-            (hrtime(true) - $at) > 15_000_000_000
-            || !$this->canUsePadCommands()
+            !$this->canUsePadCommands()
             || !$this->canMovePadTab()
             || $id !== $this->tabs->selection
             || $url !== $this->tabs->items[$id]['url']
@@ -152,9 +219,8 @@ trait BrowserStatePadWindows
             || !isset($this->padOwners[$view])
             || $view->isDestroyed()
             || $target->preview !== $this->preview
-            || !$target->profiles->inMemory()
             || !$target->canStartPrivateBrowsing()
-            || $target->tabs->items !== []
+            || !$target->acceptsPadDrop()
             || !$target->window
             || $target->window === $this->window
             || $target->window->isDestroyed()
@@ -169,7 +235,11 @@ trait BrowserStatePadWindows
             $this->report('The operation couldn’t be completed.');
             return false;
         }
-        $target->tabs->acceptInEmptyWindow($this->tabs, $id, $target->spaces->selection);
+        $this->padDrag = null;
+        $this->padTransfer = null;
+        $target->padOwners ??= new \WeakMap();
+        $target->padOwners[$view] = $this->padOwners[$view];
+        $target->tabs->acceptMovedTab($this->tabs, $id, $target->spaces->selection);
         $target->views[$id] = $view;
         $this->padOwners[$view]->rebind($target->siblings);
         unset($this->padOwners[$view], $this->views[$id]);
@@ -179,6 +249,7 @@ trait BrowserStatePadWindows
             $this->openTab();
         }
         $this->saveWebKitWorkspace();
+        $target->saveWebKitWorkspace();
         return true;
     }
 }

@@ -483,7 +483,11 @@ final class BrowserState
         if ($sibling !== null && ($private !== null || $sibling->isPrivate() || $sibling->profiles !== $profiles)) {
             throw new \LogicException('Only regular windows of one store share their tabs');
         }
-        $this->tabs = new BrowserTabs($sibling?->tabs);
+        // Scene-local counters alone collide when a live page crosses into a populated window.
+        $this->tabs = new BrowserTabs(
+            $sibling?->tabs,
+            $preview && App::isIOS() ? 'tab-' . BrowserId::make() . '-' : 'tab-',
+        );
         $this->find = new FindState();
         $this->commandPalette = new CommandPaletteState();
         $this->dialog = new DialogState();
@@ -3647,6 +3651,9 @@ final class BrowserState
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
+        if ($loading && $this->padDrag?->id === $id) {
+            $this->padDrag = null;
+        }
         if ($loading && ($this->padTransfer[2] ?? null) === $id) {
             $this->padTransfer = null;
         }

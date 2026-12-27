@@ -78,7 +78,7 @@ trait BrowserStateTabOverview
     public function canUsePadCommands(): bool
     {
         return (
-            $this->profiles->webKitWorkspace
+            $this->canRestorePadTabs()
             && !$this->closed
             && !$this->privateWorkspace
             && !$this->isPrivate()

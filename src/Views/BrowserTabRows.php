@@ -16,6 +16,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     // On touch the title is a scroll surface. Only the trailing grip
     // owns a drag; the rest of the row keeps its tap and context menu.
     $grip = function (string $id, bool $pinned) {
+        $value = !$pinned && App::isIOS() ? $this->padGrip($id) : $id;
         $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragTabGrip(
             $id,
             $pinned,
@@ -34,10 +35,10 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 ->allowsHitTesting(false),
             // Local value drag: let the enclosing list scroll near its edges
             // without exporting a tab URL or starting a system data transfer.
-            Representable(static function (\MyPHP\UI\Context $c) use ($id) {
+            Representable(static function (\MyPHP\UI\Context $c) use ($value) {
                 $hit = $c->box(44, 44, 0);
                 $hit->color = null;
-                return $c->drag($hit, $id);
+                return $c->drag($hit, $value);
             })->gesture($drag),
         )->accessibilityHidden(true);
     };

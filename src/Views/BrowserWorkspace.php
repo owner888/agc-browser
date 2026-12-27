@@ -24,6 +24,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             return $button;
         }
         $owner = $this->tabs->selection;
+        if (App::isIOS() && $this->acceptsPadDrop()) {
+            $button = ZStack()($button)->dropDestination(
+                for: \AgcBrowser\BrowserPadDrag::class,
+                action: fn(\AgcBrowser\BrowserPadDrag $drag) => App::later(
+                    fn() => $this->receivePadDrag($drag, $owner),
+                ),
+            );
+        }
         return $button->dropDestination(
             for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]),
             action: function (\MyPHP\Transfer\Drop $drop) use ($owner): void {

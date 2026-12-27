@@ -14,8 +14,10 @@ final class BrowserTabs
     private int $nextId = 1;
 
     /** A window's model; given $shared, another window's, it shares that one's tabs and keeps a selection of its own. */
-    public function __construct(?self $shared = null)
-    {
+    public function __construct(
+        ?self $shared = null,
+        private readonly string $prefix = 'tab-',
+    ) {
         if ($shared !== null) {
             $this->items = &$shared->items;
             $this->nextId = &$shared->nextId;
@@ -38,6 +40,14 @@ final class BrowserTabs
         if ($this->items || !isset($source->items[$id])) {
             throw new \LogicException('Expected an existing tab and an empty destination');
         }
+        $this->acceptMovedTab($source, $id, $space);
+    }
+
+    public function acceptMovedTab(self $source, string $id, string $space): void
+    {
+        if (isset($this->items[$id]) || !isset($source->items[$id])) {
+            throw new \LogicException('Cannot overwrite a tab');
+        }
         $this->nextId = max($this->nextId, $source->nextId);
         $this->items[$id] = ['spaceId' => $space, 'ordPos' => null] + $source->items[$id];
         $this->selection = $id;
@@ -54,7 +64,7 @@ final class BrowserTabs
         ?string $title = null,
         ?int $ordPos = null,
     ): string {
-        $id = 'tab-' . $this->nextId++;
+        $id = $this->prefix . $this->nextId++;
         $hasTitle = $title !== null && $title !== '';
         $this->items[$id] = [
             'id' => $id,

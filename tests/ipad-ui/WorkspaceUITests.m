@@ -64,6 +64,43 @@
     [self expectationForPredicate:expanded evaluatedWithObject:survivor handler:nil];
     [self waitForExpectationsWithTimeout:10 handler:nil];
 }
+- (void)testDragBetweenWindows {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:25]);
+    [self floatBrowser:app];
+    [self menu:app choose:@"New Temporary Window" chinese:@"新建临时窗口"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:12]);
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:24]);
+    [link tap];
+    XCUIElement *page = app.buttons[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([page waitForExistenceWithTimeout:25]);
+    XCUIElement *front = app.windows.firstMatch;
+    XCUICoordinate *bar = [[front coordinateWithNormalizedOffset:CGVectorMake(.6,0)] coordinateWithOffset:CGVectorMake(0,12)];
+    [bar pressForDuration:.25 thenDragToCoordinate:[bar coordinateWithOffset:CGVectorMake(60,230)]];
+    XCUIElement *back = [[app.windows containingType:XCUIElementTypeButton identifier:@"Example Domain"] firstMatch];
+    XCUIElement *address = [back.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Address','地址'}"]].firstMatch;
+    XCTAssertTrue([address waitForExistenceWithTimeout:6]);
+    NSLog(@"Window drag %@ -> %@",NSStringFromCGRect(page.frame),NSStringFromCGRect(address.frame));
+    [self capture:@"Before tab drag"];
+    XCUICoordinate *grip = [page coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
+    [grip pressForDuration:.8 thenDragToCoordinate:[address coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]
+        withVelocity:300 thenHoldForDuration:.75];
+    [self capture:@"After tab drag"];
+    XCTAssertTrue([back.buttons[@"IANA-managed Reserved Domains"] waitForExistenceWithTimeout:10]);
+    XCTAssertEqual([app.buttons matchingIdentifier:@"IANA-managed Reserved Domains"].count, 1);
+    XCUIElement *empty = [self startSearch:app];
+    XCTAssertTrue([empty waitForExistenceWithTimeout:10]);
+    if (!front.buttons[@"Example Domain"].exists) [self closeFloating:front];
+    XCTAssertTrue([original waitForExistenceWithTimeout:10]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([app.buttons[@"Example Domains"].firstMatch waitForExistenceWithTimeout:15]);
+    [self capture:@"Back after tab drag"];
+    [self expandBrowser:app];
+}
 - (void)testMoveLiveWindow {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

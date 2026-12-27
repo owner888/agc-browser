@@ -42,6 +42,20 @@ try {
     } catch (LogicException) {
         same(2, count($model->items), 'refused handoff preserves destination');
     }
+    $from = new AgcBrowser\BrowserTabs(prefix: 'tab-a-');
+    $to = new AgcBrowser\BrowserTabs(prefix: 'tab-b-');
+    $a = $from->add('https://example.com/');
+    $b = $to->add('https://example.org/');
+    $to->acceptMovedTab($from, $a, 'here');
+    same([$b, $a], array_keys($to->items), 'live move appends without overwriting another local ID');
+    same($a, $to->selection, 'received page is selected');
+    try {
+        $to->acceptMovedTab($from, $a, 'here');
+        check(false, 'never overwrite a page');
+    } catch (LogicException) {
+        same(2, count($to->items), 'replay rejected');
+    }
+    check($primary->acceptsPadDrop() && !$secondary->acceptsPadDrop(), 'only participating windows accept a live tab');
     $move = new ReflectionProperty($primary, 'padTransfer');
     $move->setValue($primary, [
         'ticket',
