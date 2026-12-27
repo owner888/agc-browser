@@ -210,6 +210,7 @@ On the standard iPadOS 27+ path, a site reached by one server origin change can 
 `testColdPlainLetter` guards against treating an unmodified L as Command-L. The 26.0 cold synthetic shortcut still fails; UIKit delivered the key without the requested modifier.
 `testCancelExport` exercises the installed download and Files confirmation without creating a file. The two-origin native tests separately check the redirect chain, final bytes and refusal paths.
 Long-press an eligible same-origin link and select **Save Download** to request an export without relying on the site’s download attribute. This uses the same file limits as the toolbar action.
+On iPadOS 27+ a provider may present up to three consecutive same-origin POST steps before one GET return to the initiating site. `testPublicLoginPage` checks that GitHub presents account fields in a private tab, without typing or submitting credentials.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

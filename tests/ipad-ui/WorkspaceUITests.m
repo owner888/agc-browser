@@ -191,7 +191,21 @@
     XCUIElement *keyboard = app.keyboards.firstMatch;
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
     [app typeText:address];
-    [keyboard.buttons[@"Go"] tap];
+    // After Home, UIKit can report a zero-height keyboard and an offscreen
+    // Go key. Use the actual typed suggestion in that case, never submit twice.
+    if (CGRectIsEmpty(keyboard.frame)) {
+        XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
+        [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@",address]
+                 evaluatedWithObject:app.textViews.firstMatch handler:nil];
+        [self expectationForPredicate:[NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
+            return item.exists && CGRectGetHeight(item.frame) > 90;
+        }] evaluatedWithObject:panel handler:nil];
+        [self waitForExpectationsWithTimeout:8 handler:nil];
+        NSLog(@"Using typed suggestion (zero-height keyboard frame)");
+        [[[panel coordinateWithNormalizedOffset:CGVectorMake(.5,0)] coordinateWithOffset:CGVectorMake(0,78)] tap];
+    } else {
+        [keyboard.buttons[@"Go"] tap];
+    }
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
 }
 - (void)menu:(XCUIApplication *)app choose:(NSString *)title chinese:(NSString *)zh {
@@ -1793,6 +1807,20 @@
     [renamed pressForDuration:1.0];
     [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
     XCTAssertTrue([renamed waitForNonExistenceWithTimeout:8]);
+}
+
+// Public landing page only. Never tap, populate or submit an account field.
+- (void)testPublicLoginPage {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
+    [self navigate:app to:@"github.com/login"];
+    XCUIElement *user = app.webViews.textFields.firstMatch;
+    XCUIElement *password = app.webViews.secureTextFields.firstMatch;
+    XCTAssertTrue([user waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([password waitForExistenceWithTimeout:10]);
+    XCTAssertFalse(app.keyboards.firstMatch.exists);
+    [self press:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    XCTAssertTrue([password waitForNonExistenceWithTimeout:10]);
 }
 
 - (void)testAuthorizationHistory {

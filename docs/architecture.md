@@ -2776,5 +2776,24 @@ XCTest waited for menu quiescence twice; process samples showed a
 sleeping main run loop and the test waiting on automation, not product
 work. Reviewed the menus at the same scale; no layout change to desktop.
 
+### AGC-337 — Preserve one sign-in return across provider-local form steps
+
+Nook v1.7.0 `PageSession+Navigation.swift` tracks the sign-in flow
+separately from tab routing. Chromium iOS `crw_wk_navigation_handler.mm`
+considers redirect safety and the POST to GET transition separately.
+The single-form case dropped the return origin at an intermediate
+provider document. Opt into up to three consecutive same-origin
+provider form steps for one GET return, with a new WKNavigation
+identity per step. Do not inspect credentials or copy form bodies.
+The 26 request label still cannot prove the identity of a separate
+web form, so 26 continues to refuse the cross-origin return.
+
+Use separate simulated provider and client origins. Verify server
+receipts for each form, refusal with insufficient budget, one clean
+return, a shared regular session and an isolated control. No approval
+on a third origin or a method-preserving redirect. A public GitHub
+login page test is distinct from signing into an account. No real
+account, paid transaction, token exchange or general SSO claim.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

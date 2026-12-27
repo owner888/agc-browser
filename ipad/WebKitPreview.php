@@ -172,6 +172,7 @@ final class WebKitPreview
                 allowsCrossOriginFrames: $this->browsing(),
                 allowsSameOriginDownloadRedirects: $this->browsing() && $uploads,
                 allowsFormReturn: $this->mode === 'standard',
+                formReturnLimit: 3,
                 swipeNavigation: $this->browsing(),
                 swipeNavigationHost: $this->browsing() && $historyHosts,
                 session: $this->browsing() ? $session : null,
