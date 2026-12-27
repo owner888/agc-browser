@@ -23,6 +23,11 @@ try {
     $write(['NSLocalNetworkUsageDescription' => 'Fixture', 'UIBackgroundModes' => ['audio']]);
     same(0, $verify($dir), 'local network usage is not a location request');
     foreach ([
+        ['UIApplicationSceneManifest' => ['UIApplicationSupportsMultipleScenes' => true]],
+        ['UIApplicationSceneManifest~ipad' => ['UIApplicationSupportsMultipleScenes' => 'false']],
+        ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['agcbrowser', 'https']]]],
+        ['CFBundleURLTypes-iphoneos' => [['CFBundleURLSchemes' => ['http']]]],
+        ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['agcbrowser']], ['CFBundleURLSchemes' => ['other']]]],
         ['NSLocationWhenInUseUsageDescription' => ''],
         ['NSLocationAlwaysAndWhenInUseUsageDescription~ipad' => 'Fixture'],
         ['NSLocationTemporaryUsageDescriptionDictionary' => ['key' => 'Fixture']],
@@ -63,7 +68,14 @@ try {
         ] as $key) {
             same(true, is_string($info[$key] ?? null) && trim($info[$key]) !== '', "required media purpose $key");
         }
-        $base = ['CFBundlePackageType' => 'APPL', 'CFBundleIdentifier' => $target->identifier] + $info;
+        same(['agcbrowser'], $info['CFBundleURLTypes'][0]->CFBundleURLSchemes, 'only the explicit review scheme');
+        same(true, $info['UIApplicationSupportsIndirectInputEvents'], 'native pointer input is enabled');
+        $base =
+            [
+                'CFBundlePackageType' => 'APPL',
+                'CFBundleIdentifier' => $target->identifier,
+                'UIApplicationSceneManifest' => ['UIApplicationSupportsMultipleScenes' => false],
+            ] + $info;
         file_put_contents($plist, json_encode($base, JSON_THROW_ON_ERROR));
         exec('/usr/bin/plutil -convert binary1 -- ' . escapeshellarg($plist), $lines, $status);
         same(0, $status, 'created binary metadata, not an application');
@@ -77,6 +89,13 @@ try {
             'UIBackgroundModes' => ['processing', 'location'],
         ], JSON_THROW_ON_ERROR));
         same(1, $verify($bundle), 'reject location in final metadata despite clean project');
+        foreach ([
+            ['UIApplicationSceneManifest' => ['UIApplicationSupportsMultipleScenes' => true]],
+            ['CFBundleURLTypes' => [['CFBundleURLSchemes' => ['https', 'http']]]],
+        ] as $unexpected) {
+            file_put_contents($plist, json_encode($unexpected + $base, JSON_THROW_ON_ERROR));
+            same(1, $verify($bundle), 'reject unsupported merged capabilities');
+        }
         file_put_contents($plist, 'not a plist');
         same(1, $verify($bundle), 'unreadable metadata fails closed');
     }

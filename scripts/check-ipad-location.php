@@ -2,14 +2,29 @@
 
 declare(strict_types=1);
 
-// The iPad target does not request location. Check the staged configuration
-// and, independently, the merged and localized metadata of a built app.
+// Check the preview's declared capabilities in both staging and merged/localized bundle metadata.
 $check = static function (mixed $info): void {
     if (!$info instanceof stdClass) {
         throw new RuntimeException('Expected an Info.plist dictionary.');
     }
     foreach ($info as $key => $value) {
         // Also cover platform/device variants (-iphoneos, ~ipad).
+        if (preg_match('/^UIApplicationSceneManifest(?:[-~]|$)/', $key)) {
+            // The current launcher has one input queue, one presentation owner and one Metal view.
+            if (!$value instanceof stdClass || ($value->UIApplicationSupportsMultipleScenes ?? false) !== false) {
+                throw new RuntimeException('The iPad preview requires a single scene.');
+            }
+        }
+        if (preg_match('/^CFBundleURLTypes(?:[-~]|$)/', $key)) {
+            // Public draft scheme only. HTTP(S) requires a separate, managed browser target.
+            if (
+                !is_array($value)
+                || count($value) !== 1
+                || ($value[0]->CFBundleURLSchemes ?? null) !== ['agcbrowser']
+            ) {
+                throw new RuntimeException('Unexpected iPad preview URL registration.');
+            }
+        }
         if (str_starts_with($key, 'NSLocation')) {
             throw new RuntimeException('Location declaration in iPad browser metadata: ' . $key);
         }
