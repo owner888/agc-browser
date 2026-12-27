@@ -231,6 +231,7 @@ Regular iPad shortcuts: ⌘1–8 select ordinary tabs, ⌘9 selects the last, �
 Mouse and trackpad: hover and click native controls, and scroll the tab overview with the pointer over a row. Page gestures remain native WebKit gestures.
 Drag a link or selected words onto the sidebar address button to review in a new-tab draft. One simple HTTPS URL or short single-line text only. This does not grant file access or submit the draft.
 The iPad address button exposes the host to assistive technology. Switch Tab identifies the current page and offers distinct selection and close buttons. WebKit is excluded from traversal while a modal sheet is active.
+A small UTF-8 `.txt` from Files can supply a short single-line draft, not a local file URL. To repeat `testLocalTextDrop`, use a disposable simulator, run `sh scripts/check-ipad-files.sh <UDID> after` before and after, leave the verified Download.txt visible in a floating local Files window clear of the browser address button and set `AGC_TEST_LOCAL_FILE_DROP=1`. Do not submit the draft.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

@@ -2877,5 +2877,9 @@ Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift treats drag identifiers as interna
 
 Nook 1.7.0 NookiOS/Chrome/TabSheet.swift labels separate controls. Chromium iOS shared/ui/util/accessibility_util.mm adapts timing to VoiceOver. The defect here was hierarchy, not timing: keep existing sheet motion, exclude underlying web elements until dismissal and exclude the outgoing sheet immediately. Read the current host as an address value, never its query. Localize Current Tab in 34 catalogs and seal tab titles as verbatim text. Test the actual AX tree, not spoken output.
 
+### AGC-358 — Verify a local Files text drop into the review draft
+
+Nook 1.7.0 NookiOS/Chrome/TabSheetRows.swift accepts internal identifiers, not a file import. Chromium iOS drag_and_drop/model/url_drag_drop_handler.mm uses one item and a copy proposal. Test the existing MyPHP text representation with the local Files provider, not a fake path or a hand-crafted data event. Test only the known 14-byte public fixture. Leave the draft unsubmitted and check original bytes and download receipt before and after.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

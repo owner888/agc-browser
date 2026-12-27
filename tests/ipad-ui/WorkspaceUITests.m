@@ -1179,6 +1179,35 @@
     XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
     XCTAssertEqualObjects(app.textViews.firstMatch.value, @"Example");
 }
+#if AGC_TEST_LOCAL_FILE_DROP
+// Disposable simulator only. Verify the public 14-byte fixture with check-ipad-files.sh before and after.
+// Arrange Files over the browser with On My iPad visible and the browser address button uncovered.
+- (void)testLocalTextDrop {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    CGRect target = address.frame;
+    XCUIApplication *files = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.DocumentsApp"];
+    [files activate];
+    @try {
+        XCUIElement *sample = files.cells[@"Download, txt"].firstMatch;
+        XCTAssertTrue([sample waitForExistenceWithTimeout:10]);
+        XCTAssertTrue([sample.label hasSuffix:@", 14 字节"] || [sample.label hasSuffix:@", 14 bytes"]);
+        CGRect frame = files.windows.firstMatch.frame;
+        XCTAssertFalse(CGRectContainsPoint(frame, CGPointMake(CGRectGetMidX(target), CGRectGetMidY(target))));
+        XCTAssertTrue(sample.hittable && address.hittable);
+        [sample pressForDuration:.65 thenDragToElement:address withVelocity:400 thenHoldForDuration:.75];
+        [app activate];
+        [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@", @"Hello, World!"]
+                   evaluatedWithObject:app.textViews.firstMatch handler:nil];
+        [self waitForExpectationsWithTimeout:10 handler:nil];
+        XCTAssertFalse(app.webViews.staticTexts.firstMatch.exists);
+        [self capture:@"Local file draft"];
+    } @finally {
+        [files terminate];
+        [app activate];
+    }
+}
+#endif
 - (void)testAddressDrop {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
