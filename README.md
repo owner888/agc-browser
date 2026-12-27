@@ -239,6 +239,7 @@ On iPad, the first Back after typing another site also remembers the previous re
 In an additional window enable **Restore tabs on startup** to retain up to twelve eligible URLs and the selected tab, not that window’s cookies or page history. Disable it to erase the snapshot. UIKit decides which sessions survive. `testReconnectWindows` exercises two independent switches and a process relaunch.
 To move an eligible active page to another existing iPad window, hold the trailing tab grip, then drag it onto the other window’s address button. A quick pull still sorts tabs. The page retains its original website session.
 **Site Permissions → Block ads and trackers** is on for new WebKit views. It covers the built-in 41-domain list, not arbitrary ad content. A change applies to subsequent requests in that live tab, including after navigation. Reload manually if safe; closing or unloading the view resets the exception. `sh scripts/check-ipad-content.sh <simulator-ID>` probes the production rules without contacting advertisers.
+**Site Permissions → Certificate Chain** displays the chain provided for the current secure page, with subject, validity dates in UTC and SHA-256 fingerprints. No exception action. The link is absent when WebKit cannot provide a matching trust object.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

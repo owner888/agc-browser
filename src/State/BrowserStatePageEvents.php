@@ -327,6 +327,10 @@ trait BrowserStatePageEvents
                 $s = $weak->get();
                 if ($s !== null && ($s->tabs->items[$id]['url'] ?? null) === $url) {
                     $s->tabs->update($id, ['secureContent' => $secure]);
+                    if (!$secure && ($s->webKitMedia['tab'] ?? null) === $id) {
+                        $s->webKitMediaVisible = false;
+                        $s->webKitMedia = [];
+                    }
                 }
             });
             $view->page()->on('addressChanged', static function (string $url) use ($weak, $id): void {

@@ -82,6 +82,22 @@ check(
     $ui->byText('Camera') !== null && $ui->byText('Microphone') !== null && $ui->byText('Location') !== null,
     'both media controls and blocked location',
 );
+same([], $s->webKitMedia['chain'], 'no invented certificate when the engine has no trust snapshot');
+$s->webKitMedia['chain'] = [[
+    'subject' => "sample\u{202E}.example",
+    'sha256' => str_repeat('A', 64),
+    'notBefore' => 1704067200,
+    'notAfter' => 1735689600,
+]];
+$settle();
+$ui->clickLabel('Certificate Chain');
+$settle();
+check(
+    $ui->byText('1 · sample.example') !== null && $ui->byText('SHA-256') !== null,
+    'certificate display removes directional overrides',
+);
+$ui->clickLabel('Back');
+$settle();
 $s->chooseWebKitMedia($s->webKitMedia, 'camera', 'ask');
 check(
     !$s->webKitMedia['camera'] && !$s->webKitMedia['microphone'] && !$s->webKitMedia['context'],

@@ -3651,6 +3651,10 @@ final class BrowserState
 
     private function loading(string $id, bool $loading, bool $back, bool $forward): void
     {
+        if ($loading && ($this->webKitMedia['tab'] ?? null) === $id) {
+            $this->webKitMediaVisible = false;
+            $this->webKitMedia = [];
+        }
         if ($loading && $this->padDrag?->id === $id) {
             $this->padDrag = null;
         }

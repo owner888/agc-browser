@@ -697,6 +697,10 @@ trait BrowserStateWebKit
                 'tab' => $tab['id'],
                 'host' => parse_url($tab['url'], PHP_URL_HOST),
                 'privacy' => $view && $this->preview->blocksTrackers($view),
+                'chain' =>
+                    $view && !$view->isDestroyed() && $view->page()->url() === $tab['url']
+                        ? $view->page()->certificateChain()
+                        : [],
                 'url' => $tab['url'],
             ] + ($choices ?? ['context' => 0, 'camera' => false, 'microphone' => false]);
         $this->webKitMediaVisible = true;

@@ -2909,5 +2909,9 @@ Nook v1.7.0 NookDragItem.swift and NookDragSessionManager.swift track a drag sou
 
 Nook v1.7.0 NookiOS/BrowserModel.swift enables its blocker initially and NookBlocker/ContentRuleListCompiler.swift caches prepared lists. Chromium components/subresource_filter/core/browser/subresource_filter_features.cc gates a distinct Safe Browsing feature, not a WKWebView API. Use the existing 41 product domains, 82 root/subdomain block rules and the MyPHP ContentRules cache. Keep isolation rules first and immutable. WebKit handles request matching, not PHP. No downloaded list, injected script, tracking log or click counts. A WeakMap follows only the live view, including a move. Opting out does not replay a POST, remove the transport policy or grant a private exception.
 
+### AGC-366 — Inspect the committed WebKit certificate chain without trust exceptions
+
+Nook v1.7.0 AuthenticationManager.swift handles server trust challenges and exceptions. Do not copy its exception path. Chromium iOS page_info_view_controller.mm revisits security after load; certificate_viewer_webui.cc presents individual certificates. Use WebKit serverTrust and Security metadata through MyPHP ec05b956, no second connection. Suppress the action on unsupported, cached-without-trust, loading, private or insecure pages. Close on navigation, loss of security or resign. Virtualize the chain, display UTC times and complete fingerprints, never interpret subjects as markup. No explicit certificate trust or export.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

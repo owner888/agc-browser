@@ -464,6 +464,27 @@
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
     XCTAssertFalse(payload.exists);
 }
+- (void)testCertificateChain {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Site Permissions…" chinese:@"网站权限…"];
+    [self press:app named:@"Certificate Chain" chinese:@"证书链"];
+    XCUIElementQuery *rows = [app.otherElements matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS 'UTC SHA-256'"]];
+    XCUIElement *sha = rows.firstMatch;
+    XCTAssertTrue([sha waitForExistenceWithTimeout:8]);
+    XCTAssertTrue([sha.label containsString:@"example.com"]);
+    XCTAssertTrue(rows.count >= 2);
+    for (XCUIElement *row in rows.allElementsBoundByIndex) {
+        NSString *hex = [[[row.label componentsSeparatedByString:@"SHA-256 "] lastObject]
+            stringByReplacingOccurrencesOfString:@" " withString:@""];
+        XCTAssertTrue([[NSPredicate predicateWithFormat:@"SELF MATCHES '[0-9A-F]{64}'"] evaluateWithObject:hex]);
+    }
+    [self capture:@"Certificate chain"];
+    [self press:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([sha waitForNonExistenceWithTimeout:6]);
+}
 - (void)testTrackerBlocking {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
