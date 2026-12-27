@@ -253,6 +253,7 @@ The live window registry also protects other connected windows during a partial 
 The regular workspace can now retire a background start page before its bundled content finishes loading. `tests/ipad_webkit_sleep.php` exercises the 48-row limit, early wake, pending HTTPS protection and teardown. This is not a hard cap on all live network pages.
 On iPadOS 26.0, Home can just reveal the desktop while the floating windows remain foreground. If a forced relaunch leaves black windows, try minimizing **both** using their yellow system controls before restarting the app. `testReconnectMinimizedWindows` (`AGC_TEST_SCENES=1`) checks an actual background restart; it does not replace `testReconnectWindows` or prove that foreground termination is safe.
 Changing the regular workspace’s idle interval takes effect without relaunching. Never stops the minute check, not the separate memory warning or live-view budget.
+In the regular iPad window, open **Actions → Switch Tab → Unload inactive tabs after**. Choose Never, 15 minutes, 30 minutes (default), 1 hour or 2 hours. This setting does not prevent a memory warning from unloading eligible tabs.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

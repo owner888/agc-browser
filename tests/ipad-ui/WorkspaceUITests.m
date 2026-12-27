@@ -2461,6 +2461,35 @@
     XCTAssertEqualObjects(address.value, @"example.com");
     [self capture:@"Accessible page"];
 }
+- (void)testIdleInterval {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *picker = [self button:app named:@"Unload inactive tabs after" chinese:@"闲置标签页卸载时间"];
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCTAssertTrue([picker waitForExistenceWithTimeout:8]);
+    NSString *original = picker.value;
+    XCTAssertTrue(original.length > 0);
+    BOOL disabled = [@[@"Never", @"永不"] containsObject:original];
+    NSArray *choices = disabled ? @[@"15 minutes", @"15 分钟"] : @[@"Never", @"永不"];
+    for (NSArray *options in @[choices, @[original]]) {
+        [picker tap];
+        XCUIElement *choice = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label IN %@", options]].firstMatch;
+        XCTAssertTrue([choice waitForExistenceWithTimeout:8]);
+        [self capture:@"Idle choices"];
+        [choice tap];
+        NSPredicate *changed = [NSPredicate predicateWithFormat:@"value IN %@", options];
+        [self expectationForPredicate:changed evaluatedWithObject:picker handler:nil];
+        [self waitForExpectationsWithTimeout:8 handler:nil];
+        [self press:app named:@"Done" chinese:@"完成"];
+        [app launch];
+        XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
+        [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+        XCTAssertTrue([picker waitForExistenceWithTimeout:8]);
+        XCTAssertTrue([options containsObject:picker.value]);
+        [self capture:@"Persisted idle interval"];
+    }
+    [self press:app named:@"Done" chinese:@"完成"];
+}
 - (void)testOverview {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

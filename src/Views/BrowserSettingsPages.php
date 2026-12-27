@@ -81,6 +81,18 @@ final class BrowserSettingsPages
         return Toggle($title, isOn: $on)->toggleStyle(ToggleStyle::switch)->controlSize(\ControlSize::small);
     }
 
+    public static function idleInterval(BrowserState $s): View
+    {
+        $idleBinding = new Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
+        return Picker('Unload inactive tabs after', selection: $idleBinding)(
+            ...array_map(
+                static fn(int $mins, string $label) => Text($label)->tag($mins),
+                array_keys(BrowserPreferences::IDLE_UNLOAD_OPTIONS),
+                BrowserPreferences::IDLE_UNLOAD_OPTIONS,
+            ),
+        );
+    }
+
     /** @return list<View> */
     private static function general(BrowserState $s): array
     {
@@ -90,7 +102,6 @@ final class BrowserSettingsPages
         $startupBinding = new Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
         $warnQuitBinding = new Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
         $autoPipBinding = new Binding(fn() => $s->autoPiP, fn(bool $v) => $s->setAutoPiP($v));
-        $idleBinding = new Binding(fn() => $s->idleUnloadMinutes, fn(int $v) => $s->setIdleUnloadMinutes($v));
         $archiveBinding = new Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
         return [
             Section()(
@@ -128,13 +139,7 @@ final class BrowserSettingsPages
                 Text(BrowserState::STARTUP_LOAD_MODES[$s->startupLoadMode][1])
                     ->font(Font::caption)
                     ->foregroundStyle(Color::secondary),
-                Picker('Unload inactive tabs after', selection: $idleBinding)(
-                    ...array_map(
-                        static fn(int $mins, string $label) => Text($label)->tag($mins),
-                        array_keys(BrowserPreferences::IDLE_UNLOAD_OPTIONS),
-                        BrowserPreferences::IDLE_UNLOAD_OPTIONS,
-                    ),
-                ),
+                self::idleInterval($s),
             ),
             Section()(
                 Picker('Auto-archive tabs after', selection: $archiveBinding)(

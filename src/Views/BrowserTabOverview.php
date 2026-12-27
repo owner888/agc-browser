@@ -21,6 +21,7 @@ final class BrowserTabOverview
                 Spacer(),
                 Button('Done', action: fn() => $s->overviewVisible = false)->frame(height: 44),
             ),
+            BrowserSettingsPages::idleInterval($s),
             Divider(),
             ListView($rows, id: 'id')(static function (array $row) use ($s, $current, $switch, $close): View {
                 $id = $row['id'];

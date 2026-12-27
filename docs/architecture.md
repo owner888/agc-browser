@@ -2965,5 +2965,9 @@ As in Nook v1.7.0 TabsController.swift (window ownership) and Chromium iOS scene
 
 Follow AGC-342 (Nook v1.7.0 NookiOS/MemoryPressure.swift, TabsController.swift visibility, Chromium iOS inactive_tabs/utils.mm). The regular iPad workspace only armed its minute check on startup. A saved Never or a tick while disabled meant enabling it later had no effect until restart. Reconcile with the persisted preference, keep an existing minute tick for threshold changes, cancel immediately on Never and leave the independent memory observer installed. No desktop timer changes. The ordinary simulator fixture checks enable, change, cancel, re-enable and close. An opt-in AGC_TEST_IDLE_TICK=1 run used a temporary copy of the Embed host with just the test watchdog extended from 15 to 110 seconds and the launcher include resolved from the temporary directory. One background visit was backdated; expiry was handled by the real minute callback rather than a direct method call.
 
+### AGC-380 — Share the idle interval picker with the iPad tab overview
+
+Nook v1.7.0 NookiOS/MemoryPressure.swift handles pressure but has no equivalent timer picker. Chromium iOS ios/chrome/browser/tabs/model/inactive_tabs/utils.mm uses last activation and a preference to move tabs between lists, not a WKWebView release control. Keep AGC’s existing localized settings Picker, binding and choices intact and reuse them above the virtualized overview list. No new settings screen, network work or extra per-tab queries. The iPad overview is regular-workspace only. In the 26 screenshot the actual picker component was 140 × 44 pt; its static title was not the button. Both simulator captures retained the tab list and selected checkmark. No change to macOS pane order.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

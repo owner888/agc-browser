@@ -147,6 +147,23 @@ try {
     $start = hrtime(true);
     $overview->frame(60);
     printf("48 overview tabs: %.2f ms/frame\n", (hrtime(true) - $start) / 60e6);
+    $overview->w = 320;
+    $overview->h = 600;
+    $overview->frame(3);
+    foreach ([
+        0 => 'Never',
+        15 => '15 minutes',
+        60 => '1 hour',
+        120 => '2 hours',
+        30 => '30 minutes',
+    ] as $minutes => $label) {
+        $overview->clickText(AgcBrowser\BrowserPreferences::IDLE_UNLOAD_OPTIONS[$restored->idleUnloadMinutes]);
+        $overview->frame(2);
+        $overview->clickText($label);
+        $overview->frame(2);
+        same($minutes, $restored->idleUnloadMinutes, 'overview changes the regular idle threshold');
+        same($minutes, BrowserProfiles::iPad($dir)->idleUnloadMinutes(), 'idle choice survives a fresh catalog');
+    }
     check(!$restored->isTabLoaded('tab-1'), 'overview never mounts discarded pages');
     $restored->overviewVisible = true;
     $restored->chooseOverviewTab('missing');
