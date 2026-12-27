@@ -211,6 +211,9 @@ final class BrowserCreateMenu
             $site === null
                 ? null
                 : self::row($s, 'site-view', 'Site Settings', 'display', '', fn() => $s->openWebKitSiteSettings($site)),
+            $s->canStartPrivateBrowsing() && $s->canRestorePadTabs() && App::isIOS()
+                ? self::row($s, 'autofill', 'Password AutoFill…', 'key', '', $s->openAutoFillSettings(...))
+                : null,
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'media', 'Site Permissions…', 'hand.raised', '', $s->showWebKitMedia(...))
                 : null,

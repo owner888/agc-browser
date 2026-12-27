@@ -2239,6 +2239,35 @@
 }
 
 // Public landing page only. Never tap, populate or submit an account field.
+// Never choose a suggestion, read a field value, submit a form or change a provider.
+- (void)testAutoFillFields {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"github.com/login"];
+    XCUIElement *user = app.webViews.textFields.firstMatch;
+    XCUIElement *password = app.webViews.secureTextFields.firstMatch;
+    XCTAssertTrue([user waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([password waitForExistenceWithTimeout:10]);
+    [password tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCUIElement *provider = [app.buttons matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Passwords','密码','AutoFill Password','自动填充密码','AutoFill','自动填充'}"]].firstMatch;
+    NSLog(@"Password AutoFill accessory exposed: %d", [provider waitForExistenceWithTimeout:5]);
+    XCTAssertTrue(password.exists);
+}
+#if AGC_TEST_AUTOFILL_SETTINGS
+- (void)testAutoFillSettings {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"Password AutoFill…" chinese:@"自动填充密码…"];
+    XCUIApplication *settings = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.Preferences"];
+    XCTAssertTrue([settings waitForState:XCUIApplicationStateRunningForeground timeout:12]);
+    XCUIElement *section = [[settings descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS[c] 'AutoFill' OR label CONTAINS '自动填充'"]].firstMatch;
+    XCTAssertTrue([section waitForExistenceWithTimeout:8]);
+    [app activate];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [self capture:@"Returned from AutoFill settings"];
+}
+#endif
 - (void)testPublicLoginPage {
     XCUIApplication *app = [self openPreview];
     [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];

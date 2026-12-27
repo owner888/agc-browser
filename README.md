@@ -241,6 +241,7 @@ To move an eligible active page to another existing iPad window, hold the traili
 **Site Permissions → Block ads and trackers** is on for new WebKit views. It covers the built-in 41-domain list, not arbitrary ad content. A change applies to subsequent requests in that live tab, including after navigation. Reload manually if safe; closing or unloading the view resets the exception. `sh scripts/check-ipad-content.sh <simulator-ID>` probes the production rules without contacting advertisers.
 **Site Permissions → Certificate Chain** displays the chain provided for the current secure page, with subject, validity dates in UTC and SHA-256 fingerprints. No exception action. The link is absent when WebKit cannot provide a matching trust object.
 When camera or microphone is set to Ask, **Reset Permissions** switches both back to Block on that document. This does not modify system privacy settings.
+Choose **Actions → Password AutoFill…** in a regular window to review iPadOS providers. Website password fields remain native WebKit controls. The OS decides whether suggestions are available. `AGC_TEST_AUTOFILL_SETTINGS=1` enables a Settings round trip without changing a provider. Credential fill/save and passkey sign-in are not certified.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

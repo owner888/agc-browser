@@ -670,6 +670,25 @@ trait BrowserStateWebKit
     /** @var array<string,array<int,true>> */
     public array $webKitCapture = [];
 
+    /** The system manages providers and credentials. No page or form data crosses this boundary. */
+    public function openAutoFillSettings(): void
+    {
+        if (!\MyPHP\App::isIOS() || !$this->canUsePadCommands() || !$this->canStartPrivateBrowsing()) {
+            return;
+        }
+        try {
+            \MyPHP\Native\ObjC::boot(['AuthenticationServices']);
+            \MyPHP\Native\ObjC::msg(
+                'v:p',
+                \MyPHP\Native\ObjC::cls('ASSettingsHelper'),
+                'openCredentialProviderAppSettingsWithCompletionHandler:',
+                null,
+            );
+        } catch (\Throwable) {
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
+
     public function showWebKitMedia(): void
     {
         $tab = $this->tabs->active();

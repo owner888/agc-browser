@@ -2917,5 +2917,9 @@ Nook v1.7.0 AuthenticationManager.swift handles server trust challenges and exce
 
 Nook 1.7.0 NookWeb/PageSession+UIDelegate.swift checks quiet readers and each capture type. Chromium iOS permissions_tab_helper.mm distinguishes reset from permission grants. Keep the stricter document model. One reset applies a single zero mask to the original native context, which stops now-blocked capture without granting access. Invalidate stale replies and keep location off. Separate the current-tab blocker from document permissions. No changes to system consent or cookies.
 
+### AGC-368 — Open system Password AutoFill settings and verify native login fields
+
+Nook 1.7.0 AuthenticationManager.swift handles HTTP authentication, not WKWebView password-field storage. Chromium iOS ios_chrome_password_manager_client.mm and passwords_in_other_apps_coordinator.mm have their own credential backend. Do not expose the desktop vault to pages or inject scripts. Preserve WebKit native login fields on both SDK modes. Apple Password AutoFill and ASSettingsHelper.openCredentialProviderAppSettingsWithCompletionHandler: leave matching, unlock and provider selection with iPadOS. Do not present the shortcut in private browsing. No provider status inferred from field type or from launching Settings.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
