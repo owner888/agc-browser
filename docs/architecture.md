@@ -2913,5 +2913,9 @@ Nook v1.7.0 NookiOS/BrowserModel.swift enables its blocker initially and NookBlo
 
 Nook v1.7.0 AuthenticationManager.swift handles server trust challenges and exceptions. Do not copy its exception path. Chromium iOS page_info_view_controller.mm revisits security after load; certificate_viewer_webui.cc presents individual certificates. Use WebKit serverTrust and Security metadata through MyPHP ec05b956, no second connection. Suppress the action on unsupported, cached-without-trust, loading, private or insecure pages. Close on navigation, loss of security or resign. Virtualize the chain, display UTC times and complete fingerprints, never interpret subjects as markup. No explicit certificate trust or export.
 
+### AGC-367 — Reset both WebKit media choices for the current document
+
+Nook 1.7.0 NookWeb/PageSession+UIDelegate.swift checks quiet readers and each capture type. Chromium iOS permissions_tab_helper.mm distinguishes reset from permission grants. Keep the stricter document model. One reset applies a single zero mask to the original native context, which stops now-blocked capture without granting access. Invalidate stale replies and keep location off. Separate the current-tab blocker from document permissions. No changes to system consent or cookies.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -98,6 +98,9 @@ check(
 );
 $ui->clickLabel('Back');
 $settle();
+$stale = ['context' => 8, 'camera' => true, 'microphone' => true] + $s->webKitMedia;
+$s->resetWebKitMedia($stale);
+check($s->webKitMediaVisible && !$s->webKitMedia['context'], 'an obsolete reset cannot change the current document');
 $s->chooseWebKitMedia($s->webKitMedia, 'camera', 'ask');
 check(
     !$s->webKitMedia['camera'] && !$s->webKitMedia['microphone'] && !$s->webKitMedia['context'],

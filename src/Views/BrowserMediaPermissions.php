@@ -50,9 +50,11 @@ final class BrowserMediaPermissions
                 )->frame(height: 44)
                 : null,
             Divider(),
+            Text('Current Tab')->font(Font::caption)->foregroundStyle(Color::secondary),
             Toggle('Block ads and trackers', isOn: $privacy)
                 ->accessibilityLabel('Block ads and trackers')
                 ->frame(height: 44),
+            Divider(),
             $row('camera', 'Camera', 'video'),
             $row('microphone', 'Microphone', 'mic'),
             HStack()(
@@ -61,6 +63,9 @@ final class BrowserMediaPermissions
                 Text('Block')->foregroundStyle(Color::secondary),
             )
                 ->frame(height: 44),
+            !empty($policy['camera']) || !empty($policy['microphone'])
+                ? Button('Reset Permissions', action: fn() => $s->resetWebKitMedia($policy))->frame(height: 44)
+                : null,
             Text('Ask lets this page request access. Leaving the page resets these choices.')
                 ->font(Font::footnote)
                 ->foregroundStyle(Color::secondary),

@@ -745,6 +745,27 @@ trait BrowserStateWebKit
             return;
         }
         $policy[$kind] = $choice === 'ask';
+        $this->applyWebKitMedia($policy);
+    }
+
+    public function resetWebKitMedia(array $policy): void
+    {
+        if (
+            !$this->webKitMediaVisible
+            || !$this->canStartPrivateBrowsing()
+            || !$policy
+            || $policy !== $this->webKitMedia
+            || !$policy['context']
+            || !$policy['camera'] && !$policy['microphone']
+        ) {
+            return;
+        }
+        $policy['camera'] = $policy['microphone'] = false;
+        $this->applyWebKitMedia($policy);
+    }
+
+    private function applyWebKitMedia(array $policy): void
+    {
         $tab = $this->tabs->active();
         $view = $this->activeView();
         if (
