@@ -2985,5 +2985,9 @@ Follow AGC-334 (Nook v1.7.0 KeyboardShortcutManager.swift, Chromium iOS key_comm
 
 Extend AGC-343/377/381. Nook v1.7.0 TabsController.swift and Chromium iOS inactive_tabs/utils.mm distinguish logical tabs from retained renderers. Count the real overview header rather than mounted pages or sidebar cells. Starting on example.com, synthesize 47 Command-T presses, confirm that another does not grow the model, close and refill one slot. Go to the background and return; require actual web text on Command-1 and the start control on Command-9. Screenshots show the first and last selections. During this single pass, one-second host ps samples of the preview PID reached 414800/518512 KiB on 26.0/27.2. These exclude separate WebKit processes, are not a footprint measurement and cannot establish a hardware limit. The 48-row 1032 pt headless average was 8.80 ms during concurrent simulator work versus 6.23, 6.46 and 6.43 ms on three subsequent runs. No sustained frame-rate claim.
 
+### AGC-385 — Measure both download stalls with the production deadline
+
+Follow AGC-373/374 (Nook v1.7.0 download lifecycle, Chromium download state and WKDownloadDelegate). A one-second test double cannot establish production elapsed time. MyPHP IOS-WK-91 (6f32eba4) omits the override on request and measures the two actual terminal callbacks using monotonic uptime. The loopback server waits for peer close; the transfer assertion still requires failure, no published receipt, no leased space, removal of staged bytes and no replay. These timings cannot attribute a callback to WebKit versus the owner timer. The first 26.0 run passed both stall cases but a later, separate non-Range continued progress check failed. Do not use the rerun to discard that failure.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
