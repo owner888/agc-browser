@@ -255,6 +255,7 @@ On iPadOS 26.0, Home can just reveal the desktop while the floating windows rema
 Changing the regular workspace’s idle interval takes effect without relaunching. Never stops the minute check, not the separate memory warning or live-view budget.
 In the regular iPad window, open **Actions → Switch Tab → Unload inactive tabs after**. Choose Never, 15 minutes, 30 minutes (default), 1 hour or 2 hours. This setting does not prevent a memory warning from unloading eligible tabs.
 Direct HTTPS tabs no longer load a competing start document. For the optional capacity test run `tests/ipad_webkit_restore.php` with `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1`, `SIMCTL_CHILD_AGC_TEST_VISITS=1` and `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` (MyPHP IOS-WK-90, simulator Embed watchdog 110 seconds rather than 15). Use the same watchdog with `SIMCTL_CHILD_AGC_TEST_IDLE_TICK=1` and `tests/ipad_webkit_sleep.php` to check the real minute timer instead. It opens one cacheable HTTPS document in 48 separate tabs with distinct fragments, not 48 unrelated sites.
+`testSplitPanes` checks the actual window-width change after rotation. With windowing enabled, a landscape window can be narrower than the previous portrait window.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

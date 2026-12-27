@@ -644,15 +644,23 @@
     frames = [self paneFrames:app];
     CGFloat width = [frames[0] CGRectValue].size.width;
     XCTAssertEqualWithAccuracy(width - left.size.width, 100, 3);
-    CGFloat ratio = width / (width + [frames[1] CGRectValue].size.width);
+    CGFloat total = width + [frames[1] CGRectValue].size.width;
+    CGFloat ratio = width / total;
+    CGFloat portrait = app.windows.firstMatch.frame.size.width;
     [self capture:@"Split resized"];
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
     XCTAssertTrue([iana waitForExistenceWithTimeout:8]);
     XCTAssertTrue(example.exists);
     frames = [self paneFrames:app];
-    CGFloat wide = [frames[0] CGRectValue].size.width;
-    XCTAssertGreaterThan(wide, width);
-    XCTAssertEqualWithAccuracy(wide / (wide + [frames[1] CGRectValue].size.width), ratio, .015);
+    // iPadOS can restore a narrower floating window when rotating a zoomed one.
+    // The two regular layouts should gain or lose precisely the window's width delta.
+    CGFloat rotated = [frames[0] CGRectValue].size.width;
+    CGFloat combined = rotated + [frames[1] CGRectValue].size.width;
+    CGFloat landscape = app.windows.firstMatch.frame.size.width;
+    NSLog(@"Split window %.1f -> %.1f, pane total %.1f -> %.1f", portrait, landscape, total, combined);
+    XCTAssertGreaterThan(fabs(landscape - portrait), 2);
+    XCTAssertEqualWithAccuracy(combined - total, landscape - portrait, 2);
+    XCTAssertEqualWithAccuracy(rotated / combined, ratio, .015);
     [self capture:@"Split landscape"];
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
     XCTAssertTrue([example waitForExistenceWithTimeout:8]);
