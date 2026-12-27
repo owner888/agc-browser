@@ -70,11 +70,11 @@ try {
         }
         same(['agcbrowser'], $info['CFBundleURLTypes'][0]->CFBundleURLSchemes, 'only the explicit review scheme');
         same(true, $info['UIApplicationSupportsIndirectInputEvents'], 'native pointer input is enabled');
+        same(true, $info['UIApplicationSceneManifest']->UIApplicationSupportsMultipleScenes, 'independent scene hosts');
         $base =
             [
                 'CFBundlePackageType' => 'APPL',
                 'CFBundleIdentifier' => $target->identifier,
-                'UIApplicationSceneManifest' => ['UIApplicationSupportsMultipleScenes' => false],
             ] + $info;
         file_put_contents($plist, json_encode($base, JSON_THROW_ON_ERROR));
         exec('/usr/bin/plutil -convert binary1 -- ' . escapeshellarg($plist), $lines, $status);

@@ -10,9 +10,16 @@ $check = static function (mixed $info): void {
     foreach ($info as $key => $value) {
         // Also cover platform/device variants (-iphoneos, ~ipad).
         if (preg_match('/^UIApplicationSceneManifest(?:[-~]|$)/', $key)) {
-            // The current launcher has one input queue, one presentation owner and one Metal view.
-            if (!$value instanceof stdClass || ($value->UIApplicationSupportsMultipleScenes ?? false) !== false) {
-                throw new RuntimeException('The iPad preview requires a single scene.');
+            $roles = $value->UISceneConfigurations->UIWindowSceneSessionRoleApplication ?? null;
+            if (
+                $key !== 'UIApplicationSceneManifest'
+                || ($value->UIApplicationSupportsMultipleScenes ?? null) !== true
+                || !is_array($roles)
+                || count($roles) !== 1
+                || ($roles[0]->UISceneDelegateClassName ?? '') !== 'MyphpSceneDelegate'
+                || ($roles[0]->UISceneConfigurationName ?? '') !== 'Default'
+            ) {
+                throw new RuntimeException('Expected the MyPHP scene delegate for every iPad window.');
             }
         }
         if (preg_match('/^CFBundleURLTypes(?:[-~]|$)/', $key)) {
@@ -61,7 +68,8 @@ try {
     $check($info);
     $target = json_decode((string) file_get_contents(__DIR__ . '/../ipad/myphp.json'), flags: JSON_THROW_ON_ERROR);
     if (
-        ($info->CFBundlePackageType ?? null) !== 'APPL'
+        !isset($info->UIApplicationSceneManifest)
+        || ($info->CFBundlePackageType ?? null) !== 'APPL'
         || ($info->UIDeviceFamily ?? null) !== [2]
         || ($info->CFBundleIdentifier ?? '') !== $target->identifier
     ) {

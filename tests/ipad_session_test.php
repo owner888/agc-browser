@@ -22,6 +22,23 @@ $open = static function () use ($dir): BrowserState {
     return $state;
 };
 try {
+    $preview = new WebKitPreview();
+    $primary = new BrowserState(BrowserProfiles::iPad($dir), preview: $preview);
+    $primary->claimWindowRecord();
+    $secondary = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+    check(!$secondary->claimWindowRecord(), 'temporary window cannot claim the saved workspace');
+    $primary->openTab();
+    $secondary->openTab();
+    $primary->tabs->commit('tab-1', 'https://example.com/first');
+    $secondary->tabs->commit('tab-1', 'https://example.org/second');
+    $secondary->startPrivateBrowsing();
+    $secondary->resignWebKitWorkspace();
+    $secondary->windowClosed();
+    same('https://example.com/first', $primary->tabs->items['tab-1']['url'], 'identical local IDs remain independent');
+    same([], $primary->otherWindows(), 'no desktop tab sharing across WebKit scene hosts');
+    same([], $open()->tabs->items, 'a second scene cannot save its tabs into the regular catalog');
+    $primary->windowClosed();
+
     $capacity = $open();
     for ($i = 0; $i < 50; ++$i) {
         $capacity->openTab();

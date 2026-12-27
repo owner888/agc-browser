@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
 use MyPHP\{App, Device, DevTools, PageOptions, Window, WindowOptions};
+use MyPHP\Native\iOS;
 use MyPHP\UI\Content;
 
 if (!class_exists(App::class)) {
@@ -18,32 +19,9 @@ require __DIR__ . '/WebKitPreview.php';
 
 $preview = new WebKitPreview(online: true);
 App::setName('AGC Browser Preview');
-try {
-    $profiles = BrowserProfiles::iPad(App::path(MyPHP\PathName::UserData));
-    $state = new BrowserState($profiles, preview: $preview);
-    $state->claimWindowRecord();
-} catch (Throwable) {
-    // Do not overwrite an unreadable catalog or log its URLs and paths.
-    MyPHP\Logger::error('Cannot open the iPad workspace. Using temporary storage.', 'browser');
-    $state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
-    $state->error = 'Cannot open the saved workspace. This session is temporary.';
-    $state->showError = true;
-}
-App::onDidResignActive($state->resignWebKitWorkspace(...));
-$ready = false;
-$pendingAddress = null;
-App::onOpenURL(static function (string $input) use ($state, &$ready, &$pendingAddress): void {
-    $address = BrowserState::externalWebKitAddress($input);
-    if ($address === null) {
-        return;
-    }
-    if (!$ready) {
-        $pendingAddress ??= $address;
-        return;
-    }
-    $state->reviewWebKitAddress($address);
-});
-App::whenReady(static function () use ($state, $preview, &$ready, &$pendingAddress): void {
+// UIKit can reconnect after the last window has disappeared.
+App::onWindowAllClosed(static function (): void {});
+App::whenReady(static function () use ($preview): void {
     try {
         $preview->prepare();
     } catch (Throwable $error) {
@@ -51,17 +29,49 @@ App::whenReady(static function () use ($state, $preview, &$ready, &$pendingAddre
         // without compiled rules, and openTab reports the failure in the UI.
         MyPHP\Logger::error('Cannot prepare preview rules: ' . $error->getMessage(), 'browser');
     }
-    $state->window = new Window(new WindowOptions(
-        title: 'AGC Browser Preview',
-        content: Content::file(__DIR__ . '/view.php', $state),
-        page: new PageOptions(devTools: DevTools::Disabled),
-    ));
-    $state->window->on('closed', static fn() => $state->windowClosed());
-    $state->startWebKitWorkspace();
-    $ready = true;
-    if ($pendingAddress !== null) {
-        $state->reviewWebKitAddress($pendingAddress);
-        $pendingAddress = null;
-    }
+    $states = [];
+    $primary = null;
+    iOS::windows(
+        connect: static function (int $id, string $session) use (&$states, &$primary, $preview): void {
+            if (!$states) {
+                $primary = $session;
+            }
+            try {
+                // Only one connection may write the saved workspace. Other windows
+                // have their own scratch catalog and ephemeral WebKit session.
+                $profiles = $session === $primary
+                && !array_any($states, static fn(BrowserState $s) => $s->profiles->webKitWorkspace)
+                    ? BrowserProfiles::iPad(App::path(MyPHP\PathName::UserData))
+                    : BrowserProfiles::memory();
+                $state = new BrowserState($profiles, preview: $preview);
+                $state->claimWindowRecord();
+            } catch (Throwable) {
+                MyPHP\Logger::error('Cannot open the iPad workspace. Using temporary storage.', 'browser');
+                $state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+                $state->error = 'Cannot open the saved workspace. This session is temporary.';
+                $state->showError = true;
+            }
+            $states[$id] = $state;
+            $state->window = new Window(new WindowOptions(
+                title: 'AGC Browser Preview',
+                content: Content::file(__DIR__ . '/view.php', $state),
+                page: new PageOptions(devTools: DevTools::Disabled),
+            ));
+            $state->window->on('closed', static function () use (&$states, $id): void {
+                $state = $states[$id];
+                unset($states[$id]);
+                $state->windowClosed();
+            });
+            $state->startWebKitWorkspace();
+        },
+        resign: static function (int $id) use (&$states): void {
+            $states[$id]->resignWebKitWorkspace();
+        },
+        openURL: static function (int $id, string $input) use (&$states): void {
+            if (($address = BrowserState::externalWebKitAddress($input)) !== null) {
+                $states[$id]->reviewWebKitAddress($address);
+            }
+        },
+    );
 });
 App::run();

@@ -8,6 +8,14 @@
     "ios": {
         "infoPlist": {
             "UIDeviceFamily": [2],
+            "UIApplicationSceneManifest": {
+                "UIApplicationSupportsMultipleScenes": true,
+                "UISceneConfigurations": {
+                    "UIWindowSceneSessionRoleApplication": [
+                        {"UISceneConfigurationName": "Default", "UISceneDelegateClassName": "MyphpSceneDelegate"}
+                    ]
+                }
+            },
             "UIApplicationSupportsIndirectInputEvents": true,
             "CFBundleURLTypes": [
                 {"CFBundleURLName": "com.agc.browser.ipad.preview.address", "CFBundleURLSchemes": ["agcbrowser"]}

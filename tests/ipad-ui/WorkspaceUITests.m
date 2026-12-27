@@ -32,6 +32,65 @@
     XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
     [self capture:@"Confirmed external page"];
 }
+#if AGC_TEST_SCENES
+- (void)testIndependentWindows {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    XCUIElement *first = app.windows.firstMatch;
+    if (first.frame.size.height > 1200) {
+        XCUICoordinate *handle = [[first coordinateWithNormalizedOffset:CGVectorMake(1,1)]
+                                  coordinateWithOffset:CGVectorMake(-9,-9)];
+        [handle pressForDuration:.2 thenDragToCoordinate:[handle coordinateWithOffset:CGVectorMake(-80,-220)]];
+    }
+    [self menu:app choose:@"New Temporary Window" chinese:@"新建临时窗口"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:12]);
+    [self capture:@"Second window"];
+    XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([original waitForExistenceWithTimeout:7]);
+    XCUIElement *second = app.windows.firstMatch;
+    XCTAssertFalse(second.buttons[@"Example Domain"].exists);
+    [[self startSearch:app] tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    [app typeText:@"iana.org/help/example-domains"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCUIElement *iana = second.buttons[@"Example Domains"].firstMatch;
+    XCTAssertTrue([iana waitForExistenceWithTimeout:24]);
+    XCTAssertTrue(original.exists);
+    [self capture:@"Two sites"];
+    [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
+    XCUIElement *privateClose = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    XCTAssertTrue([privateClose waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(iana.exists);
+    [self capture:@"Private second"];
+    XCTAssertTrue(original.exists);
+    [[[second coordinateWithNormalizedOffset:CGVectorMake(0,0)] coordinateWithOffset:CGVectorMake(40,31)] tap];
+    [self capture:@"System controls"];
+    XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    XCUIElement *close = board.buttons[@"Close-button"].firstMatch;
+    XCTAssertTrue([close waitForExistenceWithTimeout:5]);
+    XCTAssertTrue(CGRectContainsPoint(second.frame, CGPointMake(CGRectGetMidX(close.frame), CGRectGetMidY(close.frame))));
+    [close tap];
+    XCTAssertTrue([privateClose waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue([app.windows.firstMatch.buttons[@"Example Domain"] waitForExistenceWithTimeout:8]);
+    XCTAssertTrue(original.hittable);
+    [self capture:@"First survives"];
+    XCUIElement *survivor = app.windows.firstMatch;
+    [[[survivor coordinateWithNormalizedOffset:CGVectorMake(0,0)] coordinateWithOffset:CGVectorMake(40,31)] tap];
+    XCUIElement *zoom = board.buttons[@"Zoom-button"].firstMatch;
+    XCTAssertTrue([zoom waitForExistenceWithTimeout:5]);
+    XCTAssertTrue(CGRectContainsPoint(survivor.frame, CGPointMake(CGRectGetMidX(zoom.frame), CGRectGetMidY(zoom.frame))));
+    [zoom tap];
+    NSPredicate *expanded = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *window, NSDictionary *bindings) {
+        return window.frame.size.width > 1000 && window.frame.size.height > 1300;
+    }];
+    [self expectationForPredicate:expanded evaluatedWithObject:survivor handler:nil];
+    [self waitForExpectationsWithTimeout:10 handler:nil];
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.textViews.firstMatch.value containsString:@"example.com"]);
+}
+#endif
 - (void)testStartPalette {
     XCUIApplication *app = [self openPreview];
     XCUIElement *search = [self startSearch:app];

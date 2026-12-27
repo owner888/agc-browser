@@ -149,6 +149,16 @@ final class BrowserCreateMenu
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
                 : null,
+            $s->profiles->webKitWorkspace && $s->canStartPrivateBrowsing() && App::isIOS()
+                ? self::row(
+                    $s,
+                    'new-window',
+                    'New Temporary Window',
+                    'macwindow.badge.plus',
+                    '⌘N',
+                    fn() => $s->openPadWindow(),
+                )
+                : null,
             $s->profiles->webKitWorkspace
                 ? Toggle('Restore tabs on startup', isOn: $restore)
                     ->accessibilityLabel('Restore tabs on startup')

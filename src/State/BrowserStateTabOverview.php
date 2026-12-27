@@ -98,6 +98,13 @@ trait BrowserStateTabOverview
         );
     }
 
+    public function openPadWindow(): void
+    {
+        if ($this->canUsePadCommands() && \MyPHP\App::isIOS() && !\MyPHP\Native\iOS::openWindow()) {
+            $this->report('The operation couldn’t be completed.');
+        }
+    }
+
     public function runPadCommand(string $id, string $key): void
     {
         if (!$this->canUsePadCommands() || $this->tabs->selection !== $id) {
@@ -116,6 +123,7 @@ trait BrowserStateTabOverview
         match ($key) {
             'T' => $this->reopenClosedTab(),
             'N' => $this->startPrivateBrowsing(),
+            'n' => $this->openPadWindow(),
             's' => $this->toggleSidebar(),
             'y' => $this->openLibrary('history'),
             'j' => $this->openLibrary('downloads'),

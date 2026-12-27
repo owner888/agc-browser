@@ -21,7 +21,7 @@ final class BrowserPadCommands extends View
         $s = $this->state;
         $node = $this->content->render($c, $env);
         if ($s->canUsePadCommands()) {
-            foreach (['1234567890[]=-+sdypgj', 'tng'] as $shift => $keys) {
+            foreach (['1234567890[]=-+sdypgjn', 'tng'] as $shift => $keys) {
                 $mods = Key::COMMAND | ($shift ? Key::SHIFT : 0);
                 foreach (str_split($keys) as $key) {
                     if ($c->shortcut($key, $mods)) {
