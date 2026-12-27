@@ -418,26 +418,21 @@
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
     return app;
 }
+- (void)submitAddress:(XCUIElement *)keyboard {
+    XCUIElement *go = keyboard.buttons[@"Go"].firstMatch;
+    NSPredicate *usable = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *key, NSDictionary *bindings) {
+        return keyboard.exists && !CGRectIsEmpty(keyboard.frame) && key.exists && key.hittable;
+    }];
+    [self expectationForPredicate:usable evaluatedWithObject:go handler:nil];
+    [self waitForExpectationsWithTimeout:10 handler:nil];
+    [go tap];
+}
 - (void)navigate:(XCUIApplication *)app to:(NSString *)address {
     [[self button:app named:@"Address" chinese:@"地址"] tap];
     XCUIElement *keyboard = app.keyboards.firstMatch;
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
     [app typeText:address];
-    // After Home, UIKit can report a zero-height keyboard and an offscreen
-    // Go key. Use the actual typed suggestion in that case, never submit twice.
-    if (CGRectIsEmpty(keyboard.frame)) {
-        XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
-        [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@",address]
-                 evaluatedWithObject:app.textViews.firstMatch handler:nil];
-        [self expectationForPredicate:[NSPredicate predicateWithBlock:^BOOL(XCUIElement *item, NSDictionary *bindings) {
-            return item.exists && CGRectGetHeight(item.frame) > 90;
-        }] evaluatedWithObject:panel handler:nil];
-        [self waitForExpectationsWithTimeout:8 handler:nil];
-        NSLog(@"Using typed suggestion (zero-height keyboard frame)");
-        [[[panel coordinateWithNormalizedOffset:CGVectorMake(.5,0)] coordinateWithOffset:CGVectorMake(0,78)] tap];
-    } else {
-        [keyboard.buttons[@"Go"] tap];
-    }
+    [self submitAddress:keyboard];
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
 }
 - (void)menu:(XCUIApplication *)app choose:(NSString *)title chinese:(NSString *)zh {
@@ -894,6 +889,39 @@
     XCTAssertTrue([item waitForExistenceWithTimeout:5], @"Missing %@", en);
     [item tap];
 }
+// Cover both a focused draft across Home and a fresh edit after returning.
+- (void)testAddressAfterHome {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCUIElement *editor = app.textViews.firstMatch;
+    XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [app typeText:@"example"];
+    XCTAssertEqualObjects(editor.value, @"example");
+    [self capture:@"Draft before Home"];
+    for (NSUInteger round = 0; round < 2; ++round) {
+        [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+        XCTAssertTrue([board.icons.firstMatch waitForExistenceWithTimeout:10]);
+        [app activate];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:10]);
+        if (round) [self press:app named:@"Address" chinese:@"地址"];
+        XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+        [self capture:round ? @"Reopened editor" : @"Returned to draft"];
+        if (!round) {
+            XCTAssertEqualObjects(editor.value, @"example");
+            [app typeText:@".com"];
+            XCTAssertEqualObjects(editor.value, @"example.com");
+        } else {
+            XCTAssertTrue([editor.value containsString:@"example.com"]);
+        }
+        [self submitAddress:keyboard];
+        XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:10]);
+        XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    }
+    [self capture:@"Home return submitted"];
+}
+
 - (void)testAddressEditing {
     XCUIApplication *app = [self openPreview];
     XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];

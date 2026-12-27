@@ -2949,5 +2949,9 @@ Follow the same Nook/Chromium lifecycle comparison as AGC-373. WKDownloadDelegat
 
 Nook v1.7.0 TabsController.swift attach/detach and Chromium iOS scene_controller.mm distinguish live owners from restoration. UIKit openSessions is still needed for disconnected windows, but in the AGC-363 startup omission case including only the incoming ID was insufficient. A synthetic partial listing let a third window overwrite the live primary key and unlink a live auxiliary snapshot before the duplicate-owner guard. Keep the connected tokens until closed, union their IDs with the retained listing only for ownership and cleanup, and never synthesize activation requests. No change to navigation or consent. A similar black-window report exists in an unrelated SwiftUI app ([Heeler #1174](https://github.com/ZingerLittleBee/Heeler/issues/1174)); this is not evidence that our failure has the same cause. The 26.0 forced relaunch still showed two black surfaces after this fix. Separate simctl relaunches also exposed a black peer, a black group, then a single full-screen session. No claim of recovery for sessions UIKit no longer retains.
 
+### AGC-376 — Require an actionable Go key after returning from Home
+
+The old navigation helper could send the first suggestion instead of checking the software keyboard when XCTest initially returned a zero-height frame. Require a nonempty keyboard and a hittable Go key before a single tap; no retries or suggestion path. Verify that a focused draft survives Home, accepts the rest of the host and submits. Repeat from a committed page after another Home. No product change, no hardware-keyboard assumption or claim about the cause of a missing keyboard.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
