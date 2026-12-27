@@ -244,6 +244,7 @@ When camera or microphone is set to Ask, **Reset Permissions** switches both bac
 Choose **Actions → Password AutoFill…** in a regular window to review iPadOS providers. Website password fields remain native WebKit controls. The OS decides whether suggestions are available. `AGC_TEST_AUTOFILL_SETTINGS=1` enables a Settings round trip without changing a provider. Credential fill/save and passkey sign-in are not certified.
 `tests/ipad_webkit_restore.php` checks that saved tab keys survive while live view callback IDs change after workspace restoration.
 The preview is not a registered default browser or an approved passkey browser. `test` fixtures only inspect WebAuthn API types on the secure control. The signed-bundle check rejects managed browser, credential-provider and associated-domain declarations; do not add these to the preview.
+**Cross-device sync is off.** Do not copy the workspace database via iCloud Drive: it contains device-local consent and may contain history. `tests/ipad_sync_boundary_test.php` reproduces offline conflicts using only temporary synthetic data.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

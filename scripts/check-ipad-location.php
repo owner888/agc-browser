@@ -39,6 +39,12 @@ $check = static function (mixed $info): void {
                 throw new RuntimeException('Unexpected iPad preview URL registration.');
             }
         }
+        if (
+            str_starts_with($key, 'com.apple.developer.icloud-')
+            || str_starts_with($key, 'com.apple.developer.ubiquity-')
+        ) {
+            throw new RuntimeException('Cloud storage is not enabled for the iPad preview.');
+        }
         if (str_starts_with($key, 'NSLocation')) {
             throw new RuntimeException('Location declaration in iPad browser metadata: ' . $key);
         }
