@@ -47,6 +47,12 @@ final class BrowserCreateMenu
             });
         }
         if ($s->canStartPrivateBrowsing()) {
+            $button->sheet(isPresented: $s->readerVisible, content: fn() => BrowserReader::view($s))
+                ->onChange(of: $s->readerVisible, action: static function () use ($s): void {
+                    if (!$s->readerVisible && $s->readerText !== []) {
+                        $s->closeReader();
+                    }
+                });
             $button->sheet(isPresented: $s->websiteData->visible, content: fn() => BrowserWebsiteDataSheet::view($s))
                 ->onChange(of: $s->websiteData->visible, action: function () use ($s): void {
                     if (!$s->websiteData->visible) {
@@ -156,6 +162,11 @@ final class BrowserCreateMenu
                 : null,
             $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
                 ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())
+                : null,
+            $site !== null && $s->webKitShareURL() !== null && !$s->isCurrentPagePdf()
+                ? self::row($s, 'reader', 'Reading', 'text.book.closed', '', fn() => App::go(
+                    fn() => $s->openReader($site),
+                ))
                 : null,
             $site !== null && $s->webKitShareURL() !== null
                 ? self::row($s, 'print', 'Print…', 'printer', '', fn() => $s->printWebKitSite($site))

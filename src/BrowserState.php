@@ -2574,6 +2574,7 @@ final class BrowserState
             return;
         }
         if ($this->preview !== null && $this->handledSelection !== $this->tabs->selection) {
+            $this->closeReader();
             $this->touchTab($this->handledSelection);
             if (
                 isset($this->webKitCapture[$this->handledSelection])
@@ -3436,6 +3437,9 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        if ($this->preview !== null && $this->tabs->selection === $id) {
+            $this->closeReader();
+        }
         if ($this->find->visible && $this->find->tab === $id) {
             $this->find->invalidate();
             $this->updateFindMenu();

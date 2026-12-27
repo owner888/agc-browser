@@ -116,6 +116,23 @@ try {
     $icons->removeSaved($pin);
     same([], $open()->saved->items, 'deleting both destinations removes both icon records');
 
+    $reader = $open();
+    $reader->readerHost = 'example.com';
+    $reader->readerVisible = true;
+    $reader->readerText = array_fill(0, 512, str_repeat('This is plain article text. ', 5));
+    $sheet = new Headless(fn() => \AgcBrowser\BrowserReader::view($reader), 640, 860);
+    $sheet->rt->touch = true;
+    $sheet->theme = MyPHP\UI\Theme::phone(false);
+    $sheet->frame(3);
+    $start = hrtime(true);
+    $sheet->frame(60);
+    printf("Reader 512 rows: %.2f ms/frame\n", (hrtime(true) - $start) / 60e6);
+    $sheet->clickLabel('Zoom In');
+    same(22, $reader->readerFont, 'reader increases text size');
+    $reader->resignWebKitWorkspace();
+    check(!$reader->readerVisible && !$reader->readerText, 'reader text retired on background');
+    unset($reader, $sheet);
+
     $s = $open();
     check(!$s->restoreSession && !$s->isPrivate(), 'fresh regular catalog does not opt into restoring addresses');
     try {

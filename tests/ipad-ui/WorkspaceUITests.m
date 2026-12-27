@@ -1919,6 +1919,31 @@
     [self capture:@"Callback omitted"];
 }
 
+- (void)testReader {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Reading" chinese:@"阅读"];
+    XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:10]);
+    XCUIElement *paragraph = [app.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([paragraph waitForExistenceWithTimeout:8]);
+    [self capture:@"Reader"];
+    [self press:app named:@"Zoom In" chinese:@"放大"];
+    [self capture:@"Larger text"];
+    [done tap];
+    XCTAssertTrue([body waitForExistenceWithTimeout:10]);
+    [self press:app named:@"Find in page" chinese:@"在页面中查找"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [self press:app named:@"Close Find" chinese:@"关闭查找"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:8]);
+    XCTAssertFalse(done.exists);
+    [self capture:@"Back to article"];
+}
+
 - (void)testPrintPage {
     [self printPageWithExport:NO];
 }

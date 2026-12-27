@@ -2845,5 +2845,9 @@ Nook 1.7.0 WKWebView+Print+macOS.swift and Chromium iOS print_activity.mm defer 
 
 Nook 1.7.0 WebContextMenu.swift separates system image copy from link commands; Chromium iOS context_menu_configuration_provider.mm uses a URL-specific ImageSaver/Copy handler. Public WKContextMenuElementInfo only exposes linkURL. WKContentViewInteraction.mm gives standalone images its own preview and actions. Keep the native sheet for these images and our no-preview link handler for links. Declare add-only Photos intent in the iPad target, not read permission. Never auto-save or obtain an image through page IPC.
 
+### AGC-350 — Read plain article text without replacing the live page
+
+Nook 1.7.0 TabsController+Lookup.swift uses a restricted reader session for lookup, not a general article overlay. Chromium iOS reader_mode_tab_helper.mm checks eligibility and drops failed distillation. MyPHP 52bb2594 runs a fixed, bounded client-world text query without changing web JavaScript policy. Keep the original view mounted, render only verbatim text in a transient virtualized MyPHP sheet with local font sizing. Reject stale results on selection, commit and scene resignation. Not Readability parity; some pages have no usable article or multiple candidates.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

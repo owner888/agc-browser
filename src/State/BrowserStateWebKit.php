@@ -298,6 +298,7 @@ trait BrowserStateWebKit
 
     public function resignWebKitWorkspace(): void
     {
+        $this->closeReader();
         $this->directWebKitLinks = null;
         // WebKit invalidates the document prompt token on background entry.
         // Do not show an obsolete Ask selection or accept its queued action.
@@ -388,6 +389,49 @@ trait BrowserStateWebKit
     {
         $site = $this->webKitSiteDisplay();
         return $site && !$this->isPrivate() && self::restorableWebKitURL($site['url']) ? $site['url'] : null;
+    }
+
+    public bool $readerVisible = false;
+    public string $readerHost = '';
+    public int $readerFont = 20;
+    /** @var list<string> */
+    public array $readerText = [];
+    private int $readerRequest = 0;
+
+    public function closeReader(): void
+    {
+        ++$this->readerRequest;
+        $this->readerVisible = false;
+        $this->readerHost = '';
+        $this->readerText = [];
+    }
+
+    public function openReader(array $site): void
+    {
+        if ($site !== $this->webKitSiteDisplay() || $this->webKitShareURL() === null) {
+            return;
+        }
+        $request = ++$this->readerRequest;
+        $view = $this->activeView();
+        try {
+            $rows = $view?->page()->articleParagraphs($site['url']) ?? [];
+        } catch (\Throwable) {
+            $rows = [];
+        }
+        if (
+            $request !== $this->readerRequest
+            || $site !== $this->webKitSiteDisplay()
+            || $view !== $this->activeView()
+        ) {
+            return;
+        }
+        if (!$rows) {
+            $this->report('The operation couldn’t be completed.');
+            return;
+        }
+        $this->readerText = $rows;
+        $this->readerHost = $site['host'];
+        $this->readerVisible = true;
     }
 
     public function printWebKitSite(array $site): void

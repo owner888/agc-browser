@@ -75,6 +75,17 @@ App::whenReady(static function () use ($window): void {
     );
     echo "PASS: live WebKit title, server trust and secure content after finish\n";
     echo "PASS: iPad $mode address submission, HTTPS commit, no PHP bridge\n";
+    $site = $s->webKitSiteDisplay();
+    $check($site !== null && $s->webKitShareURL() === $page->url(), 'ready site for explicit reader');
+    // Embed has a WKWebView but no foreground UIWindowScene. Never bypass
+    // the host check for tests. The installed UI test checks positive output.
+    $check($page->articleParagraphs($site['url']) === [], 'no reading text from a detached host');
+    $s->openReader(array_replace($site, ['url' => 'https://other.invalid/']));
+    $check(
+        !$s->readerVisible && !$s->readerText && $s->activeView() === $view,
+        'stale reader rejected without navigating',
+    );
+    echo "PASS: detached reader refusal, stale command and preserved view\n";
     // Never infer content policy from a handler created by privileged host evaluation.
     $scripts = FFI::cdef('int fixture_content_scripts(int page_id); int fixture_repost(int page_id);');
     $checkScripts = static function (MyPHP\WebView $target) use ($mode, $check, $scripts): void {

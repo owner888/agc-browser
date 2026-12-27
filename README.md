@@ -223,6 +223,7 @@ For eligible regular .pdf pages, Actions → Save PDF downloads a new copy from 
 Actions → Print… opens the iPad system preview on eligible regular HTTPS documents.
 To save a web page as PDF: Actions → Print… → Share in the print panel → Save to Files. No printer required.
 Long-press an unlinked image for native WebKit Share, Save to Photos or Copy. Saving may require system consent. Linked images still use link actions.
+Actions → Reading shows a temporary text-only article with adjustable type. Closing returns to the live page. Requires a suitable regular HTML page and the matching MyPHP launcher.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
