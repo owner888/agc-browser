@@ -247,6 +247,7 @@ The preview is not a registered default browser or an approved passkey browser. 
 **Cross-device sync is off.** Do not copy the workspace database via iCloud Drive: it contains device-local consent and may contain history. `tests/ipad_sync_boundary_test.php` reproduces offline conflicts using only temporary synthetic data.
 `testReconnectWindows` also verifies address editing in the surviving window after a Home → relaunch cycle. A forced restart with floating windows has produced a black window on the 26.0 simulator, including after Home. For a separate cold-boot check, leave both opted-in test windows open, reboot the simulator, launch the preview and run with `AGC_TEST_SCENES=1 AGC_TEST_AFTER_SIMULATOR_REBOOT=1`. This is not a substitute for the forced restart test.
 With MyPHP IOS-WK-87, a validated Range download samples its staged prefix even if WebKit coalesces the last progress update. Pause still needs an actual partial segment; only Files can confirm export.
+A download without network activity for 30 seconds fails and releases the staging area. This is not a total duration limit and does not apply while paused or choosing a destination in Files.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

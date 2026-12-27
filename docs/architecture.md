@@ -2941,5 +2941,9 @@ AGC-363 follow-up: accessibility alone found both titles while one iPadOS 26 sce
 
 Nook v1.7.0 NookiOS/Downloads.swift relies on completion, its desktop DownloadManager samples progress. Chromium ios/web/download/download_task_impl.mm distinguishes completion from intermediate state. Keep the existing controls and checkpoint ownership. MyPHP IOS-WK-87 (70aa6c44) samples only regular, partial, validator-backed private segment sizes at the existing cadence. Do not infer success from bytes or weaken the descriptor, response, origin or Files checks.
 
+### AGC-374 — Bound silent download requests without timing out Files
+
+Follow the same Nook/Chromium lifecycle comparison as AGC-373. WKDownloadDelegate distinguishes failure from completion. MyPHP IOS-WK-88 (4b3248ef) retires a silent start or body after 30 seconds without network activity. Expiry fails once, releases staging and reservation, and never retries automatically. Pause and Files do not share the network deadline. The original intermittent pre-Range stall did not recur in isolated repetitions; these forced-stall tests establish containment, not the original cause.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
