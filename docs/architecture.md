@@ -2803,5 +2803,9 @@ Nook v1.7.0 HistoryManager.swift skips ephemeral visits and pages results by pro
 
 Nook v1.7.0 TabsController+Intents.swift reopens in the original container or a fallback. Chromium components/sessions/core/tab_restore_service_impl.cc separates historical tabs from restoring by ID. No WKWebView tab-restore service. Use the existing 50-row memory stack and a 10-item menu, rechecking identity, space and profile; no cross-space fallback. Consume on accepted open, never replay a form body, draft, or unconfirmed URL. Clearing history also clears matching closed items.
 
+### AGC-340 — Remember exact-host website display choices across launches
+
+Nook v1.7.0 SiteSettingsButton.swift addresses the current page store; no equivalent preferredContentMode persistence found. Chromium components/content_settings/core/browser/host_content_settings_map.cc handles off-record inheritance separately. Do not inherit here. Persist only explicitly selected host and mode in a unique per-profile record bounded to the 64 native entries. Apply before navigation, roll back on save failure, and remove on System Default or full store reset. Permission, popup and link grants remain transient.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

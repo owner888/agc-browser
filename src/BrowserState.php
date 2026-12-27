@@ -505,6 +505,7 @@ final class BrowserState
         $this->searchEngine = $profiles->searchEngine();
         $this->restoreSession = $profiles->restoreSession();
         $this->websiteStorage = $profiles->websiteStorage();
+        $this->webKitContentModes = $profiles->siteDisplayChoices();
         $this->websiteData = new BrowserWebsiteData();
         $this->startupLoadMode = isset(self::STARTUP_LOAD_MODES[$m = $profiles->startupLoadMode()])
             ? $m

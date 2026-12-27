@@ -346,7 +346,7 @@ trait BrowserStateWebKit
         }
     }
 
-    /** @var array<string, array<string, 'desktop'|'mobile'>> In-memory preferences per profile and exact host. */
+    /** @var array<string, array<string, 'desktop'|'mobile'>> Exact hosts per profile; private choices live only in memory. */
     private array $webKitContentModes = [];
     public bool $webKitDisplayVisible = false;
     public ?array $webKitDisplaySite = null;
@@ -446,6 +446,15 @@ trait BrowserStateWebKit
         if (!$view->page()->setWebsiteContentModes($modes)) {
             $this->report('The operation couldn’t be completed.');
             return;
+        }
+        if ($this->profiles->webKitWorkspace && !$this->isPrivate()) {
+            try {
+                $this->profiles->saveSiteDisplay($site['profile'], $modes);
+            } catch (\Throwable) {
+                $view->page()->setWebsiteContentModes($this->webKitContentModes[$site['profile']] ?? []);
+                $this->report('The operation couldn’t be completed.');
+                return;
+            }
         }
         $this->webKitContentModes[$site['profile']] = $modes;
         foreach ($this->views as $id => $other) {
@@ -569,13 +578,16 @@ trait BrowserStateWebKit
             return;
         }
         $this->webKitSessions = [];
-        $this->webKitContentModes = [];
         $this->selectedBySpace = [];
         $this->closedTabs = [];
         $this->updateClosedMenu();
         $this->saveWebKitWorkspace();
         $this->changingStorage = true;
         try {
+            if ($this->profiles->webKitWorkspace) {
+                $this->profiles->saveSiteDisplay(null, []);
+            }
+            $this->webKitContentModes = [];
             if ($enable) {
                 $this->websiteStorage = $this->profiles->changeWebsiteStorage(true);
             } elseif ($this->websiteStorage !== null) {

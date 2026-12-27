@@ -85,8 +85,63 @@ final class BrowserProfiles
             BrowserArchiveRecord::class,
             BrowserNoteRecord::class,
             BrowserPreferences::class,
-            ...($webKit ? [BrowserWebsiteStorage::class, BrowserHistoryConsent::class] : []),
+            ...($webKit ? [BrowserWebsiteStorage::class, BrowserHistoryConsent::class, BrowserSiteDisplay::class] : []),
         ], configuration: new ModelConfiguration(url: $path))), $webKit);
+    }
+
+    public function siteDisplayChoices(): array
+    {
+        $choices = [];
+        if ($this->webKitWorkspace) {
+            foreach ($this->context->fetch(new FetchDescriptor(BrowserSiteDisplay::class)) as $row) {
+                if ($row->profile === '' || isset($this->items[$row->profile])) {
+                    $choices[$row->profile] = BrowserSiteDisplay::validate(json_decode(
+                        $row->modes,
+                        true,
+                        4,
+                        JSON_THROW_ON_ERROR,
+                    ));
+                }
+            }
+        }
+        return $choices;
+    }
+
+    /** Null is a full website-store reset, not a default profile. */
+    public function saveSiteDisplay(?string $profile, array $modes): void
+    {
+        if (
+            !$this->webKitWorkspace
+            || $profile !== null && $profile !== '' && !isset($this->items[$profile])
+            || $profile === null && $modes !== []
+        ) {
+            throw new \LogicException('Expected a regular iPad profile');
+        }
+        $json = json_encode(BrowserSiteDisplay::validate($modes), JSON_THROW_ON_ERROR);
+        $rows = $this->context->fetch(
+            $profile === null
+                ? new FetchDescriptor(BrowserSiteDisplay::class)
+                : new FetchDescriptor(
+                    BrowserSiteDisplay::class,
+                    predicate: fn(BrowserSiteDisplay $r) => $r->profile === $profile,
+                    fetchLimit: 1,
+                ),
+        );
+        try {
+            if ($modes === []) {
+                foreach ($rows as $row) {
+                    $this->context->delete($row);
+                }
+            } elseif ($rows === []) {
+                $this->context->insert(new BrowserSiteDisplay($profile, $json));
+            } else {
+                $rows[0]->modes = $json;
+            }
+            $this->context->save();
+        } catch (\Throwable $error) {
+            $this->context->rollback();
+            throw $error;
+        }
     }
 
     public function websiteStorage(): ?BrowserWebsiteStorage

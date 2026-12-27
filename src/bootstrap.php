@@ -33,6 +33,7 @@ foreach ([
     'BrowserPreferences',
     'BrowserWebsiteStorage',
     'BrowserHistoryConsent',
+    'BrowserSiteDisplay',
     'State/BrowserWebsiteData',
     'Views/BrowserWebsiteDataSheet',
     'Views/BrowserMediaPermissions',

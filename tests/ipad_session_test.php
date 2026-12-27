@@ -22,6 +22,29 @@ $open = static function () use ($dir): BrowserState {
     return $state;
 };
 try {
+    $settings = $open()->profiles;
+    $settings->saveSiteDisplay('', ['example.com' => 'mobile']);
+    same(['' => ['example.com' => 'mobile']], $open()->profiles->siteDisplayChoices(), 'exact host survives restart');
+    $settings->saveSiteDisplay('', ['www.example.com' => 'desktop']);
+    same(['' => ['www.example.com' => 'desktop']], $open()->profiles->siteDisplayChoices(), 'replace map');
+    foreach ([
+        ['https://example.com/' => 'mobile'],
+        ['example.com' => 'popup'],
+        array_fill_keys(array_map(fn($i) => "host$i.test", range(1, 65)), 'mobile'),
+    ] as $bad) {
+        try {
+            $settings->saveSiteDisplay('', $bad);
+            check(false, 'invalid display rule accepted');
+        } catch (InvalidArgumentException) {
+            check(true, 'invalid display rule refused');
+        }
+    }
+    same([], BrowserProfiles::memory()->siteDisplayChoices(), 'private memory has no saved rules');
+    $settings->saveSiteDisplay('', []);
+    same([], $open()->profiles->siteDisplayChoices(), 'default removes the record');
+    $settings->saveSiteDisplay('', ['example.com' => 'desktop']);
+    $settings->saveSiteDisplay(null, []);
+    same([], $open()->profiles->siteDisplayChoices(), 'website reset forgets choices');
     $icons = $open();
     $icons->openTab();
     $url = 'https://example.com/home';

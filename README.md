@@ -198,7 +198,7 @@ With MyPHP `1dd5c328` or later, the current document follows your finger. The pr
 Use MyPHP `21a92b11` or later for stable link coordinates after cancellation. `testHistoryPreviewIsolation` checks the web link itself, not just the toolbar, after every rollback.
 `testReviewedLinks` and `testReviewedWindow` exercise host-approved link actions on IANA and Selenium. Use the matched MyPHP 2.1.0 CLI and launcher.
 Long press an eligible HTTPS link to open it here, in a new tab or in the background, or copy it. This requires the matching MyPHP `3b26abc5` launcher and PHP bridge (after 2.1.0). `testLinkHoldActions` verifies explicit actions; `testPageGestures` checks dismissal, text selection and zoom.
-On a loaded iPad page, choose **Actions → Site Settings** and request desktop, mobile or system default. The active page reloads. Up to 64 exact hosts per profile are remembered in this workspace until exit or a store reset. Private tabs have separate choices. `testSiteDisplay` checks a live HTTPS user-agent echo. Requires the matching MyPHP `e8e85a0c` launcher and PHP.
+On a loaded iPad page, choose **Actions → Site Settings** and request desktop, mobile or system default. The active page reloads. Up to 64 exact hosts per profile are remembered across launches until reset. Private choices are separate and temporary. `testSiteDisplay` checks a live HTTPS user-agent echo. Requires the matching MyPHP `e8e85a0c` launcher and PHP.
 `testVideoPlayback` and `testPictureInPicture` cover a public direct MP4, the system fullscreen player, and PiP restoration. They do not qualify streaming services or background audio.
 An explicit iPad URL load can follow up to eight public HTTPS origin changes on its server GET chain. Web clicks and new windows still require review.
 Known OAuth endpoints and common authorization response fields are excluded from automatic iPad history and tab restore. This is a heuristic, not a guarantee against sensitive URLs.
@@ -213,6 +213,7 @@ Long-press an eligible same-origin link and select **Save Download** to request 
 On iPadOS 27+ a provider may present up to three consecutive same-origin POST steps before one GET return to the initiating site. `testPublicLoginPage` checks that GitHub presents account fields in a private tab, without typing or submitting credentials.
 Under **Library → History**, confirm **Save new visits on this iPad** to start a fresh persistent list. **Stop saving and clear all history** resets it for all regular profiles; Clear History alone keeps the setting.
 **Library → History → Reopen Closed Tab** lists up to ten recent ordinary tabs in the current space. Choose a title and host to open its address afresh. The list is in memory only.
+Requesting a mobile or desktop site records the hostname, not the page path. **System Default** removes that preference. It does not persist permission grants.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

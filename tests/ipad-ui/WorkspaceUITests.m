@@ -1004,6 +1004,13 @@
     XCTAssertTrue([mobile waitForExistenceWithTimeout:20]);
     XCTAssertFalse(desktop.exists);
     [self capture:@"Mobile site"];
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
+    [self navigate:app to:@"httpbingo.org/user-agent?source=agc-relaunch"];
+    XCTAssertTrue([mobile waitForExistenceWithTimeout:25]);
+    XCTAssertFalse(desktop.exists);
+    [self capture:@"Mobile after restart"];
     [self menu:app choose:@"Private Browsing" chinese:@"无痕浏览"];
     XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
     XCTAssertTrue([close waitForExistenceWithTimeout:10]);
