@@ -222,6 +222,7 @@ Inline PDFs stay in WebKit. Find in page searches selectable PDF text; no OCR or
 For eligible regular .pdf pages, Actions → Save PDF downloads a new copy from the same URL for Files. The server may return different bytes. No private export.
 Actions → Print… opens the iPad system preview on eligible regular HTTPS documents.
 To save a web page as PDF: Actions → Print… → Share in the print panel → Save to Files. No printer required.
+Long-press an unlinked image for native WebKit Share, Save to Photos or Copy. Saving may require system consent. Linked images still use link actions.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

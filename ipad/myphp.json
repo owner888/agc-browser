@@ -10,6 +10,7 @@
             "UIDeviceFamily": [2],
             "UIBackgroundModes": ["processing", "audio"],
             "BGTaskSchedulerPermittedIdentifiers": ["com.agc.browser.ipad.preview.myphp.download.*"],
+            "NSPhotoLibraryAddUsageDescription": "Save a website image to Photos only when you choose Save to Photos.",
             "NSCameraUsageDescription": "Allow video calls on websites you approve.",
             "NSMicrophoneUsageDescription": "Allow audio calls on websites you approve."
         }

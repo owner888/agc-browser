@@ -1122,6 +1122,22 @@
     XCTAssertFalse(offer.exists);
 }
 
+- (void)testImageActions {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"httpbingo.org/image/png"];
+    XCUIElement *image = app.webViews.images.firstMatch;
+    XCTAssertTrue([image waitForExistenceWithTimeout:25]);
+    [self capture:@"Web image"];
+    [[image coordinateWithNormalizedOffset:CGVectorMake(.5,.5)] pressForDuration:1.1];
+    [self capture:@"Native image menu"];
+    XCUIElement *copy = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN {'Copy','拷贝','复制','Copy Image','拷贝图像','复制图像'}"]].firstMatch;
+    XCTAssertTrue([copy waitForExistenceWithTimeout:8]);
+    [copy tap];
+    XCTAssertTrue([copy waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(image.exists);
+}
+
 - (void)testLinkHoldActions {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];

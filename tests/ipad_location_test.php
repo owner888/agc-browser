@@ -51,7 +51,16 @@ try {
             $info['BGTaskSchedulerPermittedIdentifiers'] ?? null,
             'only the current app download prefix is permitted',
         );
-        foreach (['NSCameraUsageDescription', 'NSMicrophoneUsageDescription'] as $key) {
+        same(
+            false,
+            isset($info['NSPhotoLibraryUsageDescription']),
+            'saving a web image does not require Photos read access',
+        );
+        foreach ([
+            'NSPhotoLibraryAddUsageDescription',
+            'NSCameraUsageDescription',
+            'NSMicrophoneUsageDescription',
+        ] as $key) {
             same(true, is_string($info[$key] ?? null) && trim($info[$key]) !== '', "required media purpose $key");
         }
         $base = ['CFBundlePackageType' => 'APPL', 'CFBundleIdentifier' => $target->identifier] + $info;

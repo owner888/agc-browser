@@ -2841,5 +2841,9 @@ Nook 1.7.0 WKWebView+Print+macOS.swift attaches an operation to the window; Chro
 
 Nook 1.7.0 WKWebView+Print+macOS.swift and Chromium iOS print_activity.mm defer output to the platform. The system share action inside the print panel already generates a paginated PDF. Use that action with the chosen print settings; no new renderer, file permissions or PHP copy. This differs from downloading a newly fetched original PDF.
 
+### AGC-349 — Declare add-only Photos use and verify native image actions
+
+Nook 1.7.0 WebContextMenu.swift separates system image copy from link commands; Chromium iOS context_menu_configuration_provider.mm uses a URL-specific ImageSaver/Copy handler. Public WKContextMenuElementInfo only exposes linkURL. WKContentViewInteraction.mm gives standalone images its own preview and actions. Keep the native sheet for these images and our no-preview link handler for links. Declare add-only Photos intent in the iPad target, not read permission. Never auto-save or obtain an image through page IPC.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
