@@ -94,6 +94,10 @@ try {
     $extra->setRestoreSession(true);
     $extra->startPrivateBrowsing()->tabs->commit('tab-1', 'https://example.org/private');
     $extra->windowClosed();
+    $third = $scene($dir, 'c', ['c'], [11 => 'a', 12 => 'b', 13 => 'c']);
+    check($third !== null && $third !== $file, 'new window cannot steal a live primary missing from openSessions');
+    check(is_file($file), 'a live auxiliary snapshot survives incomplete UIKit session enumeration');
+    same(null, $scene($dir, 'a', ['c'], [11 => 'a', 12 => 'b']), 'live owner is valid during reconnect');
     same($file, $scene($dir, 'b', ['b', 'a']), 'reverse connection order preserves session');
     same(null, $scene($dir, 'a', ['b', 'a']), 'primary follows session');
     $again = new BrowserState(BrowserProfiles::memory(), preview: $preview);

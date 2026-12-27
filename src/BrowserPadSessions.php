@@ -46,8 +46,11 @@ final class BrowserPadSessions
     }
 
     /** Null selects the original workspace. Never promote a restored auxiliary window. */
-    public static function snapshot(string $root, string $id, array $open): ?string
+    public static function snapshot(string $root, string $id, array $open, array $connected = []): ?string
     {
+        // UIKit may omit an attached peer during reconnection. Never reclaim
+        // its catalog or prune its snapshot until the window actually closes.
+        $open = array_values(array_unique(array_merge($open, $connected)));
         if ($id === '' || !in_array($id, $open, true)) {
             throw new RuntimeException('Unknown window');
         }

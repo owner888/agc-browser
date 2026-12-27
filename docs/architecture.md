@@ -2945,5 +2945,9 @@ Nook v1.7.0 NookiOS/Downloads.swift relies on completion, its desktop DownloadMa
 
 Follow the same Nook/Chromium lifecycle comparison as AGC-373. WKDownloadDelegate distinguishes failure from completion. MyPHP IOS-WK-88 (4b3248ef) retires a silent start or body after 30 seconds without network activity. Expiry fails once, releases staging and reservation, and never retries automatically. Pause and Files do not share the network deadline. The original intermittent pre-Range stall did not recur in isolated repetitions; these forced-stall tests establish containment, not the original cause.
 
+### AGC-375 — Protect attached iPad windows during session reconciliation
+
+Nook v1.7.0 TabsController.swift attach/detach and Chromium iOS scene_controller.mm distinguish live owners from restoration. UIKit openSessions is still needed for disconnected windows, but in the AGC-363 startup omission case including only the incoming ID was insufficient. A synthetic partial listing let a third window overwrite the live primary key and unlink a live auxiliary snapshot before the duplicate-owner guard. Keep the connected tokens until closed, union their IDs with the retained listing only for ownership and cleanup, and never synthesize activation requests. No change to navigation or consent. A similar black-window report exists in an unrelated SwiftUI app ([Heeler #1174](https://github.com/ZingerLittleBee/Heeler/issues/1174)); this is not evidence that our failure has the same cause. The 26.0 forced relaunch still showed two black surfaces after this fix. Separate simctl relaunches also exposed a black peer, a black group, then a single full-screen session. No claim of recovery for sessions UIKit no longer retains.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

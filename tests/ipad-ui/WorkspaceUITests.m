@@ -138,14 +138,7 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:8]);
     [self expandBrowser:app];
 }
-- (void)testReconnectWindows {
-#if AGC_TEST_AFTER_SIMULATOR_REBOOT
-    // Resume the same two opted-in fixtures after a simulator shutdown and boot.
-    self.continueAfterFailure = NO;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
-    [app activate];
-    XCUIElement *front = app.windows.firstMatch;
-#else
+- (XCUIApplication *)prepareWindowPair {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
     XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
@@ -158,6 +151,24 @@
     XCTAssertTrue([front.buttons[@"Example Domains"] waitForExistenceWithTimeout:25]);
     [self toggleRestore:app from:NO];
     [self capture:@"Before reconnect"];
+    return app;
+}
+#if AGC_TEST_PREPARE_WINDOW_REBOOT
+// A fixture setup, not a substitute for the forced-restart test.
+- (void)testPrepareWindowReboot {
+    [self prepareWindowPair];
+}
+#endif
+- (void)testReconnectWindows {
+#if AGC_TEST_AFTER_SIMULATOR_REBOOT
+    // Resume the same two opted-in fixtures after a simulator shutdown and boot.
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    [app activate];
+    XCUIElement *front = app.windows.firstMatch;
+#else
+    XCUIApplication *app = [self prepareWindowPair];
+    XCUIElement *front = app.windows.firstMatch;
     // Let UIKit put the window group away before the simulated process restart.
     [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
     XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];

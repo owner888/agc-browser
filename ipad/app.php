@@ -30,15 +30,24 @@ App::whenReady(static function () use ($preview): void {
         MyPHP\Logger::error('Cannot prepare preview rules: ' . $error->getMessage(), 'browser');
     }
     $states = [];
+    $sessions = [];
     $initial = true;
     iOS::windows(
-        connect: static function (int $id, string $session, string $ticket) use (&$states, &$initial, $preview): void {
+        connect: static function (int $id, string $session, string $ticket) use (
+            &$states,
+            &$sessions,
+            &$initial,
+            $preview,
+        ): void {
+            $sessions[$id] = $session;
             try {
                 $root = App::path(MyPHP\PathName::UserData);
-                $file = BrowserPadSessions::snapshot($root, $session, [
-                    ...array_keys(BrowserPadSessions::open()),
+                $file = BrowserPadSessions::snapshot(
+                    $root,
                     $session,
-                ]);
+                    array_keys(BrowserPadSessions::open()),
+                    $sessions,
+                );
                 if ($file === null && array_any($states, static fn(BrowserState $s) => $s->profiles->webKitWorkspace)) {
                     throw new RuntimeException('The saved window is still connected');
                 }
@@ -70,9 +79,9 @@ App::whenReady(static function () use ($preview): void {
                     static fn() => BrowserPadSessions::reconnect($root, $session),
                 ));
             }
-            $state->window->on('closed', static function () use (&$states, $id): void {
+            $state->window->on('closed', static function () use (&$states, &$sessions, $id): void {
                 $state = $states[$id];
-                unset($states[$id]);
+                unset($states[$id], $sessions[$id]);
                 $state->windowClosed();
             });
             if ($ticket !== '') {
