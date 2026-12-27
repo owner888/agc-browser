@@ -2861,5 +2861,9 @@ Nook 1.7.0 NookiOS/RootView.swift forwards onOpenURL to navigate. Chromium iOS u
 
 Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift shares space ownership with the sidebar. Chromium iOS snapshots/model/snapshot_tab_helper.mm avoids failed loads and stale results. The touch sheet uses stable ordinary row IDs and ListView, not a second page instance. MyPHP WKSnapshotConfiguration only on explicit overview entry, secure frontmost unmodified first visits with simple URLs only. Up to eight in-memory previews. Evict on touch, navigation, close, unload, private entry, memory pressure or resign. No eager capture of hidden pages or private image cache.
 
+### AGC-354 — Extend iPad hardware keyboard commands for the workspace
+
+Nook 1.7.0 KeyboardShortcut.swift defines numbered tabs, last tab, undo-close and zoom. Chromium iOS keyboard/ui_bundled/key_commands_provider.mm uses active UIKeyCommand registrations. Keep editing commands for the responder. Request exact modifiers on the regular workspace; resolve ordinary positions in this Space only. Recheck the owner and modal state before dispatch. No global hotkey, layout breakpoint or interpreting plain letters as commands.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

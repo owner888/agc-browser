@@ -2442,6 +2442,37 @@
 }
 #endif
 
+- (void)testPadCommands {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *title = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([title waitForExistenceWithTimeout:25]);
+    XCUIElement *start = [self startSearch:app];
+    [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForExistenceWithTimeout:10]);
+    [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(app.webViews.staticTexts.firstMatch.exists);
+    [self capture:@"First tab shortcut"];
+    [app typeKey:@"9" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForExistenceWithTimeout:8]);
+    [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForNonExistenceWithTimeout:8]);
+    [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
+    XCTAssertTrue([start waitForExistenceWithTimeout:8]);
+    [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand | XCUIKeyModifierShift];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self capture:@"Reopened by shortcut"];
+    [app typeKey:@"n" modifierFlags:XCUIKeyModifierCommand | XCUIKeyModifierShift];
+    XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
+    XCTAssertTrue([close waitForExistenceWithTimeout:10]);
+    [self capture:@"Private shortcut"];
+    [close tap];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:8]);
+    [app typeKey:@"y" modifierFlags:XCUIKeyModifierCommand];
+    [self press:app named:@"History" chinese:@"历史记录"];
+    [self capture:@"History shortcut"];
+}
 - (void)testCommandKeys {
     XCUIApplication *app = [self openPreview];
     [self press:app named:@"Address" chinese:@"地址"];

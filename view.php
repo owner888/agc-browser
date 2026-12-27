@@ -41,7 +41,13 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
         $closeTab,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
-    if ($this->preview !== null && !$this->libraryVisible && !$this->createMenuVisible) {
+    if (
+        $this->preview !== null
+        && !$this->libraryVisible
+        && !$this->createMenuVisible
+        && !$this->readerVisible
+        && !$this->overviewVisible
+    ) {
         $commands = [
             'l' => $this->openCommandBar(...),
             't' => fn() => $this->canOpenTab() ? $this->openTab() : null,
@@ -68,5 +74,7 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
             default => null,
         });
     }
-    return $root;
+    return $this->preview && $this->profiles->webKitWorkspace
+        ? new \AgcBrowser\BrowserPadCommands($this, $root)
+        : $root;
 };

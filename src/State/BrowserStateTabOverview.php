@@ -75,6 +75,60 @@ trait BrowserStateTabOverview
         }
     }
 
+    public function canUsePadCommands(): bool
+    {
+        return (
+            $this->profiles->webKitWorkspace
+            && !$this->closed
+            && !$this->privateWorkspace
+            && !$this->isPrivate()
+            && !$this->overviewVisible
+            && !$this->readerVisible
+            && !$this->libraryVisible
+            && !$this->createMenuVisible
+            && !$this->themeEditorVisible
+            && !$this->dialog->isVisible
+            && !$this->addressPanelVisible()
+            && !$this->commandPalette->opening
+            && !$this->changingStorage
+            && !$this->websiteData->visible
+            && !$this->webKitMediaVisible
+            && !$this->webKitDisplayVisible
+            && !$this->showError
+        );
+    }
+
+    public function runPadCommand(string $id, string $key): void
+    {
+        if (!$this->canUsePadCommands() || $this->tabs->selection !== $id) {
+            return;
+        }
+        if (strlen($key) === 1 && $key >= '1' && $key <= '9') {
+            $rows = $this->visibleTabs();
+            $target = $rows[$key === '9' ? count($rows) - 1 : (int) $key - 1]['id'] ?? null;
+            if ($target !== null && $target !== $id) {
+                $this->tabs->selection = $target;
+                $this->selectionChanged();
+            }
+            return;
+        }
+        $site = $this->webKitSiteDisplay();
+        match ($key) {
+            'T' => $this->reopenClosedTab(),
+            'N' => $this->startPrivateBrowsing(),
+            's' => $this->toggleSidebar(),
+            'y' => $this->openLibrary('history'),
+            'j' => $this->openLibrary('downloads'),
+            '[' => $this->back(),
+            ']' => $this->forward(),
+            'g', 'G' => $this->find->visible ? $this->searchFind(true, $key === 'G') : null,
+            '=', '+', '-', '0' => $site ? $this->zoom($key === '0' ? 0 : ($key === '-' ? -1 : 1)) : null,
+            'p' => $site && $this->webKitShareURL() ? $this->printWebKitSite($site) : null,
+            'd' => $this->webKitShareURL() ? $this->togglePinCurrentTab() : null,
+            default => null,
+        };
+    }
+
     public function chooseOverviewTab(string $id, bool $close = false): void
     {
         $row = $this->tabs->items[$id] ?? null;

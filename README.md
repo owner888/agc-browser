@@ -227,6 +227,7 @@ Actions → Reading shows a temporary text-only article with adjustable type. Cl
 On standard-mode iPadOS 27+, Actions → Translate Page asks before sending the shown URL to Google Translate in a new tab. Only confirm public URLs. No private, query/fragment, known sign-in or scriptless translation. Results depend on the provider.
 External apps can request review with `agcbrowser://example.com/` on iPad. This is a public custom scheme, not a secure callback or a default-browser registration. Only simple public host/path drafts are accepted. Review the HTTPS address and tap Go.
 Choose Actions → Switch Tab to see and close this Space’s regular tabs. Eligible untouched pages get a temporary preview when you open the sheet on that page. Other tabs show a placeholder. No preview file is saved.
+Regular iPad shortcuts: ⌘1–8 select ordinary tabs, ⌘9 selects the last, ⇧⌘T reopens a closed tab, ⇧⌘N enters Private Browsing, ⌘Y/J open History/Downloads. Also bound: ⌘S sidebar, ⌘[ and ⌘] navigation, ⌘−/= or +/0 zoom, ⌘G and ⇧⌘G find next/previous, ⌘D pin toggle and ⌘P print where eligible. UIKit or the first responder may intercept shortcuts.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

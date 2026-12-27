@@ -58,6 +58,14 @@ try {
     check($restored->overviewVisible, 'unknown overview target ignored');
     $restored->resignWebKitWorkspace();
     check(!$restored->overviewVisible, 'dismiss overview on resign');
+    $keys = $wide->rt->commandLetters();
+    foreach (str_split('1234567890[]=-+sdypgjTNG') as $key) {
+        check(str_contains($keys, $key), "pad command registered: $key");
+    }
+    check(!strpbrk($keys, 'acvxz'), 'system editing retained');
+    $restored->runPadCommand('missing', 's');
+    $restored->overviewVisible = true;
+    check(!$restored->canUsePadCommands(), 'overview blocks commands');
     unset($overview, $wide, $restored);
     $capacity->setRestoreSession(false);
     $capacity->closeTab($capacity->tabs->selection);
