@@ -856,5 +856,8 @@
     "{n} selected": "{n}개 선택됨",
     "Cross-device tab sync is not available yet.": "기기 간 탭 동기화는 아직 사용할 수 없습니다.",
     "Select history: {title}": "방문 기록 선택: {title}",
-    "Close History": "방문 기록 닫기"
+    "Close History": "방문 기록 닫기",
+    "Preferences": "환경설정",
+    "Saved Passwords ({n})": "저장된 비밀번호({n})",
+    "Declined Sites ({n})": "저장하지 않는 사이트({n})"
 }

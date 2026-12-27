@@ -856,5 +856,8 @@
     "{n} selected": "{n} 件を選択中",
     "Cross-device tab sync is not available yet.": "デバイス間のタブ同期はまだ利用できません。",
     "Select history: {title}": "履歴を選択: {title}",
-    "Close History": "履歴を閉じる"
+    "Close History": "履歴を閉じる",
+    "Preferences": "設定",
+    "Saved Passwords ({n})": "保存済みのパスワード（{n}）",
+    "Declined Sites ({n})": "保存しないサイト（{n}）"
 }

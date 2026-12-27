@@ -856,5 +856,8 @@
     "{n} selected": "{n} valda",
     "Cross-device tab sync is not available yet.": "Synkronisering av flikar mellan enheter är inte tillgänglig ännu.",
     "Select history: {title}": "Välj historik: {title}",
-    "Close History": "Stäng historik"
+    "Close History": "Stäng historik",
+    "Preferences": "Inställningar",
+    "Saved Passwords ({n})": "Sparade lösenord ({n})",
+    "Declined Sites ({n})": "Nekade webbplatser ({n})"
 }

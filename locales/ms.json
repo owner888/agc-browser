@@ -856,5 +856,8 @@
     "{n} selected": "{n} dipilih",
     "Cross-device tab sync is not available yet.": "Penyegerakan tab merentas peranti belum tersedia.",
     "Select history: {title}": "Pilih sejarah: {title}",
-    "Close History": "Tutup Sejarah"
+    "Close History": "Tutup Sejarah",
+    "Preferences": "Keutamaan",
+    "Saved Passwords ({n})": "Kata laluan disimpan ({n})",
+    "Declined Sites ({n})": "Laman yang ditolak ({n})"
 }

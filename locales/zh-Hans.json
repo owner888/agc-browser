@@ -856,5 +856,8 @@
     "{n} selected": "已选择 {n} 项",
     "Cross-device tab sync is not available yet.": "跨设备标签页同步暂不可用。",
     "Select history: {title}": "选择历史记录：{title}",
-    "Close History": "关闭历史记录"
+    "Close History": "关闭历史记录",
+    "Preferences": "偏好设置",
+    "Saved Passwords ({n})": "已保存的密码（{n}）",
+    "Declined Sites ({n})": "从不保存的网站（{n}）"
 }

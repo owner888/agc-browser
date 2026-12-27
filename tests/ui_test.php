@@ -7646,6 +7646,13 @@ same(
     'Passwords: accepting prompt delivers edited username/password to Chromium',
 );
 same(null, $pwState->passwordPrompt, 'Passwords: prompt clears after Save');
+same(
+    ['key.fill', 'Password saved', 'admin.example.com'],
+    [$pwState->toast['icon'] ?? null, $pwState->toast['text'] ?? null, $pwState->toast['subtitle'] ?? null],
+    'Passwords: Save toast passes SF Symbol icon before localized text',
+);
+$pwUI->frame(3);
+check($pwUI->byText('Password saved') !== null, 'Passwords: Save toast renders without missing SF Symbol crash');
 
 // Never for this site
 $pwState->handlePasswordPrompt(
@@ -7658,6 +7665,7 @@ $pwState->handlePasswordPrompt(
 );
 $pwState->neverPasswordPrompt();
 same(\MyPHP\PasswordPromptDecision::NEVER, $pwDecisions[1]->action, 'Passwords: Never sends NEVER decision');
+same('key.slash', $pwState->toast['icon'] ?? null, 'Passwords: Never toast passes SF Symbol icon first');
 
 // Private window refuses password save prompt immediately
 $pwPriv = new BrowserState(

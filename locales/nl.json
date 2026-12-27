@@ -856,5 +856,8 @@
     "{n} selected": "{n} geselecteerd",
     "Cross-device tab sync is not available yet.": "Tabbladsynchronisatie tussen apparaten is nog niet beschikbaar.",
     "Select history: {title}": "Geschiedenis selecteren: {title}",
-    "Close History": "Geschiedenis sluiten"
+    "Close History": "Geschiedenis sluiten",
+    "Preferences": "Voorkeuren",
+    "Saved Passwords ({n})": "Opgeslagen wachtwoorden ({n})",
+    "Declined Sites ({n})": "Geweigerde sites ({n})"
 }

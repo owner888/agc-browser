@@ -856,5 +856,8 @@
     "{n} selected": "Zaznaczono: {n}",
     "Cross-device tab sync is not available yet.": "Synchronizacja kart między urządzeniami nie jest jeszcze dostępna.",
     "Select history: {title}": "Zaznacz historię: {title}",
-    "Close History": "Zamknij historię"
+    "Close History": "Zamknij historię",
+    "Preferences": "Preferencje",
+    "Saved Passwords ({n})": "Zapisane hasła ({n})",
+    "Declined Sites ({n})": "Odrzucone witryny ({n})"
 }

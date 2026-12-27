@@ -856,5 +856,8 @@
     "{n} selected": "Вибрано: {n}",
     "Cross-device tab sync is not available yet.": "Синхронізація вкладок між пристроями ще недоступна.",
     "Select history: {title}": "Вибрати запис: {title}",
-    "Close History": "Закрити історію"
+    "Close History": "Закрити історію",
+    "Preferences": "Налаштування",
+    "Saved Passwords ({n})": "Збережені паролі ({n})",
+    "Declined Sites ({n})": "Відхилені сайти ({n})"
 }

@@ -856,5 +856,8 @@
     "{n} selected": "Đã chọn {n}",
     "Cross-device tab sync is not available yet.": "Tính năng đồng bộ hóa thẻ giữa các thiết bị chưa khả dụng.",
     "Select history: {title}": "Chọn lịch sử: {title}",
-    "Close History": "Đóng lịch sử"
+    "Close History": "Đóng lịch sử",
+    "Preferences": "Tùy chọn",
+    "Saved Passwords ({n})": "Mật khẩu đã lưu ({n})",
+    "Declined Sites ({n})": "Trang web đã từ chối ({n})"
 }

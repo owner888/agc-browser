@@ -1066,6 +1066,14 @@ final class Locales
     {
         return self::in(\MyPHP\I18n::locale())->Website();
     }
+
+    /**
+     * Says "Preferences" in the language the app shows.
+     */
+    public static function Preferences(): string
+    {
+        return self::in(\MyPHP\I18n::locale())->Preferences();
+    }
 }
 
 /** The messages of Locales in one language. */
@@ -2119,6 +2127,14 @@ final class LocalesMessages
     public function Website(): string
     {
         return Locales::$catalog->format($this->locale, 'Website', []);
+    }
+
+    /**
+     * Says "Preferences" in the language of these messages.
+     */
+    public function Preferences(): string
+    {
+        return Locales::$catalog->format($this->locale, 'Preferences', []);
     }
 }
 

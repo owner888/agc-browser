@@ -58,7 +58,7 @@ final class BrowserPasswordsSettingsView
             );
         }
 
-        $sections[] = Section(header: 'Preferences')(
+        $sections[] = Section(header: String(localized: 'Preferences'))(
             HStack(spacing: 8)(
                 Text('Profile')->font(Font::system(12))->foregroundStyle(Color::secondary),
                 Text(verbatim: $profileName)->font(Font::system(12, Weight::semibold)),
@@ -81,7 +81,7 @@ final class BrowserPasswordsSettingsView
 
         if ($s->passwordsAdding || $s->passwordsEditingKey !== null) {
             $editing = $s->passwordsEditingKey !== null;
-            $sections[] = Section(header: $editing ? 'Edit Password' : 'Add Password')(
+            $sections[] = Section(header: String(localized: $editing ? 'Edit Password' : 'Add Password'))(
                 VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
                     $editing
                         ? HStack()(
@@ -186,7 +186,7 @@ final class BrowserPasswordsSettingsView
                 $savedRows[] = self::savedRow($s, $entry);
             }
         }
-        $sections[] = Section(header: 'Saved Passwords (' . count($saved) . ')')(...$savedRows);
+        $sections[] = Section(header: String(localized: 'Saved Passwords ({n})', n: count($saved)))(...$savedRows);
 
         if ($blocked !== []) {
             $blockedRows = [];
@@ -206,7 +206,9 @@ final class BrowserPasswordsSettingsView
                         ->font(Font::system(11, Weight::medium)),
                 )->id('blocked-pw-' . substr($entry->key(), 0, 12));
             }
-            $sections[] = Section(header: 'Declined Sites (' . count($blocked) . ')')(...$blockedRows);
+            $sections[] = Section(header: String(localized: 'Declined Sites ({n})', n: count($blocked)))(
+                ...$blockedRows,
+            );
         }
 
         return $sections;

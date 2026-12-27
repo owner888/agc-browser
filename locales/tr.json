@@ -856,5 +856,8 @@
     "{n} selected": "{n} seçildi",
     "Cross-device tab sync is not available yet.": "Cihazlar arası sekme eşitleme henüz kullanılamıyor.",
     "Select history: {title}": "Geçmişi seç: {title}",
-    "Close History": "Geçmişi Kapat"
+    "Close History": "Geçmişi Kapat",
+    "Preferences": "Tercihler",
+    "Saved Passwords ({n})": "Kayıtlı Parolalar ({n})",
+    "Declined Sites ({n})": "Reddedilen Siteler ({n})"
 }

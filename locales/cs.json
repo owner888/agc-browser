@@ -856,5 +856,8 @@
     "{n} selected": "Vybráno: {n}",
     "Cross-device tab sync is not available yet.": "Synchronizace karet mezi zařízeními zatím není k dispozici.",
     "Select history: {title}": "Vybrat historii: {title}",
-    "Close History": "Zavřít historii"
+    "Close History": "Zavřít historii",
+    "Preferences": "Předvolby",
+    "Saved Passwords ({n})": "Uložená hesla ({n})",
+    "Declined Sites ({n})": "Odmítnuté weby ({n})"
 }

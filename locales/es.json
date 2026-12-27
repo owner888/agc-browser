@@ -856,5 +856,8 @@
     "{n} selected": "{n} seleccionados",
     "Cross-device tab sync is not available yet.": "La sincronización de pestañas entre dispositivos aún no está disponible.",
     "Select history: {title}": "Seleccionar historial: {title}",
-    "Close History": "Cerrar historial"
+    "Close History": "Cerrar historial",
+    "Preferences": "Preferencias",
+    "Saved Passwords ({n})": "Contraseñas guardadas ({n})",
+    "Declined Sites ({n})": "Sitios rechazados ({n})"
 }

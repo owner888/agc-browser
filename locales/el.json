@@ -856,5 +856,8 @@
     "{n} selected": "Επιλέχθηκαν {n}",
     "Cross-device tab sync is not available yet.": "Ο συγχρονισμός καρτελών μεταξύ συσκευών δεν είναι ακόμα διαθέσιμος.",
     "Select history: {title}": "Επιλογή ιστορικού: {title}",
-    "Close History": "Κλείσιμο ιστορικού"
+    "Close History": "Κλείσιμο ιστορικού",
+    "Preferences": "Προτιμήσεις",
+    "Saved Passwords ({n})": "Αποθηκευμένοι κωδικοί ({n})",
+    "Declined Sites ({n})": "Απορριφθέντες ιστότοποι ({n})"
 }

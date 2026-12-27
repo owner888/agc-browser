@@ -856,5 +856,8 @@
     "{n} selected": "Выбрано: {n}",
     "Cross-device tab sync is not available yet.": "Синхронизация вкладок между устройствами пока недоступна.",
     "Select history: {title}": "Выбрать запись: {title}",
-    "Close History": "Закрыть историю"
+    "Close History": "Закрыть историю",
+    "Preferences": "Параметры",
+    "Saved Passwords ({n})": "Сохранённые пароли ({n})",
+    "Declined Sites ({n})": "Исключённые сайты ({n})"
 }

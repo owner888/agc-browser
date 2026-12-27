@@ -856,5 +856,8 @@
     "{n} selected": "تم تحديد {n}",
     "Cross-device tab sync is not available yet.": "مزامنة علامات التبويب بين الأجهزة غير متوفرة بعد.",
     "Select history: {title}": "تحديد السجل: {title}",
-    "Close History": "إغلاق السجل"
+    "Close History": "إغلاق السجل",
+    "Preferences": "التفضيلات",
+    "Saved Passwords ({n})": "كلمات المرور المحفوظة ({n})",
+    "Declined Sites ({n})": "المواقع المرفوضة ({n})"
 }

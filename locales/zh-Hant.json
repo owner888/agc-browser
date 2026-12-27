@@ -856,5 +856,8 @@
     "{n} selected": "已選取 {n} 項",
     "Cross-device tab sync is not available yet.": "跨裝置分頁同步尚未提供。",
     "Select history: {title}": "選取歷史記錄：{title}",
-    "Close History": "關閉歷史記錄"
+    "Close History": "關閉歷史記錄",
+    "Preferences": "偏好設定",
+    "Saved Passwords ({n})": "已儲存的密碼（{n}）",
+    "Declined Sites ({n})": "永不儲存的網站（{n}）"
 }

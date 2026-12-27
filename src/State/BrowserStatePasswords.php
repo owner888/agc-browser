@@ -130,8 +130,8 @@ trait BrowserStatePasswords
         $this->clearPasswordPromptState();
         $decide(PasswordPromptDecision::save($username, $password));
         $this->showToast(
-            $isUpdate ? String(localized: 'Password updated') : String(localized: 'Password saved'),
             'key.fill',
+            $isUpdate ? String(localized: 'Password updated') : String(localized: 'Password saved'),
             $prompt['host'],
         );
         if ($this->passwordsSupported) {
@@ -149,8 +149,8 @@ trait BrowserStatePasswords
         $this->clearPasswordPromptState();
         $decide(PasswordPromptDecision::never());
         $this->showToast(
-            String(localized: 'Passwords won\'t be saved for this site'),
             'key.slash',
+            String(localized: 'Passwords won\'t be saved for this site'),
             $prompt['host'],
         );
         if ($this->passwordsSupported) {
@@ -292,7 +292,7 @@ trait BrowserStatePasswords
         }
         $done = function (bool $ok) use ($onSuccess): void {
             if (!$ok) {
-                $this->showToast(String(localized: 'Authentication canceled'), 'lock.fill');
+                $this->showToast('lock.fill', String(localized: 'Authentication canceled'));
                 return;
             }
             $this->passwordsUnlockedUntil = $this->passwordsNow() + self::PASSWORD_UNLOCK_TTL;
@@ -303,7 +303,7 @@ trait BrowserStatePasswords
             ? (bool) self::$passwordsTestBackend['authenticate']($reason, $done)
             : Passwords::authenticate($reason, $done);
         if (!$started) {
-            $this->showToast(String(localized: 'Authentication is unavailable'), 'lock.fill');
+            $this->showToast('lock.fill', String(localized: 'Authentication is unavailable'));
         }
     }
 
@@ -328,7 +328,7 @@ trait BrowserStatePasswords
         } else {
             Clipboard::writeText($entry->username);
         }
-        $this->showToast(String(localized: 'Username copied'), 'doc.on.doc', $entry->host());
+        $this->showToast('doc.on.doc', String(localized: 'Username copied'), $entry->host());
     }
 
     public function copyPasswordSecret(PasswordEntry $entry): void
@@ -341,7 +341,7 @@ trait BrowserStatePasswords
                 } else {
                     Clipboard::writeText($entry->password);
                 }
-                $this->showToast(String(localized: 'Password copied'), 'key.fill', $entry->host());
+                $this->showToast('key.fill', String(localized: 'Password copied'), $entry->host());
             },
         );
     }
@@ -409,7 +409,7 @@ trait BrowserStatePasswords
                 }
                 $this->cancelPasswordForm();
                 $this->refreshPasswords();
-                $this->showToast(String(localized: 'Password added'), 'key.fill', BrowserPasswords::hostForUrl($url));
+                $this->showToast('key.fill', String(localized: 'Password added'), BrowserPasswords::hostForUrl($url));
             };
             $started = isset(self::$passwordsTestBackend['add'])
                 ? (bool) self::$passwordsTestBackend['add'](
@@ -456,7 +456,7 @@ trait BrowserStatePasswords
             }
             $this->cancelPasswordForm();
             $this->refreshPasswords();
-            $this->showToast(String(localized: 'Password updated'), 'key.fill', $target->host());
+            $this->showToast('key.fill', String(localized: 'Password updated'), $target->host());
         };
         $started = isset(self::$passwordsTestBackend['update'])
             ? (bool) self::$passwordsTestBackend['update'](
@@ -485,7 +485,7 @@ trait BrowserStatePasswords
         $profileId = $this->passwordsActiveProfileId();
         $done = function (bool $ok) use ($entry): void {
             if (!$ok) {
-                $this->showToast(String(localized: 'Could not remove entry'), 'exclamationmark.triangle');
+                $this->showToast('exclamationmark.triangle', String(localized: 'Could not remove entry'));
                 return;
             }
             if ($this->passwordsRevealedKey === $entry->key()) {
@@ -496,10 +496,10 @@ trait BrowserStatePasswords
             }
             $this->refreshPasswords();
             $this->showToast(
+                'trash',
                 $entry->blockedByUser
                     ? String(localized: 'Site removed from declined list')
                     : String(localized: 'Password deleted'),
-                'trash',
                 $entry->host(),
             );
         };
@@ -527,7 +527,7 @@ trait BrowserStatePasswords
         }
         $raw = @file_get_contents($paths[0]);
         if (!is_string($raw)) {
-            $this->showToast(String(localized: 'Could not read CSV file'), 'exclamationmark.triangle');
+            $this->showToast('exclamationmark.triangle', String(localized: 'Could not read CSV file'));
             return;
         }
         $this->importPasswordsCsvString($raw);
@@ -540,7 +540,7 @@ trait BrowserStatePasswords
         $entries = $parsed['entries'];
         $skipped = $parsed['skipped'];
         if ($entries === []) {
-            $this->showToast(String(localized: 'No valid passwords found in CSV'), 'exclamationmark.triangle');
+            $this->showToast('exclamationmark.triangle', String(localized: 'No valid passwords found in CSV'));
             return ['imported' => 0, 'skipped' => $skipped];
         }
         $profileId = $this->passwordsActiveProfileId();
@@ -554,7 +554,7 @@ trait BrowserStatePasswords
                 if (--$remaining <= 0) {
                     $this->refreshPasswords();
                     $subtitle = $skipped > 0 ? "$imported imported, $skipped skipped" : "$imported imported";
-                    $this->showToast(String(localized: 'Passwords imported'), 'square.and.arrow.down', $subtitle);
+                    $this->showToast('square.and.arrow.down', String(localized: 'Passwords imported'), $subtitle);
                 }
             };
             $started = isset(self::$passwordsTestBackend['add'])
@@ -602,11 +602,11 @@ trait BrowserStatePasswords
                     }
                     $csv = BrowserPasswords::exportChromeCsv($this->passwordsEntries);
                     if (@file_put_contents($path, $csv) === false) {
-                        $this->showToast(String(localized: 'Could not write CSV file'), 'exclamationmark.triangle');
+                        $this->showToast('exclamationmark.triangle', String(localized: 'Could not write CSV file'));
                         return;
                     }
                     @chmod($path, 0600);
-                    $this->showToast(String(localized: 'Passwords exported'), 'square.and.arrow.up', basename($path));
+                    $this->showToast('square.and.arrow.up', String(localized: 'Passwords exported'), basename($path));
                 });
             },
         );

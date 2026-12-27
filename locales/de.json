@@ -856,5 +856,8 @@
     "{n} selected": "{n} ausgewählt",
     "Cross-device tab sync is not available yet.": "Die geräteübergreifende Tab-Synchronisierung ist noch nicht verfügbar.",
     "Select history: {title}": "Verlauf auswählen: {title}",
-    "Close History": "Verlauf schließen"
+    "Close History": "Verlauf schließen",
+    "Preferences": "Einstellungen",
+    "Saved Passwords ({n})": "Gespeicherte Passwörter ({n})",
+    "Declined Sites ({n})": "Abgelehnte Websites ({n})"
 }

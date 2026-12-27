@@ -856,5 +856,8 @@
     "{n} selected": "{n} चयनित",
     "Cross-device tab sync is not available yet.": "डिवाइस के बीच टैब सिंक अभी उपलब्ध नहीं है।",
     "Select history: {title}": "इतिहास चुनें: {title}",
-    "Close History": "इतिहास बंद करें"
+    "Close History": "इतिहास बंद करें",
+    "Preferences": "प्राथमिकताएं",
+    "Saved Passwords ({n})": "सहेजे गए पासवर्ड ({n})",
+    "Declined Sites ({n})": "अस्वीकृत साइटें ({n})"
 }

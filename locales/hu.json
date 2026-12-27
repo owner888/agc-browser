@@ -856,5 +856,8 @@
     "{n} selected": "{n} kiválasztva",
     "Cross-device tab sync is not available yet.": "Az eszközök közötti lapszinkronizálás még nem érhető el.",
     "Select history: {title}": "Előzmény kijelölése: {title}",
-    "Close History": "Előzmények bezárása"
+    "Close History": "Előzmények bezárása",
+    "Preferences": "Beállítások",
+    "Saved Passwords ({n})": "Mentett jelszavak ({n})",
+    "Declined Sites ({n})": "Elutasított webhelyek ({n})"
 }

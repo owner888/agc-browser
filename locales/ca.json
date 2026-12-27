@@ -856,5 +856,8 @@
     "{n} selected": "{n} seleccionades",
     "Cross-device tab sync is not available yet.": "La sincronització de pestanyes entre dispositius encara no està disponible.",
     "Select history: {title}": "Selecciona l’historial: {title}",
-    "Close History": "Tanca l’historial"
+    "Close History": "Tanca l’historial",
+    "Preferences": "Preferències",
+    "Saved Passwords ({n})": "Contrasenyes desades ({n})",
+    "Declined Sites ({n})": "Llocs rebutjats ({n})"
 }

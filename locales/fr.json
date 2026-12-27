@@ -856,5 +856,8 @@
     "{n} selected": "{n} sélectionné(s)",
     "Cross-device tab sync is not available yet.": "La synchronisation des onglets entre appareils n’est pas encore disponible.",
     "Select history: {title}": "Sélectionner l’historique : {title}",
-    "Close History": "Fermer l’historique"
+    "Close History": "Fermer l’historique",
+    "Preferences": "Préférences",
+    "Saved Passwords ({n})": "Mots de passe enregistrés ({n})",
+    "Declined Sites ({n})": "Sites refusés ({n})"
 }

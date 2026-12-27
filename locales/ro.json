@@ -856,5 +856,8 @@
     "{n} selected": "{n} selectate",
     "Cross-device tab sync is not available yet.": "Sincronizarea filelor între dispozitive nu este încă disponibilă.",
     "Select history: {title}": "Selectează istoricul: {title}",
-    "Close History": "Închide istoricul"
+    "Close History": "Închide istoricul",
+    "Preferences": "Preferințe",
+    "Saved Passwords ({n})": "Parole salvate ({n})",
+    "Declined Sites ({n})": "Site-uri refuzate ({n})"
 }

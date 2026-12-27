@@ -856,5 +856,8 @@
     "{n} selected": "{n} valgt",
     "Cross-device tab sync is not available yet.": "Synkronisering av faner mellom enheter er ikke tilgjengelig ennå.",
     "Select history: {title}": "Velg historikk: {title}",
-    "Close History": "Lukk historikk"
+    "Close History": "Lukk historikk",
+    "Preferences": "Valg",
+    "Saved Passwords ({n})": "Lagrede passord ({n})",
+    "Declined Sites ({n})": "Avviste nettsteder ({n})"
 }

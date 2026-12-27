@@ -856,5 +856,8 @@
     "{n} selected": "{n} נבחרו",
     "Cross-device tab sync is not available yet.": "סנכרון כרטיסיות בין מכשירים אינו זמין עדיין.",
     "Select history: {title}": "בחר היסטוריה: {title}",
-    "Close History": "סגור היסטוריה"
+    "Close History": "סגור היסטוריה",
+    "Preferences": "העדפות",
+    "Saved Passwords ({n})": "סיסמאות שמורות ({n})",
+    "Declined Sites ({n})": "אתרים שנדחו ({n})"
 }
