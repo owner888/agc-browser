@@ -2733,5 +2733,22 @@ A WeakMap tracks just one direction per live view. A new choice replaces
 it and resigning the workspace clears it. Server redirects still use
 their separate checks; this is not a final destination guarantee.
 
+### AGC-334 — Distinguish a lost Command modifier from an address action
+
+Nook v1.7.0 `KeyboardShortcutManager.swift` maps commands rather than
+plain letters. Chromium iOS `browser_view/ui_bundled/key_commands_provider.mm`
+returns UIKeyCommands and considers focus and keyboard visibility separately.
+The installed cold diagnostic again failed on 26.0 (0/2) and passed on
+27.2 (2/2). A disposable simulator-only launcher recorded only command
+registration, scene state and the synthetic L/Command flags at the root
+controller, without changing routing. In the failing run UIKit delivered
+L with modifierFlags 0 despite XCTest requesting Command; 27.2 delivered
+1048576 and invoked the action. Both had five registered commands, a key
+window and an active scene. Holding the modifier via XCUIElement's public
+performWithKeyModifiers API separately still produced zero on the 26 event
+and key. No tracing is in the app. Do not turn a plain L into Command-L,
+prime a hidden text field, or retry. Keep the opt-in cold failure visible.
+This evidence is specific to simulator event delivery, not physical input.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

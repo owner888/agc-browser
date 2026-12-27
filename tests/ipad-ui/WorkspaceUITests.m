@@ -2001,6 +2001,21 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:10]);
 }
 
+// If the simulator loses a Command modifier, the resulting plain letter
+// must not be treated as a shortcut. Check this on a separate cold launch.
+- (void)testColdPlainLetter {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *search = [self startSearch:app];
+    XCTAssertTrue(search.hittable);
+    [app typeKey:@"l" modifierFlags:0];
+    XCTAssertTrue(search.hittable);
+    XCTAssertFalse(app.keyboards.firstMatch.exists);
+    [search tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    [app typeText:@"link334"];
+    XCTAssertEqualObjects(app.textViews.firstMatch.value, @"link334");
+}
+
 #if AGC_TEST_COLD_COMMAND
 // Measure a single synthesized key on each fresh launch, without typing
 // first. A tap after a miss is a separate control, not a command retry.

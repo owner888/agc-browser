@@ -207,6 +207,7 @@ The iPad target declares background audio for WebKit playback. `testBackgroundAu
 On eligible secure regular iPadOS 27+ pages, **Site Settings → Allow One Same-Site Pop-Up (20s)** permits one same-origin scripted window with an opener. Use it only for a trusted site. Not available in private tabs or scriptless mode.
 On the standard iPadOS 27+ path, a site reached by one server origin change can submit a same-origin form and return by a bodyless GET to the initiating origin. This does not enable third-party POST forwarding or identify a successful login.
 **Open Links Directly in This Tab** allows one displayed source → destination pair, including links activated by the site itself. Use only with trusted sites. Leave the app to reset. No private tabs, new windows or known authorization callbacks.
+`testColdPlainLetter` guards against treating an unmodified L as Command-L. The 26.0 cold synthetic shortcut still fails; UIKit delivered the key without the requested modifier.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
