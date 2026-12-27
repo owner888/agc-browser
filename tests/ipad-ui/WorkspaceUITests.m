@@ -139,6 +139,13 @@
     [self expandBrowser:app];
 }
 - (void)testReconnectWindows {
+#if AGC_TEST_AFTER_SIMULATOR_REBOOT
+    // Resume the same two opted-in fixtures after a simulator shutdown and boot.
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    [app activate];
+    XCUIElement *front = app.windows.firstMatch;
+#else
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
     XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
@@ -151,11 +158,12 @@
     XCTAssertTrue([front.buttons[@"Example Domains"] waitForExistenceWithTimeout:25]);
     [self toggleRestore:app from:NO];
     [self capture:@"Before reconnect"];
-    [self verifyReconnect:app];
-}
-- (void)verifyReconnect:(XCUIApplication *)app {
+    // Let UIKit put the window group away before the simulated process restart.
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    XCTAssertTrue([board.icons.firstMatch waitForExistenceWithTimeout:10]);
     [app launch];
-    XCUIElement *front = app.windows.firstMatch;
+#endif
     XCTAssertTrue([front waitForExistenceWithTimeout:15]);
     [self capture:@"After reconnect"];
     XCTAssertTrue([app.buttons[@"Example Domains"].firstMatch waitForExistenceWithTimeout:25]);
@@ -169,6 +177,11 @@
     XCTAssertTrue([app.buttons[first].firstMatch waitForNonExistenceWithTimeout:10]);
     XCTAssertTrue([front.buttons[last] waitForExistenceWithTimeout:10]);
     [self capture:@"Surviving restored window"];
+    [self press:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    NSString *domain = [last isEqualToString:@"Example Domain"] ? @"example.com" : @"iana.org";
+    XCTAssertTrue([app.textViews.firstMatch.value containsString:domain]);
+    [self capture:@"Restored window input"];
     [app launch];
     XCTAssertTrue([front.buttons[last] waitForExistenceWithTimeout:25]);
     XCTAssertFalse(app.buttons[first].firstMatch.exists);

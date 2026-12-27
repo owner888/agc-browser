@@ -245,6 +245,7 @@ Choose **Actions → Password AutoFill…** in a regular window to review iPadOS
 `tests/ipad_webkit_restore.php` checks that saved tab keys survive while live view callback IDs change after workspace restoration.
 The preview is not a registered default browser or an approved passkey browser. `test` fixtures only inspect WebAuthn API types on the secure control. The signed-bundle check rejects managed browser, credential-provider and associated-domain declarations; do not add these to the preview.
 **Cross-device sync is off.** Do not copy the workspace database via iCloud Drive: it contains device-local consent and may contain history. `tests/ipad_sync_boundary_test.php` reproduces offline conflicts using only temporary synthetic data.
+`testReconnectWindows` also verifies address editing in the surviving window after a Home → relaunch cycle. A forced restart with floating windows has produced a black window on the 26.0 simulator, including after Home. For a separate cold-boot check, leave both opted-in test windows open, reboot the simulator, launch the preview and run with `AGC_TEST_SCENES=1 AGC_TEST_AFTER_SIMULATOR_REBOOT=1`. This is not a substitute for the forced restart test.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**
