@@ -218,6 +218,7 @@ Typing in the iPad address panel now includes profile favorites, pins in this sp
 **Actions → Unload Inactive Tabs** releases eligible untouched background visits. The same checks run on iOS memory warnings and after the idle interval (default 30 minutes). Selecting a sleeping row fetches the address again; page state is not saved.
 Regular iPad workspaces support up to 48 tab rows. Twelve live WebKit views is a target, not a hard limit when pages are protected. Private workspaces and isolated fixtures retain their 12-tab cap. `testBeyondTwelve` checks a 15-tab round trip.
 On a regular eligible iPad page choose Actions → Share to open system activities with the full committed address.
+Inline PDFs stay in WebKit. Find in page searches selectable PDF text; no OCR or local file access.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

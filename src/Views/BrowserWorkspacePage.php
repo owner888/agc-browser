@@ -589,11 +589,16 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                 )->id('link-offer-' . ($offer['sequence'] ?? 0));
             }
         }
+        $pageTitle = $tab['title'] ?? 'AGC Browser';
+        if ($this->preview !== null && $this->isCurrentPagePdf()) {
+            $path = (string) parse_url($tab['url'] ?? '', PHP_URL_PATH);
+            $pageTitle = mb_strimwidth(basename($path), 0, 32, '…');
+        }
         $detail
             ->navigationTitle(Text(
                 verbatim: $this->privateOwner !== null
-                    ? String(localized: '[Private] {title}', title: $tab['title'] ?? 'AGC Browser')
-                    : ($start !== null ? String(localized: 'New Tab') : $tab['title'] ?? 'AGC Browser'),
+                    ? String(localized: '[Private] {title}', title: $pageTitle)
+                    : ($start !== null ? String(localized: 'New Tab') : $pageTitle),
             ))
             ->toolbar(...[
                 ...$commands,

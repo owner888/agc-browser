@@ -2825,5 +2825,9 @@ On a busy host the first forced full headless rebuild benchmark reached 22.32 ms
 
 Nook 1.7.0 BrowserManager+UI.swift shares the current URL, Chromium iOS sharing/ui_bundled/activity_services/activity_service_coordinator.mm presents UIActivityViewController. Use that native controller through MyPHP 923ccf1a after closing Actions and matching tab, profile, URL and mode again. Exclude private tabs, uncommitted loads and known OAuth fields; explicit sharing sends the full eligible URL, not a clipped display label. The window-centered popover has no app-specific services. No clipboard fallback.
 
+### AGC-345 — Keep PDF reading and search reachable on iPad
+
+Nook 1.7.0 PageSession+PDF+macOS.swift relies on the document viewer, Chromium iOS ActivityServiceCoordinator distinguishes document MIME. Keep the actual WebKit viewer and its native search aggregator. The URL suffix here only shortens the title, never grants a content capability. A long untitled PDF URL had displaced the toolbar actions entirely. Use a bounded document basename instead; never change the address or desktop commands.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

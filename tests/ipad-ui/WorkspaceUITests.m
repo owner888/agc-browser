@@ -1191,6 +1191,21 @@
     [self capture:@"Edge zoom pan"];
 }
 
+- (void)testReadPDF {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf"];
+    XCUIElement *pdf = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS[c] 'dummy' OR label CONTAINS 'PDF'"]].firstMatch;
+    XCTAssertTrue([pdf waitForExistenceWithTimeout:25]);
+    [self capture:@"PDF document"];
+    [self press:app named:@"Find in page" chinese:@"在页面中查找"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"dummy"];
+    XCTAssertTrue([app.staticTexts[@"1 / 1"].firstMatch waitForExistenceWithTimeout:10]);
+    [self capture:@"PDF search"];
+    [self press:app named:@"Close Find" chinese:@"关闭查找"];
+}
+
 - (void)testFindInPage {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
