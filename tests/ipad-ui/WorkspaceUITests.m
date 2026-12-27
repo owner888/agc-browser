@@ -2951,9 +2951,16 @@
         }
         // The host itself can appear as a text view even without an editor.
         // Verify actual entry rather than counting accessibility elements.
-        [app typeText:@"test299"];
-        XCTAssertEqualObjects(app.textViews.firstMatch.value, @"test299");
+        [app typeText:@"example.com"];
+        XCTAssertEqualObjects(app.textViews.firstMatch.value, @"example.com");
+        [app typeText:@"\n"];
+        XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+        XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+        XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+        if (shown && !start && successes == 1) [self capture:@"Cold command submitted"];
         [app terminate];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateNotRunning timeout:10]);
     }
     XCTAssertEqual(successes, (NSUInteger)AGC_TEST_COLD_COMMAND);
 }
@@ -2995,10 +3002,12 @@
     [self press:app named:@"Address" chinese:@"地址"];
     XCUIElement *keyboard = app.keyboards.firstMatch;
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    // A synthesized plain key can dismiss the software keyboard. Submit through text input;
+    // testAddressAfterHome independently requires the actual on-screen Go button.
     [app typeKey:@"e" modifierFlags:0];
     [app typeText:@"xample.com"];
     XCTAssertEqualObjects(app.textViews.firstMatch.value, @"example.com");
-    [keyboard.buttons[@"Go"] tap];
+    [app typeText:@"\n"];
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
     XCUIElement *title = app.buttons[@"Example Domain"].firstMatch;
     XCTAssertTrue([title waitForExistenceWithTimeout:25]);
@@ -3006,7 +3015,7 @@
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
     XCTAssertTrue([app.textViews.firstMatch.value containsString:@"example.com"]);
     [self capture:@"Command L"];
-    [keyboard.buttons[@"Go"] tap];
+    [app typeText:@"\n"];
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
     XCUIElement *intro = [self startSearch:app];
