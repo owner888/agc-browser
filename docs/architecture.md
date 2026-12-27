@@ -2869,5 +2869,9 @@ Nook 1.7.0 KeyboardShortcut.swift defines numbered tabs, last tab, undo-close an
 
 Nook 1.7.0 sidebar TopBarView tracks hover while NookiOS relies on the platform. Chromium iOS extended_touch_target_button.mm enables pointer interaction. Let UIKit route indirect pointer events through MyPHP on the Metal surface and retain native WebKit handling in page holes. Do not change Arc geometry or introduce hover state on moving rows.
 
+### AGC-356 — Review native link and text drops on the iPad address button
+
+Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift treats drag identifiers as internal tab moves. Do not trust external strings as local IDs. Chromium iOS drag_and_drop/model/url_drag_drop_handler.mm offers one URL copy. MyPHP receives one provider on a declared target and rejects stale, oversized or invalid input. Distinguish untrusted drafts from host navigation. Require explicit submission in a regular workspace. No local file URLs, no automatic uploads or searches.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

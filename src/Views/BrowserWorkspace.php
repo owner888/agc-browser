@@ -19,6 +19,25 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
     $allPinnedOutline = $this->isPrivate() ? [] : $this->saved->pinnedOutline($spaceId);
     $pinnedCollapsed = $this->isPinnedCollapsed($spaceId);
     $displayAddress = $this->addressDisplay();
+    $addressTarget = function (\MyPHP\UI\Declarative\View $button) {
+        if (!$this->preview || !$this->canUsePadCommands() || !$this->canOpenTab()) {
+            return $button;
+        }
+        $owner = $this->tabs->selection;
+        return $button->dropDestination(
+            for: new \MyPHP\Transfer\DropOptions([\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT]),
+            action: function (\MyPHP\Transfer\Drop $drop) use ($owner): void {
+                $draft = \AgcBrowser\BrowserState::droppedDraft($drop->data);
+                if ($draft !== null) {
+                    App::later(function () use ($draft, $owner): void {
+                        if ($this->tabs->selection === $owner && $this->canUsePadCommands()) {
+                            $this->reviewWebKitAddress($draft, true);
+                        }
+                    });
+                }
+            },
+        );
+    };
     $navigation = fn() => [
         Button('Back', action: fn() => App::later(fn() => $this->back()), systemImage: 'arrow.left')
             ->disabled(!($tab['back'] ?? false))
@@ -441,38 +460,40 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             );
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
             HStack(spacing: 4)(
-                Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
-                    $displayAddress['host'] === ''
-                        ? Image(systemName: 'magnifyingglass')
-                            ->font(Font::system($touch ? 14 : 11.5, Weight::regular))
-                            ->foregroundStyle($addressHint)
-                        : null,
-                    ($security = $this->webKitSecuritySymbol()) !== null || $displayAddress['insecure']
-                        ? Image(systemName: $security ?? 'lock.open.fill')
-                            ->foregroundStyle($addressHint)
-                            ->frame(width: 13, height: 13)
-                        : null,
-                    $displayAddress['host'] === ''
-                        ? Text('Search or Enter URL…')->foregroundStyle($addressHint)->lineLimit(1)
-                        : HStack(spacing: 0)(
-                            Text(verbatim: $displayAddress['host'])
-                                ->lineLimit(1)
-                                ->truncationMode(TruncationMode::head)
-                                ->layoutPriority(1),
-                            $displayAddress['path'] === ''
-                                ? null
-                                : Text(verbatim: $displayAddress['path'])
+                $addressTarget(
+                    Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
+                        $displayAddress['host'] === ''
+                            ? Image(systemName: 'magnifyingglass')
+                                ->font(Font::system($touch ? 14 : 11.5, Weight::regular))
+                                ->foregroundStyle($addressHint)
+                            : null,
+                        ($security = $this->webKitSecuritySymbol()) !== null || $displayAddress['insecure']
+                            ? Image(systemName: $security ?? 'lock.open.fill')
+                                ->foregroundStyle($addressHint)
+                                ->frame(width: 13, height: 13)
+                            : null,
+                        $displayAddress['host'] === ''
+                            ? Text('Search or Enter URL…')->foregroundStyle($addressHint)->lineLimit(1)
+                            : HStack(spacing: 0)(
+                                Text(verbatim: $displayAddress['host'])
                                     ->lineLimit(1)
-                                    ->foregroundStyle($addressHint),
-                        ),
-                    Spacer(),
-                ))
-                    ->font(Font::system($touch ? 15 : 12, Weight::medium))
-                    ->buttonStyle(ButtonStyle::plain)
-                    ->pointerStyle(\MyPHP\UI\Cursor::Text)
-                    ->frame(maxWidth: INF, height: $touch ? 44 : 32, alignment: Alignment::leading)
-                    ->accessibilityLabel('Address')
-                    ->help('Search or enter address'),
+                                    ->truncationMode(TruncationMode::head)
+                                    ->layoutPriority(1),
+                                $displayAddress['path'] === ''
+                                    ? null
+                                    : Text(verbatim: $displayAddress['path'])
+                                        ->lineLimit(1)
+                                        ->foregroundStyle($addressHint),
+                            ),
+                        Spacer(),
+                    ))
+                        ->font(Font::system($touch ? 15 : 12, Weight::medium))
+                        ->buttonStyle(ButtonStyle::plain)
+                        ->pointerStyle(\MyPHP\UI\Cursor::Text)
+                        ->frame(maxWidth: INF, height: $touch ? 44 : 32, alignment: Alignment::leading)
+                        ->accessibilityLabel('Address')
+                        ->help('Search or enter address'),
+                ),
                 !$this->addressPanelVisible()
                 && ($this->addressHovered || $this->siteSettingsVisible)
                 && $this->currentHost() !== ''

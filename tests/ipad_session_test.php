@@ -176,6 +176,31 @@ try {
         check(BrowserState::externalWebKitAddress($invalid) === null, 'reject unsafe external event');
     }
 
+    same(
+        'https://example.com/',
+        BrowserState::droppedDraft(\MyPHP\Transfer\Data::url('https://example.com/')),
+        'drop link requires review',
+    );
+    same(
+        '苹果 浏览器',
+        BrowserState::droppedDraft(\MyPHP\Transfer\Data::text("苹果 浏览器\n")),
+        'plain text file draft',
+    );
+    foreach ([
+        'file:///etc/passwd',
+        'javascript:alert(1)',
+        'https://example.com/?code=secret',
+        'a@b.c',
+        "one\ntwo",
+        "bad\u{202e}text",
+        str_repeat('1', 513),
+    ] as $unsafe) {
+        same(
+            null,
+            BrowserState::droppedDraft(\MyPHP\Transfer\Data::text($unsafe)),
+            'do not reinterpret unsafe text as search',
+        );
+    }
     $reader = $open();
     $reader->readerHost = 'example.com';
     $reader->readerVisible = true;

@@ -179,7 +179,21 @@ trait BrowserStateWebKit
         return self::restorableWebKitURL($url) && !BrowserRouting::isLikelyOAuthPopup($url) ? $url : null;
     }
 
-    public function reviewWebKitAddress(string $address): void
+    /** Plain text is a draft, not a URL fallback or a request to search. */
+    public static function droppedDraft(\MyPHP\Transfer\Data $data): ?string
+    {
+        $kind = $data->preferred(\MyPHP\Transfer\Format::URI_LIST, \MyPHP\Transfer\Format::TEXT);
+        if (!$kind || count($data->items) !== 1) {
+            return null;
+        }
+        $text = trim($data->read($kind), " \r\n\t");
+        if ($kind === \MyPHP\Transfer\Format::URI_LIST || NavigationInput::isAddress($text)) {
+            return self::externalWebKitAddress($text) === $text ? $text : null;
+        }
+        return strlen($text) <= 512 && preg_match('/^[\pL\pM\pN][\pL\pM\pN ,.!?，。？！_-]*$/uD', $text) ? $text : null;
+    }
+
+    public function reviewWebKitAddress(string $address, bool $fromDrop = false): void
     {
         if (
             !$this->preview?->browsing()
@@ -196,7 +210,11 @@ trait BrowserStateWebKit
             || $this->themeEditorVisible
             || $this->find->focused
             || $this->linkOffer !== null
-            || self::externalWebKitAddress($address) !== $address
+            || (
+                $fromDrop
+                    ? self::droppedDraft(\MyPHP\Transfer\Data::text($address)) !== $address
+                    : self::externalWebKitAddress($address) !== $address
+            )
         ) {
             return;
         }

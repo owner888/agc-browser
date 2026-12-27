@@ -1161,6 +1161,40 @@
     XCTAssertTrue(image.exists);
 }
 
+- (void)testTextDrop {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *heading = app.webViews.staticTexts[@"Example Domains"].firstMatch;
+    XCTAssertTrue([heading waitForExistenceWithTimeout:25]);
+    XCUICoordinate *word = [heading coordinateWithNormalizedOffset:CGVectorMake(.2,.5)];
+    [word pressForDuration:1.0];
+    XCUIElement *copy = [app.menuItems matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label IN %@", @[@"Copy",@"复制"]]].firstMatch;
+    XCTAssertTrue([copy waitForExistenceWithTimeout:6]);
+    [self capture:@"Selected text"];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    [word pressForDuration:0.65 thenDragToCoordinate:[address coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]
+        withVelocity:300 thenHoldForDuration:0.55];
+    [self capture:@"Text dropped"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCTAssertEqualObjects(app.textViews.firstMatch.value, @"Example");
+}
+- (void)testAddressDrop {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *link = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([link waitForExistenceWithTimeout:25]);
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    [link pressForDuration:0.6 thenDragToElement:address withVelocity:350 thenHoldForDuration:0.6];
+    [self capture:@"Link dropped"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.textViews.firstMatch.value hasPrefix:@"https://www.iana.org/domains/reserved"]);
+    XCTAssertFalse(app.buttons[@"IANA-managed Reserved Domains"].firstMatch.exists);
+    [self capture:@"Drop review"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCTAssertTrue([app.buttons[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:20]);
+    XCTAssertTrue(app.buttons[@"Example Domains"].firstMatch.exists);
+}
 - (void)testLinkHoldActions {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
