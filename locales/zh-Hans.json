@@ -84,6 +84,7 @@
     "Cookies": "Cookie",
     "Ask lets this page request access. Leaving the page resets these choices.": "选择“询问”后，此页面可以请求访问权限。离开页面后将重置这些选项。",
     "Clear Site Data…": "清除网站数据…",
+    "Current Tab": "当前标签页",
     "Switch Tab": "切换标签页",
     "Close Peek (Esc)": "关闭速览（Esc）",
     "Say Hi to AGC Browser": "认识一下 AGC Browser",

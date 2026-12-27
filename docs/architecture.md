@@ -2873,5 +2873,9 @@ Nook 1.7.0 sidebar TopBarView tracks hover while NookiOS relies on the platform.
 
 Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift treats drag identifiers as internal tab moves. Do not trust external strings as local IDs. Chromium iOS drag_and_drop/model/url_drag_drop_handler.mm offers one URL copy. MyPHP receives one provider on a declared target and rejects stale, oversized or invalid input. Distinguish untrusted drafts from host navigation. Require explicit submission in a regular workspace. No local file URLs, no automatic uploads or searches.
 
+### AGC-357 — Isolate sheet accessibility and identify the current tab
+
+Nook 1.7.0 NookiOS/Chrome/TabSheet.swift labels separate controls. Chromium iOS shared/ui/util/accessibility_util.mm adapts timing to VoiceOver. The defect here was hierarchy, not timing: keep existing sheet motion, exclude underlying web elements until dismissal and exclude the outgoing sheet immediately. Read the current host as an address value, never its query. Localize Current Tab in 34 catalogs and seal tab titles as verbatim text. Test the actual AX tree, not spoken output.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

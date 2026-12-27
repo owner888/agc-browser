@@ -11,6 +11,9 @@ final class BrowserTabOverview
     public static function view(BrowserState $s): View
     {
         $rows = $s->visibleTabs();
+        $current = String(localized: 'Current Tab');
+        $switch = String(localized: 'Switch Tab');
+        $close = String(localized: 'Close Tab');
         return VStack(spacing: 8)(
             HStack()(
                 Text('Switch Tab')->font(\Font::headline),
@@ -19,7 +22,7 @@ final class BrowserTabOverview
                 Button('Done', action: fn() => $s->overviewVisible = false)->frame(height: 44),
             ),
             Divider(),
-            ListView($rows, id: 'id')(static function (array $row) use ($s): View {
+            ListView($rows, id: 'id')(static function (array $row) use ($s, $current, $switch, $close): View {
                 $id = $row['id'];
                 $title = $s->tabLabel($row);
                 $selected = $s->tabs->selection === $id;
@@ -49,11 +52,12 @@ final class BrowserTabOverview
                         )->frame(maxWidth: INF, height: 92),
                     )
                         ->buttonStyle(\ButtonStyle::plain)
-                        ->accessibilityLabel(String(localized: 'Switch Tab') . ' · ' . $title),
+                        ->accessibilityLabel(Text(verbatim: $switch . ' · ' . $title))
+                        ->accessibilityValue(implode(' · ', array_filter([$selected ? $current : '', $host]))),
                     Button('Close Tab', action: fn() => $s->chooseOverviewTab($id, true), systemImage: 'xmark')
                         ->labelStyle(\LabelStyle::iconOnly)
                         ->frame(width: 44, height: 44)
-                        ->accessibilityLabel(String(localized: 'Close Tab') . ' · ' . $title),
+                        ->accessibilityLabel(Text(verbatim: $close . ' · ' . $title)),
                 );
             })
                 ->listStyle(\ListStyle::plain)

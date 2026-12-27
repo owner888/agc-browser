@@ -2041,6 +2041,32 @@
     [done click];
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
 }
+- (void)testAccessibleSheet {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:10]);
+    [self capture:@"Accessible overview"];
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:5]);
+    XCUIElement *select = [self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"];
+    XCUIElement *close = [self button:app named:@"Close Tab · Example Domain" chinese:@"关闭标签页 · Example Domain"];
+    XCTAssertTrue(select.hittable && close.hittable);
+    XCTAssertTrue([select.value containsString:@"example.com"]);
+    XCTAssertTrue([select.value containsString:@"Current Tab"] || [select.value containsString:@"当前标签页"]);
+    XCTAssertGreaterThanOrEqual(CGRectGetHeight(close.frame), 44);
+    [done tap];
+    [self capture:@"Dismissing overview"];
+    XCUIElement *restored = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([restored waitForExistenceWithTimeout:10]);
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    XCTAssertEqualObjects(address.value, @"example.com");
+    [self capture:@"Accessible page"];
+}
 - (void)testOverview {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
@@ -2079,7 +2105,7 @@
     [self menu:app choose:@"Reading" chinese:@"阅读"];
     XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
     XCTAssertTrue([done waitForExistenceWithTimeout:10]);
-    XCUIElement *paragraph = [app.staticTexts matchingPredicate:
+    XCUIElement *paragraph = [app.otherElements matchingPredicate:
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([paragraph waitForExistenceWithTimeout:8]);
     [self capture:@"Reader"];

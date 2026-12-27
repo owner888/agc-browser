@@ -492,6 +492,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
                         ->pointerStyle(\MyPHP\UI\Cursor::Text)
                         ->frame(maxWidth: INF, height: $touch ? 44 : 32, alignment: Alignment::leading)
                         ->accessibilityLabel('Address')
+                        ->accessibilityValue($displayAddress['host'])
                         ->help('Search or enter address'),
                 ),
                 !$this->addressPanelVisible()
