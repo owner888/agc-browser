@@ -2837,5 +2837,9 @@ Nook 1.7.0 PageSession+PDF+macOS.swift saves main resource bytes via a platform-
 
 Nook 1.7.0 WKWebView+Print+macOS.swift attaches an operation to the window; Chromium iOS print_tab_helper.mm and print_activity.mm wait for a valid presenter. Use the existing shared printCurrentPage after Actions closes, with an exact tab and URL recheck. MyPHP a11a78a2 attaches the WebKit formatter directly to UIKit. No script-triggered host jobs, frame SPI or alternative engine.
 
+### AGC-348 — Verify exporting a printed web page to Files as PDF
+
+Nook 1.7.0 WKWebView+Print+macOS.swift and Chromium iOS print_activity.mm defer output to the platform. The system share action inside the print panel already generates a paginated PDF. Use that action with the chosen print settings; no new renderer, file permissions or PHP copy. This differs from downloading a newly fetched original PDF.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

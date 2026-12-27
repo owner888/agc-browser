@@ -1904,6 +1904,14 @@
 }
 
 - (void)testPrintPage {
+    [self printPageWithExport:NO];
+}
+
+- (void)testExportWebPDF {
+    [self printPageWithExport:YES];
+}
+
+- (void)printPageWithExport:(BOOL)exportPDF {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
     XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
@@ -1914,6 +1922,24 @@
         [NSPredicate predicateWithFormat:@"label CONTAINS[c] 'printer' OR label CONTAINS '打印机'"]].firstMatch;
     XCTAssertTrue([printer waitForExistenceWithTimeout:12]);
     [self capture:@"Print options"];
+    if (exportPDF) {
+        [self press:app named:@"Share" chinese:@"共享"];
+        XCUIElement *files = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label CONTAINS[c] 'Save to Files' OR (label CONTAINS '文件' AND label CONTAINS '存')"]].firstMatch;
+        XCTAssertTrue([files waitForExistenceWithTimeout:12]);
+        [self capture:@"Print PDF share"];
+        [files tap];
+        XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
+        XCTAssertTrue([save waitForExistenceWithTimeout:12]);
+        [self capture:@"Web PDF Files"];
+        [self press:app named:@"Cancel" chinese:@"取消"];
+        XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
+        if (files.exists) {
+            [[app coordinateWithNormalizedOffset:CGVectorMake(.17,.5)] tap];
+            XCTAssertTrue([files waitForNonExistenceWithTimeout:8]);
+        }
+        XCTAssertTrue([printer waitForExistenceWithTimeout:8]);
+    }
     XCUIElement *dismiss = [app.buttons matchingPredicate:
         [NSPredicate predicateWithFormat:@"label IN {'Close','Cancel','关闭','取消'}"]].firstMatch;
     XCTAssertTrue([dismiss waitForExistenceWithTimeout:6]);
