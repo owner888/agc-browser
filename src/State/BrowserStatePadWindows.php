@@ -13,6 +13,77 @@ trait BrowserStatePadWindows
     private ?array $padTransfer = null;
     private ?\WeakMap $padOwners = null;
 
+    private ?string $padSession = null;
+
+    public function canRestorePadTabs(): bool
+    {
+        return $this->profiles->webKitWorkspace || $this->padSession !== null;
+    }
+
+    public function attachPadSession(string $file): void
+    {
+        if (
+            !$this->preview
+            || !$this->profiles->inMemory()
+            || $this->isPrivate()
+            || $this->tabs->items
+            || $this->padSession !== null
+        ) {
+            throw new \LogicException('Expected a new temporary window');
+        }
+        $this->padSession = $file;
+        $this->restoreSession = is_file($file);
+        if (!$this->restoreSession) {
+            return;
+        }
+        $data = filesize($file) <= 131072 ? json_decode(file_get_contents($file), true, 4) : null;
+        $urls = $data['urls'] ?? null;
+        if (
+            !is_array($urls)
+            || !array_is_list($urls)
+            || count($urls) > IPad\WebKitPreview::TAB_LIMIT
+            || !is_int($data['active'] ?? null)
+            || array_any($urls, static fn($url) => !is_string($url) || !self::restorableWebKitURL($url))
+        ) {
+            throw new \RuntimeException('Invalid tab snapshot');
+        }
+        foreach ($urls as $i => $url) {
+            $this->tabs->add(
+                $url,
+                select: $i === 0 || $i === $data['active'],
+                spaceId: $this->spaces->selection,
+                lazy: true,
+            );
+        }
+    }
+
+    private function savePadSession(): void
+    {
+        $file = $this->padSession;
+        if (!$this->restoreSession) {
+            if (is_file($file) && !unlink($file)) {
+                $this->restoreSession = true;
+                throw new \RuntimeException('Cannot remove window');
+            }
+            return;
+        }
+        $urls = [];
+        $active = 0;
+        foreach ($this->tabs->items as $id => $tab) {
+            if ($tab['profileId'] !== null || $tab['savedId'] !== null || !self::restorableWebKitURL($tab['url'])) {
+                continue;
+            }
+            if ($id === $this->tabs->selection) {
+                $active = count($urls);
+            }
+            $urls[] = $tab['url'];
+        }
+        BrowserPadSessions::replace($file, json_encode(
+            compact('active', 'urls'),
+            JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
+        ));
+    }
+
     public function canMovePadTab(): bool
     {
         $tab = $this->tabs->active();

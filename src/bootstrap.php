@@ -6,6 +6,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../locales/Locales.php'; // the catalogs of locales/, which myphp generate writes: their languages are the browser's
 foreach ([
     'BrowserId',
+    'BrowserPadSessions',
     'BrowserTabs',
     'FindState',
     'CommandPaletteState',

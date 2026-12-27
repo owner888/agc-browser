@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\{BrowserProfiles, BrowserState, IPad\WebKitPreview};
+use AgcBrowser\{BrowserPadSessions, BrowserProfiles, BrowserState, IPad\WebKitPreview};
 use MyPHP\{App, Device, DevTools, PageOptions, Window, WindowOptions};
 use MyPHP\Native\iOS;
 use MyPHP\UI\Content;
@@ -30,23 +30,30 @@ App::whenReady(static function () use ($preview): void {
         MyPHP\Logger::error('Cannot prepare preview rules: ' . $error->getMessage(), 'browser');
     }
     $states = [];
-    $primary = null;
+    $initial = true;
     iOS::windows(
-        connect: static function (int $id, string $session, string $ticket) use (&$states, &$primary, $preview): void {
-            if (!$states) {
-                $primary = $session;
-            }
+        connect: static function (int $id, string $session, string $ticket) use (&$states, &$initial, $preview): void {
             try {
-                // Only one connection may write the saved workspace. Other windows
-                // have their own scratch catalog and ephemeral WebKit session.
-                $profiles = $session === $primary
-                && !array_any($states, static fn(BrowserState $s) => $s->profiles->webKitWorkspace)
-                    ? BrowserProfiles::iPad(App::path(MyPHP\PathName::UserData))
-                    : BrowserProfiles::memory();
+                $root = App::path(MyPHP\PathName::UserData);
+                $file = BrowserPadSessions::snapshot($root, $session, [
+                    ...array_keys(BrowserPadSessions::open()),
+                    $session,
+                ]);
+                if ($file === null && array_any($states, static fn(BrowserState $s) => $s->profiles->webKitWorkspace)) {
+                    throw new RuntimeException('The saved window is still connected');
+                }
+                $profiles = $file === null ? BrowserProfiles::iPad($root) : BrowserProfiles::memory();
                 $state = new BrowserState($profiles, preview: $preview);
-                $state->claimWindowRecord();
-            } catch (Throwable) {
-                MyPHP\Logger::error('Cannot open the iPad workspace. Using temporary storage.', 'browser');
+                if ($file !== null) {
+                    $state->attachPadSession($file);
+                } else {
+                    $state->claimWindowRecord();
+                }
+            } catch (Throwable $e) {
+                MyPHP\Logger::error(
+                    'Cannot open the iPad workspace. Using temporary storage: ' . $e::class . ':' . $e->getLine(),
+                    'browser',
+                );
                 $state = new BrowserState(BrowserProfiles::memory(), preview: $preview);
                 $state->error = 'Cannot open the saved workspace. This session is temporary.';
                 $state->showError = true;
@@ -57,6 +64,12 @@ App::whenReady(static function () use ($preview): void {
                 content: Content::file(__DIR__ . '/view.php', $state),
                 page: new PageOptions(devTools: DevTools::Disabled),
             ));
+            if ($initial && isset($root) && $state->canRestorePadTabs()) {
+                $initial = false;
+                $state->window->on('readyToShow', static fn() => App::later(
+                    static fn() => BrowserPadSessions::reconnect($root, $session),
+                ));
+            }
             $state->window->on('closed', static function () use (&$states, $id): void {
                 $state = $states[$id];
                 unset($states[$id]);

@@ -101,6 +101,44 @@
     XCTAssertTrue([original waitForExistenceWithTimeout:8]);
     [self expandBrowser:app];
 }
+- (void)testReconnectWindows {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self toggleRestore:app from:NO];
+    [self floatBrowser:app];
+    [self menu:app choose:@"New Temporary Window" chinese:@"新建临时窗口"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:12]);
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *front = app.windows.firstMatch;
+    XCTAssertTrue([front.buttons[@"Example Domains"] waitForExistenceWithTimeout:25]);
+    [self toggleRestore:app from:NO];
+    [self capture:@"Before reconnect"];
+    [self verifyReconnect:app];
+}
+- (void)verifyReconnect:(XCUIApplication *)app {
+    [app launch];
+    XCUIElement *front = app.windows.firstMatch;
+    XCTAssertTrue([front waitForExistenceWithTimeout:15]);
+    [self capture:@"After reconnect"];
+    XCTAssertTrue([app.buttons[@"Example Domains"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    XCTAssertFalse(front.buttons[@"Example Domains"].exists && front.buttons[@"Example Domain"].exists);
+    [self capture:@"Restored independent windows"];
+    NSString *first = front.buttons[@"Example Domain"].exists ? @"Example Domain" : @"Example Domains";
+    NSString *last = [first isEqualToString:@"Example Domain"] ? @"Example Domains" : @"Example Domain";
+    [self toggleRestore:app from:YES];
+    [self closeFloating:front];
+    XCTAssertTrue([app.buttons[first].firstMatch waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue([front.buttons[last] waitForExistenceWithTimeout:10]);
+    [self capture:@"Surviving restored window"];
+    [app launch];
+    XCTAssertTrue([front.buttons[last] waitForExistenceWithTimeout:25]);
+    XCTAssertFalse(app.buttons[first].firstMatch.exists);
+    [self capture:@"Remaining session only"];
+    [self toggleRestore:app from:YES];
+    if (front.frame.size.height < 1200) [self expandBrowser:app];
+}
 - (void)testIndependentWindows {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
@@ -605,7 +643,7 @@
     }];
     [self expectationForPredicate:changed evaluatedWithObject:restore handler:nil];
     [self waitForExpectationsWithTimeout:6 handler:nil];
-    [[app.webViews.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.2,.2)] tap];
+    [[app.windows.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.9,.32)] tap];
     XCTAssertTrue([restore waitForNonExistenceWithTimeout:6]);
 }
 - (void)testWorkspaceRelaunch {

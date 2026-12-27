@@ -8,7 +8,7 @@ use AgcBrowser\IPad\WebKitPreview;
 use MyPHP\{Session, WebView};
 use WeakReference;
 
-/** The iPad window can present a private workspace, never a second native window. */
+/** Each iPad window can present its own private workspace. */
 trait BrowserStateWebKit
 {
     private ?WeakReference $privateOwner = null;
@@ -248,7 +248,7 @@ trait BrowserStateWebKit
     {
         $tab = $this->tabs->items[$id] ?? null;
         if (
-            !$this->profiles->webKitWorkspace
+            !$this->canRestorePadTabs()
             || $this->window === null
             || $this->window->isDestroyed()
             || !$this->preview?->browsing()
@@ -374,6 +374,14 @@ trait BrowserStateWebKit
     /** Save only on consent, scene deactivation and orderly close, never from scrolling or WebKit callbacks. */
     public function saveWebKitWorkspace(): void
     {
+        if ($this->padSession !== null && !$this->closed && !$this->isPrivate()) {
+            try {
+                $this->savePadSession();
+            } catch (\Throwable) {
+                $this->report('The operation couldn’t be completed.');
+            }
+            return;
+        }
         if (!$this->profiles->webKitWorkspace || $this->isPrivate() || $this->closed || $this->windowKey === '') {
             return;
         }

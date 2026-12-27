@@ -66,6 +66,38 @@ try {
     same([], $primary->otherWindows(), 'no desktop tab sharing across WebKit scene hosts');
     same([], $open()->tabs->items, 'a second scene cannot save its tabs into the regular catalog');
     $primary->windowClosed();
+    $scene = AgcBrowser\BrowserPadSessions::snapshot(...);
+    same(null, $scene($dir, 'a', ['a']), 'first connected scene gets primary catalog');
+    $file = $scene($dir, 'b', ['a', 'b']);
+    $extra = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+    $extra->attachPadSession($file);
+    check(!$extra->restoreSession && !is_file($file), 'auxiliary persistence requires local opt-in');
+    foreach (['one', 'two', 'auth?code=secret'] as $url) {
+        $extra->openTab();
+        $extra->tabs->commit($extra->tabs->selection, "https://example.org/$url");
+    }
+    $extra->tabs->selection = 'tab-2';
+    $extra->setRestoreSession(true);
+    $extra->startPrivateBrowsing()->tabs->commit('tab-1', 'https://example.org/private');
+    $extra->windowClosed();
+    same($file, $scene($dir, 'b', ['b', 'a']), 'reverse connection order preserves session');
+    same(null, $scene($dir, 'a', ['b', 'a']), 'primary follows session');
+    $again = new BrowserState(BrowserProfiles::memory(), preview: $preview);
+    $again->attachPadSession($file);
+    same(
+        ['https://example.org/one', 'https://example.org/two'],
+        array_column($again->tabs->items, 'url'),
+        'exclude private and callback URLs',
+    );
+    same('tab-2', $again->tabs->selection, 'auxiliary selection');
+    $again->setRestoreSession(false);
+    check(!is_file($file), 'disable wipes extra snapshot');
+    $again->setRestoreSession(true);
+    $again->windowClosed();
+    $scene($dir, 'a', ['a']);
+    check(!is_file($file), 'retire discarded UIKit session');
+    unlink($dir . '/WindowTabs/primary');
+    rmdir($dir . '/WindowTabs');
 
     $capacity = $open();
     for ($i = 0; $i < 50; ++$i) {

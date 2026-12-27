@@ -169,7 +169,7 @@ final class BrowserCreateMenu
                     fn() => $s->requestPadMove($site['tab']),
                 )
                 : null,
-            $s->profiles->webKitWorkspace
+            $s->canRestorePadTabs()
                 ? Toggle('Restore tabs on startup', isOn: $restore)
                     ->accessibilityLabel('Restore tabs on startup')
                     ->frame(height: self::ROW)
