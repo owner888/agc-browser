@@ -348,8 +348,7 @@
     XCTAssertTrue(iana.exists);
     [self capture:@"Split survivor"];
 }
-- (void)testFilesExport {
-    XCUIApplication *app = [self openPreview];
+- (XCUIElement *)cancelExport:(XCUIApplication *)app {
     [self navigate:app to:@"www.selenium.dev/selenium/web/downloads/download.html"];
     XCUIElement *file = app.webViews.links[@"File 1"].firstMatch;
     XCTAssertTrue([file waitForExistenceWithTimeout:25]);
@@ -357,9 +356,21 @@
     [self press:app named:@"Save Download" chinese:@"保存下载"];
     XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
     XCTAssertTrue([save waitForExistenceWithTimeout:20]);
+    [self capture:@"Export confirmation"];
     [self press:app named:@"Cancel" chinese:@"取消"];
     XCTAssertTrue([save waitForNonExistenceWithTimeout:10]);
     XCTAssertTrue([file waitForExistenceWithTimeout:10]);
+    return file;
+}
+- (void)testCancelExport {
+    XCUIApplication *app = [self openPreview];
+    [self cancelExport:app];
+    [self capture:@"Cancelled export"];
+}
+- (void)testFilesExport {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *file = [self cancelExport:app];
+    XCUIElement *save = [self button:app named:@"Save" chinese:@"保存"];
     [file tap];
     [self press:app named:@"Save Download" chinese:@"保存下载"];
     XCTAssertTrue([save waitForExistenceWithTimeout:20]);

@@ -2750,5 +2750,17 @@ and key. No tracing is in the app. Do not turn a plain L into Command-L,
 prime a hidden text field, or retry. Keep the opt-in cold failure visible.
 This evidence is specific to simulator event delivery, not physical input.
 
+### AGC-335 — Follow bounded same-origin redirects for fresh downloads
+
+Nook v1.7.0 `NookiOS/Downloads.swift` relies on WKDownload and Files.
+Chromium `ios/web/download/download_task_impl.mm` distinguishes the
+original request from the redirected resource. Retain our explicit
+Files confirmation, generated filename and limits. Opt into MyPHP
+d7e92cf9 on regular online pages only. The native job follows at most
+three same-origin HTTPS GET hops; redirected downloads do not inherit
+resume validators or checkpoints. There is no URL forwarding in PHP.
+The offline fixture compares staged bytes and server receipts. The
+installed Selenium test cancels Files without overwriting prior tests.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
