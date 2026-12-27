@@ -30,7 +30,20 @@ try {
     $state->showError = true;
 }
 App::onDidResignActive($state->resignWebKitWorkspace(...));
-App::whenReady(static function () use ($state, $preview): void {
+$ready = false;
+$pendingAddress = null;
+App::onOpenURL(static function (string $input) use ($state, &$ready, &$pendingAddress): void {
+    $address = BrowserState::externalWebKitAddress($input);
+    if ($address === null) {
+        return;
+    }
+    if (!$ready) {
+        $pendingAddress ??= $address;
+        return;
+    }
+    $state->reviewWebKitAddress($address);
+});
+App::whenReady(static function () use ($state, $preview, &$ready, &$pendingAddress): void {
     try {
         $preview->prepare();
     } catch (Throwable $error) {
@@ -45,5 +58,10 @@ App::whenReady(static function () use ($state, $preview): void {
     ));
     $state->window->on('closed', static fn() => $state->windowClosed());
     $state->startWebKitWorkspace();
+    $ready = true;
+    if ($pendingAddress !== null) {
+        $state->reviewWebKitAddress($pendingAddress);
+        $pendingAddress = null;
+    }
 });
 App::run();

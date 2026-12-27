@@ -134,6 +134,27 @@ try {
         check(!BrowserState::translationCandidate($url), 'no translation handoff: ' . $url);
     }
 
+    check(
+        BrowserState::externalWebKitAddress('agcbrowser://example.com/doc') === 'https://example.com/doc',
+        'custom scheme draft',
+    );
+    check(BrowserState::externalWebKitAddress('https://example.com/') === 'https://example.com/', 'system HTTPS draft');
+    foreach ([
+        'file:///tmp/a',
+        'http://example.com',
+        'agcbrowser://localhost',
+        'agcbrowser://x.local',
+        'agcbrowser://127.0.0.1',
+        'agcbrowser://a@b.com',
+        'agcbrowser://example.com:8080',
+        'agcbrowser://example.com/?code=secret',
+        'agcbrowser://example.com/#token',
+        'agcbrowser://example.com/%00',
+        'agcbrowser://example.com/' . str_repeat('a', 486),
+    ] as $invalid) {
+        check(BrowserState::externalWebKitAddress($invalid) === null, 'reject unsafe external event');
+    }
+
     $reader = $open();
     $reader->readerHost = 'example.com';
     $reader->readerVisible = true;

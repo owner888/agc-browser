@@ -8,6 +8,9 @@
     "ios": {
         "infoPlist": {
             "UIDeviceFamily": [2],
+            "CFBundleURLTypes": [
+                {"CFBundleURLName": "com.agc.browser.ipad.preview.address", "CFBundleURLSchemes": ["agcbrowser"]}
+            ],
             "UIBackgroundModes": ["processing", "audio"],
             "BGTaskSchedulerPermittedIdentifiers": ["com.agc.browser.ipad.preview.myphp.download.*"],
             "NSPhotoLibraryAddUsageDescription": "Save a website image to Photos only when you choose Save to Photos.",

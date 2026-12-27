@@ -166,6 +166,42 @@ trait BrowserStateWebKit
     }
 
     /** No CEF history or native view handles are carried across launches. */
+    /** A custom scheme may come from any application. Never accept a truncated launcher event. */
+    public static function externalWebKitAddress(string $input): ?string
+    {
+        if (
+            strlen($input) >= 511
+            || !preg_match('~^(?:agcbrowser|https)://([a-z0-9.-]+(?:/[a-z0-9_./-]*)?)$~iD', $input, $parts)
+        ) {
+            return null;
+        }
+        $url = 'https://' . $parts[1];
+        return self::restorableWebKitURL($url) && !BrowserRouting::isLikelyOAuthPopup($url) ? $url : null;
+    }
+
+    public function reviewWebKitAddress(string $address): void
+    {
+        if (
+            !$this->preview?->browsing()
+            || !$this->canOpenTab()
+            || $this->privateWorkspace !== null
+            || $this->isPrivate()
+            || $this->addressPanelVisible()
+            || $this->commandPalette->opening
+            || $this->libraryVisible
+            || $this->createMenuVisible
+            || $this->readerVisible
+            || $this->dialog->isVisible
+            || $this->themeEditorVisible
+            || $this->find->focused
+            || $this->linkOffer !== null
+            || self::externalWebKitAddress($address) !== $address
+        ) {
+            return;
+        }
+        $this->beginAddress(true, true, link: $address);
+    }
+
     public function startWebKitWorkspace(): void
     {
         if ($this->preview === null || $this->closed || $this->isPrivate()) {

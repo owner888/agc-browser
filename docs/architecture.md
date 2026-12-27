@@ -2853,5 +2853,9 @@ Nook 1.7.0 TabsController+Lookup.swift uses a restricted reader session for look
 
 Nook 1.7.0 PageSession+Translate.swift uses Apple Translation with a dedicated Swift content world and generation checks. Chromium iOS chrome_ios_translate_client.mm handles eligibility and UI. No public Objective-C equivalent for TranslationSession in this SDK. Reuse the existing desktop Google Translate website URL builder, not a new SDK or automatic script. Only offer on standard-mode, trusted regular simple HTTPS pages. Show the exact URL and target language in a native cancel-default dialog. Revalidate the site and document request on return. Never send page text, form data or session state from the browser. Do not treat the URL filters as a guarantee that a path is public. Keep the original tab, omit Google translation URLs from automatic visits and restoration. No claim of offline or in-place translation.
 
+### AGC-352 — Review external HTTPS drafts before opening a new tab
+
+Nook 1.7.0 NookiOS/RootView.swift forwards onOpenURL to navigate. Chromium iOS url_loading_browser_agent.mm delegates to scene interceptors. MyPHP already delivers scene URLs. Treat any caller as untrusted: a simple host/path only, reject the native 511-byte truncation boundary and sensitive addresses. Present one regular new-tab draft, never replace an edit, never load without review. UIKit custom scheme only, no HTTP registration, entitlement or default claim. MyPHP currently has one UIWindow/Metal input and permission owner and rejects a second Window and WebView transfer. Do not enable multiple scenes by Info.plist alone.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

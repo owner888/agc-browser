@@ -45,6 +45,12 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     $suggestions = $this->addressPanelVisible() ? $this->addressSuggestions() : [];
     $chosen = $this->selectedAddressSuggestion($suggestions);
     $shell
+        ->onAppear(function (): void {
+            // On a cold external launch the draft can precede the first frame.
+            if ($this->preview && $this->commandPalette->isVisible) {
+                $this->commandPaletteVisibilityChanged();
+            }
+        })
         ->onChange(of: $this->tabs->selection, action: fn() => $this->selectionChanged(true))
         ->onChange(of: $this->addressFocused, action: fn() => $this->addressFocusChanged())
         ->onChange(

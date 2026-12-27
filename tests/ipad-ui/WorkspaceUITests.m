@@ -9,6 +9,29 @@
 - (XCUIElement *)startSearch:(XCUIApplication *)app {
     return [self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"];
 }
+// Launch the installed preview with simctl openurl <UDID> agcbrowser://example.com/ before this test.
+- (void)testExternalAddress {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCTSkipIf(app.state == XCUIApplicationStateNotRunning, @"Requires the external-address fixture");
+    [app activate];
+    XCUIApplication *system = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    XCUIElement *alert = [system.alerts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS 'AGC Browser Preview'"]].firstMatch;
+    if ([alert waitForExistenceWithTimeout:3]) {
+        [[alert.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'打开', 'Open'}"]].firstMatch tap];
+    }
+    XCUIElement *field = app.textViews.firstMatch;
+    XCTAssertTrue([field waitForExistenceWithTimeout:12]);
+    if (!app.keyboards.firstMatch.exists) [field tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    XCTAssertEqualObjects(field.value, @"https://example.com/");
+    XCTAssertFalse(app.buttons[@"Example Domain"].firstMatch.exists);
+    [self capture:@"External draft"];
+    [app.keyboards.firstMatch.buttons[@"Go"] tap];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    [self capture:@"Confirmed external page"];
+}
 - (void)testStartPalette {
     XCUIApplication *app = [self openPreview];
     XCUIElement *search = [self startSearch:app];
