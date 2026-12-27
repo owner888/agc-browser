@@ -116,6 +116,24 @@ try {
     $icons->removeSaved($pin);
     same([], $open()->saved->items, 'deleting both destinations removes both icon records');
 
+    check(BrowserState::translationCandidate('https://www.iana.org/help/example-domains'), 'public article eligible');
+    foreach ([
+        'http://example.com/',
+        'https://u@example.com/',
+        'https://example.com/login',
+        'https://example.com/a#private',
+        'https://example.com/a?q=word',
+        'https://example.com/reset/abc',
+        'https://example.com/%61',
+        'https://example.com/file.pdf',
+        'https://login.example.com/',
+        'https://translate.google.com/',
+        'https://example-com.translate.goog/',
+        'https://localhost/',
+    ] as $url) {
+        check(!BrowserState::translationCandidate($url), 'no translation handoff: ' . $url);
+    }
+
     $reader = $open();
     $reader->readerHost = 'example.com';
     $reader->readerVisible = true;

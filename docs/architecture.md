@@ -2849,5 +2849,9 @@ Nook 1.7.0 WebContextMenu.swift separates system image copy from link commands; 
 
 Nook 1.7.0 TabsController+Lookup.swift uses a restricted reader session for lookup, not a general article overlay. Chromium iOS reader_mode_tab_helper.mm checks eligibility and drops failed distillation. MyPHP 52bb2594 runs a fixed, bounded client-world text query without changing web JavaScript policy. Keep the original view mounted, render only verbatim text in a transient virtualized MyPHP sheet with local font sizing. Reject stale results on selection, commit and scene resignation. Not Readability parity; some pages have no usable article or multiple candidates.
 
+### AGC-351 — Confirm public page translation in a separate iPad tab
+
+Nook 1.7.0 PageSession+Translate.swift uses Apple Translation with a dedicated Swift content world and generation checks. Chromium iOS chrome_ios_translate_client.mm handles eligibility and UI. No public Objective-C equivalent for TranslationSession in this SDK. Reuse the existing desktop Google Translate website URL builder, not a new SDK or automatic script. Only offer on standard-mode, trusted regular simple HTTPS pages. Show the exact URL and target language in a native cancel-default dialog. Revalidate the site and document request on return. Never send page text, form data or session state from the browser. Do not treat the URL filters as a guarantee that a path is public. Keep the original tab, omit Google translation URLs from automatic visits and restoration. No claim of offline or in-place translation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

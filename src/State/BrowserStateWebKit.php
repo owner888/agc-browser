@@ -100,7 +100,13 @@ trait BrowserStateWebKit
     /** Keep authorization requests and single-use responses out of automatic history and tab snapshots. */
     private static function restorableWebKitURL(string $url): bool
     {
-        if (!self::validWebKitURL($url) || BrowserRouting::isLikelyOAuth($url)) {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if (
+            !self::validWebKitURL($url)
+            || BrowserRouting::isLikelyOAuth($url)
+            || $host === 'translate.google.com'
+            || str_ends_with($host, '.translate.goog')
+        ) {
             return false;
         }
         foreach ([PHP_URL_QUERY, PHP_URL_FRAGMENT] as $part) {
@@ -391,16 +397,72 @@ trait BrowserStateWebKit
         return $site && !$this->isPrivate() && self::restorableWebKitURL($site['url']) ? $site['url'] : null;
     }
 
+    /** Never strip a sensitive field and then translate a different address. */
+    public static function translationCandidate(string $url): bool
+    {
+        return (
+            strlen($url) <= 180
+            && preg_match('~^https://[a-z0-9.-]+(?:/[a-z0-9_./-]*)?$~iD', $url) === 1
+            && self::restorableWebKitURL($url)
+            && !BrowserRouting::isLikelyOAuthPopup($url)
+            && !preg_match(
+                '~/(?:account|auth|session|password|reset|verify|token|payment|checkout|invite|secret|private|oauth|admin)~i',
+                $url,
+            )
+            && !str_ends_with(strtolower($url), '.pdf')
+        );
+    }
+
+    public function canTranslateWebKitSite(array $site): bool
+    {
+        return (
+            $this->preview !== null
+            && !$this->preview->scriptless()
+            && !$this->isPrivate()
+            && $this->canOpenTab()
+            && $site === $this->webKitSiteDisplay()
+            && ($this->tabs->active()['secureContent'] ?? false) === true
+            && self::translationCandidate($site['url'])
+        );
+    }
+
+    public function translateWebKitSite(array $site): void
+    {
+        if (!$this->canTranslateWebKitSite($site)) {
+            return;
+        }
+        $request = $this->documentRequest;
+        $locale = \MyPHP\App::locale();
+        $target = match ($locale) {
+            'zh-Hans' => 'zh-CN',
+            'zh-Hant' => 'zh-TW',
+            'nb' => 'no',
+            default => explode('-', $locale)[0],
+        };
+        $result = \MyPHP\Dialog::message(new \MyPHP\MessageOptions(
+            parent: $this->window,
+            type: 'question',
+            message: String(localized: 'Send this URL to Google Translate?'),
+            detail: $site['url'] . "\n→ " . \MyPHP\I18n::autonym($locale),
+            buttons: [String(localized: 'Cancel'), String(localized: 'Open in New Tab')],
+            cancelButton: 0,
+            defaultButton: 0,
+        ));
+        if ($result->button === 1 && $request === $this->documentRequest && $this->canTranslateWebKitSite($site)) {
+            $this->openTab(self::translationAddress($site['url'], $target));
+        }
+    }
+
     public bool $readerVisible = false;
     public string $readerHost = '';
     public int $readerFont = 20;
     /** @var list<string> */
     public array $readerText = [];
-    private int $readerRequest = 0;
+    private int $documentRequest = 0;
 
     public function closeReader(): void
     {
-        ++$this->readerRequest;
+        ++$this->documentRequest;
         $this->readerVisible = false;
         $this->readerHost = '';
         $this->readerText = [];
@@ -411,7 +473,7 @@ trait BrowserStateWebKit
         if ($site !== $this->webKitSiteDisplay() || $this->webKitShareURL() === null) {
             return;
         }
-        $request = ++$this->readerRequest;
+        $request = ++$this->documentRequest;
         $view = $this->activeView();
         try {
             $rows = $view?->page()->articleParagraphs($site['url']) ?? [];
@@ -419,7 +481,7 @@ trait BrowserStateWebKit
             $rows = [];
         }
         if (
-            $request !== $this->readerRequest
+            $request !== $this->documentRequest
             || $site !== $this->webKitSiteDisplay()
             || $view !== $this->activeView()
         ) {

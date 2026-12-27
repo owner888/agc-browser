@@ -163,6 +163,11 @@ final class BrowserCreateMenu
             $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
                 ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())
                 : null,
+            $site !== null && $s->canTranslateWebKitSite($site)
+                ? self::row($s, 'translation', 'Translate Page', 'translate', '', fn() => App::go(
+                    fn() => $s->translateWebKitSite($site),
+                ))
+                : null,
             $site !== null && $s->webKitShareURL() !== null && !$s->isCurrentPagePdf()
                 ? self::row($s, 'reader', 'Reading', 'text.book.closed', '', fn() => App::go(
                     fn() => $s->openReader($site),

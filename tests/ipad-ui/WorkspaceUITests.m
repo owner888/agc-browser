@@ -1919,6 +1919,45 @@
     [self capture:@"Callback omitted"];
 }
 
+// The translation provider receives only the public example.com address.
+- (void)testTranslation {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *source = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([source waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Actions" chinese:@"操作"];
+    XCUIElement *reader = [self button:app named:@"Reading" chinese:@"阅读"];
+    XCTAssertTrue([reader waitForExistenceWithTimeout:8]);
+    XCUIElement *translate = [self button:app named:@"Translate Page" chinese:@"翻译页面"];
+    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26) {
+        XCTAssertFalse(translate.exists);
+        [self capture:@"Scriptless actions"];
+        return;
+    }
+    XCTAssertTrue(translate.exists);
+    [translate tap];
+    XCUIElement *consent = app.alerts.firstMatch;
+    XCTAssertTrue([consent waitForExistenceWithTimeout:8]);
+    [self capture:@"Translation consent"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([consent waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(source.exists);
+    [self menu:app choose:@"Translate Page" chinese:@"翻译页面"];
+    XCTAssertTrue([consent waitForExistenceWithTimeout:8]);
+    [self press:app named:@"Open in New Tab" chinese:@"在新标签页中打开"];
+    XCUIElement *translation = [[app.webViews descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label CONTAINS '示例域' OR label CONTAINS '示例网域' OR label CONTAINS '该域名' OR label CONTAINS '此域名'"]].firstMatch;
+    XCTAssertTrue([translation waitForExistenceWithTimeout:30]);
+    XCUIElement *translatedTab = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH '示例域' OR label BEGINSWITH '示例网域'"]].firstMatch;
+    XCTAssertTrue([translatedTab waitForExistenceWithTimeout:15]);
+    [self capture:@"Translated page"];
+    [app.buttons[@"Example Domain"].firstMatch tap];
+    XCTAssertTrue([source waitForExistenceWithTimeout:10]);
+    [self capture:@"Original page"];
+}
+
 - (void)testReader {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

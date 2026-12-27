@@ -403,6 +403,13 @@ trait BrowserStateTools
         return true;
     }
 
+    private static function translationAddress(string $url, string $target): string
+    {
+        return (
+            'https://translate.google.com/translate?sl=auto&tl=' . rawurlencode($target) . '&u=' . rawurlencode($url)
+        );
+    }
+
     /** Translates current http(s) page or restores the original URL when already translated. */
     public function toggleTranslatePage(?string $targetLang = 'zh-CN'): void
     {
@@ -431,11 +438,7 @@ trait BrowserStateTools
             return;
         }
         $this->translatedOriginals[$id] = $url;
-        $translated =
-            'https://translate.google.com/translate?sl=auto&tl='
-            . rawurlencode($targetLang ?? 'zh-CN')
-            . '&u='
-            . rawurlencode($url);
+        $translated = self::translationAddress($url, $targetLang ?? 'zh-CN');
         if ($this->window !== null && !$this->window->isDestroyed()) {
             try {
                 $this->navigateTab($id, $translated);
