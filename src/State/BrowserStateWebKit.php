@@ -191,6 +191,7 @@ trait BrowserStateWebKit
             || $this->libraryVisible
             || $this->createMenuVisible
             || $this->readerVisible
+            || $this->overviewVisible
             || $this->dialog->isVisible
             || $this->themeEditorVisible
             || $this->find->focused
@@ -341,6 +342,7 @@ trait BrowserStateWebKit
     public function resignWebKitWorkspace(): void
     {
         $this->closeReader();
+        $this->clearTabPreviews();
         $this->directWebKitLinks = null;
         // WebKit invalidates the document prompt token on background entry.
         // Do not show an obsolete Ask selection or accept its queued action.
@@ -823,6 +825,7 @@ trait BrowserStateWebKit
         }
         $this->webKitMediaVisible = false;
         $this->webKitMedia = [];
+        $this->clearTabPreviews();
         $this->privateWorkspace = $child;
         return $child;
     }

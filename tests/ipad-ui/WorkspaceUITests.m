@@ -1981,6 +1981,35 @@
     [self capture:@"Original page"];
 }
 
+- (void)testOverview {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *title = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([title waitForExistenceWithTimeout:25]);
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([done waitForExistenceWithTimeout:10]);
+    [self capture:@"Tab preview"];
+    [done tap];
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    XCUIElement *select = [self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"];
+    XCTAssertTrue([select waitForExistenceWithTimeout:10]);
+    [self capture:@"Tab overview"];
+    [select tap];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:10]);
+    [self capture:@"Selected preview"];
+    [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+    [self press:app named:@"Close Tab · Example Domain" chinese:@"关闭标签页 · Example Domain"];
+    XCTAssertTrue([[self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"]
+        waitForNonExistenceWithTimeout:8]);
+    [self capture:@"Removed preview"];
+    [self press:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+}
 - (void)testReader {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

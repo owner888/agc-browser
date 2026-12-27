@@ -43,6 +43,7 @@ final class BrowserState
     use BrowserStateThemeSwipe;
     use BrowserStateWebKit;
     use BrowserStateWebKitSleep;
+    use BrowserStateTabOverview;
     use BrowserStateAddressMatches;
     use BrowserStateDragDrop;
     use BrowserStateProfilesPrivacy;
@@ -2144,7 +2145,7 @@ final class BrowserState
      */
     public function pageMouseDown(string $id): void
     {
-        unset($this->sleepableVisits[$id]);
+        unset($this->sleepableVisits[$id], $this->tabPreviews[$id]);
         if (
             $this->closed
             || $this->tabs->selection === $id
@@ -3345,6 +3346,7 @@ final class BrowserState
                 $this->navigationRequests[$id],
                 $this->tabLastActive[$id],
                 $this->sleepableVisits[$id],
+                $this->tabPreviews[$id],
                 $this->selectedTabIds[$id],
                 $this->autoReloads[$id],
                 $this->rendererCrashes[$id],
@@ -3437,6 +3439,7 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        unset($this->tabPreviews[$id]);
         if ($this->preview !== null && $this->tabs->selection === $id) {
             $this->closeReader();
         }
@@ -3920,6 +3923,7 @@ final class BrowserState
         $this->closedTabs = [];
         $this->tabLastActive = [];
         $this->sleepableVisits = [];
+        $this->clearTabPreviews();
         $this->addressMatches = [];
         $this->recentTabIds = [];
         $this->selectedTabIds = [];

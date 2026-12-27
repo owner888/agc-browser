@@ -58,6 +58,7 @@ trait BrowserStateWebKitSleep
 
     private function releaseWebKitVisits(): void
     {
+        $this->clearTabPreviews();
         foreach (array_keys($this->views) as $id) {
             $this->sleepWebKitTab($id, true);
         }
@@ -132,6 +133,7 @@ trait BrowserStateWebKitSleep
                 unset(
                     $this->views[$id],
                     $this->sleepableVisits[$id],
+                    $this->tabPreviews[$id],
                     $this->iconRequests[$id],
                     $this->navigationRequests[$id],
                 );

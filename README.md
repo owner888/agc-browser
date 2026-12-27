@@ -226,6 +226,7 @@ Long-press an unlinked image for native WebKit Share, Save to Photos or Copy. Sa
 Actions → Reading shows a temporary text-only article with adjustable type. Closing returns to the live page. Requires a suitable regular HTML page and the matching MyPHP launcher.
 On standard-mode iPadOS 27+, Actions → Translate Page asks before sending the shown URL to Google Translate in a new tab. Only confirm public URLs. No private, query/fragment, known sign-in or scriptless translation. Results depend on the provider.
 External apps can request review with `agcbrowser://example.com/` on iPad. This is a public custom scheme, not a secure callback or a default-browser registration. Only simple public host/path drafts are accepted. Review the HTTPS address and tap Go.
+Choose Actions → Switch Tab to see and close this Space’s regular tabs. Eligible untouched pages get a temporary preview when you open the sheet on that page. Other tabs show a placeholder. No preview file is saved.
 `testWebsiteScriptPolicy` checks a public Selenium page without running
 any host script. On 26 both the original title and text must remain;
 on 27 both must change. `testFilesExport` needs `www.selenium.dev` and a clean **On My iPad**

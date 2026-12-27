@@ -47,6 +47,7 @@ final class BrowserCreateMenu
             });
         }
         if ($s->canStartPrivateBrowsing()) {
+            $button->sheet(isPresented: $s->overviewVisible, content: fn() => BrowserTabOverview::view($s));
             $button->sheet(isPresented: $s->readerVisible, content: fn() => BrowserReader::view($s))
                 ->onChange(of: $s->readerVisible, action: static function () use ($s): void {
                     if (!$s->readerVisible && $s->readerText !== []) {
@@ -159,6 +160,11 @@ final class BrowserCreateMenu
                     ->accessibilityLabel('Keep website data')
                     ->frame(height: self::ROW)
                     ->padding(Edge::horizontal, 10)
+                : null,
+            $s->profiles->webKitWorkspace && $s->visibleTabs()
+                ? self::row($s, 'overview', 'Switch Tab', 'square.on.square', '', fn() => App::go(
+                    $s->showTabOverview(...),
+                ))
                 : null,
             $s->profiles->webKitWorkspace && count($s->tabs->items) > 1
                 ? self::row($s, 'idle-tabs', 'Unload Inactive Tabs', 'moon.zzz', '', fn() => $s->unloadInactiveTabs())

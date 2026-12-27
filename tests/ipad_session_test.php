@@ -45,7 +45,20 @@ try {
         $wide->frame(60);
         printf("48 iPad tabs at %d pt: %.2f ms/frame\n", $wide->w, (hrtime(true) - $start) / 60e6);
     }
-    unset($wide, $restored);
+    $overview = new Headless(fn() => \AgcBrowser\BrowserTabOverview::view($restored), 540, 820);
+    $overview->rt->touch = true;
+    $overview->theme = MyPHP\UI\Theme::phone(false);
+    $overview->frame(4);
+    $start = hrtime(true);
+    $overview->frame(60);
+    printf("48 overview tabs: %.2f ms/frame\n", (hrtime(true) - $start) / 60e6);
+    check(!$restored->isTabLoaded('tab-1'), 'overview never mounts discarded pages');
+    $restored->overviewVisible = true;
+    $restored->chooseOverviewTab('missing');
+    check($restored->overviewVisible, 'unknown overview target ignored');
+    $restored->resignWebKitWorkspace();
+    check(!$restored->overviewVisible, 'dismiss overview on resign');
+    unset($overview, $wide, $restored);
     $capacity->setRestoreSession(false);
     $capacity->closeTab($capacity->tabs->selection);
     check($capacity->canOpenTab(), 'closing reclaims capacity');

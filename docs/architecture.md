@@ -2857,5 +2857,9 @@ Nook 1.7.0 PageSession+Translate.swift uses Apple Translation with a dedicated S
 
 Nook 1.7.0 NookiOS/RootView.swift forwards onOpenURL to navigate. Chromium iOS url_loading_browser_agent.mm delegates to scene interceptors. MyPHP already delivers scene URLs. Treat any caller as untrusted: a simple host/path only, reject the native 511-byte truncation boundary and sensitive addresses. Present one regular new-tab draft, never replace an edit, never load without review. UIKit custom scheme only, no HTTP registration, entitlement or default claim. MyPHP currently has one UIWindow/Metal input and permission owner and rejects a second Window and WebView transfer. Do not enable multiple scenes by Info.plist alone.
 
+### AGC-353 — Switch and close ordinary tabs from a thumbnail overview
+
+Nook v1.7.0 NookiOS/Chrome/TabSheetRows.swift shares space ownership with the sidebar. Chromium iOS snapshots/model/snapshot_tab_helper.mm avoids failed loads and stale results. The touch sheet uses stable ordinary row IDs and ListView, not a second page instance. MyPHP WKSnapshotConfiguration only on explicit overview entry, secure frontmost unmodified first visits with simple URLs only. Up to eight in-memory previews. Evict on touch, navigation, close, unload, private entry, memory pressure or resign. No eager capture of hidden pages or private image cache.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
