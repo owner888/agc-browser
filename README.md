@@ -99,6 +99,8 @@ The loopback storage probe checks same-URL isolation, reload and reopening after
 
 For an **optional online** framework test, run `../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> --example-https`. It loads `https://example.com/` in a separate, isolated simulator view with WebKit certificate validation and tests Fetch before, during and after blocking that exact URL. For the **browser** integration test run `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1 ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-ID> tests/ipad_webkit_browsing.php` (insert `--ios26` before the file on 26). It opens example.com only; keyword submission is tested with a local blocking rule, not against the provider. To also submit the fixed sample query to DuckDuckGo HTML and check for an IANA result link, set `SIMCTL_CHILD_AGC_TEST_IPAD_SEARCH=1` in addition.
 
+Standard iPad pages allow `wss://` with the same URL host and port restrictions as HTTPS. Plain WS, scriptless and offline sockets remain blocked. Add `SIMCTL_CHILD_AGC_TEST_IPAD_WSS=1` to the online browsing fixture to send a fixed message to `wss://echo.websocket.org/` and check a loopback refusal.
+
 Use `tests/ipad_webkit_restore.php` instead of the browsing fixture with the same HTTPS opt-in to check regular session recovery in a disposable database. It only loads example.com.
 
 For an installed simulator run (verified on 26.0 and 27.2), boot an iPad Simulator in Xcode and run from the repository root:

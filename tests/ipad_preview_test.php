@@ -44,6 +44,42 @@ foreach ([
     }
 }
 check(!new WebKitPreview(online: true)->browsing(), 'a requested mode alone cannot grant navigation');
+$onlineRules = new ReflectionMethod(WebKitPreview::class, 'onlineRules');
+foreach (['standard', 'scriptless'] as $mode) {
+    $networkRules = json_decode($onlineRules->invoke(null, $mode), true, flags: JSON_THROW_ON_ERROR);
+    $admitted = static function (string $url) use ($networkRules): bool {
+        $blocked = false;
+        foreach ($networkRules as $rule) {
+            if (preg_match('~' . $rule['trigger']['url-filter'] . '~i', $url)) {
+                $blocked = $rule['action']['type'] === 'block';
+            }
+        }
+        return !$blocked;
+    };
+    check($admitted('https://example.org/'), "HTTPS retained in $mode");
+    same($mode === 'standard', $admitted('wss://live.example.org/socket'), "secure socket gate in $mode");
+    foreach ([
+        'ws://example.org/',
+        'http://example.org/',
+        'wss://user@example.org/',
+        'wss://example.org:8443/',
+    ] as $url) {
+        check(!$admitted($url), "$mode rejects $url");
+    }
+    foreach ([
+        'localhost',
+        '127.0.0.1',
+        '[::1]',
+        'test.localhost',
+        'a.local',
+        'a.internal',
+        'a.localdomain',
+        'x.arpa',
+        'x.onion',
+    ] as $host) {
+        check(!$admitted("wss://$host/") && !$admitted("https://$host/"), "$mode excludes $host");
+    }
+}
 $preview = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
 check(
     $preview->profiles->inMemory() && !$preview->allowsWebNavigation(),

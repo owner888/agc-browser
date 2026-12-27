@@ -88,6 +88,42 @@ App::whenReady(static function () use ($window): void {
         );
     };
     $checkScripts($view);
+    if (getenv('AGC_TEST_IPAD_WSS') === '1') {
+        // Only a fixed test message leaves the ephemeral view. Never send host or profile state.
+        $echo = $page->eval(<<<'JS'
+            new Promise(resolve => {
+                const ws = new WebSocket('wss://echo.websocket.org/');
+                const timer = setTimeout(() => finish('timeout'), 12000);
+                function finish(result) {
+                    clearTimeout(timer);
+                    ws.close();
+                    resolve(result);
+                }
+                ws.onopen = () => ws.send('agc-fixture');
+                ws.onmessage = e => { if (e.data === 'agc-fixture') finish('echo'); };
+                ws.onerror = () => finish('blocked');
+                ws.onclose = () => finish('closed');
+            })
+        JS);
+        $check($echo === ($mode === 'standard' ? 'echo' : 'blocked'), "WSS $mode: $echo");
+        echo "PASS: WSS $mode: $echo\n";
+        $sink = stream_socket_server('tcp://127.0.0.1:0');
+        try {
+            $address = stream_socket_get_name($sink, false);
+            $result = $page->eval(<<<JS
+                new Promise(resolve => {
+                    const socket = new WebSocket('wss://$address/');
+                    socket.onopen = () => { socket.close(); resolve('opened'); };
+                    socket.onerror = () => resolve('error');
+                })
+            JS);
+            $read = [$sink];
+            $write = $except = null;
+            $check($result === 'error' && stream_select($read, $write, $except, 0) === 0, 'no loopback WSS connection');
+        } finally {
+            fclose($sink);
+        }
+    }
     $s->showWebKitMedia();
     $check(
         $s->webKitMediaVisible && !$s->webKitMedia['context'] && $page->mediaCapturePrompts() === null,

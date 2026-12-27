@@ -99,25 +99,29 @@ final class WebKitPreview
         return $url;
     }
 
+    /** Restrict URL authorities before network access. Not a DNS or LAN firewall. */
+    private static function onlineRules(string $mode): string
+    {
+        $rule = static fn(string $filter, string $type = 'block') => [
+            'trigger' => ['url-filter' => $filter],
+            'action' => ['type' => $type],
+        ];
+        $rules = [$rule('^https?://'), $rule('^wss?://')];
+        foreach ($mode === 'standard' ? ['https', 'wss'] : ['https'] as $scheme) {
+            $rules[] = $rule("^$scheme://[a-z0-9.-]+[.][a-z][a-z-]+/", 'ignore-previous-rules');
+            foreach (['localhost', 'local', 'internal', 'localdomain', 'arpa', 'onion'] as $suffix) {
+                $rules[] = $rule("^$scheme://[a-z0-9.-]+[.]$suffix/");
+            }
+        }
+        return json_encode($rules, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
     /** Compile once from the startup Fiber, before the first native tab. */
     public function prepare(): void
     {
         if ($this->online) {
             $mode = iOS::isolatedURLMode() ?? throw new \LogicException('This launcher cannot open isolated websites.');
-            // Restrict URL authorities before network access. Not a DNS or LAN firewall.
-            $this->networkBlock ??= ContentRules::compile('agc.ipad.https', <<<'JSON'
-            [
-                {"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^wss?://"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.][a-z][a-z-]+/"},"action":{"type":"ignore-previous-rules"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]localhost/"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]local/"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]internal/"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]localdomain/"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]arpa/"},"action":{"type":"block"}},
-                {"trigger":{"url-filter":"^https://[a-z0-9.-]+[.]onion/"},"action":{"type":"block"}}
-            ]
-            JSON);
+            $this->networkBlock ??= ContentRules::compile('agc.ipad.https', self::onlineRules($mode));
             $this->mode = $mode;
             return;
         }

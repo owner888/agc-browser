@@ -2691,5 +2691,21 @@ These are synthetic provider and relying-site endpoints. No real account,
 credentials, paid transaction, multi-step provider, token exchange or
 unrestricted cross-origin window is implied.
 
+### AGC-331 — Allow public secure WebSockets on standard pages
+
+Nook v1.7.0 `ContentRuleListCompiler.swift` uses compiled native WebKit
+network rules, not a separate socket bridge. Chromium's
+`content/browser/websockets/websocket_connector_impl.cc` carries the
+origin into the network stack. Keep TLS, cookies and origin handling in
+WebKit. Generate the online list once; standard pages get the same DNS
+authority and default port restriction for WSS as for HTTPS. WS remains
+blocked. This is URL filtering, not a DNS or local network firewall.
+The 26 scriptless and offline policies do not acquire a socket exception.
+
+The opt-in Embed fixture sends a fixed public echo message via a fresh
+view on example.com. A host evaluation on 26 only tests the negative
+rule and is not evidence of site scripting. A loopback listener checks
+that the TLS attempt did not even connect.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
