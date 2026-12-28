@@ -92,6 +92,9 @@ App::whenReady(static function () use ($preview): void {
                 }
             }
             $state->startWebKitWorkspace();
+            if ($ticket === '' && !$state->tabs->items && !$state->showError && $state->allowsWebNavigation()) {
+                $state->startLikeArc();
+            }
         },
         resign: static function (int $id) use (&$states): void {
             $states[$id]->resignWebKitWorkspace();

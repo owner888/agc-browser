@@ -272,7 +272,7 @@ final class BrowserCreateMenu
                 'New Tab',
                 'plus.square',
                 $shortcut('new_tab'),
-                fn() => $s->openTab(),
+                fn() => $s->requestNewTab(),
                 !$s->canOpenTab(),
             ),
         )

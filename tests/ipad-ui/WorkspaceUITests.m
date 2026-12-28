@@ -10,7 +10,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     shot.name = name; shot.lifetime = XCTAttachmentLifetimeKeepAlways; [self addAttachment:shot];
 }
 - (XCUIElement *)startSearch:(XCUIApplication *)app {
-    return [self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"];
+    return [self button:app named:@"New Tab" chinese:@"新标签页"];
 }
 // Launch the installed preview with simctl openurl <UDID> agcbrowser://example.com/ before this test.
 - (void)testExternalAddress {
@@ -449,6 +449,50 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([actions waitForExistenceWithTimeout:10]);
     XCTAssertTrue([intro waitForExistenceWithTimeout:8]);
 }
+- (void)testSharedLaunch {
+    self.continueAfterFailure = NO;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
+    [app launch];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:12]);
+    XCTAssertTrue([app.keyboards.firstMatch.buttons[@"Go"] waitForExistenceWithTimeout:10]);
+    XCTAssertEqual(app.webViews.count, 0);
+    [self capture:@"Launch palette"];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(0.83,0.15)] tap];
+    XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:6]);
+    XCTAssertEqual(app.webViews.count, 0);
+    [self capture:@"Empty workspace"];
+}
+- (void)testNewTabDraft {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *newTab = [self startSearch:app];
+    XCTAssertEqual(app.webViews.count, 0);
+    XCTAssertFalse([self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"].exists);
+    [self capture:@"Empty"];
+    [newTab tap];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [self capture:@"New tab draft"];
+    [app typeText:@"example.com"];
+    [self submitAddress:keyboard];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Example"];
+    NSUInteger webElements = app.webViews.count;
+    [newTab tap];
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    [[app coordinateWithNormalizedOffset:CGVectorMake(0.78,0.22)] tap];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:10]);
+    XCTAssertTrue(body.exists);
+    XCTAssertEqual(app.webViews.count, webElements);
+    [self capture:@"Cancelled"];
+    [self press:app named:@"Close Tab" chinese:@"关闭标签页"];
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue(newTab.exists);
+    XCTAssertEqual(app.webViews.count, 0);
+}
 - (void)testSharedWelcome {
     self.continueAfterFailure = NO;
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
@@ -474,6 +518,11 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app launch];
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    if ([keyboard waitForExistenceWithTimeout:4]) {
+        [[app coordinateWithNormalizedOffset:CGVectorMake(0.82,0.17)] tap];
+        XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
+    }
     return app;
 }
 - (void)submitAddress:(XCUIElement *)keyboard {

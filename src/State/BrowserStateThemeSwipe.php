@@ -615,6 +615,19 @@ trait BrowserStateThemeSwipe
     }
 
     /** New Tab starts an address draft, not a visible or native blank tab. */
+    /** User intent is a draft. Explicit page creation is also used by split panes and fixtures. */
+    public function requestNewTab(?string $folderId = null): void
+    {
+        if (!$this->canOpenTab() || $this->onboardingVisible || $this->window?->isDestroyed()) {
+            return;
+        }
+        if (!$this->allowsWebNavigation()) {
+            $this->openPreviewTab(false);
+            return;
+        }
+        $this->beginAddress(true, true, $folderId);
+    }
+
     public function openTab(string $url = 'about:blank', bool $background = false, ?string $folderId = null): void
     {
         if ($this->closed || $this->window?->isDestroyed()) {
@@ -644,7 +657,7 @@ trait BrowserStateThemeSwipe
         }
         if ($url === 'about:blank') {
             if (!$background) {
-                $this->beginAddress(true, true, $folderId);
+                $this->requestNewTab($folderId);
             }
             return;
         }

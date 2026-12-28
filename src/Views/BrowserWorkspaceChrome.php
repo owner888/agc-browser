@@ -338,7 +338,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                                     ->padding(Edge::horizontal, 10)
                                     ->padding(Edge::top, 10),
                                 Button(
-                                    action: fn() => App::later(fn() => $this->openTab()),
+                                    action: fn() => App::later(fn() => $this->requestNewTab()),
                                     label: HStack(spacing: 8)(
                                         Image(systemName: 'plus')->font(Font::system(14, Weight::medium)),
                                         Text('New Tab')->font(Font::system(13, Weight::medium)),

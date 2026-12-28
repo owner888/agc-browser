@@ -195,13 +195,13 @@ trait BrowserStateWebKit
 
     public function reviewWebKitAddress(string $address, bool $fromDrop = false): void
     {
+        $emptyLaunch = !$fromDrop && !$this->tabs->items && $this->draftNewTab && $this->address === '';
         if (
             !$this->preview?->browsing()
             || !$this->canOpenTab()
             || $this->privateWorkspace !== null
             || $this->isPrivate()
-            || $this->addressPanelVisible()
-            || $this->commandPalette->opening
+            || !$emptyLaunch && ($this->addressPanelVisible() || $this->commandPalette->opening)
             || $this->libraryVisible
             || $this->createMenuVisible
             || $this->readerVisible
@@ -233,7 +233,6 @@ trait BrowserStateWebKit
             return;
         }
         if ($this->tabs->items === []) {
-            $this->openTab();
             return;
         }
         if ($this->preview->browsing()) {

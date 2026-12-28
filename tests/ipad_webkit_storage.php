@@ -48,6 +48,9 @@ App::whenReady(static function () use ($window): void {
     $s->claimWindowRecord();
     $s->window = $window;
     $visit = static function (BrowserState $state) use ($check) {
+        if ($state->tabs->items === []) {
+            $state->openTab();
+        }
         $page = $state->activeView()->page();
         RunLoop::await(static fn() => $page->url() === 'about:blank' && !$page->isLoading(), 5);
         $state->address = 'example.com';

@@ -12,7 +12,7 @@ $tabRow = fn(array $row) => Label(
         : (\MyPHP\Device::isTouch() && $row['url'] === 'about:blank' ? 'doc' : 'globe'),
     image: $row['favicon'],
 )->id('ord-row-' . $row['id'])->tag($row['id']);
-$openTab = fn() => App::later(fn() => $this->openTab());
+$openTab = fn() => App::later(fn() => $this->requestNewTab());
 // Compact Back clears selection with null. BrowserTabs uses '' for no active tab.
 $selection = new Binding(
     get: fn() => $this->tabs->selection !== '' ? $this->tabs->selection : null,
@@ -53,7 +53,7 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
     ) {
         $commands = [
             'l' => $this->openCommandBar(...),
-            't' => fn() => $this->canOpenTab() ? $this->openTab() : null,
+            't' => $this->requestNewTab(...),
             'w' => fn() => $tab !== null ? $this->closeTab($tab['id']) : null,
             'r' => fn() => $tab !== null && !($tab['loading'] ?? false) ? $this->reload($tab['id']) : null,
             'f' => $this->showFind(...),

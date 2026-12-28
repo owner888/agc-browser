@@ -33,6 +33,10 @@ App::whenReady(static function () use ($window): void {
     $s->setIdleUnloadMinutes(0);
     $s->window = $window;
     $s->startWebKitWorkspace();
+    if ($s->tabs->items || $window->webViewList()) {
+        throw new RuntimeException('Empty startup allocated a page');
+    }
+    $s->openTab();
     $host = FFI::cdef('void fixture_memory_warning(void); int fixture_page_press(int page_id);');
     $check = static function (bool $ok, string $msg): void {
         if (!$ok)

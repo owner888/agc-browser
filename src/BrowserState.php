@@ -1006,7 +1006,13 @@ final class BrowserState
         $this->address = '';
         App::later(function (): void {
             if (!$this->closed && !($this->window?->isDestroyed() ?? false) && !$this->onboardingVisible) {
-                $this->openTab();
+                if (
+                    $this->preview
+                    && ($this->tabs->selection !== '' || $this->addressPanelVisible() || $this->commandPalette->opening)
+                ) {
+                    return;
+                }
+                $this->requestNewTab();
             }
         });
     }

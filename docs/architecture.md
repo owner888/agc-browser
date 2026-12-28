@@ -3023,5 +3023,9 @@ Keep the iPad distribution entitlement check separate from a successful Xcode ex
 
 Reference: Nook 1.7.0 `Onboarding/OnboardingView.swift` owns the stage transition and skips unavailable choices; Chromium iOS `ios/chrome/app/scene_controller.mm` gates startup by scene. Neither supplies the AGC workspace in WKWebView. Keep macOS onboarding as the visual reference; use the same profile preference, stages and back/finish behavior, without reading desktop profile directories or claiming Chromium on iPad. Never put a second setup flow in a temporary or private window. No new rendering or storage engine is needed.
 
+### AGC-394 — Open a draft before creating a tab
+
+Nook 1.7.0 `CommandPalette/CommandPaletteView.swift` opens the submitted destination and `Packages/NookWeb/Sources/NookWeb/TabsController.swift` separates new, background and replacement placement. Chromium iOS `scene_controller.mm` distinguishes external launches. AGC `app.php` / `startLikeArc()` is the product baseline. Use the shared palette on empty launch, sidebar New Tab, ⌘T and Actions. No empty WebKit tab before submission. Keep existing restored pages and move tickets; private windows, empty split panes and lifecycle fixtures still need an explicit page. Existing TLS, redirect and URL review gates govern submissions. No new native work: avoid allocating a page altogether.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

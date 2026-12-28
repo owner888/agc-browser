@@ -245,9 +245,6 @@ trait BrowserStatePadWindows
         unset($this->padOwners[$view], $this->views[$id]);
         $this->removeTab($id, true);
         $target->selectionChanged();
-        if (!$this->tabs->items) {
-            $this->openTab();
-        }
         $this->saveWebKitWorkspace();
         $target->saveWebKitWorkspace();
         return true;
