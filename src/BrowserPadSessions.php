@@ -77,6 +77,11 @@ final class BrowserPadSessions
 
     public static function replace(string $file, string $data): void
     {
+        // Atomic replacement needs room for the whole new snapshot beside the old one.
+        $available = @disk_free_space(dirname($file));
+        if ($available !== false && $available < strlen($data)) {
+            throw new RuntimeException('Insufficient space to save window');
+        }
         $tmp = $file . '.tmp';
         if (file_put_contents($tmp, $data) !== strlen($data) || !rename($tmp, $file)) {
             if (is_file($tmp)) {

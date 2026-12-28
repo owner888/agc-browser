@@ -37,6 +37,7 @@
         }
     },
     "ios": {
+        "minimumVersion": "26.0",
         "infoPlist": {
             "UIDeviceFamily": [2],
             "MyPHPWebKitSystemLocationOnIOS26": true,

@@ -37,6 +37,9 @@ $set = "$project/ios/Assets.xcassets/AppIcon.appiconset";
 if (!mkdir($set, 0755, true) || !imagepng($icon, "$set/Icon.png")) {
     throw new RuntimeException('Cannot stage the iPad app icon.');
 }
+if (!copy("$root/ipad/PrivacyInfo.xcprivacy", "$project/ios/PrivacyInfo.xcprivacy")) {
+    throw new RuntimeException('Cannot stage the iPad privacy manifest.');
+}
 $catalog = [
     'images' => [['filename' => 'Icon.png', 'idiom' => 'universal', 'platform' => 'ios', 'size' => '1024x1024']],
     'info' => ['author' => 'xcode', 'version' => 1],

@@ -3009,5 +3009,11 @@ Use the root `myphp.json` for both products' name, identifier, version and sourc
 
 Treat identity as a product decision, not a consequence of the rendering engine or test channel. See MyPHP WF-05 (32bd404a): both native and 3D scaffolds carry the rule and a package check. Keep an existing store identifier stable and assess updates and storage before agreeing to a separate installation. Distribution is a different check: the local MyPHP iOS packager signs with a profile and matching local identity; an Xcode archive workflow with automatic export is not implicit in a CLI simulator build. Confirm the actual path and app record before authorizing upload.
 
+### AGC-390 — An inspectable iPad device archive before signing
+
+Use MyPHP IOS-TF-01 (`e19966e1`) with the existing staged app. Set `ios.minimumVersion` to 26.0; check the Mach-O and the bundle rather than inferring compatibility from the SDK. An app record, authorization to use the team, signing, validation and upload are distinct from an offline archive. No credentials or generated Xcode project belong in this repository.
+
+[Apple's required-reason categories](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype) and [reasons](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitypereasons) govern `ipad/PrivacyInfo.xcprivacy`. The device binary imports file metadata and filesystem calls; the launcher uses `systemUptime` for local deadlines. Declare app-container and user-selected file metadata, elapsed time and local write capacity. Before replacing the primary owner or an auxiliary snapshot, check room for the new bytes alongside the old file. On low space keep the old snapshot and surface the existing save failure or temporary-workspace notice; if capacity is unavailable, still handle actual write failures. Do not send capacity or timestamps to a website. Recheck disclosures, including any new SDK, telemetry or data collection, before distribution.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

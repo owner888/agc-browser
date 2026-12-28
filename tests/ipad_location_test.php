@@ -62,6 +62,12 @@ try {
             same($target->identifier, $config->identifier, 'same bundle identifier as macOS');
             same($target->name, $config->name, 'same display name as macOS');
             same($target->version, $config->version, 'same app version as macOS');
+            same('26.0', $config->ios->minimumVersion ?? null, 'minimum matches the supported iPadOS versions');
+            same(
+                file_get_contents("$root/ipad/PrivacyInfo.xcprivacy"),
+                @file_get_contents("$stage/ios/PrivacyInfo.xcprivacy"),
+                'stage the reviewed iPad privacy manifest',
+            );
             same(false, isset($config->chromium) || isset($config->macos), 'no desktop engine or permissions');
             same(0, $verify($stage), 'staged iPad capabilities');
             $image = "$stage/ios/Assets.xcassets/AppIcon.appiconset/Icon.png";

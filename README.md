@@ -25,6 +25,16 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 **TestFlight checklist:** use the same product identity, not a second preview ID.
 
+With MyPHP IOS-TF-01 or later, run this local inspection from the repository root on a Mac with Xcode:
+
+```sh
+project=$(sh scripts/stage-ipad.sh)
+MYPHP_NO_XCODE_PROVISION=1 myphp testflight -build 1 "$project"
+ls "$project/dist/testflight/"
+```
+
+This produces an **unsigned** iPad device archive, not an installable IPA. Build 1 is an example, not a reservation in App Store Connect. Never distribute a simulator build or an ad hoc copy. See [MyPHP mobile packaging](https://github.com/owner888/myphp/blob/main/docs/mobile.md) for separate online modes. Automatic provisioning can modify Apple signing assets; validation transmits the package to Apple. Both require authorization.
+
 1. Confirm the Apple team, explicit bundle ID and matching iOS app record in App Store Connect. Check the release version and choose an unused build number.
 2. Build for `iphoneos`, not `iphonesimulator`. Verify the distribution signing path, provisioning profile, entitlements, privacy declarations and packaged icon. A simulator signature or an `.ipa` filename is not enough.
 3. Validate the distribution build. Upload only when authorized. Verify processing and availability to the intended internal testers separately from App Store review.
