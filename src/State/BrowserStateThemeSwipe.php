@@ -614,7 +614,20 @@ trait BrowserStateThemeSwipe
         App::after(0.008, $step);
     }
 
-    /** New Tab starts an address draft, not a visible or native blank tab. */
+    private function saveFolderDestination(string $folderId, string $url): string
+    {
+        $id = $this->saved->create(
+            $this->spaces->selection,
+            BrowserSavedItems::PINNED,
+            $url,
+            $url,
+            null,
+            $folderId,
+        );
+        $this->saved->toggleFolder($folderId, true);
+        return $id;
+    }
+
     /** User intent is a draft. Explicit page creation is also used by split panes and fixtures. */
     public function requestNewTab(?string $folderId = null): void
     {
@@ -633,6 +646,7 @@ trait BrowserStateThemeSwipe
         if ($this->closed || $this->window?->isDestroyed()) {
             return;
         }
+        $targetFolder = !$background ? $folderId ?? $this->draftFolderId : $folderId;
         if ($this->preview !== null) {
             if ($url === 'about:blank') {
                 $this->openPreviewTab($background);
@@ -641,6 +655,20 @@ trait BrowserStateThemeSwipe
             } else {
                 try {
                     $url = WebKitPreview::destination($url);
+                    if ($targetFolder !== null) {
+                        if ($this->isPrivate() || !$this->canOpenTab() || !self::restorableWebKitURL($url)) {
+                            $this->report('The operation couldn’t be completed.');
+                            return;
+                        }
+                        $saved = $this->saveFolderDestination($targetFolder, $url);
+                        if (!$background) {
+                            $this->dismissAddress();
+                        }
+                        if ($this->openWebKitSaved($this->saved->get($saved), $background) === null) {
+                            $this->saved->remove($saved);
+                        }
+                        return;
+                    }
                     if (($id = $this->openPreviewTab($background, initial: false)) !== null) {
                         if (!$background) {
                             $this->dismissAddress();
@@ -661,7 +689,6 @@ trait BrowserStateThemeSwipe
             }
             return;
         }
-        $targetFolder = !$background ? $folderId ?? $this->draftFolderId : $folderId;
         if (!$background) {
             $this->draftNewTab = false;
             $this->addressFocused = false;
@@ -672,15 +699,7 @@ trait BrowserStateThemeSwipe
         if ($targetFolder !== null && !$this->isPrivate()) {
             try {
                 $url = NavigationInput::url($url);
-                $savedId = $this->saved->create(
-                    $this->spaces->selection,
-                    BrowserSavedItems::PINNED,
-                    $url,
-                    $url,
-                    null,
-                    $targetFolder,
-                );
-                $this->saved->toggleFolder($targetFolder, true);
+                $savedId = $this->saveFolderDestination($targetFolder, $url);
                 $this->addTab($url, $background, $this->spaces->selection, $savedId);
                 return;
             } catch (Throwable $e) {

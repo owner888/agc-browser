@@ -3035,5 +3035,9 @@ Nook 1.7.0 `App/Window/WindowView.swift` keeps window controls with the sidebar;
 
 Nook 1.7.0 `Nook/Components/Sidebar/PinnedButtons/PinnedGrid.swift` retains an empty drop target. Chromium iOS `url_drag_drop_handler.mm` distinguishes dragging content from a navigation. Reuse the AGC desktop 12 pt dashed container, 20 pt star and 13/12 pt text. Keep the first tap as an extra input, not a different layout. The runtime resets hover coordinates to (-1, -1) before lift, so keep the original window press point plus translation. Commit only the same eligible document, through the existing profile-aware destination logic. No new serialized payload or per-frame table scan.
 
+### AGC-397 — Add Tab to Folder uses the shared draft
+
+Nook 1.7.0 `Packages/NookUI/Sources/NookUI/ContextMenus/FolderContextMenu.swift` passes a parent on new-tab placement. Chromium `url_loading_browser_agent.mm` checks eligibility before placement. Follow the AGC macOS draft instead of opening a default web destination. Only a submitted, eligible URL creates a folder pin. Keep the existing WebKit navigation boundary, exclude sensitive callbacks, validate ownership through BrowserSavedItems and undo the new pin on a failed WebKit mount. Reuse the existing confirmed subtree deletion on touch.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

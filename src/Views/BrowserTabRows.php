@@ -78,10 +78,9 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 $id,
                 $folder->title,
             ))),
-            $this->preview === null
-                ? Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(fn() => $this->openTab(
-                    folderId: $id,
-                ))) : null,
+            Button('Add Tab to Folder', systemImage: 'plus', action: fn() => App::later(
+                fn() => $this->requestNewTab($id),
+            ))->disabled(!$this->allowsWebNavigation() || !$this->canOpenTab()),
             Button(
                 'New Folder',
                 systemImage: 'folder.badge.plus',

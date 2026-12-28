@@ -1903,6 +1903,29 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     return renamed;
 }
 
+- (void)testSharedFolderDraft {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];
+    XCUIElement *folder = [self renameNewFolder:app to:@"DraftFolder"];
+    [folder pressForDuration:1.0];
+    [self press:app named:@"Add Tab to Folder" chinese:@"把标签页添加到文件夹"];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    XCTAssertEqual(app.webViews.count, 0);
+    [app typeText:@"example.com"];
+    [self submitAddress:app.keyboards.firstMatch];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    [self capture:@"Folder destination"];
+    [folder pressForDuration:1.0];
+    [self press:app named:@"Delete Folder" chinese:@"删除文件夹"];
+    XCUIElement *alert = app.alerts.firstMatch;
+    XCTAssertTrue([alert waitForExistenceWithTimeout:6]);
+    XCTAssertTrue([alert.label containsString:@"DraftFolder"]);
+    [[alert.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN %@",@[@"Delete Folder",@"删除文件夹"]]].firstMatch tap];
+    XCTAssertTrue([folder waitForNonExistenceWithTimeout:8]);
+    XCTAssertTrue([body waitForNonExistenceWithTimeout:8]);
+}
 - (void)testNestedFolders {
     XCUIApplication *app = [self openPreview];
     XCUIElement *fresh = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
