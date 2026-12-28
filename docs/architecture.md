@@ -3005,5 +3005,9 @@ The temporary diagnostic in an isolated signed preview invoked the browser API o
 
 Use the root `myphp.json` for both products' name, identifier, version and source artwork; the platform block is not a second identity. Nook v1.7.0 `NookiOS/NookiOSApp.swift` separates scene entry from the shared product; Chromium [iOS resources](https://chromium.googlesource.com/chromium/src/+/main/ios/chrome/app/resources/BUILD.gn) keep iOS artwork in an app icon catalog. Reuse neither project's artwork. Stage only the iOS platform block and shared fields, never desktop CEF configuration, HTTP(S) registration or location purposes. The 824 px white macOS tile (AGC-162) has a centered gradient mark; GD copies its central 640 px including the complete mark onto white and resamples the tile at build time. No runtime image processing. MyPHP `c8dcdf2b` compiles the catalog before signing. The OS supplies the corners. The old preview ID remains a separate sandbox, with no automatic data migration, removal or keychain sharing. Test the new ID on a disposable simulator, not over a user's existing installation.
 
+### AGC-389 — Apply the shared identity rule to new targets and TestFlight
+
+Treat identity as a product decision, not a consequence of the rendering engine or test channel. See MyPHP WF-05 (32bd404a): both native and 3D scaffolds carry the rule and a package check. Keep an existing store identifier stable and assess updates and storage before agreeing to a separate installation. Distribution is a different check: the local MyPHP iOS packager signs with a profile and matching local identity; an Xcode archive workflow with automatic export is not implicit in a CLI simulator build. Confirm the actual path and app record before authorizing upload.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

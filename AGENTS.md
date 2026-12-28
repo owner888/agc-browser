@@ -4,6 +4,8 @@ Read [README.md](README.md), [ROADMAP.md](ROADMAP.md), [docs/architecture.md](do
 
 ## Rules
 
+**One app identity:** derive every target's name, identifier, release version and icon artwork from the root `myphp.json`. Do not fork the identity for a port or a test channel. Adapt icon formats, build numbers, permissions and signing per platform. Preserve existing store IDs; document and confirm any exception. Verify the built package and launch it from the system icon.
+
 **One adaptive UI:** share the browser view, tab model and selection across targets. Keep engine startup, permissions and unsupported capabilities separate. Let MyPHP choose the split or compact stack; do not duplicate device breakpoints, orientation preferences or page instances. Check the same view across window sizes before adding custom layout.
 
 1. PHP 8.4+ / 8.5, MyPHP native SwiftUI-style declarative views, Automatic Observation, and MyPHP Data. Use ordinary observed PHP state and stable IDs. Application UI is PHP, not HTML, Electron, Node.js, Qt or Swift helper code.
