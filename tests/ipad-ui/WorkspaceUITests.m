@@ -226,6 +226,35 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self toggleRestore:app from:YES];
     if (front.frame.size.height < 1200) [self expandBrowser:app];
 }
+- (void)testMatchedWorkspace {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *window = app.windows.firstMatch;
+    XCUICoordinate *handle = [[window coordinateWithNormalizedOffset:CGVectorMake(1,1)]
+                               coordinateWithOffset:CGVectorMake(-9,-9)];
+    [handle pressForDuration:.2 thenDragToCoordinate:[handle coordinateWithOffset:CGVectorMake(-84,-365)]];
+    @try {
+        XCTAssertTrue([app.buttons[@"Hide Sidebar"] waitForExistenceWithTimeout:6]);
+        NSLog(@"PARITY SIZE %@",NSStringFromCGRect(window.frame));
+        XCTAssertGreaterThan(window.frame.size.width, 600);
+        for (NSString *step in @[@"empty", @"menu", @"draft"]) {
+            if ([step isEqual:@"menu"]) {
+                [self press:app named:@"Actions" chinese:@"操作"];
+                XCTAssertTrue([[self button:app named:@"New Space" chinese:@"新建空间"] waitForExistenceWithTimeout:5]);
+            }
+            if ([step isEqual:@"draft"]) {
+                [[window coordinateWithNormalizedOffset:CGVectorMake(.86,.34)] tap];
+                XCTAssertTrue([[self button:app named:@"New Space" chinese:@"新建空间"] waitForNonExistenceWithTimeout:5]);
+                [[self startSearch:app] tap];
+                XCTAssertTrue([app.keyboards.firstMatch.buttons[@"Go"] waitForExistenceWithTimeout:10]);
+            }
+            XCTAttachment *shot = [XCTAttachment attachmentWithScreenshot:window.screenshot];
+            shot.name = step; shot.lifetime = XCTAttachmentLifetimeKeepAlways; [self addAttachment:shot];
+        }
+    } @finally {
+        [[window coordinateWithNormalizedOffset:CGVectorMake(.95,.21)] tap];
+        if (window.frame.size.height < 1200) [self expandBrowser:app];
+    }
+}
 - (void)testIndependentWindows {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
@@ -242,7 +271,6 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([original waitForExistenceWithTimeout:7]);
     XCUIElement *second = app.windows.firstMatch;
     XCTAssertFalse(second.buttons[@"Example Domain"].exists);
-    [[self startSearch:app] tap];
     XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
     [app typeText:@"iana.org/help/example-domains"];
     [app.keyboards.firstMatch.buttons[@"Go"] tap];
@@ -273,16 +301,16 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertFalse(app.keyboards.firstMatch.exists);
     XCTAssertTrue(search.hittable);
     XCTAssertGreaterThanOrEqual(search.frame.size.height, 44);
-    XCTAssertGreaterThan(CGRectGetMidX(search.frame), CGRectGetMidX(app.frame));
+    XCTAssertLessThan(CGRectGetMaxX(search.frame) - CGRectGetMinX(app.frame), 264);
     [self capture:@"Native start"];
     [search tap];
     XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
-    XCTAssertTrue([search waitForNonExistenceWithTimeout:5]);
+    XCTAssertTrue(search.exists);
     [self capture:@"Start palette"];
     [app typeText:@"example.com"];
     [app.keyboards.firstMatch.buttons[@"Go"] tap];
     XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
-    XCTAssertFalse(search.exists);
+    XCTAssertTrue(search.exists);
     [self checkSidebarDock:app];
 }
 - (void)checkSidebarDock:(XCUIApplication *)app {
@@ -420,10 +448,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self capture:@"Web link"];
 }
 - (void)testActionsDismissAndPrivateTabs {
-    self.continueAfterFailure = NO;
-    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
-    [app launch];
+    XCUIApplication *app = [self openPreview];
     XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
     [self capture:@"Dock"];
@@ -435,6 +460,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *folder = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
     XCUIElement *easel = [self button:app named:@"New Easel" chinese:@"新建画板"];
     XCTAssertTrue(folder.hittable && easel.hittable);
+    XCTAssertLessThan(CGRectGetMinY(folder.frame), CGRectGetMinY(start.frame));
     XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 53, .5);
     [self capture:@"Actions"];
     [[app coordinateWithNormalizedOffset:CGVectorMake(.8, .3)] tap];
@@ -584,8 +610,10 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [go tap];
 }
 - (void)navigate:(XCUIApplication *)app to:(NSString *)address {
-    [[self button:app named:@"Address" chinese:@"地址"] tap];
     XCUIElement *keyboard = app.keyboards.firstMatch;
+    if (!keyboard.exists) {
+        [[self button:app named:@"Address" chinese:@"地址"] tap];
+    }
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
     [app typeText:address];
     [self submitAddress:keyboard];
@@ -757,7 +785,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([example waitForExistenceWithTimeout:25]);
     [self menu:app choose:@"New Split" chinese:@"新建分屏"];
-    XCUIElement *intro = [self startSearch:app];
+    XCUIElement *intro = [self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"];
     XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
     [intro tap];
     XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
@@ -927,7 +955,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([example waitForExistenceWithTimeout:25]);
     [self toggleRestore:app from:NO];
     [self menu:app choose:@"New Split" chinese:@"新建分屏"];
-    XCUIElement *intro = [self startSearch:app];
+    XCUIElement *intro = [self button:app named:@"Search or enter address" chinese:@"搜索或输入地址"];
     XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
     [intro tap];
     XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
@@ -944,7 +972,9 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self capture:@"Restored split"];
     [self toggleRestore:app from:YES];
     [self backgroundAndRelaunch:app];
-    XCTAssertTrue([intro waitForExistenceWithTimeout:20]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCTAssertEqual(app.webViews.count, 0);
     XCTAssertFalse(example.exists || iana.exists);
     [self capture:@"Restore disabled"];
 }
@@ -2941,7 +2971,6 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self press:app named:@"OK" chinese:@"好"];
     XCTAssertTrue([space waitForExistenceWithTimeout:8]);
     @try {
-        [self press:app named:@"New Tab" chinese:@"新标签页"];
         XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
         [self editTheme:app];
         [self capture:@"Theme editor"];

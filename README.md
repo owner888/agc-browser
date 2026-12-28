@@ -189,7 +189,7 @@ dots follow the new order; each space retains its own tabs.
 developer.mozilla.org and github.com. On a fresh simulator with no
 saved form data, `testPublicForm` sends `agc286` and fixture defaults
 to Selenium’s dedicated GET test page. No credentials or file selected.
-The visual baseline is the Arc-calibrated macOS workspace. On iPad the Library, Space switcher and Create popover belong to the sidebar, not the webpage. `testWorkspace` checks the dock against the actual WebView in both orientations.
+The visual baseline is the Arc-calibrated macOS workspace. **Actions** starts with New Space, New Folder, New Easel, New Boost, New Split and New Tab in desktop order. With `AGC_TEST_SCENES=1`, `testMatchedWorkspace` captures the floating window’s empty, create and draft states. Compare its logged point size with the same native macOS content size and scale. A macOS popover needs its own window capture. On iPad the Library, Space switcher and Create popover belong to the sidebar, not the webpage. `testWorkspace` checks the dock against the actual WebView in both orientations.
 `testWorkspace` verifies 44 pt touch targets and centered Space indicators. `testSpaces` switches and reorders via the actual dock, not the identically named heading.
 The iPad sidebar address uses a 44 pt touch area and theme-aware text. `testWorkspace` verifies portrait and landscape geometry; run in light and dark appearances.
 `testActionsDismissAndPrivateTabs` checks the 40 pt Create rows across a 1 pt separator with 6 pt gaps on both sides.

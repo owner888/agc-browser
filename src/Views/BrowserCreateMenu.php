@@ -138,6 +138,51 @@ final class BrowserCreateMenu
         $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
         $keep = BrowserSettingsPages::websiteRetention($s);
         return VStack(spacing: 0)(
+            $profiles === []
+                ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
+                    fn() => $s->createSpace(null),
+                ))
+                : Menu('New Space', label: self::rowLabel($s, 'new-space', 'New Space', 'plus.square.on.square', ''))(
+                    Button('Use Default Profile', action: fn() => self::run($s, fn() => App::go(
+                        fn() => $s->createSpace(null),
+                    ))),
+                    ...array_map(fn($profile) => Button(
+                        String(localized: 'Use {name}', name: $profile->name),
+                        action: fn() => self::run($s, fn() => App::go(fn() => $s->createSpace($profile->storeId))),
+                    ), $profiles),
+                ),
+            self::row($s, 'new-folder', 'New Folder', 'folder', '', fn() => $s->createFolder()),
+            self::separator(),
+            self::row($s, 'new-easel', 'New Easel', 'scribble', $shortcut('new_easel'), fn() => $s->createEasel()),
+            self::row(
+                $s,
+                'new-boost',
+                'New Boost',
+                'wand.and.stars',
+                '',
+                fn() => $s->openBoostEditor(),
+                $s->currentHost() === '',
+            ),
+            self::separator(),
+            self::row(
+                $s,
+                'new-split',
+                'New Split',
+                'rectangle.split.2x1',
+                $shortcut('split_add'),
+                fn() => $s->openNewTabInSplit(),
+                $s->tabs->selection === '' || $s->isSplit() || !$s->canOpenTab(),
+            ),
+            self::row(
+                $s,
+                'new-tab',
+                'New Tab',
+                'plus.square',
+                $shortcut('new_tab'),
+                fn() => $s->requestNewTab(),
+                !$s->canOpenTab(),
+            ),
+            $s->canStartPrivateBrowsing() ? self::separator() : null,
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
                 : null,
@@ -226,50 +271,6 @@ final class BrowserCreateMenu
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'clear-sites', 'Clear Site Data…', 'trash', '', fn() => $s->confirmClearWebKit = true)
                 : null,
-            $profiles === []
-                ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
-                    fn() => $s->createSpace(null),
-                ))
-                : Menu('New Space', label: self::rowLabel($s, 'new-space', 'New Space', 'plus.square.on.square', ''))(
-                    Button('Use Default Profile', action: fn() => self::run($s, fn() => App::go(
-                        fn() => $s->createSpace(null),
-                    ))),
-                    ...array_map(fn($profile) => Button(
-                        String(localized: 'Use {name}', name: $profile->name),
-                        action: fn() => self::run($s, fn() => App::go(fn() => $s->createSpace($profile->storeId))),
-                    ), $profiles),
-                ),
-            self::row($s, 'new-folder', 'New Folder', 'folder', '', fn() => $s->createFolder()),
-            self::separator(),
-            self::row($s, 'new-easel', 'New Easel', 'scribble', $shortcut('new_easel'), fn() => $s->createEasel()),
-            self::row(
-                $s,
-                'new-boost',
-                'New Boost',
-                'wand.and.stars',
-                '',
-                fn() => $s->openBoostEditor(),
-                $s->currentHost() === '',
-            ),
-            self::separator(),
-            self::row(
-                $s,
-                'new-split',
-                'New Split',
-                'rectangle.split.2x1',
-                $shortcut('split_add'),
-                fn() => $s->openNewTabInSplit(),
-                $s->tabs->selection === '' || $s->isSplit() || !$s->canOpenTab(),
-            ),
-            self::row(
-                $s,
-                'new-tab',
-                'New Tab',
-                'plus.square',
-                $shortcut('new_tab'),
-                fn() => $s->requestNewTab(),
-                !$s->canOpenTab(),
-            ),
         )
             ->padding(8)
             ->frame(width: $s->profiles->webKitWorkspace ? 284 : self::WIDTH)

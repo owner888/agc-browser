@@ -3043,5 +3043,11 @@ Nook 1.7.0 `Packages/NookUI/Sources/NookUI/ContextMenus/FolderContextMenu.swift`
 
 Reference: Nook 1.7.0 `Nook/Components/Settings/SettingsWindow.swift` routes a selection to the current pane; Chromium iOS `scene_controller.mm` presents settings from the current scene. Use AGC’s actual General Form, icon, language and engine bindings. An iPad page sheet replaces the macOS window. Keep the WebKit retention confirmation, activity timer and Space theme editor; omit unsupported desktop app, CEF and profile operations. Do not expose settings in private/temporary windows. No settings store or native UI fork.
 
+### AGC-399 — Create commands first; verify the same native window size
+
+Nook 1.7.0 `App/Window/WindowView.swift` and Chromium iOS `scene_controller.mm` keep transient controls with their owning window. Keep AGC macOS’s existing six creation actions and sequence first; place the extra window, settings and WebKit commands below. No new routing, cross-scene data sharing or extra engine instances. AGC-288 remains the baseline.
+
+Compared actual light 867×773 pt, 2x native captures (1734×1546) on macOS (isolated PHP UI, no page) and 26.0/27.2 Release simulator windows. Same 260 pt sidebar, 12 pt Favorites border radius, 20 pt star, 13/12 pt message, 17 pt semibold palette centered over the detail, 40 pt menu rows with 22 pt icon boxes. macOS popover is a separate 230×280 pt window, not part of the root screenshot; the iPad menu is 284 pt wide and taller for the extra actions. Differences retained: desktop inactive versus iPad active accent (sample x600 y150: #bfd5ee vs #8cbcf2), system safe areas, tablet 44 pt touch rows versus 36 pt and hardware keyboard availability. Not pixel parity. The CEF shutdown failure in AGC-393 remains separate from native UI capture.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
