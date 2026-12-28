@@ -369,6 +369,7 @@ try {
 
     $ui = new Headless(Content::file(__DIR__ . '/../view.php', $s)->view, 1032, 1376);
     $ui->rt->touch = true;
+    $ui->rt->reduceMotion = true;
     $ui->theme = MyPHP\UI\Theme::phone(false);
     $ui->frame(3);
     $ui->clickLabel('Actions');
@@ -382,6 +383,19 @@ try {
     $ui->clickLabel('Done');
     $ui->frame(5);
     check(!$s->settingsPresented, 'Done returns to the browser');
+    $s->presentSettings();
+    $ui->frame(5);
+    [$x, $y, $w, $h] = $ui->rect($ui->byLabel('Keep website data'));
+    $ui->click($x + $w - 20, $y + ($h / 2));
+    App::dispatch();
+    $ui->frame(5);
+    check(
+        !$s->settingsPresented && $s->confirmKeepWebKit && !$s->keepsWebsiteData(),
+        'settings require explicit confirmation',
+    );
+    $ui->clickText('Cancel');
+    $ui->frame(4);
+    check(!$s->keepsWebsiteData() && !$s->confirmKeepWebKit, 'cancelling leaves website retention off');
     $ui->clickLabel('Actions');
     $ui->frame(3);
     $ui->clickLabel('Restore tabs on startup');

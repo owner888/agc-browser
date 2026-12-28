@@ -153,6 +153,7 @@ final class BrowserSettingsPages
             ),
         );
         if ($s->profiles->webKitWorkspace) {
+            $keep = self::websiteRetention($s);
             return [
                 $language,
                 Section()(
@@ -169,7 +170,7 @@ final class BrowserSettingsPages
                     }),
                 ),
                 Section('Privacy')(
-                    Toggle('Keep website data', isOn: self::websiteRetention($s))->accessibilityLabel(
+                    Toggle('Keep website data', isOn: $keep)->accessibilityLabel(
                         'Keep website data',
                     ),
                 ),

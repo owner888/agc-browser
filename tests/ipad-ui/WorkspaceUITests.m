@@ -1933,6 +1933,24 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     return renamed;
 }
 
+- (void)testSettingsRetentionCancel {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"Settings" chinese:@"设置"];
+    XCUIElement *keep = [app.switches matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Keep website data','保留网站数据'}"]].firstMatch;
+    XCTAssertTrue([keep waitForExistenceWithTimeout:8]);
+    XCTAssertFalse([keep.value boolValue]);
+    [[keep coordinateWithNormalizedOffset:CGVectorMake(.91,.5)] tap];
+    XCUIElement *cancel = [self button:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([cancel waitForExistenceWithTimeout:8]);
+    [self capture:@"Retention confirmation"];
+    [cancel tap];
+    XCTAssertTrue([cancel waitForNonExistenceWithTimeout:8]);
+    [self menu:app choose:@"Settings" chinese:@"设置"];
+    XCTAssertTrue([keep waitForExistenceWithTimeout:8]);
+    XCTAssertFalse([keep.value boolValue]);
+    [self press:app named:@"Done" chinese:@"完成"];
+}
 - (void)testSharedGeneralSettings {
     XCUIApplication *app = [self openPreview];
     [self menu:app choose:@"Settings" chinese:@"设置"];

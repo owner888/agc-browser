@@ -3049,5 +3049,9 @@ Nook 1.7.0 `App/Window/WindowView.swift` and Chromium iOS `scene_controller.mm` 
 
 Compared actual light 867×773 pt, 2x native captures (1734×1546) on macOS (isolated PHP UI, no page) and 26.0/27.2 Release simulator windows. Same 260 pt sidebar, 12 pt Favorites border radius, 20 pt star, 13/12 pt message, 17 pt semibold palette centered over the detail, 40 pt menu rows with 22 pt icon boxes. macOS popover is a separate 230×280 pt window, not part of the root screenshot; the iPad menu is 284 pt wide and taller for the extra actions. Differences retained: desktop inactive versus iPad active accent (sample x600 y150: #bfd5ee vs #8cbcf2), system safe areas, tablet 44 pt touch rows versus 36 pt and hardware keyboard availability. Not pixel parity. The CEF shutdown failure in AGC-393 remains separate from native UI capture.
 
+### AGC-400 — Keep consent explicit in General settings
+
+Toggle accepts its binding by reference. Pass a local Binding just as in the menu, not the result of a function call. Keep confirmation outside the sheet; cancel must leave website retention off. The isolated headless fixture reduces motion so two consecutive sheet transitions settle before dispatch. Actual taps with normal animations remain a separate check.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
