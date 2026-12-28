@@ -60,7 +60,7 @@ final class BrowserMediaPermissions
             HStack()(
                 Label('Location', systemImage: 'location'),
                 Spacer(),
-                Text('Block')->foregroundStyle(Color::secondary),
+                (!empty($policy['systemLocation']) ? Text('System') : Text('Block'))->foregroundStyle(Color::secondary),
             )
                 ->frame(height: 44),
             !empty($policy['camera']) || !empty($policy['microphone'])

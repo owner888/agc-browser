@@ -53,6 +53,7 @@ try {
         $strings = "$bundle/en.lproj/InfoPlist.strings";
         $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
         $info = (array) $target->ios->infoPlist;
+        same(true, $info['MyPHPWebKitSystemLocationOnIOS26'] ?? null, 'explicit WebKit system location policy on 26');
         same(
             ['processing', 'audio'],
             $info['UIBackgroundModes'] ?? null,

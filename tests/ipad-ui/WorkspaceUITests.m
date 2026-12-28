@@ -562,7 +562,9 @@
     XCUIElement *mic = [asks elementBoundByIndex:1];
     BOOL standard = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27;
     XCTAssertTrue([blocks elementBoundByIndex:0].selected && [blocks elementBoundByIndex:1].selected);
-    XCTAssertTrue([app.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'Block','阻止'}"]].firstMatch.exists);
+    NSArray *location = standard ? @[@"Block", @"阻止"] : @[@"System", @"跟随系统"];
+    NSPredicate *locationLabel = [NSPredicate predicateWithFormat:@"label IN %@", location];
+    XCTAssertTrue([app.staticTexts matchingPredicate:locationLabel].firstMatch.exists);
     XCTAssertEqual(camera.enabled, standard);
     XCTAssertEqual(mic.enabled, standard);
     if (standard) {
@@ -851,7 +853,7 @@
 // WebKit's website decision, not a system privacy grant. Exercise only
 // denial on these public local-preview samples, never Allow.
 - (void)denyMedia:(BOOL)video {
-    XCTSkipIf(NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27, @"26 disables document scripts");
+    XCTSkipIf(NSProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27, @"26 does not allow media prompts");
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:video ? @"webrtc.github.io/samples/src/content/getusermedia/gum/"
                                : @"webrtc.github.io/samples/src/content/getusermedia/volume/"];
@@ -896,7 +898,6 @@
 }
 - (void)testWebsiteScriptPolicy {
     XCUIApplication *app = [self openPreview];
-    BOOL scriptless = NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26;
     [self navigate:app to:@"www.selenium.dev/selenium/web/javascriptPage.html"];
     XCUIElement *change = app.webViews.links[@"Change the page title!"].firstMatch;
     XCUIElement *update = app.webViews.links[@"Update a div"].firstMatch;
@@ -906,12 +907,12 @@
     XCTAssertTrue(before.exists && !after.exists);
     [change tap];
     [update tap];
-    XCUIElement *title = app.buttons[scriptless ? @"Testing Javascript" : @"Changed"].firstMatch;
+    XCUIElement *title = app.buttons[@"Changed"].firstMatch;
     XCTAssertTrue([title waitForExistenceWithTimeout:8]);
     // Assert the result of the page's own synchronous click handlers, not
     // host evaluation and not just a timeout waiting for script output.
-    XCTAssertTrue([(scriptless ? before : after) waitForExistenceWithTimeout:8]);
-    XCTAssertFalse((scriptless ? after : before).exists);
+    XCTAssertTrue([after waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(before.exists);
     [self capture:@"Website script policy"];
 }
 
@@ -2389,11 +2390,6 @@
     XCUIElement *reader = [self button:app named:@"Reading" chinese:@"阅读"];
     XCTAssertTrue([reader waitForExistenceWithTimeout:8]);
     XCUIElement *translate = [self button:app named:@"Translate Page" chinese:@"翻译页面"];
-    if (NSProcessInfo.processInfo.operatingSystemVersion.majorVersion == 26) {
-        XCTAssertFalse(translate.exists);
-        [self capture:@"Scriptless actions"];
-        return;
-    }
     XCTAssertTrue(translate.exists);
     [translate tap];
     XCUIElement *consent = app.alerts.firstMatch;

@@ -58,7 +58,7 @@ foreach (\AgcBrowser\BrowserContentBlocker::DEFAULT_BLOCKED_DOMAINS as $domain) 
     );
 }
 $onlineRules = new ReflectionMethod(WebKitPreview::class, 'onlineRules');
-foreach (['standard', 'scriptless'] as $mode) {
+foreach (['standard', 'system-location', 'scriptless'] as $mode) {
     $networkRules = json_decode($onlineRules->invoke(null, $mode), true, flags: JSON_THROW_ON_ERROR);
     $admitted = static function (string $url) use ($networkRules): bool {
         $blocked = false;
@@ -70,7 +70,7 @@ foreach (['standard', 'scriptless'] as $mode) {
         return !$blocked;
     };
     check($admitted('https://example.org/'), "HTTPS retained in $mode");
-    same($mode === 'standard', $admitted('wss://live.example.org/socket'), "secure socket gate in $mode");
+    same($mode !== 'scriptless', $admitted('wss://live.example.org/socket'), "secure socket gate in $mode");
     foreach ([
         'ws://example.org/',
         'http://example.org/',

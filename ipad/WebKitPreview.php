@@ -102,6 +102,11 @@ final class WebKitPreview
         return $this->mode === 'scriptless';
     }
 
+    public function usesSystemLocation(): bool
+    {
+        return $this->mode === 'system-location';
+    }
+
     public function browsing(): bool
     {
         return $this->mode !== null && $this->networkBlock !== null;
@@ -147,7 +152,7 @@ final class WebKitPreview
             'action' => ['type' => $type],
         ];
         $rules = [$rule('^https?://'), $rule('^wss?://')];
-        foreach ($mode === 'standard' ? ['https', 'wss'] : ['https'] as $scheme) {
+        foreach (in_array($mode, ['standard', 'system-location'], true) ? ['https', 'wss'] : ['https'] as $scheme) {
             $rules[] = $rule("^$scheme://[a-z0-9.-]+[.][a-z][a-z-]+/", 'ignore-previous-rules');
             foreach (['localhost', 'local', 'internal', 'localdomain', 'arpa', 'onion'] as $suffix) {
                 $rules[] = $rule("^$scheme://[a-z0-9.-]+[.]$suffix/");

@@ -8,6 +8,7 @@
     "ios": {
         "infoPlist": {
             "UIDeviceFamily": [2],
+            "MyPHPWebKitSystemLocationOnIOS26": true,
             "UIApplicationSceneManifest": {
                 "UIApplicationSupportsMultipleScenes": true,
                 "UISceneConfigurations": {

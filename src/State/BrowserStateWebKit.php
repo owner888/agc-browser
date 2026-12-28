@@ -715,6 +715,7 @@ trait BrowserStateWebKit
             [
                 'tab' => $tab['id'],
                 'host' => parse_url($tab['url'], PHP_URL_HOST),
+                'systemLocation' => $this->preview->usesSystemLocation(),
                 'privacy' => $view && $this->preview->blocksTrackers($view),
                 'chain' =>
                     $view && !$view->isDestroyed() && $view->page()->url() === $tab['url']

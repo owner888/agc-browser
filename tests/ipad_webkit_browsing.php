@@ -49,6 +49,11 @@ App::whenReady(static function () use ($window): void {
         'regular online tab uses the native file chooser',
     );
     $mode = MyPHP\Native\iOS::isolatedURLMode();
+    $major = FFI::cdef('int fixture_ios_major(void);')->fixture_ios_major();
+    $system = getenv('MYPHP_TEST_WEBKIT_SYSTEM_LOCATION') === '1';
+    $check($mode === ($major >= 27 ? 'standard' : ($system ? 'system-location' : 'scriptless')), 'OS and bundle mode');
+    $scriptsEnabled = in_array($mode, ['standard', 'system-location'], true);
+    $check(MyPHP\Native\iOS::locationUndeclaredAndUngranted(), 'no location grant or purpose string');
     $check(
         str_contains(
             $page->eval('document.body.innerText'),
@@ -88,9 +93,9 @@ App::whenReady(static function () use ($window): void {
     echo "PASS: detached reader refusal, stale command and preserved view\n";
     // Never infer content policy from a handler created by privileged host evaluation.
     $scripts = FFI::cdef('int fixture_content_scripts(int page_id); int fixture_repost(int page_id);');
-    $checkScripts = static function (MyPHP\WebView $target) use ($mode, $check, $scripts): void {
+    $checkScripts = static function (MyPHP\WebView $target) use ($scriptsEnabled, $check, $scripts): void {
         $check(
-            $scripts->fixture_content_scripts($target->native()->page->id) === ($mode === 'standard' ? 1 : 0),
+            $scripts->fixture_content_scripts($target->native()->page->id) === ($scriptsEnabled ? 1 : 0),
             'native content policy follows the isolated view',
         );
         $check(
@@ -100,7 +105,7 @@ App::whenReady(static function () use ($window): void {
     };
     $checkScripts($view);
     // API shape is not entitlement, provider authorization or a successful assertion.
-    if ($mode === 'standard') {
+    if ($scriptsEnabled) {
         $surface = $page->eval(<<<'JS'
         (() => [
             typeof window.PublicKeyCredential === 'function',
@@ -133,7 +138,7 @@ App::whenReady(static function () use ($window): void {
                 ws.onclose = () => finish('closed');
             })
         JS);
-        $check($echo === ($mode === 'standard' ? 'echo' : 'blocked'), "WSS $mode: $echo");
+        $check($echo === ($scriptsEnabled ? 'echo' : 'blocked'), "WSS $mode: $echo");
         echo "PASS: WSS $mode: $echo\n";
         $sink = stream_socket_server('tcp://127.0.0.1:0');
         try {
@@ -180,6 +185,10 @@ App::whenReady(static function () use ($window): void {
         'headless host cannot arm prompts',
     );
     $check(!$page->setMediaCapturePrompts(1, true, true), 'invented context denied');
+    $check(
+        $s->webKitMedia['systemLocation'] === ($mode === 'system-location'),
+        'site permissions distinguish app-level location from a delegate denial',
+    );
     $s->webKitMediaVisible = false;
     MyPHP\Platform\iOS\Page::dispatch($view->native()->page->id, false, '["capture",1,1]');
     $check($s->webKitCapture === [], 'untrusted capture state ignored');
@@ -554,8 +563,7 @@ App::whenReady(static function () use ($window): void {
         return [document.body.dataset.inline === 'yes', button.dataset.ran === 'yes'];
     })()
     JS);
-    $enabled = $mode === 'standard';
-    $check($ran === [$enabled, $enabled], 'parser-owned content policy: ' . json_encode($ran));
+    $check($ran === [$scriptsEnabled, $scriptsEnabled], 'parser-owned content policy: ' . json_encode($ran));
     echo "PASS: $mode parser-owned inline and click checks after website reset\n";
     $s->closeTab($s->tabs->selection);
     App::later(static function () use ($s, $check, $window): void {
