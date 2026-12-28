@@ -297,6 +297,12 @@ trait BrowserStateOnboardingHistory
         }
     }
 
+    /** A mobile sandbox cannot import another browser's desktop profile. */
+    public function onboardingStages(): array
+    {
+        return $this->preview === null ? [0, 1, 2, 3] : [0, 2, 3];
+    }
+
     public function openOnboarding(int $stage = 0): void
     {
         if ($this->isPrivate() || $this->closed) {
@@ -307,7 +313,7 @@ trait BrowserStateOnboardingHistory
             $this->closeThemeEditor();
         }
         $this->historyVisible = false;
-        $this->onboardingStage = max(0, min(3, $stage));
+        $this->onboardingStage = $stage === 1 && $this->preview !== null ? 2 : max(0, min(3, $stage));
         $this->importSummary = '';
         $this->onboardingVisible = true;
     }
@@ -325,7 +331,8 @@ trait BrowserStateOnboardingHistory
             $this->completeOnboarding();
             return;
         }
-        ++$this->onboardingStage;
+        $stages = $this->onboardingStages();
+        $this->onboardingStage = $stages[array_search($this->onboardingStage, $stages, true) + 1];
     }
 
     public function skipOnboardingImport(): void
@@ -342,7 +349,8 @@ trait BrowserStateOnboardingHistory
         if (!$this->onboardingVisible || $this->onboardingStage <= 0) {
             return;
         }
-        --$this->onboardingStage;
+        $stages = $this->onboardingStages();
+        $this->onboardingStage = $stages[array_search($this->onboardingStage, $stages, true) - 1];
     }
 
     public function completeOnboarding(): void
@@ -359,7 +367,7 @@ trait BrowserStateOnboardingHistory
 
     public function runOnboardingImport(): void
     {
-        if ($this->isPrivate() || $this->closed) {
+        if ($this->preview !== null || $this->isPrivate() || $this->closed) {
             return;
         }
         try {

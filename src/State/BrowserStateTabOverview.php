@@ -82,6 +82,7 @@ trait BrowserStateTabOverview
             && !$this->closed
             && !$this->privateWorkspace
             && !$this->isPrivate()
+            && !$this->onboardingVisible
             && !$this->overviewVisible
             && !$this->readerVisible
             && !$this->libraryVisible

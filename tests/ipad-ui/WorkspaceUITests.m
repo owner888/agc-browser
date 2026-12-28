@@ -449,6 +449,25 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([actions waitForExistenceWithTimeout:10]);
     XCTAssertTrue([intro waitForExistenceWithTimeout:8]);
 }
+- (void)testSharedWelcome {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
+    [app launch];
+    [self capture:@"Welcome"];
+    [self press:app named:@"Get Started" chinese:@"开始使用"];
+    [self press:app named:@"DuckDuckGo" chinese:@"DuckDuckGo"];
+    [self capture:@"Choose engine"];
+    [self press:app named:@"Back" chinese:@"后退"];
+    [self press:app named:@"Get Started" chinese:@"开始使用"];
+    [self press:app named:@"Google" chinese:@"Google"];
+    [self press:app named:@"Continue" chinese:@"继续"];
+    [self press:app named:@"Start browsing" chinese:@"开始浏览"];
+    XCTAssertTrue([[self button:app named:@"New Tab" chinese:@"新标签页"] waitForExistenceWithTimeout:10]);
+    [app terminate];
+    [app launch];
+    XCTAssertTrue([[self button:app named:@"New Tab" chinese:@"新标签页"] waitForExistenceWithTimeout:10]);
+    [self capture:@"Returning workspace"];
+}
 - (XCUIApplication *)openPreview {
     self.continueAfterFailure = NO;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;

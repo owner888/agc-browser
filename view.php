@@ -41,6 +41,9 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
         $closeTab,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
+    if ($this->onboardingVisible) {
+        return $root;
+    }
     if (
         $this->preview !== null
         && !$this->libraryVisible

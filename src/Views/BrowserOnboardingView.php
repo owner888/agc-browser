@@ -25,9 +25,23 @@ use Weight;
 
 final class BrowserOnboardingView
 {
+    private static function engines(Closure $button): View
+    {
+        $ids = array_keys(BrowserPreferences::SEARCH_ENGINES);
+        $row = HStack(spacing: 10)(Each($ids)($button));
+        if (!\MyPHP\Device::isTouch()) {
+            return $row;
+        }
+        return ViewThatFits(in: \Axis::horizontal)(
+            $row,
+            VStack(spacing: 8)(Each($ids)($button)),
+        );
+    }
+
     public static function render(BrowserState $s, Closure $textureView): View
     {
         $stage = $s->onboardingStage;
+        $stages = $s->onboardingStages();
         $primaryText = match ($stage) {
             0 => 'Get Started',
             1 => 'Move your data',
@@ -65,7 +79,9 @@ final class BrowserOnboardingView
                         ->font(Font::system(62, Weight::regular))
                         ->foregroundStyle(Color::rgb(0x13261e)),
                 )->frame(width: 128, height: 128),
-                Text('Your native PHP & Chromium browser.')
+                (in_array(1, $stages, true)
+                    ? Text('Your native PHP & Chromium browser.')
+                    : Text(verbatim: 'PHP & WebKit'))
                     ->font(Font::system(14, Weight::semibold))
                     ->foregroundStyle(Color::white),
             ),
@@ -89,7 +105,7 @@ final class BrowserOnboardingView
                         ->font(Font::system(13, Weight::medium))
                         ->foregroundStyle(Color::white->opacity(0.8))
                     : null,
-                HStack(spacing: 10)(Each(array_keys(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES))(
+                self::engines(
                     fn(string $id) => Button(
                         action: fn() => $s->setSearchEngine($id),
                         label: Text(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES[$id]['label'])
@@ -100,7 +116,7 @@ final class BrowserOnboardingView
                             ->background($s->searchEngine === $id ? Color::white : Color::white->opacity(0.16))
                             ->cornerRadius(10),
                     )->buttonStyle(ButtonStyle::plain),
-                )),
+                ),
             ),
             default => VStack(spacing: 12)(
                 Text('All done')->font(Font::system(22, Weight::semibold))->foregroundStyle(Color::white),
@@ -122,7 +138,7 @@ final class BrowserOnboardingView
             )->frame(maxWidth: INF, maxHeight: INF),
             $textureView('grain', 0.08),
             VStack(spacing: 0)(
-                HStack(spacing: 8)(Each(range(0, 3))(fn(int $i) => Circle()
+                HStack(spacing: 8)(Each($stages)(fn(int $i) => Circle()
                     ->fill($i === $stage ? Color::white : Color::white->opacity(0.4))
                     ->frame(width: 10, height: 10)))->padding(Edge::top, 6),
                 Spacer(),

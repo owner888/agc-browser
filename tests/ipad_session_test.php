@@ -23,6 +23,26 @@ $open = static function () use ($dir): BrowserState {
 };
 try {
     $preview = new WebKitPreview();
+    $first = new BrowserState(BrowserProfiles::iPad($dir), skipOnboarding: false, preview: $preview);
+    check($first->onboardingVisible && !$first->canUsePadCommands(), 'initial primary window owns onboarding');
+    $welcome = new Headless(Content::file(__DIR__ . '/../view.php', $first)->view, 1032, 1376);
+    $welcome->rt->touch = true;
+    $welcome->frame(3);
+    check($welcome->byText('Say Hi to AGC Browser') !== null, 'shared welcome');
+    $first->advanceOnboarding();
+    $welcome->frame(3);
+    same(2, $first->onboardingStage, 'no desktop file import in the iPad sandbox');
+    check($welcome->byText('Choose your search engine') !== null, 'same search choices');
+    $first->backOnboarding();
+    same(0, $first->onboardingStage, 'back skips unsupported import too');
+    $first->advanceOnboarding();
+    $first->setSearchEngine('bing');
+    $first->advanceOnboarding();
+    $first->advanceOnboarding();
+    $returned = new BrowserState(BrowserProfiles::iPad($dir), skipOnboarding: false, preview: $preview);
+    check(!$returned->onboardingVisible && $returned->searchEngine === 'bing', 'one welcome and persistent engine');
+    $returned->setSearchEngine('google');
+    unset($welcome, $first, $returned);
     $primary = new BrowserState(BrowserProfiles::iPad($dir), preview: $preview);
     $primary->claimWindowRecord();
     $secondary = new BrowserState(BrowserProfiles::memory(), preview: $preview);

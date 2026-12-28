@@ -3019,5 +3019,9 @@ Use MyPHP IOS-TF-01 (`e19966e1`) with the existing staged app. Set `ios.minimumV
 
 Keep the iPad distribution entitlement check separate from a successful Xcode export. A signed device IPA exposed that `codesign -d --entitlements` may write `[Dict]` rather than a plist; request XML explicitly. MyPHP IOS-TF-02 (`27b3616c`) archives without unlocking a local development key and applies automatic signing at export. Verify the internal-only flag, the extracted signature and the profile before validation. A universal developer identifier does not create an iOS app record. The public App Store Connect API specification 4.6.1 lists GET, not POST, for `/v1/apps`; follow [Apple’s Add a new app workflow](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/). No new browser permissions or external testing.
 
+### AGC-393 — First launch uses the shared welcome and search preference
+
+Reference: Nook 1.7.0 `Onboarding/OnboardingView.swift` owns the stage transition and skips unavailable choices; Chromium iOS `ios/chrome/app/scene_controller.mm` gates startup by scene. Neither supplies the AGC workspace in WKWebView. Keep macOS onboarding as the visual reference; use the same profile preference, stages and back/finish behavior, without reading desktop profile directories or claiming Chromium on iPad. Never put a second setup flow in a temporary or private window. No new rendering or storage engine is needed.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
