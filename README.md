@@ -25,6 +25,8 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 **TestFlight checklist:** use the same product identity, not a second preview ID.
 
+The developer identifier and the [iOS app record](https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app/) are separate. Use MyPHP IOS-TF-02 or later for automatic distribution signing at export. Run `php scripts/check-ipad-location.php` on the extracted signed `.app` as well as the staged project.
+
 With MyPHP IOS-TF-01 or later, run this local inspection from the repository root on a Mac with Xcode:
 
 ```sh

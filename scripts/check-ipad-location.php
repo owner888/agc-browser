@@ -108,7 +108,7 @@ try {
             throw new RuntimeException('Invalid iPad application signature.');
         }
         $entitlements = [];
-        exec("/usr/bin/codesign -d --entitlements - $bundlePath 2>/dev/null", $entitlements, $status);
+        exec("/usr/bin/codesign -d --xml --entitlements - $bundlePath 2>/dev/null", $entitlements, $status);
         if ($status !== 0) {
             throw new RuntimeException('Cannot inspect signed entitlements.');
         }
