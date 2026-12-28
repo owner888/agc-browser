@@ -18,7 +18,7 @@ require __DIR__ . '/src/bootstrap.php';
 require __DIR__ . '/WebKitPreview.php';
 
 $preview = new WebKitPreview(online: true);
-App::setName('AGC Browser Preview');
+App::setName('AGC Browser');
 // UIKit can reconnect after the last window has disappeared.
 App::onWindowAllClosed(static function (): void {});
 App::whenReady(static function () use ($preview): void {
@@ -69,7 +69,7 @@ App::whenReady(static function () use ($preview): void {
             }
             $states[$id] = $state;
             $state->window = new Window(new WindowOptions(
-                title: 'AGC Browser Preview',
+                title: App::name(),
                 content: Content::file(__DIR__ . '/view.php', $state),
                 page: new PageOptions(devTools: DevTools::Disabled),
             ));

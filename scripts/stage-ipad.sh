@@ -6,7 +6,8 @@ cd "$(dirname "$0")/.."
 mkdir -p .myphp
 project=$(mktemp -d "$PWD/.myphp/ipad.XXXXXXXX")
 mkdir -p "$project/src/State" "$project/src/Views" "$project/locales"
-cp ipad/myphp.json ipad/app.php ipad/WebKitPreview.php view.php "$project/"
+php scripts/stage-ipad-identity.php "$project"
+cp ipad/app.php ipad/WebKitPreview.php view.php "$project/"
 php scripts/check-ipad-location.php "$project"
 cp src/*.php "$project/src/"
 cp src/State/*.php "$project/src/State/"

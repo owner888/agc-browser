@@ -4,7 +4,7 @@
     "version": "0.0.1",
     "entry": "app.php",
     "icon": "assets/icons/gradient.png",
-    "myphp": "1.215.0",
+    "myphp": "1.218.2",
     "exclude": ["ipad"],
     "chromium": true,
     "chromiumLocales": [
@@ -34,6 +34,29 @@
                     ]
                 }
             ]
+        }
+    },
+    "ios": {
+        "infoPlist": {
+            "UIDeviceFamily": [2],
+            "MyPHPWebKitSystemLocationOnIOS26": true,
+            "UIApplicationSceneManifest": {
+                "UIApplicationSupportsMultipleScenes": true,
+                "UISceneConfigurations": {
+                    "UIWindowSceneSessionRoleApplication": [
+                        {"UISceneConfigurationName": "Default", "UISceneDelegateClassName": "MyphpSceneDelegate"}
+                    ]
+                }
+            },
+            "UIApplicationSupportsIndirectInputEvents": true,
+            "CFBundleURLTypes": [
+                {"CFBundleURLName": "com.agc.browser.address", "CFBundleURLSchemes": ["agcbrowser"]}
+            ],
+            "UIBackgroundModes": ["processing", "audio"],
+            "BGTaskSchedulerPermittedIdentifiers": ["com.agc.browser.myphp.download.*"],
+            "NSPhotoLibraryAddUsageDescription": "Save a website image to Photos only when you choose Save to Photos.",
+            "NSCameraUsageDescription": "Allow video calls on websites you approve.",
+            "NSMicrophoneUsageDescription": "Allow audio calls on websites you approve."
         }
     }
 }

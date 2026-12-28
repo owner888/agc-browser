@@ -3001,5 +3001,9 @@ MyPHP IOS-WK-93 (`88720562`) requires a Boolean opt-in and rechecks the ungrante
 
 The temporary diagnostic in an isolated signed preview invoked the browser API on secure example.com without saving coordinates. On 26.0 Core Location logged missing usage text; no position or error within 12 seconds, no grant. On 27.2 the delegate returned denial (code 1). This is not assurance of a particular outcome on devices. Removed the probe and checked both installed executables; the final UI tests require the Selenium page’s own two handlers to change the native tab title and visible body, not privileged host evaluation. The framework loopback test no longer patches the capability gate.
 
+### AGC-388 — One application identity on macOS and iPadOS
+
+Use the root `myphp.json` for both products' name, identifier, version and source artwork; the platform block is not a second identity. Nook v1.7.0 `NookiOS/NookiOSApp.swift` separates scene entry from the shared product; Chromium [iOS resources](https://chromium.googlesource.com/chromium/src/+/main/ios/chrome/app/resources/BUILD.gn) keep iOS artwork in an app icon catalog. Reuse neither project's artwork. Stage only the iOS platform block and shared fields, never desktop CEF configuration, HTTP(S) registration or location purposes. The 824 px white macOS tile (AGC-162) has a centered gradient mark; GD copies its central 640 px including the complete mark onto white and resamples the tile at build time. No runtime image processing. MyPHP `c8dcdf2b` compiles the catalog before signing. The OS supplies the corners. The old preview ID remains a separate sandbox, with no automatic data migration, removal or keychain sharing. Test the new ID on a disposable simulator, not over a user's existing installation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

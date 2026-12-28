@@ -79,7 +79,7 @@ try {
     }
     $info = $read("$path/Info.plist");
     $check($info);
-    $target = json_decode((string) file_get_contents(__DIR__ . '/../ipad/myphp.json'), flags: JSON_THROW_ON_ERROR);
+    $target = json_decode((string) file_get_contents(__DIR__ . '/../myphp.json'), flags: JSON_THROW_ON_ERROR);
     if (
         !isset($info->UIApplicationSceneManifest)
         || ($info->CFBundlePackageType ?? null) !== 'APPL'
@@ -91,6 +91,17 @@ try {
     // The signing profile, not the Info.plist, controls WebAuthn browser privileges.
     // Metadata-only test directories have no executable or signature.
     if (isset($info->CFBundleExecutable) || is_dir("$path/_CodeSignature")) {
+        if (
+            ($info->CFBundleDisplayName ?? null) !== $target->name
+            || ($info->CFBundleName ?? null) !== $target->name
+            || ($info->BGTaskSchedulerPermittedIdentifiers ?? null) !== [$target->identifier . '.myphp.download.*']
+            || ($info->{'CFBundleIcons~ipad'}->CFBundlePrimaryIcon->CFBundleIconName ?? null) !== 'AppIcon'
+            || !is_file("$path/Assets.car")
+        ) {
+            throw new RuntimeException(
+                'Missing iPad identity or icon catalog; rebuild with the matching MyPHP launcher.',
+            );
+        }
         $bundlePath = escapeshellarg(realpath($path) ?: throw new RuntimeException('No application path.'));
         exec("/usr/bin/codesign --verify --strict --deep $bundlePath 2>&1", $output, $status);
         if ($status !== 0) {

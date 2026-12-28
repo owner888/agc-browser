@@ -12,7 +12,7 @@ $verify = static function (string $dir) use ($root): int {
     exec(escapeshellarg(PHP_BINARY) . " $script " . escapeshellarg($dir) . ' 2>&1', $output, $status);
     return $status;
 };
-same(0, $verify("$root/ipad"), 'iPad target has no location request');
+same(0, $verify($root), 'iPad target has no location request');
 $dir = sys_get_temp_dir() . '/agc-location-' . bin2hex(random_bytes(8));
 mkdir($dir, 0700);
 $bundle = "$dir/Probe.app";
@@ -51,7 +51,29 @@ try {
         mkdir("$bundle/en.lproj", 0700, true);
         $plist = "$bundle/Info.plist";
         $strings = "$bundle/en.lproj/InfoPlist.strings";
-        $target = json_decode((string) file_get_contents("$root/ipad/myphp.json"), flags: JSON_THROW_ON_ERROR);
+        $target = json_decode((string) file_get_contents("$root/myphp.json"), flags: JSON_THROW_ON_ERROR);
+        $stage = "$dir/staged";
+        mkdir($stage);
+        try {
+            $identity = escapeshellarg("$root/scripts/stage-ipad-identity.php");
+            exec(escapeshellarg(PHP_BINARY) . " $identity " . escapeshellarg($stage), $output, $exit);
+            same(0, $exit, 'derive the iPad identity from the shared app configuration');
+            $config = json_decode((string) file_get_contents("$stage/myphp.json"), flags: JSON_THROW_ON_ERROR);
+            same($target->identifier, $config->identifier, 'same bundle identifier as macOS');
+            same($target->name, $config->name, 'same display name as macOS');
+            same($target->version, $config->version, 'same app version as macOS');
+            same(false, isset($config->chromium) || isset($config->macos), 'no desktop engine or permissions');
+            same(0, $verify($stage), 'staged iPad capabilities');
+            $image = "$stage/ios/Assets.xcassets/AppIcon.appiconset/Icon.png";
+            $png = (string) file_get_contents($image);
+            same([1024, 1024], array_slice(getimagesize($image), 0, 2), 'full-size iOS icon');
+            same(2, ord($png[25]), 'RGB PNG without alpha channel');
+            $icon = imagecreatefrompng($image);
+            same(0xffffff, imagecolorat($icon, 0, 0), 'let the system mask the white tile');
+            same(true, imagecolorat($icon, 512, 300) !== 0xffffff, 'gradient mark retained');
+        } finally {
+            MyPHP\Tests\removeTree($stage);
+        }
         $info = (array) $target->ios->infoPlist;
         same(true, $info['MyPHPWebKitSystemLocationOnIOS26'] ?? null, 'explicit WebKit system location policy on 26');
         same(

@@ -7,12 +7,12 @@ case ${2:-} in
     after) expected=1 ;;
     *) exit 2 ;;
 esac
-data=$(xcrun simctl get_app_container "$id" com.agc.browser.ipad.preview data)
+data=$(xcrun simctl get_app_container "$id" com.agc.browser data)
 local=$(xcrun simctl get_app_container "$id" com.apple.DocumentsApp groups |
     awk '$1 == "group.com.apple.FileProvider.LocalStorage" { sub(/^[^[:space:]]+[[:space:]]+/, ""); print }')
 test -d "$local" && test -d "$data" || exit 1
 file="$local/File Provider Storage/Download.txt"
-db="$data/Library/Application Support/AGC Browser Preview/ipad-workspace.store"
+db="$data/Library/Application Support/AGC Browser/ipad-workspace.store"
 if [ "$expected" = 0 ]; then
     test ! -e "$file" && test ! -L "$file" || { echo 'Use a clean local Files provider.' >&2; exit 1; }
 else

@@ -1,4 +1,7 @@
 #import <XCTest/XCTest.h>
+
+static NSString *const BrowserBundleID = @"com.agc.browser";
+
 @interface WorkspaceUITests : XCTestCase
 @end
 @implementation WorkspaceUITests
@@ -12,12 +15,12 @@
 // Launch the installed preview with simctl openurl <UDID> agcbrowser://example.com/ before this test.
 - (void)testExternalAddress {
     self.continueAfterFailure = NO;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     XCTSkipIf(app.state == XCUIApplicationStateNotRunning, @"Requires the external-address fixture");
     [app activate];
     XCUIApplication *system = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
     XCUIElement *alert = [system.alerts matchingPredicate:
-        [NSPredicate predicateWithFormat:@"label CONTAINS 'AGC Browser Preview'"]].firstMatch;
+        [NSPredicate predicateWithFormat:@"label CONTAINS 'AGC Browser'"]].firstMatch;
     if ([alert waitForExistenceWithTimeout:3]) {
         [[alert.buttons matchingPredicate:[NSPredicate predicateWithFormat:@"label IN {'打开', 'Open'}"]].firstMatch tap];
     }
@@ -184,7 +187,7 @@
 #if AGC_TEST_AFTER_SIMULATOR_REBOOT
     // Resume the same two opted-in fixtures after a simulator shutdown and boot.
     self.continueAfterFailure = NO;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app activate];
 #else
     XCUIApplication *app = [self prepareWindowPair];
@@ -305,11 +308,24 @@
     NSLog(@"Dock %@ / %@ page %@", NSStringFromCGRect(library.frame), NSStringFromCGRect(create.frame),
           NSStringFromCGRect(page));
 }
+- (void)testAppIdentity {
+    XCUIApplication *app = [self openPreview];
+    XCUIApplication *board = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.apple.springboard"];
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCUIElement *icon = board.icons[@"AGC Browser"].firstMatch;
+    XCTAssertTrue([icon waitForExistenceWithTimeout:10]);
+    XCTAssertTrue(icon.hittable);
+    [self capture:@"AGC Browser on Home Screen"];
+    [icon tap];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:12]);
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [self capture:@"AGC Browser reopened"];
+}
 - (void)testWorkspace {
     self.continueAfterFailure = NO;
     XCUIDevice *device = XCUIDevice.sharedDevice;
     device.orientation = UIDeviceOrientationPortrait;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app launch];
     XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:10]);
@@ -367,7 +383,7 @@
 - (void)testOverlay {
     self.continueAfterFailure = NO;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app launch];
     XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
@@ -406,7 +422,7 @@
 - (void)testActionsDismissAndPrivateTabs {
     self.continueAfterFailure = NO;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app launch];
     XCUIElement *intro = [self startSearch:app];
     XCTAssertTrue([intro waitForExistenceWithTimeout:18]);
@@ -436,7 +452,7 @@
 - (XCUIApplication *)openPreview {
     self.continueAfterFailure = NO;
     XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
-    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:@"com.agc.browser.ipad.preview"];
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
     [app launch];
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
     return app;
