@@ -493,6 +493,25 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([toggle waitForExistenceWithTimeout:10]);
     XCTAssertTrue(body.exists);
 }
+- (void)testSharedFavoriteDrop {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *tab = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([tab waitForExistenceWithTimeout:25]);
+    XCUIElement *add = [self button:app named:@"Add to Favorites" chinese:@"添加到收藏"];
+    XCTAssertTrue([add waitForExistenceWithTimeout:8]);
+    XCTAssertGreaterThan(add.frame.size.height, 80);
+    [self capture:@"Before favorite drop"];
+    [[tab coordinateWithNormalizedOffset:CGVectorMake(.86,.5)] pressForDuration:0.12 thenDragToCoordinate:
+        [add coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]];
+    [self capture:@"After favorite drop"];
+    XCTAssertTrue([add waitForNonExistenceWithTimeout:6]);
+    XCUIElement *tile = app.buttons[@"Example Domain"].firstMatch;
+    XCTAssertTrue([tile waitForExistenceWithTimeout:5]);
+    [tile pressForDuration:1.0];
+    [self press:app named:@"Remove Favorite" chinese:@"移除收藏"];
+    XCTAssertTrue([add waitForExistenceWithTimeout:8]);
+}
 - (void)testNewTabDraft {
     XCUIApplication *app = [self openPreview];
     XCUIElement *newTab = [self startSearch:app];

@@ -268,9 +268,9 @@ trait BrowserStateDragDrop
     }
 
     /** @return array{string,string}|null Exact document for the empty Favorites button. */
-    private function firstFavoriteCandidate(): ?array
+    private function firstFavoriteCandidate(?string $id = null): ?array
     {
-        $tab = $this->tabs->active();
+        $tab = $id === null ? $this->tabs->active() : $this->tabs->items[$id] ?? null;
         if (
             $this->closed
             || $this->isPrivate()
@@ -1645,7 +1645,7 @@ trait BrowserStateDragDrop
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
     }
 
-    /** @var array{keys:list<string>,index:int,originY?:float,depths?:list<int>,height?:int}|null Stable slots from press until lift. */
+    /** @var array{keys:list<string>,index:int,start?:array{float,float}|null,favorite?:array{string,string}|null,originY?:float,depths?:list<int>,height?:int}|null Stable slots from press until lift. */
     private ?array $grip = null;
 
     /** UIKit clears hover on lift. Resolve from translation in the source
@@ -1681,10 +1681,13 @@ trait BrowserStateDragDrop
                 return;
             }
             if (!$ended) {
+                $pointer = $this->window?->runtime?->input;
                 $this->grip = [
+                    'start' => $pointer?->mouseDown ? [$pointer->mouseX - $dx, $pointer->mouseY - $dy] : null,
                     'keys' => $keys,
                     'index' => $index,
                     'originY' => $originY,
+                    'favorite' => $pinned ? null : $this->firstFavoriteCandidate($id),
                     'depths' => $depths,
                     // Includes collapsed children. Never walk a subtree on each move.
                     'height' => $pinned ? $this->saved->folderHeight($id) : 0,
@@ -1705,6 +1708,35 @@ trait BrowserStateDragDrop
         if ($this->draggingRowId !== $id || $this->grip === null) {
             $this->cancelDrag();
             return;
+        }
+        // Resolve an actual drop on the shared Favorites target before translating
+        // a grip into row steps. Never turn a stale document into a bookmark.
+        // UIKit clears the hover coordinates before delivering the release.
+        $start = $this->grip['start'] ?? null;
+        $fav = $this->dropRects['favorites'] ?? null;
+        if (
+            $start
+            && $fav
+            && $this->grip['favorite'] !== null
+            && ($x = $start[0] + $dx) >= $fav[0]
+            && $x <= ($fav[0] + $fav[2])
+            && ($y = $start[1] + $dy) >= $fav[1]
+            && $y <= ($fav[1] + $fav[3])
+        ) {
+            if ($this->grip['favorite'] !== $this->firstFavoriteCandidate($id)) {
+                $this->cancelDrag();
+                return;
+            }
+            $this->dragX = $x;
+            $this->dragY = $y;
+            $this->resolvePointerDrop($id, 'ordinary', $x, $y);
+            if ($ended) {
+                $this->commitPointerDrop($id, 'ordinary');
+            }
+            return;
+        }
+        if ($this->dropTargetSection === 'favorite') {
+            $this->dropTargetSection = $this->dropIndex = $this->dropIndicatorId = null;
         }
         // Translation is in window coordinates. The original press in the
         // source's current coordinates also tracks movement under a still finger.

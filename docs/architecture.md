@@ -3031,5 +3031,9 @@ Nook 1.7.0 `CommandPalette/CommandPaletteView.swift` opens the submitted destina
 
 Nook 1.7.0 `App/Window/WindowView.swift` keeps window controls with the sidebar; Chromium iOS `scene_controller.mm` and `omnibox_text_field_ios.mm` keep scene and input actions separate. Align to AGC macOS instead of copying a phone toolbar. MyPHP UI-SPLIT-04 (676f6d7a) renders sidebar tools in regular touch columns. Compose once using the same context placement as NavigationSplitView; no extra breakpoint, stored device mode or page. Center the palette over the visible document. Keep Close and Find accessible without hover, offer and capture decisions in a transient page bar, and navigation in collapsed or hidden detail.
 
+### AGC-396 — Keep the Favorites target visible and accept the tab grip
+
+Nook 1.7.0 `Nook/Components/Sidebar/PinnedButtons/PinnedGrid.swift` retains an empty drop target. Chromium iOS `url_drag_drop_handler.mm` distinguishes dragging content from a navigation. Reuse the AGC desktop 12 pt dashed container, 20 pt star and 13/12 pt text. Keep the first tap as an extra input, not a different layout. The runtime resets hover coordinates to (-1, -1) before lift, so keep the original window press point plus translation. Commit only the same eligible document, through the existing profile-aware destination logic. No new serialized payload or per-frame table scan.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

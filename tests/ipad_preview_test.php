@@ -157,8 +157,8 @@ $checkDock = static function () use ($ui, $preview): void {
 };
 $checkDock();
 check(
-    $ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') === null,
-    'no pointer tutorial on touch',
+    $ui->byText('Personal') !== null && $ui->byText('Drag to add Favorites') !== null,
+    'the shared Favorites target is visible before the first page',
 );
 check($ui->byLabel('Add to Favorites') === null, 'a blank page cannot be a Favorite');
 check($ui->byLabel('Close Tab') !== null, 'touch close does not depend on pointer hover');
@@ -592,6 +592,34 @@ $regular->tabs->commit('tab-1', 'https://example.org/');
 App::dispatch();
 $workspace->frame(3);
 same([], $regular->profileFavorites(), 'navigation before deferred Add cannot save the wrong address');
+// UIKit releases its pointer before the drag end callback. Use the last translation,
+// and reject a different document even if its tab ID survived.
+$drop = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+$drop->openTab();
+$drop->tabs->commit('tab-1', 'https://example.com/');
+$drop->window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
+new ReflectionProperty($drop->window, 'runtime')->setValue($drop->window, $workspace->rt);
+$drop->recordDropRect('address-bar', [8, 84, 244, 44]);
+$drop->recordDropRect('space-title', [8, 253, 244, 36]);
+$pointer = $workspace->rt->input;
+foreach ([true, false] as $stale) {
+    $pointer->mouseDown = true;
+    $pointer->mouseX = 211;
+    $pointer->mouseY = 374;
+    $drop->dragTabGrip('tab-1', false, -5, -15, false);
+    if ($stale) {
+        $drop->tabs->commit('tab-1', 'https://example.org/');
+    }
+    $pointer->mouseDown = false;
+    $pointer->mouseX = $pointer->mouseY = -1;
+    $drop->dragTabGrip('tab-1', false, -86, -199, true);
+    same(
+        $stale ? [] : ['https://example.org/'],
+        array_column($drop->profileFavorites(), 'url'),
+        'drop saves only the dragged document',
+    );
+}
+$drop->window = null;
 $tiles = [];
 foreach (range(1, 5) as $i) {
     $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
