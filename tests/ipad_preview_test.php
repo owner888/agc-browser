@@ -891,6 +891,11 @@ new ReflectionProperty($window, 'native')->setValue(
 $screen->rt->touch = true;
 $screen->theme = MyPHP\UI\Theme::phone(false);
 $screen->frame(3);
+foreach (['Back', 'Forward', 'Reload', 'Find in page', 'Close Tab'] as $label) {
+    $item = $screen->byLabel($label);
+    [$x, $y, $width] = $screen->rect($item);
+    check($x >= 0 && ($x + $width) <= $browser->sidebarWidth && $y < 44, "$label inside the shared sidebar header");
+}
 $screen->clickLabel('Find in page');
 App::dispatch();
 $screen->frame(3);

@@ -9,7 +9,11 @@ $tabRows = require __DIR__ . '/BrowserTabRows.php';
 $workspacePage = require __DIR__ . '/BrowserWorkspacePage.php';
 $chrome = require __DIR__ . '/BrowserWorkspaceChrome.php';
 
-return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabRows, $workspacePage, $chrome) {
+return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) use (
+    $tabRows,
+    $workspacePage,
+    $chrome,
+) {
     $this->reconcileDrag();
     // Reference Nook's sidebar-first chrome: navigation beside the lights,
     // address below it, space heading/New Tab, tabs, then the space dock.
@@ -69,6 +73,19 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
         )
             ->disabled($page === null && !($tab['loading'] ?? false))
             ->help($tab['loading'] ?? false ? 'Stop Loading' : 'Reload'),
+        ...(
+            \MyPHP\Device::isTouch()
+            && $page !== null
+            && ($tab['showWeb'] ?? false)
+            && (!$this->preview?->browsing() || $tab['url'] !== 'about:blank')
+                ? [
+                    Button(
+                        'Find in page',
+                        action: fn() => App::later(fn() => $this->showFind()),
+                        systemImage: 'doc.text.magnifyingglass',
+                    )->help('Find in page'),
+                ] : []
+        ),
     ];
     // Arc's Favorite and Pinned Tab context menus, item for item (verified on Arc 1.178.1):
     // Copy Link, Share | Rename…, Mute/Unmute, Customize Page… (Pinned only once loaded), Edit Pinned Page ▸ |
@@ -180,8 +197,15 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             }
         })->allowsHitTesting(false);
     };
-    $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin)
-        ->toolbar(...$sidebarVisible ? $navigation() : []);
+    $besidePage = $sidebarVisible && !$compact;
+    $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin);
+    if ($besidePage) {
+        $items = $navigation();
+        if (\MyPHP\Device::isTouch() && $tab !== null) {
+            $items[] = $closeTab();
+        }
+        $sidebar->toolbar(...$items);
+    }
     $favoriteGrid = function () use (
         $favorites,
         $savedMenu,
@@ -646,14 +670,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab) use ($tabR
             ->padding(Edge::horizontal, 8)
             ->padding(Edge::bottom, 2));
     }
-    $detail = $workspacePage($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint);
+    $detail = $workspacePage($tab, $page, $closeTab, $navigation, $besidePage, $dark, $folderTint);
     return [
         $sidebar,
         $detail,
         fn($shell) => $chrome(
             $shell,
             $sidebar,
-            $sidebarVisible,
+            $besidePage,
             $sidebarWidth,
             $spaceTheme,
             $dark,

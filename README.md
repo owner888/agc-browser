@@ -71,7 +71,7 @@ For a same-origin HTTPS link marked for download, choose **Save Download** in a 
 
 **Library → Downloads** keeps the last 200 successful regular exports independently of tab and website storage. Search by source host or generated name. The receipt shows the staging name and size, not the name or location you chose in Files. Removing a receipt or clearing download history does not delete the exported copy.
 
-Use the matching MyPHP source checkout with UI-SPLIT-03, UI-POPOVER-01 and IOS-WK-01 through IOS-WK-56 (after v1.218.2). The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
+Use the matching MyPHP source checkout with UI-SPLIT-04, UI-POPOVER-01 and IOS-WK-01 through IOS-WK-56 (after v1.218.2). On a regular iPad the navigation buttons live above the sidebar address, not across the page. A hidden sidebar or compact stack keeps navigation in the detail. The shared toolbar uses native WebKit controls and isolated page events, including reload of the bundled document. These launcher exports require a fresh build for device testing, not a PHP-only hot reload. Run the workspace tests without building an app:
 
 ```sh
 php ../myphp/bin/myphp test tests/ipad_preview_test.php

@@ -3027,5 +3027,9 @@ Reference: Nook 1.7.0 `Onboarding/OnboardingView.swift` owns the stage transitio
 
 Nook 1.7.0 `CommandPalette/CommandPaletteView.swift` opens the submitted destination and `Packages/NookWeb/Sources/NookWeb/TabsController.swift` separates new, background and replacement placement. Chromium iOS `scene_controller.mm` distinguishes external launches. AGC `app.php` / `startLikeArc()` is the product baseline. Use the shared palette on empty launch, sidebar New Tab, ⌘T and Actions. No empty WebKit tab before submission. Keep existing restored pages and move tickets; private windows, empty split panes and lifecycle fixtures still need an explicit page. Existing TLS, redirect and URL review gates govern submissions. No new native work: avoid allocating a page altogether.
 
+### AGC-395 — Let the sidebar own navigation on a regular tablet
+
+Nook 1.7.0 `App/Window/WindowView.swift` keeps window controls with the sidebar; Chromium iOS `scene_controller.mm` and `omnibox_text_field_ios.mm` keep scene and input actions separate. Align to AGC macOS instead of copying a phone toolbar. MyPHP UI-SPLIT-04 (676f6d7a) renders sidebar tools in regular touch columns. Compose once using the same context placement as NavigationSplitView; no extra breakpoint, stored device mode or page. Center the palette over the visible document. Keep Close and Find accessible without hover, offer and capture decisions in a transient page bar, and navigation in collapsed or hidden detail.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

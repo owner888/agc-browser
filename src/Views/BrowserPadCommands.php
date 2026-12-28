@@ -13,14 +13,15 @@ final class BrowserPadCommands extends View
 {
     public function __construct(
         private BrowserState $state,
-        private View $content,
+        private \Closure $compose,
     ) {}
 
     protected function build(Context $c, Env $env): ?Node
     {
         $s = $this->state;
-        $node = $this->content->render($c, $env);
-        if ($s->canUsePadCommands()) {
+        // Use the split view’s actual placement, including short windows.
+        $node = ($this->compose)($c->tabsPlacement() === Context::TABS_BOTTOM)->render($c, $env);
+        if ($s->profiles->webKitWorkspace && $s->canUsePadCommands()) {
             foreach (['1234567890[]=-+sdypgjn', 'tng'] as $shift => $keys) {
                 $mods = Key::COMMAND | ($shift ? Key::SHIFT : 0);
                 foreach (str_split($keys) as $key) {

@@ -459,10 +459,39 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([app.keyboards.firstMatch.buttons[@"Go"] waitForExistenceWithTimeout:10]);
     XCTAssertEqual(app.webViews.count, 0);
     [self capture:@"Launch palette"];
-    [[app coordinateWithNormalizedOffset:CGVectorMake(0.83,0.15)] tap];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(0.95,0.24)] tap];
+    XCTAssertTrue([[self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"] waitForNonExistenceWithTimeout:6]);
     XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:6]);
     XCTAssertEqual(app.webViews.count, 0);
     [self capture:@"Empty workspace"];
+}
+- (void)testSidebarParity {
+    XCUIApplication *app = [self openPreview];
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationLandscapeLeft;
+    XCUIElement *toggle = app.buttons[@"Hide Sidebar"].firstMatch;
+    XCTAssertTrue([toggle waitForExistenceWithTimeout:10]);
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([address waitForExistenceWithTimeout:8]);
+    XCTAssertLessThan(CGRectGetMaxX(address.frame) - CGRectGetMinX(app.frame), 264);
+    [self capture:@"Sidebar"];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+    for (NSArray *labels in @[@[@"Reload",@"重新载入"], @[@"Find in page",@"在页面中查找"], @[@"Close Tab",@"关闭标签页"]]) {
+        XCUIElement *command = [self button:app named:labels[0] chinese:labels[1]];
+        XCTAssertTrue([command waitForExistenceWithTimeout:5], @"%@",labels[0]);
+        XCTAssertLessThanOrEqual(CGRectGetMaxX(command.frame)-CGRectGetMinX(app.frame), 260.5);
+        XCTAssertLessThan(CGRectGetMidY(command.frame), CGRectGetMinY(address.frame));
+    }
+    [self capture:@"Active sidebar"];
+    [toggle tap];
+    XCTAssertTrue([app.buttons[@"Show Sidebar"] waitForExistenceWithTimeout:10]);
+    XCTAssertTrue(body.exists);
+    [self capture:@"Hidden sidebar"];
+    [app.buttons[@"Show Sidebar"] tap];
+    XCTAssertTrue([toggle waitForExistenceWithTimeout:10]);
+    XCTAssertTrue(body.exists);
 }
 - (void)testNewTabDraft {
     XCUIApplication *app = [self openPreview];
@@ -483,7 +512,8 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     NSUInteger webElements = app.webViews.count;
     [newTab tap];
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
-    [[app coordinateWithNormalizedOffset:CGVectorMake(0.78,0.22)] tap];
+    [[app coordinateWithNormalizedOffset:CGVectorMake(0.95,0.24)] tap];
+    XCTAssertTrue([[self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"] waitForNonExistenceWithTimeout:6]);
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:10]);
     XCTAssertTrue(body.exists);
     XCTAssertEqual(app.webViews.count, webElements);
@@ -520,7 +550,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
     XCUIElement *keyboard = app.keyboards.firstMatch;
     if ([keyboard waitForExistenceWithTimeout:4]) {
-        [[app coordinateWithNormalizedOffset:CGVectorMake(0.82,0.17)] tap];
+        [[app coordinateWithNormalizedOffset:CGVectorMake(0.95,0.24)] tap];
         XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
     }
     return app;

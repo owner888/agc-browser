@@ -19,7 +19,7 @@ $selection = new Binding(
     set: fn(?string $id) => $this->tabs->selection = $id ?? '',
 );
 
-return function () use ($workspace, $tabRow, $openTab, $selection) {
+$compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selection) {
     if ($this->privateWorkspace !== null) {
         return ($this->privateBody)()->id('private-workspace');
     }
@@ -39,6 +39,7 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
         $tabRow,
         $openTab,
         $closeTab,
+        $compact,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
     if ($this->onboardingVisible) {
@@ -77,7 +78,7 @@ return function () use ($workspace, $tabRow, $openTab, $selection) {
             default => null,
         });
     }
-    return $this->preview && $this->profiles->webKitWorkspace
-        ? new \AgcBrowser\BrowserPadCommands($this, $root)
-        : $root;
+    return $root;
 };
+
+return fn() => \MyPHP\Device::isTouch() ? new \AgcBrowser\BrowserPadCommands($this, $compose) : $compose(false);

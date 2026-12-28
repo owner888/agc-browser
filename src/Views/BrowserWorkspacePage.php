@@ -9,9 +9,9 @@ $startPage = require __DIR__ . '/BrowserStartPage.php';
 $findBar = require __DIR__ . '/BrowserFindBar.php';
 
 return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) use ($findBar, $startPage) {
-    // Hover-only row actions are unavailable on touch. Keep the existing detail
-    // toolbar there, including the stack's Back button when MyPHP collapses.
-    $showToolbar = !$sidebarVisible || \MyPHP\Device::isTouch();
+    // Only a pending website decision or live capture needs extra page controls
+    // while the sidebar owns navigation. A compact stack keeps its own Back.
+    $showToolbar = !$sidebarVisible || $this->linkOffer !== null || isset($this->webKitCapture[$tab['id'] ?? '']);
     $blockedUrl = $tab['blockedUrl'] ?? null;
     $blockedHost = $blockedUrl !== null ? (string) (parse_url($blockedUrl, PHP_URL_HOST) ?? $blockedUrl) : '';
     // Nook's PageElsewhereView: in place of a page another window holds, which this one shows too; Move Here takes it.
@@ -533,13 +533,6 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             : [];
         $commands = $navigation();
         if (\MyPHP\Device::isTouch()) {
-            if ($start === null && $page !== null && ($tab['showWeb'] ?? false)) {
-                $commands[] = Button(
-                    'Find in page',
-                    action: fn() => App::later(fn() => $this->showFind()),
-                    systemImage: 'doc.text.magnifyingglass',
-                )->help('Find in page');
-            }
             $commands = [new \AgcBrowser\BrowserNavigationCommands($commands)];
         }
         $linkControl = null;
@@ -601,7 +594,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                     : ($start !== null ? String(localized: 'New Tab') : $pageTitle),
             ))
             ->toolbar(...[
-                ...$commands,
+                ...($sidebarVisible ? [] : $commands),
                 ...$miniAdopt,
                 ...(
                     isset($this->webKitCapture[$tab['id'] ?? ''])
@@ -613,11 +606,17 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                         : []
                 ),
                 ...($linkControl === null ? [] : [$linkControl]),
-                Button(
-                    action: fn() => $this->openCommandBar(),
-                    label: Label('Address', systemImage: 'magnifyingglass'),
-                )->help('Search or Enter URL'),
-                $closeTab(),
+                ...(
+                    $sidebarVisible
+                        ? []
+                        : [
+                            Button(
+                                action: fn() => $this->openCommandBar(),
+                                label: Label('Address', systemImage: 'magnifyingglass'),
+                            )->help('Search or Enter URL'),
+                            $closeTab(),
+                        ]
+                ),
             ]);
     }
     return $detail;

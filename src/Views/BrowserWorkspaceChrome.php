@@ -661,9 +661,8 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                                 ->allowsHitTesting(false),
                     )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
                 }
-                // The touch command palette covers the window, including a compact
-                // stack whose sidebar preference does not imply a visible column.
-                $besideSidebar = $sidebarVisible && !\MyPHP\Device::isTouch();
+                // In a regular split the palette is centered over the document.
+                $besideSidebar = $sidebarVisible;
                 $availW = $besideSidebar ? max(240.0, $w - $sidebarWidth) : $w;
                 $width = $palette ? min(680, max(240, $availW - 48)) : min(440, max(240, $w - 32));
                 $radius = $palette ? 16 : 15;
