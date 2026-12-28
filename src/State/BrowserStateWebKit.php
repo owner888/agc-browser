@@ -201,6 +201,7 @@ trait BrowserStateWebKit
             || !$this->canOpenTab()
             || $this->privateWorkspace !== null
             || $this->isPrivate()
+            || $this->settingsPresented
             || !$emptyLaunch && ($this->addressPanelVisible() || $this->commandPalette->opening)
             || $this->libraryVisible
             || $this->createMenuVisible
@@ -358,6 +359,7 @@ trait BrowserStateWebKit
 
     public function resignWebKitWorkspace(): void
     {
+        $this->settingsPresented = false;
         $this->closeReader();
         $this->clearTabPreviews();
         $this->directWebKitLinks = null;

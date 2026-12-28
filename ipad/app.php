@@ -52,6 +52,9 @@ App::whenReady(static function () use ($preview): void {
                     throw new RuntimeException('The saved window is still connected');
                 }
                 $profiles = $file === null ? BrowserProfiles::iPad($root) : BrowserProfiles::memory();
+                if ($file === null) {
+                    App::setLocale($profiles->language());
+                }
                 $state = new BrowserState($profiles, skipOnboarding: $file !== null, preview: $preview);
                 if ($file !== null) {
                     $state->attachPadSession($file);

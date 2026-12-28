@@ -41,6 +41,8 @@ This produces an **unsigned** iPad device archive, not an installable IPA. Build
 2. Build for `iphoneos`, not `iphonesimulator`. Verify the distribution signing path, provisioning profile, entitlements, privacy declarations and packaged icon. A simulator signature or an `.ipa` filename is not enough.
 3. Validate the distribution build. Upload only when authorized. Verify processing and availability to the intended internal testers separately from App Store review.
 
+Open **Actions → Settings** in the primary iPad workspace for language, tab restore, inactive tab unloading, search engine, Space appearance and website retention. These use the shared General form and existing WebKit consent flow. Desktop-only settings are not offered.
+
 On an empty launch **New Tab** opens the same command palette as macOS. Dismiss it without creating a page, or submit a destination. The sidebar, Actions and ⌘T use the same draft. Restored iPad scenes keep their selection.
 
 **Compatibility target: iPadOS 26.0 and later, iPad only.** Website JavaScript is enabled on both 26 and 27+ with the IOS-WK-93 launcher. On 26 this app explicitly uses WebKit/system location handling (`MyPHPWebKitSystemLocationOnIOS26`); the app does not declare location access or accept an existing grant. This is not the per-site denial available on 27+. A site waiting for a position may stall. If the start page says JavaScript is off, check that the app was repackaged with the matching launcher and opt-in. Static-mode site data is not exposed to the new scripted view; a fresh login may be needed. Simulator results are not device qualification.

@@ -42,7 +42,12 @@ $compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selecti
         $compact,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
-    if ($this->onboardingVisible) {
+    if ($this->profiles->webKitWorkspace && !$this->isPrivate() && !$this->onboardingVisible) {
+        $root->sheet(isPresented: $this->settingsPresented, content: fn() => \AgcBrowser\BrowserSettingsPages::sheet(
+            $this,
+        ));
+    }
+    if ($this->onboardingVisible || $this->settingsPresented) {
         return $root;
     }
     if (
@@ -53,6 +58,7 @@ $compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selecti
         && !$this->overviewVisible
     ) {
         $commands = [
+            ',' => $this->presentSettings(...),
             'l' => $this->openCommandBar(...),
             't' => $this->requestNewTab(...),
             'w' => fn() => $tab !== null ? $this->closeTab($tab['id']) : null,

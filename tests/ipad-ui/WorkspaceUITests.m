@@ -1903,6 +1903,37 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     return renamed;
 }
 
+- (void)testSharedGeneralSettings {
+    XCUIApplication *app = [self openPreview];
+    [self menu:app choose:@"Settings" chinese:@"设置"];
+    XCUIElement *engine = [self button:app named:@"Search Engine" chinese:@"搜索引擎"];
+    XCTAssertTrue([engine waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([[self button:app named:@"Language" chinese:@"语言"] exists]);
+    XCTAssertTrue([[self button:app named:@"Unload inactive tabs after" chinese:@"闲置标签页卸载时间"] exists]);
+    [self capture:@"General Settings"];
+    NSString *original = engine.value;
+    XCTAssertTrue(original.length > 0);
+    NSString *other = [original isEqual:@"Bing"] ? @"Google" : @"Bing";
+    for (NSString *target in @[other, original]) {
+        [engine tap];
+        XCUIElement *item = [[app descendantsMatchingType:XCUIElementTypeAny] matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label == %@",target]].firstMatch;
+        XCTAssertTrue([item waitForExistenceWithTimeout:6]);
+        [item tap];
+        [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@",target] evaluatedWithObject:engine handler:nil];
+        [self waitForExpectationsWithTimeout:8 handler:nil];
+        [self press:app named:@"Done" chinese:@"完成"];
+        XCTAssertTrue([engine waitForNonExistenceWithTimeout:8]);
+        if ([target isEqual:other]) {
+            [app terminate];
+            app = [self openPreview];
+            [self menu:app choose:@"Settings" chinese:@"设置"];
+            engine = [self button:app named:@"Search Engine" chinese:@"搜索引擎"];
+            XCTAssertTrue([engine waitForExistenceWithTimeout:10]);
+            XCTAssertEqualObjects(engine.value,other);
+        }
+    }
+}
 - (void)testSharedFolderDraft {
     XCUIApplication *app = [self openPreview];
     [self menu:app choose:@"New Folder" chinese:@"新建文件夹"];

@@ -373,6 +373,17 @@ try {
     $ui->frame(3);
     $ui->clickLabel('Actions');
     $ui->frame(3);
+    $ui->clickLabel('Settings');
+    App::dispatch();
+    $ui->frame(5);
+    check($s->settingsPresented && !$s->canUsePadCommands(), 'Settings owns keyboard commands');
+    check($ui->byText('General') !== null && $ui->byLabel('Search Engine') !== null, 'shared General pane');
+    check($ui->byText('Make AGC Browser Default Browser') === null, 'no unsupported default-browser action');
+    $ui->clickLabel('Done');
+    $ui->frame(5);
+    check(!$s->settingsPresented, 'Done returns to the browser');
+    $ui->clickLabel('Actions');
+    $ui->frame(3);
     $ui->clickLabel('Restore tabs on startup');
     $ui->frame(2);
     App::dispatch();

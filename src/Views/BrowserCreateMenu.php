@@ -136,15 +136,7 @@ final class BrowserCreateMenu
         $profiles = $s->namedProfiles();
         $site = $s->webKitSiteDisplay();
         $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
-        $keep = new \Binding($s->keepsWebsiteData(...), static function (bool $on) use ($s): void {
-            self::run($s, static function () use ($s, $on): void {
-                if ($on) {
-                    $s->confirmKeepWebKit = true;
-                } else {
-                    $s->confirmClearWebKit = true;
-                }
-            });
-        });
+        $keep = BrowserSettingsPages::websiteRetention($s);
         return VStack(spacing: 0)(
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
@@ -168,6 +160,9 @@ final class BrowserCreateMenu
                     '',
                     fn() => $s->requestPadMove($site['tab']),
                 )
+                : null,
+            $s->profiles->webKitWorkspace && $s->canStartPrivateBrowsing()
+                ? self::row($s, 'settings', 'Settings', 'gearshape', '⌘,', $s->presentSettings(...))
                 : null,
             $s->canRestorePadTabs()
                 ? Toggle('Restore tabs on startup', isOn: $restore)

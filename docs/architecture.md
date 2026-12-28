@@ -3039,5 +3039,9 @@ Nook 1.7.0 `Nook/Components/Sidebar/PinnedButtons/PinnedGrid.swift` retains an e
 
 Nook 1.7.0 `Packages/NookUI/Sources/NookUI/ContextMenus/FolderContextMenu.swift` passes a parent on new-tab placement. Chromium `url_loading_browser_agent.mm` checks eligibility before placement. Follow the AGC macOS draft instead of opening a default web destination. Only a submitted, eligible URL creates a folder pin. Keep the existing WebKit navigation boundary, exclude sensitive callbacks, validate ownership through BrowserSavedItems and undo the new pin on a failed WebKit mount. Reuse the existing confirmed subtree deletion on touch.
 
+### AGC-398 — Use the shared General settings on iPad
+
+Reference: Nook 1.7.0 `Nook/Components/Settings/SettingsWindow.swift` routes a selection to the current pane; Chromium iOS `scene_controller.mm` presents settings from the current scene. Use AGC’s actual General Form, icon, language and engine bindings. An iPad page sheet replaces the macOS window. Keep the WebKit retention confirmation, activity timer and Space theme editor; omit unsupported desktop app, CEF and profile operations. Do not expose settings in private/temporary windows. No settings store or native UI fork.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

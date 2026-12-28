@@ -52,11 +52,11 @@ final class BrowserSettingsPages
             'developer' => self::developer($s),
             'tweaks' => self::tweaks($s),
         };
-        return Form()(Section()(self::hero($tab)), ...$sections);
+        return Form()(Section()(self::hero($tab, $s->profiles->webKitWorkspace)), ...$sections);
     }
 
     /** System Settings' card atop a pane: the symbol on its color, larger, the name, and a line on what the pane holds. */
-    private static function hero(string $tab): View
+    private static function hero(string $tab, bool $sheet): View
     {
         [$name, $icon, $color, , $about] = BrowserSettings::TABS[$tab];
         return VStack(spacing: 8)(
@@ -66,10 +66,12 @@ final class BrowserSettingsPages
                 ->frame(width: 48, height: 48)
                 ->background(RoundedRectangle(cornerRadius: 11)->fill($color)),
             Text($name)->font(Font::system(20, Weight::bold)),
-            Text($about)
-                ->font(Font::system(13))
-                ->foregroundStyle(Color::secondary)
-                ->multilineTextAlignment(\TextAlignment::center),
+            $sheet
+                ? null
+                : Text($about)
+                    ->font(Font::system(13))
+                    ->foregroundStyle(Color::secondary)
+                    ->multilineTextAlignment(\TextAlignment::center),
         )
             ->frame(maxWidth: INF)
             ->padding(Edge::vertical, 16);
@@ -79,6 +81,37 @@ final class BrowserSettingsPages
     private static function toggle(string $title, Binding $on): View
     {
         return Toggle($title, isOn: $on)->toggleStyle(ToggleStyle::switch)->controlSize(\ControlSize::small);
+    }
+
+    /** The same General pane in a sheet when settings are not a separate window. */
+    public static function sheet(BrowserState $s): View
+    {
+        return VStack(spacing: 0)(
+            HStack()(
+                Text('Settings')->font(Font::headline),
+                Spacer(),
+                Button('Done', action: fn() => $s->settingsPresented = false)->frame(height: 44),
+            )->padding(Edge::horizontal, 16),
+            self::page('general', $s),
+        )->frame(maxWidth: INF, maxHeight: INF);
+    }
+
+    public static function websiteRetention(BrowserState $s): Binding
+    {
+        return new Binding($s->keepsWebsiteData(...), static function (bool $on) use ($s): void {
+            $s->createMenuVisible = $s->settingsPresented = false;
+            $s->libraryHover = '';
+            App::later(static function () use ($s, $on): void {
+                if (!$s->canStartPrivateBrowsing() || !$s->profiles->webKitWorkspace) {
+                    return;
+                }
+                if ($on) {
+                    $s->confirmKeepWebKit = true;
+                } else {
+                    $s->confirmClearWebKit = true;
+                }
+            });
+        });
     }
 
     public static function idleInterval(BrowserState $s): View
@@ -99,22 +132,55 @@ final class BrowserSettingsPages
         $languageBinding = new Binding(fn() => $s->language, fn(string $v) => $s->setLanguage($v));
         $engineBinding = new Binding(fn() => $s->searchEngine, fn(string $v) => $s->setSearchEngine($v));
         $restoreBinding = new Binding(fn() => $s->restoreSession, fn(bool $v) => $s->setRestoreSession($v));
+        $language = Section()(
+            // A language is listed by the name it calls itself, whatever language the browser shows.
+            Picker('Language', selection: $languageBinding)(
+                Text('System Default')->tag(''),
+                ...array_map(
+                    static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag),
+                    array_keys(BrowserPreferences::languages()),
+                    BrowserPreferences::languages(),
+                ),
+            ),
+        );
+        $engine = Section()(
+            Picker('Search Engine', selection: $engineBinding)(
+                ...array_map(
+                    static fn(string $id, array $info) => Text($info['label'])->tag($id),
+                    array_keys(BrowserPreferences::SEARCH_ENGINES),
+                    BrowserPreferences::SEARCH_ENGINES,
+                ),
+            ),
+        );
+        if ($s->profiles->webKitWorkspace) {
+            return [
+                $language,
+                Section()(
+                    Toggle('Restore tabs on startup', isOn: $restoreBinding)->accessibilityLabel(
+                        'Restore tabs on startup',
+                    ),
+                    self::idleInterval($s),
+                ),
+                $engine,
+                Section('Appearance')(
+                    Button('Edit Theme Color…', action: function () use ($s): void {
+                        $s->settingsPresented = false;
+                        App::later($s->openThemeEditor(...));
+                    }),
+                ),
+                Section('Privacy')(
+                    Toggle('Keep website data', isOn: self::websiteRetention($s))->accessibilityLabel(
+                        'Keep website data',
+                    ),
+                ),
+            ];
+        }
         $startupBinding = new Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
         $warnQuitBinding = new Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
         $autoPipBinding = new Binding(fn() => $s->autoPiP, fn(bool $v) => $s->setAutoPiP($v));
         $archiveBinding = new Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
         return [
-            Section()(
-                // A language is listed by the name it calls itself, whatever language the browser shows.
-                Picker('Language', selection: $languageBinding)(
-                    Text('System Default')->tag(''),
-                    ...array_map(
-                        static fn(string $tag, string $name) => Text(verbatim: $name)->tag($tag),
-                        array_keys(BrowserPreferences::languages()),
-                        BrowserPreferences::languages(),
-                    ),
-                ),
-            ),
+            $language,
             // Nook's first group: quitting and updates.
             Section()(
                 self::toggle('Warn before quitting AGC Browser', $warnQuitBinding),
@@ -150,15 +216,7 @@ final class BrowserSettingsPages
                     ),
                 ),
             ),
-            Section()(
-                Picker('Search Engine', selection: $engineBinding)(
-                    ...array_map(
-                        static fn(string $id, array $info) => Text($info['label'])->tag($id),
-                        array_keys(BrowserPreferences::SEARCH_ENGINES),
-                        BrowserPreferences::SEARCH_ENGINES,
-                    ),
-                ),
-            ),
+            $engine,
             Section('Site Search')(
                 Each($s->siteSearches(), id: 'id')(fn(array $e) => HStack(spacing: 8)(
                     Text(verbatim: $e['keyword'])->font(Font::system(12, Weight::semibold)),

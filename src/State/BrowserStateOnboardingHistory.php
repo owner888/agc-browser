@@ -607,6 +607,17 @@ trait BrowserStateOnboardingHistory
         \MyPHP\Plugins\Updater\Updater::checkForUpdates();
     }
 
+    public bool $settingsPresented = false;
+
+    public function presentSettings(): void
+    {
+        if (!$this->profiles->webKitWorkspace || !$this->canStartPrivateBrowsing() || $this->onboardingVisible) {
+            return;
+        }
+        $this->dismissAddress();
+        $this->settingsPresented = true;
+    }
+
     public function setSearchEngine(string $engine): void
     {
         if (!isset(BrowserPreferences::SEARCH_ENGINES[$engine])) {
