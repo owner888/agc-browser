@@ -562,7 +562,7 @@ final class BrowserApplication
                 MenuItem::separator(),
                 new MenuItem(
                     String(localized: 'Close Tab'),
-                    $this->action(fn(BrowserState $s) => $s->closeTab($s->tabs->selection)),
+                    fn(MenuItem $item, ?Window $window) => $this->active($window)?->requestCloseTab(),
                     $k('close_tab'),
                     id: 'browser-close-tab',
                 ),

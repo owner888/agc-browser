@@ -3153,5 +3153,9 @@ Nook 1.7.0 KeyboardShortcutManager.swift checks conflicts, while NookiOS Browser
 
 Nook 1.7.0 `PlatformPageView+macOS.swift`, `SpacesSideBarView.swift` and NookDesign.pageSettle couple page and dot progress. Chromium iOS `side_swipe_navigation_view.mm` handles navigation, not Space animation. Preserve the measured gesture thresholds and 0.25 s critical response. Keep one displacement/velocity sample per workspace and evaluate it in constant time against the MyPHP frame clock. Request a new native frame only while settling. A vertical gesture no longer strands the outgoing strip. Hand the position to a new horizontal swipe; clear on target replacement, occlusion or Reduce Motion. Only the phase-less wheel debounce still needs a timer. No new renderer or FFI work.
 
+### AGC-426 — Close the new-tab draft before the underlying tab
+
+Nook 1.7.0 `KeyboardShortcutManager.swift` excludes the command palette from closing the selected tab. Chromium iOS `key_commands_coordinator.mm` routes Close Tab to the current tab; AGC has no tab yet when composing a new one. Route menu and hardware Close Tab through the same deferred owner check. Compare selection, draft state and palette generation before dismissing or closing; explicit tab-row close remains independent. No engine work.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -33,8 +33,12 @@ final class BrowserWorkspaceView extends View
             $regular = $s->profiles->webKitWorkspace && $s->canUsePadCommands();
             foreach (BrowserShortcuts::bindings($regular, $s->profiles->shortcuts()) as [$key, $mods, $action]) {
                 if ($c->shortcut($key, $mods)) {
-                    $id = $s->tabs->selection;
-                    App::later(fn() => $s->runWorkspaceCommand($id, $action));
+                    if ($action === 'close_tab') {
+                        $s->requestCloseTab();
+                    } else {
+                        $id = $s->tabs->selection;
+                        App::later(fn() => $s->runWorkspaceCommand($id, $action));
+                    }
                     break;
                 }
             }

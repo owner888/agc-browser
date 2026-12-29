@@ -126,7 +126,7 @@ trait BrowserStateTabOverview
             match ($key) {
                 'command_bar' => $this->openCommandBar(),
                 'new_tab' => $this->requestNewTab(),
-                'close_tab' => $tab !== null ? $this->closeTab($id) : null,
+                'close_tab' => $this->requestCloseTab(),
                 'reload' => $tab !== null && !($tab['loading'] ?? false) ? $this->reload($id) : null,
                 'find' => $this->showFind(),
             };

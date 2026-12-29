@@ -397,6 +397,22 @@ try {
     $ui->rt->reduceMotion = true;
     $ui->theme = MyPHP\UI\Theme::phone(false);
     $ui->frame(3);
+    // A headless WebKit preview normally opens a local fixture instead of a network draft.
+    new ReflectionMethod($s, 'beginAddress')->invoke($s, true, true);
+    App::dispatch();
+    $ui->frame(4);
+    check($s->draftNewTab && $s->commandPalette->isVisible, 'a new tab is a draft over the current website');
+    $ui->input->push(['key', 'w', -1, \MyPHP\UI\Key::COMMAND, false]);
+    $ui->frame();
+    App::dispatch();
+    $ui->frame(3);
+    check(
+        !$s->addressPanelVisible()
+        && !$s->draftNewTab
+        && $s->tabs->selection === 'tab-1'
+        && isset($s->tabs->items['tab-1']),
+        'Command-W cancels the draft without closing its underlying page',
+    );
     $ui->clickLabel('More');
     $ui->frame(3);
     $ui->clickLabel('Settings');

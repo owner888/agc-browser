@@ -143,6 +143,15 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             ) {
                 throw new RuntimeException('Private draft changed tab rows');
             }
+            $owner = $a->tabs->selection;
+            $page = $a->activeView();
+            $click('browser-close-tab', $a);
+            $wait(fn() => !$a->commandPalette->isVisible, 'Close Tab did not cancel the new-tab draft');
+            if ($a->draftNewTab || $a->tabs->selection !== $owner || $a->activeView() !== $page || $page === null) {
+                throw new RuntimeException('Cancelling a draft removed its private page');
+            }
+            $click('browser-new-tab', $a);
+            $wait(fn() => $a->draftNewTab && $a->commandPalette->isVisible, 'Draft did not reopen');
             $visit($a, 'site-check', 'Site 111111');
             if (count($a->tabs->items) !== 2) {
                 throw new RuntimeException('Submitted private URL did not create its own tab');

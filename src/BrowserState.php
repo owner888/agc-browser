@@ -3338,6 +3338,31 @@ final class BrowserState
         }
     }
 
+    /** Close Tab targets the surface that owned the command, not whatever the next turn selects. */
+    public function requestCloseTab(): void
+    {
+        $id = $this->tabs->selection;
+        $generation = $this->commandPalette->generation;
+        $draft = $this->draftNewTab;
+        App::later(function () use ($id, $generation, $draft): void {
+            if (
+                $this->closed
+                || $this->window?->isDestroyed()
+                || $this->tabs->selection !== $id
+                || $this->commandPalette->generation !== $generation
+                || $this->draftNewTab !== $draft
+                || $this->preview !== null && !$this->canUseWorkspaceCommands()
+            ) {
+                return;
+            }
+            if ($draft) {
+                $this->dismissAddress();
+            } elseif ($id !== '') {
+                $this->closeTab($id);
+            }
+        });
+    }
+
     public function closeTab(string $id): void
     {
         $this->removeTab($id, false);

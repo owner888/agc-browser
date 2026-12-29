@@ -732,6 +732,36 @@ same(
     'recent favicon remains',
 );
 
+$closeOwner = new BrowserState(BrowserProfiles::memory());
+$underDraft = $modelTab($closeOwner, 'https://first.example/');
+$closeOwner->requestNewTab();
+$closeOwner->requestCloseTab();
+\MyPHP\App::dispatch();
+check(
+    !$closeOwner->draftNewTab
+    && !$closeOwner->commandPalette->isVisible
+    && isset($closeOwner->tabs->items[$underDraft]),
+    'close during draft opening does not remove the selected tab',
+);
+$closeOwner->requestNewTab();
+\MyPHP\App::dispatch();
+$closeOwner->requestCloseTab();
+$closeOwner->dismissAddress();
+$closeOwner->requestNewTab();
+\MyPHP\App::dispatch();
+check(
+    $closeOwner->draftNewTab && $closeOwner->commandPalette->isVisible,
+    'a stale close cannot dismiss the next draft',
+);
+$closeOwner->dismissAddress();
+$closeOwner->requestCloseTab();
+$secondOwner = $modelTab($closeOwner, 'https://second.example/');
+\MyPHP\App::dispatch();
+same([$underDraft, $secondOwner], array_keys($closeOwner->tabs->items), 'command never moves to another selected tab');
+$closeOwner->requestCloseTab();
+\MyPHP\App::dispatch();
+same([$underDraft], array_keys($closeOwner->tabs->items), 'without a draft the command closes the selected tab');
+
 // An idle empty Space has no tab or focused field. New Tab is an address
 // draft until a real URL is submitted, not a hidden/visible blank tab.
 $blank = new BrowserState(BrowserProfiles::memory());
