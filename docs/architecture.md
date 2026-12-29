@@ -3133,5 +3133,9 @@ Preserve the AGC-393 first-run flow (Nook 1.7.0 `Onboarding/OnboardingView.swift
 
 Nook 1.7.0 `NookTabsCore/FavoriteDropPreview.swift` models preview positions and `NookiOS/Chrome/FavoritesGrid.swift` accepts a grid drop. Retain the AGC-311/396 distinction between pointer insertion, a direct touch cell and a held scrollable tile. Share column count, pitch, tile height and gap between the drawing and drop calculations. A direct tile grip now captures its geometry with the existing ordered IDs. A changed pitch or column count invalidates that grip through release, even if the previous dimensions return. This is constant work per move, not a saved-items rescan.
 
+### AGC-421 — One sidebar drag declaration
+
+Nook 1.7.0 `SpacesSideBarView.swift`, `FavoritesGrid.swift` and Chromium iOS `url_drag_drop_handler.mm` distinguish local moves from URL export. `BrowserSidebarDrag` gives a hit target one owner: pointer row (also split halves/folders), grip, direct tile, or a local lift over a scrolling dock. Keep MyPHP gesture recognition, per-window validation, preview and final writes separate. No URL transfer or native computation added.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

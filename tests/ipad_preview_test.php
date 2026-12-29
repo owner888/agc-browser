@@ -782,6 +782,18 @@ same(
     [$topTile[2], $topTile[3], $thirdRow[1] - $topTile[1]],
     'overflow retains grid pitch and width',
 );
+same(
+    4.0,
+    \AgcBrowser\BrowserSidebarDrag::row($regular, $tiles[0], true)->minimumDistance,
+    'pointer rows retain their original drag threshold',
+);
+same(
+    6.0,
+    \AgcBrowser\BrowserSidebarDrag::row($regular, $tiles[0], true, grip: true)->minimumDistance,
+    'a grip reserves tap slop',
+);
+$regular->dropFavoriteTile(['source' => $tiles[0], 'url' => 'https://example.com'], $tiles[1]);
+same($tiles, $tileOrder(), 'a URL without the local lift snapshot cannot reorder a tile');
 $payload = ['source' => $tiles[0], 'order' => $tiles];
 $regular->dropFavoriteTile($payload, $tiles[12]);
 same([...array_slice($tiles, 1), $tiles[0]], $tileOrder(), 'a held local drag can land in the final row');

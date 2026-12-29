@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord, BrowserSpaceRecord, BrowserSpaces, BrowserState};
+use AgcBrowser\BrowserSidebarDrag;
 use MyPHP\App;
 
 $tabRows = require __DIR__ . '/BrowserTabRows.php';
@@ -329,7 +330,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
             );
         $maxHeight = (3 * BrowserState::FAVORITE_PITCH) - BrowserState::FAVORITE_GAP;
         $scrollable = $touch && $height > $maxHeight;
-        $order = $scrollable ? array_column($favorites, 'savedId') : [];
+        $order = $scrollable ? array_column($favorites, 'savedId') : null;
         $grid = fn(array $items) => LazyVGrid(
             columns: array_fill(0, $columns, GridItem::flexible(minimum: BrowserState::FAVORITE_TILE)),
             spacing: BrowserState::FAVORITE_GAP,
@@ -383,35 +384,6 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                         Alignment::center,
                     );
                 }
-                if ($scrollable) {
-                    $drag = null;
-                } elseif ($touch) {
-                    $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragFavoriteTile(
-                        $id,
-                        $columns,
-                        $pitch,
-                        $v->translation->width,
-                        $v->translation->height,
-                        $ended,
-                    );
-                    $drag = DragGesture(minimumDistance: 6)
-                        ->onChanged(fn($v) => $move($v, false))
-                        ->onEnded(fn($v) => $move($v, true));
-                } else {
-                    $drag = DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragFavorite(
-                            $id,
-                            $v->translation->width,
-                            $v->translation->height,
-                            $v->startLocation->x,
-                            $v->startLocation->y,
-                        ))
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderFavorite(
-                            $id,
-                            $v->translation->width,
-                            $v->translation->height,
-                        ));
-                }
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label: $tileIcon)
                     ->buttonStyle(ButtonStyle::plain)
                     ->frame(maxWidth: INF, height: BrowserState::FAVORITE_TILE)
@@ -429,16 +401,10 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                     ->accessibilityLabel(Text(verbatim: $title))
                     ->help(Text(verbatim: $title))
                     ->contextMenu(...$savedMenu($row));
-                if ($drag === null) {
-                    // Let a swipe scroll. A held tile lifts locally, and the
-                    // visible destination owns the drop even after scrolling.
-                    return $tile
-                        ->draggable(value: ['source' => $id, 'order' => $order])
-                        ->dropDestination(for: 'array', action: fn(array $payload) => App::later(
-                            fn() => $this->dropFavoriteTile($payload, $id),
-                        ));
+                $tile = BrowserSidebarDrag::favorite($tile, $this, $id, $touch, $columns, $pitch, $order);
+                if ($scrollable) {
+                    return $tile;
                 }
-                $tile->gesture($drag);
                 $tile->onHover(function (bool $inside) use ($id) {
                     if ($inside) {
                         $this->hoveredFavorite = $id;

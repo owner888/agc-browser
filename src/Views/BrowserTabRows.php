@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord};
+use AgcBrowser\BrowserSidebarDrag;
 use MyPHP\App;
 
 return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor, bool $touch) {
@@ -13,17 +14,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
     // owns a drag; the rest of the row keeps its tap and context menu.
     $grip = function (string $id, bool $pinned) {
         $value = !$pinned && App::isIOS() ? $this->padGrip($id) : $id;
-        $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragTabGrip(
-            $id,
-            $pinned,
-            $v->translation->width,
-            $v->translation->height,
-            $ended,
-            $v->startLocation->y,
-        );
-        $drag = DragGesture(minimumDistance: 6)
-            ->onChanged(fn($v) => $move($v, false))
-            ->onEnded(fn($v) => $move($v, true));
+        $drag = BrowserSidebarDrag::row($this, $id, $pinned, grip: true);
         return ZStack()(
             Image(systemName: 'line.3.horizontal')
                 ->font(Font::system(13, Weight::medium))
@@ -209,31 +200,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             ->help(Text(verbatim: $t['title']))
             // Nook's SplitHalfTab: each half is its tab's drag source, dimmed while it is dragged; it drops as any tab does.
             ->opacity($this->draggingRowId === ($t['savedId'] ?? $id) ? 0.3 : 1)
-            ->gesture(
-                $t['savedId'] !== null
-                    ? DragGesture(minimumDistance: 4) // a pinned tab's half drags as its pinned row
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow(
-                            $t['savedId'],
-                            $v->translation->height,
-                            $v->startLocation->x,
-                            $v->startLocation->y,
-                        ))
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow(
-                            $t['savedId'],
-                            $v->translation->height,
-                        ))
-                    : DragGesture(minimumDistance: 4)
-                        ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab(
-                            $id,
-                            $v->translation->height,
-                            $v->startLocation->x,
-                            $v->startLocation->y,
-                        ))
-                        ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab(
-                            $id,
-                            $v->translation->height,
-                        )),
-            )
+            ->gesture(BrowserSidebarDrag::row($this, $t['savedId'] ?? $id, $t['savedId'] !== null))
             ->contextMenu(
                 Button('Swap Split Panes', systemImage: 'arrow.left.arrow.right', action: fn() => App::later(
                     fn() => $this->swapSplitPanes(),
@@ -388,17 +355,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                         $this->hoveredFolderId = null;
                     }
                 })
-                ->gesture(DragGesture(minimumDistance: 4)
-                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow(
-                        $id,
-                        $v->translation->height,
-                        $v->startLocation->x,
-                        $v->startLocation->y,
-                    ))
-                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow(
-                        $id,
-                        $v->translation->height,
-                    )))
+                ->gesture(BrowserSidebarDrag::row($this, $id, true))
                 ->contextMenu(...$folderMenu($row));
         }
         $loaded = $this->savedLoaded($id);
@@ -448,17 +405,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                         ),
                     );
                 }),
-            DragGesture(minimumDistance: 4)
-                ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragPinnedRow(
-                    $id,
-                    $v->translation->height,
-                    $v->startLocation->x,
-                    $v->startLocation->y,
-                ))
-                ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->endDragPinnedRow(
-                    $id,
-                    $v->translation->height,
-                )),
+            BrowserSidebarDrag::row($this, $id, true),
         )
             ->contextMenu(...$savedMenu($row));
     };
@@ -658,17 +605,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                             fn() => $this->closeTab($row['id']),
                         );
                     }),
-                DragGesture(minimumDistance: 4)
-                    ->onChanged(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->dragOrdinaryTab(
-                        $id,
-                        $v->translation->height,
-                        $v->startLocation->x,
-                        $v->startLocation->y,
-                    ))
-                    ->onEnded(fn(\MyPHP\UI\Declarative\DragGestureValue $v) => $this->reorderOrdinaryTab(
-                        $id,
-                        $v->translation->height,
-                    )),
+                BrowserSidebarDrag::row($this, $id, false),
             )
                 ->contextMenu(
                     $batchActive && !$this->isPrivate()
