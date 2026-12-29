@@ -3169,5 +3169,9 @@ Repeat AGC-427 and the AGC-381 HTTPS restore workload separately. Take weak refe
 
 The 48-visit test released its pages, but a headless tap retained a discarded pass even without native views. MyPHP marked uncached subtrees as reused before admitting them to the cache. In 20f4f63e only accepted entries take that path. Check the actual workspace Close action with weak references to all intermediate contexts, not a forced collection after the click. This is framework ownership, not a browser-specific cleanup timer. No public API, UI design, engine or runtime binary changes.
 
+### AGC-430 — Separate profile isolation from the system keychain
+
+The signed CEF probe already isolates browser data, caches, logs and the probe identity. Replacing HOME as well left a Chromium worker in defaultKeychainUI → AuthorizationCopyRights and loopback connections closed before sending requests. Use the normal login environment with the probe’s own identity. No mock keychain, change of sandbox, trust exception or prompt automation. The old timeout message captured the title after only 50 ms. Evaluate failure state at the deadline and report only fixture bit strings and flags. Keep a weak reference across draft cancellation so the check cannot extend the private page lifetime.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -44,11 +44,11 @@ App::onBeforeQuit(static function (QuitEvent $event) use ($browser): void {
 App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void {
     try {
         $runtime = Runtime::current();
-        $wait = static function (Closure $done, string $failure): void {
+        $wait = static function (Closure $done, string|Closure $failure): void {
             $deadline = microtime(true) + 15;
             while (!$done()) {
                 if (microtime(true) >= $deadline) {
-                    throw new RuntimeException($failure);
+                    throw new RuntimeException($failure instanceof Closure ? $failure() : $failure);
                 }
                 App::sleep(0.025);
             }
@@ -71,7 +71,18 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                         && ($state->tabs->active()['title'] ?? '') === $expected
                     );
                 },
-                'Unexpected fixture title: ' . ($state->tabs->active()['title'] ?? ''),
+                static function () use ($state, $path, $expected, $url): string {
+                    $page = $state->activeView()?->page();
+                    $title = $state->tabs->active()['title'] ?? '';
+                    return sprintf(
+                        'Timed out visiting %s: expected %s, result=%s, at-check=%d, loading=%d',
+                        $path,
+                        $expected,
+                        preg_match('/^Site [01]{6}$/D', $title) ? $title : 'unavailable',
+                        $page?->url() === $url . 'site-check',
+                        $page?->isLoading() ?? false,
+                    );
+                },
             );
             Logger::info(
                 'AGC '
@@ -144,10 +155,15 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                 throw new RuntimeException('Private draft changed tab rows');
             }
             $owner = $a->tabs->selection;
-            $page = $a->activeView();
+            $page = WeakReference::create($a->activeView() ?? throw new RuntimeException('Missing private page'));
             $click('browser-close-tab', $a);
             $wait(fn() => !$a->commandPalette->isVisible, 'Close Tab did not cancel the new-tab draft');
-            if ($a->draftNewTab || $a->tabs->selection !== $owner || $a->activeView() !== $page || $page === null) {
+            if (
+                $a->draftNewTab
+                || $a->tabs->selection !== $owner
+                || $page->get() === null
+                || $a->activeView() !== $page->get()
+            ) {
                 throw new RuntimeException('Cancelling a draft removed its private page');
             }
             $click('browser-new-tab', $a);

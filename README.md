@@ -351,6 +351,10 @@ The prototype has a native sidebar, new/close/select tabs, URL or Google keyword
 
 Choose **File > Import Browser Data… > Chrome**. Select the source browser’s profile folder (the **Profile Path** shown by `chrome://version` in Chrome), not the parent user-data folder. This reads bookmarks and up to 2,000 recent history URLs into your current Space and profile. **Extensions > Manage Extensions…** also offers this session’s Store listing suggestions for the selected profile. Review each listing and use **Extensions > Install Extension** for Chromium’s permission prompt. No extension code, permissions, cookies or passwords are imported. If the source history database is busy, quit the source browser and retry.
 
+### macOS private-window lifecycle check
+
+Run `php tests/profile_lifecycle_smoke.php ../myphp private` in the normal login environment. The signed probe uses its own identifier and temporary browser data, cache and logs. Do not replace `HOME`: the real macOS keychain still needs the login environment. If the OS asks for consent, pause for the user. Require both in-session and restart success, including zero runtime handles and live handlers. Menu dispatch is automated, not a physical click.
+
 ### macOS arm64 bundled candidate
 
 With the matching MyPHP checkout and checksum-pinned `codecs-5` archive:
