@@ -9,7 +9,10 @@ use MyPHP\{App, RunLoop};
 return static function (BrowserState $state): void {
     $rounds = (int) getenv('AGC_SOAK_ROUNDS');
     $mode = getenv('AGC_SOAK_MODE');
-    $metrics = FFI::cdef('int myphp_ext_soak_memory(uint64_t values[4]);');
+    $metrics = FFI::cdef('
+        int myphp_ext_soak_memory(uint64_t values[4]);
+        int myphp_ext_soak_input(int step, const char *url);
+    ');
     $memory = FFI::new('uint64_t[4]');
     $views = new WeakMap();
     $pages = new WeakMap();
@@ -77,7 +80,21 @@ return static function (BrowserState $state): void {
                 );
             }
             $expect($metrics->myphp_ext_soak_memory($memory) === 1, 'Cannot sample physical footprint');
+            $text = App::text();
+            $system = $text->textSystem();
+            $engine = $system->engine;
+            // Inspect cache cardinalities only, never copy or export user text.
+            $ct = new ReflectionProperty($engine, 'ct');
             $write([
+                'glyphs' => $text->glyphCount(),
+                'lines' => $text->lineCount(),
+                'atlasResets' => $text->resets,
+                'layouts' => count(new ReflectionProperty($system, 'layouts')->getValue($system)),
+                'primaryFonts' => count(new ReflectionProperty($engine, 'primary')->getValue($engine)),
+                'nativeFonts' => count(new ReflectionProperty($engine, 'native')->getValue($engine)),
+                'runFonts' => count(new ReflectionProperty($ct->getValue($engine), 'runFonts')->getValue($ct->getValue(
+                    $engine,
+                ))),
                 'round' => $round,
                 'physical' => $memory[0],
                 'mallocUsed' => $memory[1],
@@ -108,11 +125,19 @@ return static function (BrowserState $state): void {
         for ($round = 0; $round <= $rounds; $round++) {
             for ($i = 1; $i <= 11; $i++) {
                 $url = 'https://' . ($i % 2 ? 'example.org' : 'example.com') . '/#' . $i;
-                if ($mode === 'address') {
+                if ($mode !== 'direct') {
                     $state->requestNewTab();
                     App::sleep(0.4);
                     $expect($state->draftNewTab && $state->addressPanelVisible(), 'Missing new tab draft');
-                    $state->address = $url;
+                    if ($mode === 'input') {
+                        $expect($metrics->myphp_ext_soak_input(1, null) === 1, 'Cannot start marked text');
+                        App::sleep(0.1);
+                        $expect($metrics->myphp_ext_soak_input(2, $url) === 1, 'Cannot commit marked text');
+                        RunLoop::await(static fn() => $state->address === $url, 2);
+                        $expect($state->address === $url, 'Native input diverged from the draft');
+                    } else {
+                        $state->address = $url;
+                    }
                     App::sleep(0.1);
                     $state->navigate();
                     RunLoop::await(static fn() => !$state->draftNewTab, 3);
@@ -128,6 +153,9 @@ return static function (BrowserState $state): void {
                 App::sleep(0.1);
             }
             App::sleep(0.8);
+            if ($mode === 'input') {
+                $expect($metrics->myphp_ext_soak_input(0, null) === 1, 'Editor still active after submission');
+            }
             $report($round, 'return');
         }
         $write(['done' => $rounds]);

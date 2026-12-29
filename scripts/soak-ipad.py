@@ -112,7 +112,7 @@ def main():
     parser.add_argument('udid', help='Booted disposable iPad with a restorable AGC Browser installation')
     parser.add_argument('output', type=Path)
     parser.add_argument('--rounds', type=int, default=50)
-    parser.add_argument('--mode', choices=['direct', 'address'], default='address')
+    parser.add_argument('--mode', choices=['direct', 'address', 'input'], default='address')
     args = parser.parse_args()
     args.sdk = args.sdk.resolve()
     args.output = args.output.resolve()

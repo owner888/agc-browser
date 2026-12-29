@@ -3263,5 +3263,9 @@ Nook 1.7.0 Packages/NookWeb/Sources/NookWeb/TabsController.swift separates windo
 
 A simulator-only native source under the MyPHP ios/native contract reads task_vm_info and malloc_zone_statistics into a fixed caller-owned FFI buffer. Host footprint snapshots target the launch PID and are acknowledged before the next operation. The initial file predicate waited for a framework notification that external file writes do not send; switched to a bounded 50 ms sleep loop. VM categories can be absent, and their dirty bytes are neither live sizes nor additive to size_in_use. No zone enumeration while UIKit allocates, no malloc relief.
 
+### AGC-452 — Measure text caches across marked input and submission
+
+Read Native/TextEngine.php (ctFont by style, fontOf by pointer), Native/CoreText.php (adopt by CFHash), Text/System.php (layout age/limit) and the iOS launcher (takeDocument, setMarkedText, insertText). Count cache entries only at checkpoints; private cache names are tied to the test SDK and never used by product code. Test the real UITextInput implementation on the active Metal view with a weak previous editor, replace a marked prefix, verify the browser draft before navigating and require the editor to be inactive with no marked range on return. Do not drive a WK content view. A synthetic composition is not a system keyboard or an actual IME.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
