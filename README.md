@@ -165,7 +165,7 @@ does not request external URLs. Omit that variable for standard smoke.
 For the longer repeat use `AGC_TEST_TAB_CYCLES=25`. Check 26 complete
 cycles including warm-up and 25 physical memory samples; compare the
 first/last values, medians of five and last ten range. This measures the
-app process, not WebContent or total device pressure.
+app process, not WebContent or total device pressure. Repackage with MyPHP `20f4f63e` or later for immediate release of discarded layout passes. The headless touch-close check uses weak references and does not force collection after the tap.
 
 `testWindowResize` is opt-in: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_WINDOW_RESIZE=1`
 to xcodebuild on a dedicated 13-inch iPad in Windowed Apps mode, starting

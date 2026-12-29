@@ -663,6 +663,38 @@ same(
 same($personal, $tabs->active()['spaceId'], 'a reordered close cannot jump to another Space');
 check(!class_exists(MyPHP\Plugins\Chromium\Runtime::class, false), 'no CEF runtime on workspace path');
 check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit session never loads Chromium profiles');
+// A real Close tap rebuilds more than once. The replaced pass must not need cyclic GC.
+(static function (): void {
+    $state = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+    for ($i = 0; $i < WebKitPreview::TAB_LIMIT; ++$i) {
+        $state->openTab();
+    }
+    $view = Content::file(__DIR__ . '/../view.php', $state)->view;
+    $passes = [];
+    $screen = new Headless(
+        static function (MyPHP\UI\Context $context) use ($view, &$passes): void {
+            $passes[] = WeakReference::create($context);
+            $view($context);
+        },
+        1032,
+        1376,
+    );
+    $screen->rt->touch = true;
+    $screen->theme = MyPHP\UI\Theme::phone(false);
+    $screen->frame(3);
+    gc_collect_cycles();
+    $passes = [];
+    $screen->clickLabel('Close Tab');
+    App::dispatch();
+    $screen->frame(2);
+    same(WebKitPreview::TAB_LIMIT - 1, count($state->tabs->items), 'touch close removed one page');
+    check(count($passes) > 4, 'close triggered a replacement pass');
+    array_pop($passes);
+    check(
+        array_all($passes, static fn(WeakReference $r) => $r->get() === null),
+        'close released intermediate trees immediately',
+    );
+})();
 // Public Page callback wiring, including the browser's weak owner, without an FFI host.
 $window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
 $regular = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());

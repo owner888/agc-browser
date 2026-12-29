@@ -3165,5 +3165,9 @@ Recheck the AGC-381 comparison (Nook 1.7.0 TabsController.swift and Chromium iOS
 
 Repeat AGC-427 and the AGC-381 HTTPS restore workload separately. Take weak references to each PHP view and page and sample the Embed host at each commit, not just at loop idle. Drop the loop variable that would itself retain the last view. The original 48 pairs must all disappear after restoration. The isolated host checks native views, delegates and stores after teardown. Neither this nor an XCTest app footprint counts WebContent memory.
 
+### AGC-429 — Release intermediate UI trees on Close
+
+The 48-visit test released its pages, but a headless tap retained a discarded pass even without native views. MyPHP marked uncached subtrees as reused before admitting them to the cache. In 20f4f63e only accepted entries take that path. Check the actual workspace Close action with weak references to all intermediate contexts, not a forced collection after the click. This is framework ownership, not a browser-specific cleanup timer. No public API, UI design, engine or runtime binary changes.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
