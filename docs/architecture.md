@@ -3197,5 +3197,9 @@ Extend M2.4 lazy restoration (Nook DeviceState and TabsController). A window nee
 
 Separate build-for-testing from test-without-building with the same browser-free control as AGC-431. Both builds work. In 27.2 the runner again waits inside XCTestCase._waitForPendingCrashlogsIfNeeded, not a browser action. A longer timeout did not fix it. Keep aggregate JSON and report the failing test even if a retry logs a successful empty suite; preserve failing xcodebuild status. Do not suppress OS reports, restart host services, or infer causation from the locked login session.
 
+### AGC-437 — Isolate tab churn in the PHP heap
+
+Use a bounded headless workload with painting, accessibility, an overview and actual Close handlers but no WKWebView. Weak references distinguish discarded contexts before and after test-only collection. Measure live and reserved bytes separately; a context pending collection can hold an entire tree. Follow-up graph traversal found ListState owner and ownerContext edges, including on the last close. This is framework state ownership, not image processing or a database query. No collector change in the app.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

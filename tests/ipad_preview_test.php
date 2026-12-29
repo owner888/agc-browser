@@ -695,6 +695,62 @@ check(!class_exists(MyPHP\Plugins\Chromium\Profile::class, false), 'WebKit sessi
         'close released intermediate trees immediately',
     );
 })();
+// Separate reachable PHP objects from pending cycles and allocator capacity. No engine or network.
+if (getenv('AGC_BENCH_TAB_HEAP') === '1') {
+    (static function (): void {
+        $state = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
+        $view = Content::file(__DIR__ . '/../view.php', $state)->view;
+        $passes = [];
+        $screen = new Headless(
+            static function (MyPHP\UI\Context $context) use ($view, &$passes): void {
+                $passes[] = WeakReference::create($context);
+                $view($context);
+            },
+            1032,
+            1376,
+        );
+        $screen->rt->touch = true;
+        $screen->rt->accessibilityOn();
+        $screen->paints = true;
+        $screen->theme = MyPHP\UI\Theme::phone(false);
+        $state->openTab();
+        $first = $state->tabs->selection;
+        for ($round = 0; $round <= 25; ++$round) {
+            for ($i = 1; $i < 12; ++$i) {
+                $state->openTab();
+                $state->tabs->commit($state->tabs->selection, $i % 2 ? 'https://example.org/' : 'https://example.com/');
+                App::dispatch();
+                $screen->frame();
+            }
+            $state->overviewVisible = true;
+            $screen->frame();
+            $state->overviewVisible = false;
+            $screen->frame();
+            for ($i = 1; $i < 12; ++$i) {
+                $screen->clickLabel('Close Tab');
+                App::dispatch();
+                $screen->frame();
+            }
+            same([$first], array_keys($state->tabs->items), "heap round $round leaves only the original");
+            array_pop($passes);
+            $old = static fn(WeakReference $ref) => $ref->get() !== null;
+            $pending = count(array_filter($passes, $old));
+            $before = memory_get_usage();
+            $collected = gc_collect_cycles();
+            same(0, count(array_filter($passes, $old)), "heap round $round retains no replaced contexts after GC");
+            $passes = [];
+            printf(
+                "Tab heap %d: before=%d collected=%d pendingContexts=%d live=%d reserved=%d\n",
+                $round,
+                $before,
+                $collected,
+                $pending,
+                memory_get_usage(),
+                memory_get_usage(true),
+            );
+        }
+    })();
+}
 // Public Page callback wiring, including the browser's weak owner, without an FFI host.
 $window = new ReflectionClass(MyPHP\Window::class)->newInstanceWithoutConstructor();
 $regular = new BrowserState(BrowserProfiles::memory(), preview: new WebKitPreview());
