@@ -3113,5 +3113,9 @@ Nook 1.7.0 SidebarMenu/SidebarMenuTab use a fixed rail and adjacent pages. The c
 
 Nook 1.7.0 `SpaceThemeEditor.swift` uses a stable color plane and pucks; the Chromium vertical sidebar has no Space theme counterpart. Keep the calibrated canvas coordinate system and draft, with a single opaque hit surface instead of a synthetic parent button. ViewThatFits picks the full card or a scrolling body with the same Reset/Done footer. The full alternative must occupy its proposal (Spacer); otherwise the measured choice alternates, dropping a click and the cached grid. A texture can use an active native provider but must not autoload Chromium in an isolated host (MyPHP d2852733).
 
+### AGC-416 — Test the integrated per-scene input path
+
+The local MyPHP iOS series and upstream 2.3.7 both assigned event 4 to different gestures. Use the isolated SDK integration based on eda30a55, not the published 2.3.7 alone. IOS-INPUT-01 keeps all input in the originating scene and decodes pinch independently from pointer hover and wheel. This is a regression check of AGC-355, not a new browsing feature. After AGC-394, tapping New Tab repeatedly only edits one draft. Commit 15 real fixture URLs, check the overview count, and follow the fourth row by its unique host rather than an index or repeated title.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

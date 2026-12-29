@@ -2678,15 +2678,22 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [add hover];
     [self capture:@"Hover new tab"];
     [add click];
-    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:8]);
-    for (NSUInteger i=0; i<3; ++i) [add tap];
-    [self navigate:app to:@"example.com"];
-    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
-    for (NSUInteger i=0; i<12; ++i) [add tap];
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+    // New Tab is a draft, not a committed row. Give the fourth row its own
+    // host so virtualization cannot silently switch the marker after a scroll.
+    for (NSUInteger i = 0; i < 15; ++i) {
+        if (i) [add tap];
+        XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);
+        NSString *url = i == 3 ? @"example.org" : [NSString stringWithFormat:@"example.com/#%lu", (unsigned long)i];
+        [self navigate:app to:url];
+    }
     [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
     XCUIElement *done = [self button:app named:@"Done" chinese:@"完成"];
     XCTAssertTrue([done waitForExistenceWithTimeout:10]);
-    XCUIElement *marker = [self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"];
+    XCTAssertTrue([app.staticTexts[@"15"] waitForExistenceWithTimeout:6]);
+    XCUIElement *marker = [app.buttons matchingPredicate:
+        [NSPredicate predicateWithFormat:@"value == 'example.org'"]].firstMatch;
     XCTAssertTrue([marker waitForExistenceWithTimeout:8]);
     [self capture:@"Before wheel"];
     CGFloat y = CGRectGetMidY(marker.frame);
