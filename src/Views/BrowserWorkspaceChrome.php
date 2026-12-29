@@ -218,7 +218,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     // Unified window chrome across both sidebar and page gutter (like Nook/Arc): the split view draws none of its
     // own, which suppresses the 1pt split seam so the rounded page corner has no dark notch.
     $shell->background(Color::clear);
-    $themePanel = fn() => \AgcBrowser\BrowserThemeEditorView::panel($this, $dark, $textureView);
+    $themePanel = fn(float $height) => \AgcBrowser\BrowserThemeEditorView::panel($this, $dark, $textureView, $height);
     if ($this->onboardingVisible && !$this->isPrivate()) {
         return \AgcBrowser\BrowserOnboardingView::render($this, $textureView);
     }
@@ -266,16 +266,14 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                     return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h);
                 }
                 if ($this->themeEditorVisible && !$this->addressPanelVisible()) {
-                    $panel = $themePanel();
                     return ZStack(alignment: Alignment::topLeading)(
                         Rectangle()
                             ->fill(Color::clear)
                             ->frame(maxWidth: INF, maxHeight: INF)
                             ->onTapGesture(fn() => $this->closeThemeEditor())
                             ->id('theme-dismiss'),
-                        ($h < 520 ? ScrollView()($panel)->frame(width: 300, height: max(100, $h - 20)) : $panel)
+                        $themePanel($h)
                             ->padding(Edge::leading, 8)
-                            ->padding(Edge::top, $h < 520 ? 10 : 70)
                             ->id('theme-editor'),
                     )->frame(maxWidth: INF, maxHeight: INF, alignment: Alignment::topLeading);
                 }

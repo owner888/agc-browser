@@ -572,6 +572,32 @@ foreach ([[375, 760], [375, 340], [1032, 1376]] as [$ui->w, $ui->h]) {
 }
 $tap('Back');
 check(!$preview->libraryVisible, 'library Back returns to the workspace');
+$preview->openThemeEditor();
+$draft = $preview->themeDraft;
+foreach ([[375, 760], [640, 360], [375, 480], [1032, 1376]] as [$ui->w, $ui->h]) {
+    $settle();
+    same($draft, $preview->themeDraft, 'one theme draft survives window changes');
+    foreach (['Reset', 'Done'] as $label) {
+        [$x, $y, $w, $h] = $ui->rect($ui->byLabel($label));
+        check(
+            $x >= 0 && $y >= 0 && ($x + $w) <= $ui->w && ($y + $h) <= $ui->h,
+            "Theme $label is within $ui->w by $ui->h at $x,$y ($w x $h)",
+        );
+    }
+}
+$tap('Done');
+check(!$preview->themeEditorVisible, 'Done closes the resized theme editor');
+[$ui->w, $ui->h] = [640, 360];
+$preview->openThemeEditor();
+$settle();
+[$x, $y] = $ui->middle($ui->byLabel('Done'));
+$ui->click(160, $y);
+$settle();
+check($preview->themeEditorVisible, 'the space between footer actions does not dismiss the card');
+$tap('Done');
+check(!$preview->themeEditorVisible, 'the fixed footer is interactive in a short window');
+[$ui->w, $ui->h] = [1032, 1376];
+$settle();
 $settle();
 for ($i = 0; $i < WebKitPreview::TAB_LIMIT; ++$i) {
     $preview->openTab();

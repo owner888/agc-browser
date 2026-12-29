@@ -25,7 +25,7 @@ use Weight;
 
 final class BrowserThemeEditorView
 {
-    public static function panel(BrowserState $s, bool $dark, Closure $textureView): ?View
+    public static function panel(BrowserState $s, bool $dark, Closure $textureView, float $height): ?View
     {
         $draft = $s->themeDraft;
         if ($draft === null) {
@@ -37,8 +37,7 @@ final class BrowserThemeEditorView
             $draft->intensity = $v;
             $s->themePreview = true;
         });
-        $touch = \MyPHP\Device::isTouch();
-        $panel = VStack(spacing: 12)(
+        $controls = [
             ZStack(alignment: Alignment::topLeading)(
                 RoundedRectangle(cornerRadius: 12)->fill(Color::primary->opacity(0.045))->frame(width: $w, height: $h),
                 Canvas(static function (GraphicsContext $g, CGSize $s): void {
@@ -194,23 +193,17 @@ final class BrowserThemeEditorView
                     \AgcBrowser\BrowserTheme::APPEARANCES,
                 ),
             ),
-            HStack()(
-                Button('Reset', action: fn() => $s->resetTheme()),
-                Spacer(),
-                Button('Done', action: fn() => $s->closeThemeEditor()),
-            ),
-        )
+        ];
+        $footer = HStack()(
+            Button('Reset', action: fn() => $s->resetTheme()),
+            Spacer(),
+            Button('Done', action: fn() => $s->closeThemeEditor()),
+        );
+        // Reuse the same controls and draft. Only the body scrolls in a short window.
+        $card = static fn(array $body) => VStack(spacing: 12)(...$body)
             ->padding(12)
             ->frame(width: 300)
-            // On touch, put the tap shield behind the controls. A tap on
-            // the panel itself would merge its children into one AX button.
-            ->background(
-                $touch
-                    ? Color(Color::secondarySystemBackground)
-                        ->onTapGesture(static function () {})
-                        ->accessibilityHidden(true)
-                    : Color::secondarySystemBackground,
-            )
+            ->background(Color::secondarySystemBackground)
             ->cornerRadius(16)
             ->overlay(
                 RoundedRectangle(cornerRadius: 16)
@@ -218,6 +211,14 @@ final class BrowserThemeEditorView
                     ->allowsHitTesting(false),
             )
             ->shadow(Color::black->opacity(0.16), radius: 32, y: 12);
-        return $touch ? $panel : $panel->onTapGesture(static function () {})->accessibilityLabel('Edit Theme Color');
+        // Canvas, swatches, intensity, appearance and footer, plus spacing and margins.
+        $ideal = $h + 22 + 56 + (2 * 44) + (4 * 12) + 24;
+        return ViewThatFits(in: \Axis::vertical)(
+            VStack(spacing: 0)(
+                $card([...$controls, $footer])->padding(Edge::top, 70),
+                Spacer(minLength: 0),
+            )->frame(idealHeight: $ideal + 80),
+            $card([ScrollView()(VStack(spacing: 12)(...$controls)), $footer])->padding(Edge::vertical, 10),
+        )->frame(width: 300, height: $height, alignment: Alignment::topLeading);
     }
 }
