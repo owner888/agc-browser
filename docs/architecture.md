@@ -3101,5 +3101,9 @@ Revisited AGC-298, Nook 1.7.0 `SidebarBottomBar.swift`, `SpacesList.swift` and C
 
 Nook 1.7.0 `SpaceContextMenu.swift` and `SpaceView.swift` distinguish commands from pointer feedback. Chromium vertical sidebar buttons group contextual actions; AGC keeps its own Space actions. Declare them once for the ellipsis and header context menu. Also use the same address actions for hover and secondary clicks/holds, preserving the active engine’s settings and validated WebKit site identity. Reuse MyPHP contextMenu (touch hold / secondary click), not another press recognizer. Keep discoverable touch menus and separate drag grips.
 
+### AGC-413 — Compose General once in a sheet or window
+
+As in AGC-398, Nook SettingsWindow separates the host from the selected page; Chromium iOS presents from its scene. Keep a single ordered list of language, startup, unloading and search controls. Insert capability-specific sections without returning a second form. Use the same hero with a localized summary of supported actions. Keep the native window/sheet and explicit retention approval distinct.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -52,11 +52,11 @@ final class BrowserSettingsPages
             'developer' => self::developer($s),
             'tweaks' => self::tweaks($s),
         };
-        return Form()(Section()(self::hero($tab, $s->profiles->webKitWorkspace)), ...$sections);
+        return Form()(Section()(self::hero($tab, $s)), ...$sections);
     }
 
     /** System Settings' card atop a pane: the symbol on its color, larger, the name, and a line on what the pane holds. */
-    private static function hero(string $tab, bool $sheet): View
+    private static function hero(string $tab, BrowserState $s): View
     {
         [$name, $icon, $color, , $about] = BrowserSettings::TABS[$tab];
         return VStack(spacing: 8)(
@@ -66,12 +66,18 @@ final class BrowserSettingsPages
                 ->frame(width: 48, height: 48)
                 ->background(RoundedRectangle(cornerRadius: 11)->fill($color)),
             Text($name)->font(Font::system(20, Weight::bold)),
-            $sheet
-                ? null
-                : Text($about)
-                    ->font(Font::system(13))
-                    ->foregroundStyle(Color::secondary)
-                    ->multilineTextAlignment(\TextAlignment::center),
+            ($s->profiles->webKitWorkspace && $tab === 'general'
+                ? Text(verbatim: implode(' · ', array_map(static fn($item) => String(
+                    localized: $item,
+                ), [
+                    'Language',
+                    'Restore tabs on startup',
+                    'Search Engine',
+                ])))
+                : Text($about))
+                ->font(Font::system(13))
+                ->foregroundStyle(Color::secondary)
+                ->multilineTextAlignment(\TextAlignment::center),
         )
             ->frame(maxWidth: INF)
             ->padding(Edge::vertical, 16);
@@ -90,7 +96,7 @@ final class BrowserSettingsPages
             HStack()(
                 Text('Settings')->font(Font::headline),
                 Spacer(),
-                Button('Done', action: fn() => $s->settingsPresented = false)->frame(height: 44),
+                Button('Done', action: fn() => $s->settingsPresented = false)->controlSize(\ControlSize::regular),
             )->padding(Edge::horizontal, 16),
             self::page('general', $s),
         )->frame(maxWidth: INF, maxHeight: INF);
@@ -152,17 +158,10 @@ final class BrowserSettingsPages
                 ),
             ),
         );
+        $lifecycle = $startup = $archive = [];
         if ($s->profiles->webKitWorkspace) {
             $keep = self::websiteRetention($s);
-            return [
-                $language,
-                Section()(
-                    Toggle('Restore tabs on startup', isOn: $restoreBinding)->accessibilityLabel(
-                        'Restore tabs on startup',
-                    ),
-                    self::idleInterval($s),
-                ),
-                $engine,
+            $extras = [
                 Section('Appearance')(
                     Button('Edit Theme Color…', action: function () use ($s): void {
                         $s->settingsPresented = false;
@@ -175,26 +174,28 @@ final class BrowserSettingsPages
                     ),
                 ),
             ];
-        }
-        $startupBinding = new Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
-        $warnQuitBinding = new Binding(fn() => $s->warnBeforeQuitting, fn(bool $v) => $s->setWarnBeforeQuitting($v));
-        $autoPipBinding = new Binding(fn() => $s->autoPiP, fn(bool $v) => $s->setAutoPiP($v));
-        $archiveBinding = new Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
-        return [
-            $language,
-            // Nook's first group: quitting and updates.
-            Section()(
-                self::toggle('Warn before quitting AGC Browser', $warnQuitBinding),
-                Button('Check for Updates…', action: fn() => App::later(fn() => $s->checkForUpdates())),
-                Button('Make AGC Browser Default Browser', action: fn() => App::later(
-                    fn() => $s->makeDefaultBrowser(),
-                )),
-            ),
-            Section()(
-                self::toggle('Auto Picture-in-Picture when leaving playing video', $autoPipBinding),
-            ),
-            Section()(
-                self::toggle('Restore tabs on startup', $restoreBinding),
+        } else {
+            $startupBinding = new Binding(fn() => $s->startupLoadMode, fn(string $v) => $s->setStartupLoadMode($v));
+            $warnQuitBinding = new Binding(
+                fn() => $s->warnBeforeQuitting,
+                fn(bool $v) => $s->setWarnBeforeQuitting($v),
+            );
+            $autoPipBinding = new Binding(fn() => $s->autoPiP, fn(bool $v) => $s->setAutoPiP($v));
+            $archiveBinding = new Binding(fn() => $s->autoArchiveHours, fn(int $v) => $s->setAutoArchiveHours($v));
+            $lifecycle = [
+                // Nook's first group: quitting and updates.
+                Section()(
+                    self::toggle('Warn before quitting AGC Browser', $warnQuitBinding),
+                    Button('Check for Updates…', action: fn() => App::later(fn() => $s->checkForUpdates())),
+                    Button('Make AGC Browser Default Browser', action: fn() => App::later(
+                        fn() => $s->makeDefaultBrowser(),
+                    )),
+                ),
+                Section()(
+                    self::toggle('Auto Picture-in-Picture when leaving playing video', $autoPipBinding),
+                ),
+            ];
+            $startup = [
                 // Nook's Settings › General › On Startup, its description under it.
                 Picker('On Startup', selection: $startupBinding)(
                     ...array_map(
@@ -206,44 +207,58 @@ final class BrowserSettingsPages
                 Text(BrowserState::STARTUP_LOAD_MODES[$s->startupLoadMode][1])
                     ->font(Font::caption)
                     ->foregroundStyle(Color::secondary),
-                self::idleInterval($s),
-            ),
-            Section()(
-                Picker('Auto-archive tabs after', selection: $archiveBinding)(
-                    ...array_map(
-                        static fn(int $hrs, string $label) => Text($label)->tag($hrs),
-                        array_keys(BrowserPreferences::AUTO_ARCHIVE_OPTIONS),
-                        BrowserPreferences::AUTO_ARCHIVE_OPTIONS,
+            ];
+            $archive = [
+                Section()(
+                    Picker('Auto-archive tabs after', selection: $archiveBinding)(
+                        ...array_map(
+                            static fn(int $hrs, string $label) => Text($label)->tag($hrs),
+                            array_keys(BrowserPreferences::AUTO_ARCHIVE_OPTIONS),
+                            BrowserPreferences::AUTO_ARCHIVE_OPTIONS,
+                        ),
                     ),
                 ),
-            ),
-            $engine,
-            Section('Site Search')(
-                Each($s->siteSearches(), id: 'id')(fn(array $e) => HStack(spacing: 8)(
-                    Text(verbatim: $e['keyword'])->font(Font::system(12, Weight::semibold)),
-                    Text(verbatim: $e['name'])->font(Font::system(12))->foregroundStyle(Color::secondary),
-                    Spacer(),
-                    Button(action: fn() => $s->deleteSiteSearch(
-                        $e['id'],
-                    ), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
-                )),
-                HStack(spacing: 6)(
-                    TextField('Key', text: $s->newSearchKeyword)->labelsHidden()->frame(width: 56),
-                    TextField('Name', text: $s->newSearchName)->labelsHidden()->frame(width: 90),
-                    TextField('https://site/search?q={q}', text: $s->newSearchTemplate)
-                        ->labelsHidden()
-                        ->frame(maxWidth: INF),
-                    Button('Add', action: fn() => $s->addSiteSearch(
-                        $s->newSearchKeyword,
-                        $s->newSearchName,
-                        $s->newSearchTemplate,
-                    ))->buttonStyle(ButtonStyle::bordered),
+            ];
+            $extras = [
+                Section('Site Search')(
+                    Each($s->siteSearches(), id: 'id')(fn(array $e) => HStack(spacing: 8)(
+                        Text(verbatim: $e['keyword'])->font(Font::system(12, Weight::semibold)),
+                        Text(verbatim: $e['name'])->font(Font::system(12))->foregroundStyle(Color::secondary),
+                        Spacer(),
+                        Button(action: fn() => $s->deleteSiteSearch(
+                            $e['id'],
+                        ), label: Image(systemName: 'trash')->font(Font::system(11)))->buttonStyle(ButtonStyle::borderless),
+                    )),
+                    HStack(spacing: 6)(
+                        TextField('Key', text: $s->newSearchKeyword)->labelsHidden()->frame(width: 56),
+                        TextField('Name', text: $s->newSearchName)->labelsHidden()->frame(width: 90),
+                        TextField('https://site/search?q={q}', text: $s->newSearchTemplate)
+                            ->labelsHidden()
+                            ->frame(maxWidth: INF),
+                        Button('Add', action: fn() => $s->addSiteSearch(
+                            $s->newSearchKeyword,
+                            $s->newSearchName,
+                            $s->newSearchTemplate,
+                        ))->buttonStyle(ButtonStyle::bordered),
+                    ),
                 ),
-            ),
+                Section()(
+                    LabeledContent('Sidebar Width', (int) round($s->sidebarWidth) . ' pt'),
+                    Button('Reset Sidebar Width to 260 pt', action: fn() => $s->resetSidebarWidth()),
+                ),
+            ];
+        }
+        return [
+            $language,
+            ...$lifecycle,
             Section()(
-                LabeledContent('Sidebar Width', (int) round($s->sidebarWidth) . ' pt'),
-                Button('Reset Sidebar Width to 260 pt', action: fn() => $s->resetSidebarWidth()),
+                self::toggle('Restore tabs on startup', $restoreBinding)->accessibilityLabel('Restore tabs on startup'),
+                $startup,
+                self::idleInterval($s),
             ),
+            ...$archive,
+            $engine,
+            ...$extras,
         ];
     }
 

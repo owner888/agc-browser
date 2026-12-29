@@ -380,6 +380,17 @@ try {
     check($s->settingsPresented && !$s->canUsePadCommands(), 'Settings owns keyboard commands');
     check($ui->byText('General') !== null && $ui->byLabel('Search Engine') !== null, 'shared General pane');
     check($ui->byText('Make AGC Browser Default Browser') === null, 'no unsupported default-browser action');
+    foreach ([[375, 760], [1032, 1376]] as [$ui->w, $ui->h]) {
+        $ui->frame(5);
+        foreach (['Restore tabs on startup', 'Search Engine', 'Done'] as $label) {
+            [$x, , $w] = $ui->rect($ui->byLabel($label));
+            check($x >= 0 && ($x + $w) <= $ui->w, "Settings keeps $label within the resized window");
+        }
+        check(
+            $s->settingsPresented && $ui->byText('On Startup') === null,
+            'resize cannot add unsupported launch modes',
+        );
+    }
     $ui->clickLabel('Done');
     $ui->frame(5);
     check(!$s->settingsPresented, 'Done returns to the browser');
