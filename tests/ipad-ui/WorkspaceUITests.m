@@ -2677,6 +2677,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     [add hover];
     [self capture:@"Hover new tab"];
+    XCTAssertTrue(add.exists && add.hittable, @"The shortcut hint must not rename the hovered button");
     [add click];
     XCUIElement *keyboard = app.keyboards.firstMatch;
     XCTAssertTrue([keyboard waitForExistenceWithTimeout:10]);

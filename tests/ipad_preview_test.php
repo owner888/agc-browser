@@ -473,6 +473,19 @@ $settle();
 same('tab-3', $tabs->selection, 'widening shows the active tab');
 $tap('Close Tab');
 same(null, $tabs->active(), 'empty regular split has no active document');
+$ui->rt->accessibilityOn();
+$ui->hover(...$ui->middle($ui->byLabel('New Tab')));
+$settle();
+check($preview->newTabHovered && $ui->byText('⌘T') !== null, 'pointer hover adds the shortcut hint');
+check(
+    array_any(
+        $ui->rt->accessTree->nodes,
+        static fn($node) => $node->role === MyPHP\UI\Role::BUTTON && $node->label === 'New Tab',
+    ),
+    'the shortcut hint never changes the accessible action name',
+);
+$ui->hover(710, 230);
+$settle();
 $tap('New Tab');
 $personal = $preview->spaces->selection;
 $work = $preview->spaces->create('Work', null);

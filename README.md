@@ -21,7 +21,7 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-The AGC-416 integration uses MyPHP `576fbd4c` on the local `integration/agc-adaptive-416` branch (2.3.7 plus the iOS and shared UI changes). Use that CLI and its matching launcher together, not a mix of installed PHP bindings and a different launcher. `testIndirectInput` needs a fresh workspace, a visible software keyboard and access to example.com and example.org. It checks 15 committed rows before scrolling.
+The AGC-416 integration uses MyPHP `576fbd4c` on the local `integration/agc-adaptive-416` branch (2.3.7 plus the iOS and shared UI changes). Use that CLI and its matching launcher together, not a mix of installed PHP bindings and a different launcher. `testIndirectInput` needs a fresh workspace, a visible software keyboard and access to example.com and example.org. It checks that the hovered New Tab action keeps its localized accessible name, then checks 15 committed rows before scrolling.
 
 **One app identity:** macOS and iPadOS use **AGC Browser** (`com.agc.browser`). The root `myphp.json` supplies both targets. `scripts/stage-ipad.sh` requires host PHP GD and a MyPHP checkout with IOS-ICON-01; it derives the opaque iPad AppIcon from the desktop gradient artwork, without the desktop shadow. Use `testAppIdentity` on a disposable simulator to check Home Screen launch. The former preview installation and its data are separate; this does not move profiles or delete files.
 

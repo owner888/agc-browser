@@ -3117,5 +3117,9 @@ Nook 1.7.0 `SpaceThemeEditor.swift` uses a stable color plane and pucks; the Chr
 
 The local MyPHP iOS series and upstream 2.3.7 both assigned event 4 to different gestures. Use the isolated SDK integration based on eda30a55, not the published 2.3.7 alone. IOS-INPUT-01 keeps all input in the originating scene and decodes pinch independently from pointer hover and wheel. This is a regression check of AGC-355, not a new browsing feature. After AGC-394, tapping New Tab repeatedly only edits one draft. Commit 15 real fixture URLs, check the overview count, and follow the fourth row by its unique host rather than an index or repeated title.
 
+### AGC-417 — Keep a hovered command accessible under the same name
+
+On 27.2 a real XCUI hover made the exact-label New Tab click fail. The shortcut was concatenated into the accessible name. Nook 1.7.0 `Navigation/Sidebar/SpacesSideBarView.swift` keeps a New Tab label for its palette action; Chromium `chrome/browser/ui/views/tabs/new_tab_button.cc` assigns a stable element ID. Mark just the decorative shortcut hidden from accessibility. Keep the localized button, shortcut, pointer and menu behavior. Check the exported accessibility tree, not merely the text node.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
