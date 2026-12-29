@@ -735,6 +735,7 @@ if (getenv('AGC_BENCH_TAB_HEAP') === '1') {
             array_pop($passes);
             $old = static fn(WeakReference $ref) => $ref->get() !== null;
             $pending = count(array_filter($passes, $old));
+            same(0, $pending, "heap round $round releases hidden lists before GC");
             $before = memory_get_usage();
             $collected = gc_collect_cycles();
             same(0, count(array_filter($passes, $old)), "heap round $round retains no replaced contexts after GC");

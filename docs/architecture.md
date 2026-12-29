@@ -3201,5 +3201,9 @@ Separate build-for-testing from test-without-building with the same browser-free
 
 Use a bounded headless workload with painting, accessibility, an overview and actual Close handlers but no WKWebView. Weak references distinguish discarded contexts before and after test-only collection. Measure live and reserved bytes separately; a context pending collection can hold an entire tree. Follow-up graph traversal found ListState owner and ownerContext edges, including on the last close. This is framework state ownership, not image processing or a database query. No collector change in the app.
 
+### AGC-438 — Require hidden list trees to release before collection
+
+A traversal of the retained contexts led through a scroll node to ListState::owner and ownerContext. The state outlives a list when the sidebar changes, and a state no longer in use still formed a cycle. MyPHP 9328a8ef weakens both lookups, retaining pass identity and the existing selection/drag contract. Enforce pre-collection release separately from eventual collection. The host remains PHP: changing ownership, not adding a native loop, is the fix.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
