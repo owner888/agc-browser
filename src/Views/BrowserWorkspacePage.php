@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use MyPHP\App;
 
-require_once __DIR__ . '/BrowserNavigationCommands.php';
 $startPage = require __DIR__ . '/BrowserStartPage.php';
 $findBar = require __DIR__ . '/BrowserFindBar.php';
 
-return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint) use ($findBar, $startPage) {
+return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $folderTint, $compact) use (
+    $findBar,
+    $startPage,
+) {
     // Only a pending website decision or live capture needs extra page controls
     // while the sidebar owns navigation. A compact stack keeps its own Back.
     $showToolbar = !$sidebarVisible || $this->linkOffer !== null || isset($this->webKitCapture[$tab['id'] ?? '']);
@@ -532,8 +534,8 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             ))->help('Open in Space')]
             : [];
         $commands = $navigation();
-        if (\MyPHP\Device::isTouch()) {
-            $commands = [new \AgcBrowser\BrowserNavigationCommands($commands)];
+        if ($compact) {
+            $commands = [Menu('More', systemImage: 'ellipsis.circle')(...$commands)];
         }
         $linkControl = null;
         $offer = $this->linkOffer;

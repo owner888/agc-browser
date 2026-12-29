@@ -964,6 +964,9 @@ foreach (['Back' => 172.0, 'Forward' => 206.0, 'Reload' => 240.0] as $label => $
     // Headless measures the inner glyph, not the full native hit rectangle.
     check(abs($x - $screen->middle($screen->byLabel($label))[0]) <= 2, "$label stays in its desktop slot");
 }
+$first = $screen->middle($screen->byLabel('Back'))[0];
+$last = $screen->middle($screen->byLabel('Reload'))[0];
+check(abs((($last - $first) / 2) - 34) <= 1, 'implicit toolbar symbols keep the same navigation pitch');
 $screen->clickLabel('Find in page');
 App::dispatch();
 $screen->frame(3);

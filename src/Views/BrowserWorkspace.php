@@ -51,10 +51,10 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
         );
     };
     $find = fn() => (
-        \MyPHP\Device::isTouch()
+        $this->preview !== null
         && $page !== null
         && ($tab['showWeb'] ?? false)
-        && (!$this->preview?->browsing() || $tab['url'] !== 'about:blank')
+        && (!$this->preview->browsing() || $tab['url'] !== 'about:blank')
                 ? [
                     Button(
                         'Find in page',
@@ -210,15 +210,8 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
     $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor);
     if ($besidePage) {
         $items = $navigation(inSidebar: true);
-        if (\MyPHP\Device::isTouch()) {
-            // Keep the right-hand navigation cluster fixed as a page loads.
-            // Match the Mac's default symbol (13 pt × 1.2) and 32 pt slot.
-            foreach ($items as $item) {
-                $item->font(Font::system(15.6))->frame(width: 32, height: 36);
-            }
-            if ($tab !== null) {
-                $items = [$closeTab(), ...$find(), Spacer(minLength: 0), ...$items];
-            }
+        if ($this->preview !== null && $tab !== null) {
+            $items = [$closeTab(), ...$find(), Spacer(minLength: 0), ...$items];
         }
         $sidebar->toolbar(...$items);
     }
@@ -685,7 +678,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
             ->padding(Edge::top, $touch && !$compact ? 8 : 0)
             ->padding(Edge::bottom, 2));
     }
-    $detail = $workspacePage($tab, $page, $closeTab, $navigation, $besidePage, $dark, $folderTint);
+    $detail = $workspacePage($tab, $page, $closeTab, $navigation, $besidePage, $dark, $folderTint, $compact);
     return [
         $sidebar,
         $detail,

@@ -3085,5 +3085,9 @@ The AGC-405 Nook and Chromium toolbar references do not define MyPHP window layo
 
 AGC-407 exposed a grouped Settings card over the Space gradient after the split collapsed. As in the AGC-404 window reference, keep the Space surface behind the list. The existing SwiftUI declarations `listStyle(.plain)` and `scrollContentBackground(.hidden)` express separate choices: no rounded card and no opaque scroll background. Use both on the one sidebar, not a custom compact view. MyPHP 3ef01b5d fixes the ignored plain style in explicit touch lists. No changes to the data source, virtualization, gestures or page lifecycle.
 
+### AGC-409 — A single adaptive toolbar declaration
+
+Revisit AGC-405 (Nook SidebarHeader/NavButton and Chromium vertical sidebar): keep navigation together. MyPHP 933a4f4a measures implicit toolbar symbols using scalable sidebar metrics. Remove app-level point and slot overrides; use the split environment for compact More, not a wrapper peeking at tab placement. WebKit actions depend on the page host. No new rendering or data path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
