@@ -449,7 +449,10 @@ trait BrowserStateThemeSwipe
                 return $precise && abs($dx) > 0.0 && $this->spaceSwipeAccumX >= ($this->spaceSwipeAccumY * 0.5);
             }
             $this->spaceSwipeAxis = 1;
-            if ($phase === 0) {
+            // A vertical gesture must not strand an outgoing page. Adopt
+            // the current presentation only when the horizontal axis wins.
+            if ($this->spaceSpring !== null || $phase === 0) {
+                $this->spaceSpring = null;
                 $this->spaceSwipeRaw = ($selIdx * $w) - $this->spaceSwipeOffset;
                 $this->spaceSwipeSamples = [[$t, $this->spaceSwipeRaw]];
             }
@@ -575,43 +578,52 @@ trait BrowserStateThemeSwipe
         $this->animateSpaceSpring(-$velocity);
     }
 
-    /** Critically damped spring matching NookDesign.Motion.pageSettle (response: 0.25, dampingFraction: 1). */
-    private function animateSpaceSpring(float $v0): void
+    /** @var array{int,float,float,string}|null Start time (ns), displacement, velocity and target Space. */
+    private ?array $spaceSpring = null;
+
+    private function resetSpaceSpring(): void
     {
-        $x0 = $this->spaceSwipeOffset;
-        if (abs($x0) < 0.1 && abs($v0) < 1.0) {
-            $this->spaceSwipeOffset = 0.0;
-            $this->spaceSwipeNeighbor = null;
-            $this->spaceSwipeSide = 0;
-            $this->window?->invalidate();
+        $this->spaceSpring = null;
+        $this->spaceSwipeOffset = 0.0;
+        $this->spaceSwipeNeighbor = null;
+        $this->spaceSwipeSide = 0;
+    }
+
+    private function animateSpaceSpring(float $velocity): void
+    {
+        ++$this->spaceSwipeToken;
+        $rt = $this->window?->runtime;
+        if ($rt?->reduceMotion || $rt?->occluded || abs($this->spaceSwipeOffset) < 0.1 && abs($velocity) < 1.0) {
+            $this->resetSpaceSpring();
+        } else {
+            $this->spaceSpring = [hrtime(true), $this->spaceSwipeOffset, $velocity, $this->spaces->selection];
+        }
+        $this->window?->invalidate();
+    }
+
+    /** Sample the same critically damped response as the dots, once per display time, without a timer chain. */
+    public function advanceSpaceSpring(\MyPHP\UI\Runtime $rt): void
+    {
+        if ($this->spaceSpring === null) {
             return;
         }
-        $tok = ++$this->spaceSwipeToken;
-        $t0 = hrtime(true) / 1e9;
+        [$start, $x0, $v0, $target] = $this->spaceSpring;
+        $dt = max(0.0, ($rt->now - $start) / 1e9);
+        if ($this->closed || $rt->reduceMotion || $rt->occluded || $target !== $this->spaces->selection || $dt >= 0.6) {
+            $this->resetSpaceSpring();
+            return;
+        }
         $omega = (2.0 * M_PI) / 0.25;
-        $weak = WeakReference::create($this);
-        $step = static function () use (&$step, $weak, $tok, $x0, $v0, $t0, $omega): void {
-            $s = $weak->get();
-            if ($s === null || $s->closed || $s->spaceSwipeToken !== $tok) {
-                $step = null;
-                return;
-            }
-            $dt = max(0.0, (hrtime(true) / 1e9) - $t0);
-            $decay = exp(-$omega * $dt);
-            $x = ($x0 + (($v0 + ($omega * $x0)) * $dt)) * $decay;
-            $v = ($v0 - ($omega * ($v0 + ($omega * $x0)) * $dt)) * $decay;
-            if ($dt >= 0.6 || abs($x) < 0.1 && abs($v) < 1.0) {
-                $s->spaceSwipeOffset = 0.0;
-                $s->spaceSwipeNeighbor = null;
-                $s->spaceSwipeSide = 0;
-                $step = null;
-            } else {
-                $s->spaceSwipeOffset = $x;
-                App::after(0.008, $step);
-            }
-            $s->window?->invalidate();
-        };
-        App::after(0.008, $step);
+        $decay = exp(-$omega * $dt);
+        $travel = ($v0 + ($omega * $x0)) * $dt;
+        $x = ($x0 + $travel) * $decay;
+        $v = ($v0 - ($omega * $travel)) * $decay;
+        if (abs($x) < 0.1 && abs($v) < 1.0) {
+            $this->resetSpaceSpring();
+            return;
+        }
+        $this->spaceSwipeOffset = $x;
+        $rt->animationFrame();
     }
 
     private function saveFolderDestination(string $folderId, string $url): string

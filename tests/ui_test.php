@@ -3410,6 +3410,89 @@ same($ytTab, $shared->tabs->selection, 'switching back to Space 1 restores YouTu
 $shared->switchSpace($sp2);
 same($bdTab, $shared->tabs->selection, 'switching from Space 1 to Space 2 restores Baidu selection');
 
+// Drive the workspace from the display clock, without dispatching timers.
+$motion = new BrowserState(BrowserProfiles::memory());
+$origin = $motion->spaces->selection;
+$destination = $motion->spaces->create('Motion', null);
+$frames = new Headless(Content::file(__DIR__ . '/../view.php', $motion)->view, 1120, 760);
+$frames->frame(4);
+$flick = static function () use ($motion, $origin): void {
+    $motion->switchSpace($origin);
+    $motion->handleSidebarScroll(80.0, 1.0, true, false, 1, 10.2);
+    $motion->handleSidebarScroll(100.0, 1.0, true, false, 4, 10.22);
+    $motion->handleSidebarScroll(0.0, 0.0, true, false, 8, 10.24);
+};
+$flick();
+$started = hrtime(true);
+$time = $started + 80_000_000;
+$frames->rt->clock = static function () use (&$time): int {
+    return $time;
+};
+$frames->frame(1);
+check(
+    $motion->spaces->selection === $destination
+    && $motion->spaceSwipeOffset > 0.0
+    && $motion->spaceSwipeOffset < 100
+    && $frames->rt->needsFrame,
+    'the frame clock advances one shared Space spring without timers',
+);
+$sample = $motion->spaceSwipeOffset;
+$frames->frame(2);
+same($sample, $motion->spaceSwipeOffset, 'repeated passes at the same display time do not advance the spring');
+$motion->handleSidebarScroll(0, 12, true, false, 1, 10.4);
+$time = $started + 800_000_000;
+$frames->frame(2);
+same(
+    [0.0, null, 0],
+    [$motion->spaceSwipeOffset, $motion->spaceSwipeNeighbor, $motion->spaceSwipeSide],
+    'a vertical gesture and missed frames cannot strand an outgoing page',
+);
+foreach (['reduceMotion', 'occluded'] as $flag) {
+    $flick();
+    $time = hrtime(true) + 8_000_000;
+    $frames->rt->$flag = true;
+    $frames->frame(2);
+    same(
+        [$destination, 0.0, null],
+        [$motion->spaces->selection, $motion->spaceSwipeOffset, $motion->spaceSwipeNeighbor],
+        "$flag snaps to the committed space",
+    );
+    $frames->rt->$flag = false;
+}
+$flick();
+$motion->handleSidebarScroll(-18, 0, true, false, 1, 10.3);
+$held = $motion->spaceSwipeOffset;
+$time = hrtime(true) + 800_000_000;
+$frames->frame(2);
+same($held, $motion->spaceSwipeOffset, 'a horizontal re-grab owns the offset instead of the old spring');
+if (getenv('AGC_BENCH_SPACE_MOTION') === '1') {
+    $motion->handleSidebarScroll(0, 0, true, false, 16, 10.4);
+    $frames->frame(3);
+    $samples = [];
+    for ($cycle = 0; $cycle < 6; ++$cycle) {
+        $flick();
+        $epoch = hrtime(true);
+        for ($i = 0; $i <= 72; ++$i) {
+            $time = $epoch + (int) round(($i * 1e9) / 120);
+            $start = hrtime(true);
+            $frames->frame(1);
+            if ($cycle > 0 && $motion->spaceSwipeNeighbor !== null) {
+                $samples[] = (hrtime(true) - $start) / 1e6;
+            }
+        }
+        same(0.0, $motion->spaceSwipeOffset, 'a benchmark sweep reaches rest');
+    }
+    sort($samples);
+    $n = count($samples);
+    printf(
+        "Space settle: %d active frames, median %.2f ms, p95 %.2f ms\n",
+        $n,
+        $samples[intdiv($n, 2)],
+        $samples[(int) ceil(.95 * $n) - 1],
+    );
+}
+unset($frames, $motion, $flick);
+
 // Diagonal horizontal Space swipe + post-release momentum must never leak dy to vertical ScrollView.
 $sw = new BrowserState(BrowserProfiles::memory());
 $sw->spaces->create('Second', null);

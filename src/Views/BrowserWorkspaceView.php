@@ -19,6 +19,9 @@ final class BrowserWorkspaceView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $s = $this->state;
+        if ($c->runtime !== null) {
+            $s->advanceSpaceSpring($c->runtime);
+        }
         // The pre-integration SDK exposes the same window flag only on Runtime.
         $touch = $env->supportsTouch ?? $c->runtime->touch;
         // Only the next presentation uses this preference. Never move an open sheet.

@@ -3149,5 +3149,9 @@ Nook 1.7.0 `Nook/Components/Settings/SettingsWindow.swift` retains pane history,
 
 Nook 1.7.0 KeyboardShortcutManager.swift checks conflicts, while NookiOS BrowserModel+Seams leaves detection empty. As in AGC-285 use UIKit scene responders, not page detection or a global key monitor. Desktop menu, displayed hints and tablet command masks derive from BrowserShortcuts. Retain Command-J alongside the desktop Downloads default. Resolve bindings only when profile shortcuts or command scope change; after dispatch verify the tab, overlay and private scope again. IOS-KEY-COMMA (7c395205) fixes both native and PHP allowlists.
 
+### AGC-425 — Settle the Space strip on the display clock
+
+Nook 1.7.0 `PlatformPageView+macOS.swift`, `SpacesSideBarView.swift` and NookDesign.pageSettle couple page and dot progress. Chromium iOS `side_swipe_navigation_view.mm` handles navigation, not Space animation. Preserve the measured gesture thresholds and 0.25 s critical response. Keep one displacement/velocity sample per workspace and evaluate it in constant time against the MyPHP frame clock. Request a new native frame only while settling. A vertical gesture no longer strands the outgoing strip. Hand the position to a new horizontal swipe; clear on target replacement, occlusion or Reduce Motion. Only the phase-less wheel debounce still needs a timer. No new renderer or FFI work.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
