@@ -139,6 +139,12 @@ $checkDock = static function () use ($ui, $preview): void {
     foreach (['Library', 'Actions'] as $label) {
         [, , $width, $height] = $ui->rect($ui->byLabel($label));
         check($width >= 44 && $height >= 44, "$label dock hit region: $width x $height");
+        [$x, $y] = $ui->middle($ui->byLabel($label));
+        $target = $ui->rt->pressTarget($x, $y);
+        check(
+            $target !== null && $ui->rt->pressTarget($x, $y + 20) === $target,
+            "$label accepts the transparent margin outside its 30 pt face",
+        );
     }
     [$lx, $ly] = $ui->middle($ui->byLabel('Library'));
     [$ax, $ay] = $ui->middle($ui->byLabel('Actions'));

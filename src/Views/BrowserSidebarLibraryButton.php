@@ -31,10 +31,10 @@ final class BrowserSidebarLibraryButton
             'Library',
             'archivebox',
             fn() => $s->toggleLibrary(),
-            \MyPHP\Device::isTouch() ? 44.0 : self::BUTTON,
+            self::BUTTON,
             8.0,
             Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary),
-        );
+        )->controlSize(\ControlSize::regular);
         // Arc's hint beside the button: where it leads.
         $button->overlay(
             ZStack(alignment: Alignment::leading)(

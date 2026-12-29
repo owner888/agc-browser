@@ -3089,5 +3089,9 @@ AGC-407 exposed a grouped Settings card over the Space gradient after the split 
 
 Revisit AGC-405 (Nook SidebarHeader/NavButton and Chromium vertical sidebar): keep navigation together. MyPHP 933a4f4a measures implicit toolbar symbols using scalable sidebar metrics. Remove app-level point and slot overrides; use the split environment for compact More, not a wrapper peeking at tab placement. WebKit actions depend on the page host. No new rendering or data path.
 
+### AGC-410 — Size the face, not the hit region
+
+Revisit Nook NavButton and the AGC-405 grouped toolbar: keep the 30 pt face and 15 pt symbol, and the 36 pt address background. Opt into the framework regular control target on the three buttons, not a different layout on each device. MyPHP 3988a8a5 owns the target, leaving the short desktop face and popover rows unchanged.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

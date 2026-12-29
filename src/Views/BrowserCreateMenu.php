@@ -32,12 +32,13 @@ final class BrowserCreateMenu
             'Actions',
             $open ? 'xmark' : 'plus',
             fn() => $s->createMenuVisible = !$s->createMenuVisible,
-            \MyPHP\Device::isTouch() ? 44.0 : self::BUTTON,
+            self::BUTTON,
             8.0,
             Image(systemName: $open ? 'xmark' : 'plus')
                 ->font(Font::system(self::ICON))
                 ->foregroundStyle(Color::primary),
         )
+            ->controlSize(\ControlSize::regular)
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);
         if ($s->webKitDisplaySite !== null) {
             $button->onChange(of: $s->webKitDisplayVisible, action: static function () use ($s): void {
