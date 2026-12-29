@@ -162,6 +162,8 @@ Use `AGC_BENCH_TAB_HEAP=1 myphp test` for 26 synthetic PHP rounds (paint, overvi
 
 For single-action controls, compile with `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_ACTIONS=6` and select `testTabAddCloseMemory`, `testTabSwitchMemory`, `testTabBackgroundMemory`, `testTabOverviewMemory`, `testTabEmptyDraftMemory`, `testTabTypedDraftMemory`. The two draft controls cancel without navigating; one types the same URL as AddClose without Return. Use an empty disposable regular workspace with restoration off. Each method launches fresh, prepares two HTTPS tabs and verifies it is back on the second after every operation. Compare `physical_absolute` within each series only.
 
+For a separate simulator soak run `python3 scripts/soak-ipad.py /path/to/myphp <UDID> /tmp/new-series.jsonl --rounds 50`. Use a **disposable, booted iPad simulator** with the regular signed simulator build installed and the matching MyPHP checkout and simulator runtime (`MYPHP_PHONE_BUILD`). The runner temporarily replaces that installation, uses a fresh workspace and restores the original binary on exit. The default `address` mode opens the actual draft, sets its value and submits via product commands; `--mode direct` omits the draft. Each run adds one warm-up round (0). Only accept exit 0 with the final `done` record. This does not synthesize key presses, drive Home or count WebContent memory.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes

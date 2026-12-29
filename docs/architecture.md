@@ -3255,5 +3255,9 @@ The first three Home/return cycles of AGC-446 used 294912, 589824 and 884736 B m
 
 Do not promote AGC-447 to the final release gate: its launcher suppresses both outgoing refreshes. On the corrected 7e191641 launcher, two attempts stopped on repeated 60 s XCTest animation waits after 14 and 7 complete returns including warm-up. Stack samples show waitForQuiescenceIncludingAnimationsIdle. After reboot two more failed the keyboard assertion after warm-up; UIKit logged a hardware keyboard and minimized state. A further attempt hit the same animation wait. The report rejected all five. No altered test assertions, combined runs or inferred XCTest values. External footprint after each return is separate evidence. For the same first 13 post-warm-up observations, the previous CoreAnimation dirty category went 1146880 → 4685824 B; corrected build 557056 → 114688 B. Malloc groups still grew by 15155200 B. No attribution to a particular allocation from category totals.
 
+### AGC-450 — Drive a real simulator workspace without the XCTest idle barrier
+
+Nook 1.7.0 Packages/NookWeb/Sources/NookWeb/TabsController.swift separates window and tab ownership; Chromium new_tab_button.cc delegates to a command. Neither supplies a MyPHP memory harness. Exercise product commands with the regular MyPHP renderer and WKWebView, not a parallel model. The temporary project changes only the profile directory and startup driver. It must preserve the same initial view, activate 11 distinct HTTPS pages per round, render between checkpoints and drop their PHP wrappers without explicit GC. The host checks a single PID, ordered samples, a distinct completion marker and restoration of the original executable. This is not a keyboard event, Home cycle or replacement for testTabCycles.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
