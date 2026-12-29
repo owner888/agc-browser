@@ -3053,5 +3053,9 @@ Compared actual light 867×773 pt, 2x native captures (1734×1546) on macOS (iso
 
 Toggle accepts its binding by reference. Pass a local Binding just as in the menu, not the result of a function call. Keep confirmation outside the sheet; cancel must leave website retention off. The isolated headless fixture reduces motion so two consecutive sheet transitions settle before dispatch. Actual taps with normal animations remain a separate check.
 
+### AGC-401 — Separate the export reservation from delivery
+
+For build 2 an empty AWAITING_UPLOAD record appeared during Xcode export, before validation. Reconcile the app, platform, version, creation time, received date and file types before proceeding. Neither an empty reservation nor validation metadata is a delivered IPA. After a single upload, check server processing, build audience and group membership independently; never resubmit based on a local resume-file diagnostic alone.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
