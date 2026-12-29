@@ -608,10 +608,18 @@ trait BrowserStateOnboardingHistory
     }
 
     public bool $settingsPresented = false;
+    public bool $prefersSettingsWindow = true;
 
-    public function presentSettings(): void
+    public function presentSettings(?\Closure $openWindow = null): void
     {
-        if (!$this->profiles->webKitWorkspace || !$this->canStartPrivateBrowsing() || $this->onboardingVisible) {
+        if ($this->closed || $this->isPrivate() || $this->onboardingVisible || $this->settingsPresented) {
+            return;
+        }
+        if ($this->profiles->webKitWorkspace && !$this->canStartPrivateBrowsing()) {
+            return;
+        }
+        if ($openWindow !== null && $this->prefersSettingsWindow) {
+            $openWindow();
             return;
         }
         $this->dismissAddress();

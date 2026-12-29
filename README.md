@@ -45,7 +45,7 @@ This produces an **unsigned** iPad device archive, not an installable IPA. Build
 2. Build for `iphoneos`, not `iphonesimulator`. Verify the distribution signing path, provisioning profile, entitlements, privacy declarations and packaged icon. A simulator signature or an `.ipa` filename is not enough.
 3. Validate the distribution build. Upload only when authorized. Verify processing and availability to the intended internal testers separately from App Store review.
 
-General uses one form with capability-specific sections in the desktop window and tablet sheet. Open **More → Settings** in the primary iPad workspace for language, tab restore, inactive tab unloading, search engine, Space appearance and website retention. These use the shared General form and existing WebKit consent flow. Desktop-only settings are not offered.
+General uses MyPHP `eb35ceb9` to choose between an available utility window and a sheet at presentation time. It keeps one form with capability-specific sections in the desktop window and tablet sheet. Open **More → Settings** in the primary iPad workspace for language, tab restore, inactive tab unloading, search engine, Space appearance and website retention. These use the shared General form and existing WebKit consent flow. Desktop-only settings are not offered.
 
 On an empty launch **New Tab** opens the same command palette as macOS. Dismiss it without creating a page, or submit a destination. The sidebar, Actions and ⌘T use the same draft. Restored iPad scenes keep their selection.
 

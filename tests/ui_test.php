@@ -2339,6 +2339,25 @@ $pUI = new Headless(
     760,
 );
 $pUI->frame(3);
+$offers = new ArrayObject();
+$offer = static fn() => $offers->append('window');
+$pState->presentSettings($offer);
+same(['window'], $offers->getArrayCopy(), 'desktop routes the Settings intent to the supplied window host');
+check(!$pState->settingsPresented, 'the same request cannot also present a sheet');
+$pUI->rt->touch = true;
+$pUI->frame(3);
+$pState->presentSettings($offer);
+$pUI->frame(4);
+check(
+    $pState->settingsPresented && count($offers) === 1,
+    'size-class presentation is independent of the browser engine',
+);
+$pUI->rt->touch = false;
+$pUI->frame(3);
+$pState->presentSettings($offer);
+check($pState->settingsPresented && count($offers) === 1, 'an open sheet never forks a second presentation');
+$pState->settingsPresented = false;
+$pUI->frame(3);
 // The Settings window (Nook's): its sidebar of tabs, the tab's page beside it, kept through the regular window's state.
 $settingsUI = function (BrowserState $s, string $tab = 'general'): array {
     $w = new \AgcBrowser\BrowserSettings(fn() => $s);

@@ -43,7 +43,7 @@ $compose = function (\MyPHP\UI\Declarative\Env $env, bool $touch) use ($workspac
         $touch,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
-    if ($this->profiles->webKitWorkspace && !$this->isPrivate() && !$this->onboardingVisible) {
+    if (!$this->isPrivate() && !$this->onboardingVisible) {
         $root->sheet(isPresented: $this->settingsPresented, content: fn() => \AgcBrowser\BrowserSettingsPages::sheet(
             $this,
         ));

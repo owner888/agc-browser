@@ -21,6 +21,10 @@ final class BrowserWorkspaceView extends View
         $s = $this->state;
         // The pre-integration SDK exposes the same window flag only on Runtime.
         $touch = $env->supportsTouch ?? $c->runtime->touch;
+        // Only the next presentation uses this preference. Never move an open sheet.
+        $s->prefersSettingsWindow = method_exists($env, 'prefersAuxiliaryWindow')
+            ? $env->prefersAuxiliaryWindow()
+            : !$touch;
         $node = ($this->compose)($env, $touch)->render($c, $env);
         // Exact masks only: never claim text editing or unmodified typing.
         if ($s->profiles->webKitWorkspace && $s->canUsePadCommands()) {

@@ -441,7 +441,15 @@ final class BrowserApplication
         $k = fn(string $id): string => $this->profiles->shortcutFor($id);
         $settings = new MenuItem(
             String(localized: 'Settings…'),
-            fn() => App::later(fn() => $this->settings()->show()),
+            fn() => App::later(function (): void {
+                $settings = $this->settings();
+                $target = $settings->target();
+                if ($target === null) {
+                    $settings->show(); // The app menu also exists with no browser window.
+                    return;
+                }
+                $target->presentSettings($settings->show(...));
+            }),
             'CmdOrCtrl+,',
             id: 'browser-settings',
         );

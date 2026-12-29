@@ -3141,5 +3141,9 @@ Nook 1.7.0 `SpacesSideBarView.swift`, `FavoritesGrid.swift` and Chromium iOS `ur
 
 Nook 1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` and Chromium iOS `url_drag_drop_handler.mm` as in AGC-421. Beyond three rows the direct LazyVStack owns scrolling. Keep desktop pointer insertion and cross-section moves, cell-local hover and touch local lifts. UI-SCROLL-04 (MyPHP 352047c6) reports lazy offsets including spacing so pointer insertion does not target the hidden first row. Saved items are already loaded; cache their sorted subset by store revision and scoped space IDs. No new fetches or native scans. Row views are bounded; the order snapshot still scales with item count.
 
+### AGC-423 — Route General Settings through its owning workspace
+
+Nook 1.7.0 `Nook/Components/Settings/SettingsWindow.swift` retains pane history, Chromium iOS `scene_controller.mm` presents from the current scene. MyPHP UI-PRESENT-01 (`eb35ceb9`) derives an auxiliary-window preference from size classes, independent of pointer activity. Use the same Settings request with an optional desktop scene host. Resolve once per request. Keep the singleton menu window when no browser is open, keep specialist panes explicit, and gate storage, private sessions and onboarding separately. No engine or FFI change.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
