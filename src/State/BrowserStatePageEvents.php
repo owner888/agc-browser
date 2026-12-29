@@ -383,7 +383,7 @@ trait BrowserStatePageEvents
                 unset($s->pendingExports[$id], $s->webKitTransfers[$id]);
                 if ($result === 'saved' && $name !== null && $size > 0) {
                     try {
-                        $s->downloadHistory->record(
+                        $s->profiles->downloadHistory()->record(
                             $name,
                             '',
                             $size,

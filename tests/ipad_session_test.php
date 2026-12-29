@@ -168,6 +168,12 @@ try {
         $wide->frame(60);
         printf("48 iPad tabs at %d pt: %.2f ms/frame\n", $wide->w, (hrtime(true) - $start) / 60e6);
     }
+    foreach (['archive', 'downloadHistory'] as $store) {
+        $loaded = new ReflectionProperty(BrowserProfiles::class, $store);
+        same(null, $loaded->getValue($restored->profiles), "48-tab launch and layout do not fetch $store");
+        $store === 'archive' ? $restored->archiveEntries() : $restored->pastDownloads();
+        check($loaded->getValue($restored->profiles) !== null, "$store loads on first use");
+    }
     $overview = new Headless(fn() => \AgcBrowser\BrowserTabOverview::view($restored), 540, 820);
     $overview->rt->touch = true;
     $overview->theme = MyPHP\UI\Theme::phone(false);
@@ -572,7 +578,7 @@ try {
     $r->switchSpace($primary);
     same('https://example.com/second#section', $r->tabs->displayAddress(), 'previous space selection retained');
     $r->closeTab($r->tabs->selection);
-    same([], $r->archive->items, 'closing a restored page does not archive it to disk');
+    same([], $r->profiles->archive()->items, 'closing a restored page does not archive it to disk');
     $r->setRestoreSession(false);
     $r->saveWebKitWorkspace();
     $disabled = $open();

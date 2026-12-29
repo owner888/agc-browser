@@ -36,7 +36,7 @@ final class BrowserSidebarMenuDownloadsTab
             HStack(spacing: 6)(
                 BrowserSidebarMenu::searchField($s, 'Search downloads...'),
                 self::filterMenu($s),
-                $s->profiles->webKitWorkspace && $s->downloadHistory->items !== []
+                $s->profiles->webKitWorkspace && $s->profiles->downloadHistory()->items !== []
                     ? Button('Clear Download History', systemImage: 'trash', action: $s->clearDownloadHistory(...))
                         ->labelStyle(LabelStyle::iconOnly)
                         ->accessibilityLabel('Clear Download History')
@@ -86,7 +86,7 @@ final class BrowserSidebarMenuDownloadsTab
         if ($s->profiles->webKitWorkspace) {
             $cache ??= new \WeakMap();
             $key = [
-                $s->downloadHistory->revision,
+                $s->profiles->downloadHistory()->revision,
                 $s->libraryQuery,
                 $s->libraryDownloadsProfile,
                 App::locale(),

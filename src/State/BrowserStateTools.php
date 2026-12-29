@@ -599,11 +599,11 @@ trait BrowserStateTools
             $done[] = 'history';
         }
         if ($this->cleanupArchive && !$this->isPrivate()) {
-            $this->archive->clearProfile($this->activeProfile(), $since);
+            $this->profiles->archive()->clearProfile($this->activeProfile(), $since);
             $done[] = 'archive';
         }
         if ($this->cleanupDownloads && !$this->isPrivate()) {
-            $this->downloadHistory->clear($since);
+            $this->profiles->downloadHistory()->clear($since);
             $done[] = 'downloads';
         }
         if ($this->cleanupFavicons) {

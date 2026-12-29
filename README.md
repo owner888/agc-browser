@@ -156,6 +156,8 @@ terminates the preview twice and verifies opt-in and opt-out after launch.
 It also exercises Actions and More, dismissing the menu over a real
 link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
+Opt-in launch checks: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_LAUNCH=5` and select **one method per invocation** using `-only-testing:WorkspaceUITests/WorkspaceUITests/<method>`. Use a disposable empty regular workspace with startup restore off. `testEmptyLaunch` measures process launch through first responsive frame and separately logs Return to the first observable HTTPS body. `testPrepareLaunch` creates 48 real tabs, enables restore and verifies them after relaunch. Run `testRestoredLaunch` to measure with that fixture, then `testFinishLaunch` to turn restore off and verify the empty workspace. Do not run the setup or cleanup against personal data. These are not boot-cold or network-only timings.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes

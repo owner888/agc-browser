@@ -18,7 +18,7 @@ mkdir($dir, 0700);
 try {
     $open = static fn() => new BrowserState(BrowserProfiles::iPad($dir), preview: new WebKitPreview());
     $s = $open();
-    $seed = static fn(BrowserState $s, int $i) => $s->downloadHistory->record(
+    $seed = static fn(BrowserState $s, int $i) => $s->profiles->downloadHistory()->record(
         'Download.pdf',
         '',
         $i,
@@ -116,7 +116,7 @@ try {
         'shared library shows saved receipts',
     );
     $s->libraryQuery = 'source268435456';
-    same(268435456, $s->downloadHistory->items[$second]->size, '256 MiB receipt survives restart');
+    same(268435456, $s->profiles->downloadHistory()->items[$second]->size, '256 MiB receipt survives restart');
     same([$second], array_column(BrowserSidebarMenuDownloadsTab::downloads($s), 'id'), 'search by source on restart');
     $ui = new Headless(fn() => BrowserSidebarMenuDownloadsTab::body($s), 460, 660);
     $ui->rt->touch = true;
@@ -126,7 +126,7 @@ try {
     $ui->clickLabel('Remove from History');
     App::dispatch();
     $ui->frame(3);
-    same([$first], array_keys($open()->downloadHistory->items), 'remove a receipt only');
+    same([$first], array_keys($open()->profiles->downloadHistory()->items), 'remove a receipt only');
     $s->libraryQuery = '';
     $ui->frame(2);
     $ui->clickLabel('Clear Download History');

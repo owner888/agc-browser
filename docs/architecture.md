@@ -3189,5 +3189,9 @@ Rechecked Nook 1.7 TabSheetRows.swift (Space-local rows) and Chromium iOS snapsh
 
 Recheck AGC-423 and Nook SettingsWindow.swift pane ownership. MyPHP already calls makeKeyAndOrderFront: and requests cooperative activation. The Mac console is locked; App::isActive() and isFocused() are false for the primary window even before opening Settings. The same native focus method successfully restores a minimized window. Do not force activation or create another window. Verify the actual menu, Dock restoration and regular ownership with private and normal windows open; require the key window when active or explicitly testing focus.
 
+### AGC-435 — Keep archive and download catalogs out of initial layout
+
+Extend M2.4 lazy restoration (Nook DeviceState and TabsController). A window needs restored rows and one selected page, not an archive or download catalog. Use BrowserProfiles’ existing per-profile factories directly at first use. No new cache, SQLite query, engine path or native API. A virtual getter still loaded both stores because reactive binding enumerates the state with get_object_vars. Test both deferred load and first access after real layout. Measure responsiveness with XCTApplicationLaunchMetric, not network completion. Process starts may reuse OS caches.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

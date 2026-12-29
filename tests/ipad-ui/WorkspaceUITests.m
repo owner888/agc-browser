@@ -3444,6 +3444,63 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self press:app named:@"Done" chinese:@"完成"];
     XCTAssertTrue([app.staticTexts[count].firstMatch waitForNonExistenceWithTimeout:8]);
 }
+#if AGC_TEST_LAUNCH
+// Run preparation and cleanup separately, only in a disposable regular workspace.
+- (void)testPrepareLaunch {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    for (NSUInteger i = 1; i < 48; ++i) {
+        [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+        [self commitDraft:i app:app];
+    }
+    [self expectTabCount:@"48" app:app];
+    [self toggleRestore:app from:NO];
+    [self backgroundAndRelaunch:app];
+    [self expectTabHost:@"example.org" app:app];
+    [self expectTabCount:@"48" app:app];
+}
+- (void)testFinishLaunch {
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
+    [app launch];
+    [self expectTabHost:@"example.org" app:app];
+    [self expectTabCount:@"48" app:app];
+    [self toggleRestore:app from:YES];
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    XCTAssertEqual(app.webViews.count, 0);
+}
+- (void)testEmptyLaunch {
+    [self measureLaunchRestoring:NO];
+}
+- (void)testRestoredLaunch {
+    [self measureLaunchRestoring:YES];
+}
+- (void)measureLaunchRestoring:(BOOL)restore {
+    self.continueAfterFailure = NO;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
+    XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
+    options.iterationCount = AGC_TEST_LAUNCH;
+    XCTApplicationLaunchMetric *metric = [[XCTApplicationLaunchMetric alloc] initWithWaitUntilResponsive:YES];
+    [self measureWithMetrics:@[metric] options:options block:^{
+        [app launch];
+    }];
+    if (restore) {
+        [self expectTabHost:@"example.org" app:app];
+        [self expectTabCount:@"48" app:app];
+    } else {
+        XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+        XCTAssertEqual(app.webViews.count, 0);
+        [app typeText:@"example.com"];
+        XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
+            [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+        NSTimeInterval start = NSProcessInfo.processInfo.systemUptime;
+        [app typeText:@"\n"];
+        XCTAssertTrue([body waitForExistenceWithTimeout:25]);
+        NSLog(@"First HTTPS body after Return: %.3f s", NSProcessInfo.processInfo.systemUptime - start);
+    }
+}
+#endif
 - (void)testFullWorkspace {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

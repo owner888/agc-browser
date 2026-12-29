@@ -4975,8 +4975,8 @@ check(
     && $libUI->byText('Today') !== null,
     'and shows them by day, a name over what the file is and where it came from',
 );
-$libDone = array_key_first($lib->downloadHistory->items);
-$libDoneRecord = $lib->downloadHistory->items[$libDone];
+$libDone = array_key_first($lib->profiles->downloadHistory()->items);
+$libDoneRecord = $lib->profiles->downloadHistory()->items[$libDone];
 same(
     ['https://files.lib.example:8443/get/done.dmg', $lib->downloads->items[32]['started']],
     [$libDoneRecord->url, $libDoneRecord->startedAt],
@@ -5174,7 +5174,7 @@ same(
     ['default', 'default', null],
     [
         $pv->downloads->items[41]['profile'],
-        $pv->downloadHistory->items[$pvKey['one.pdf']]->profileId,
+        $pv->profiles->downloadHistory()->items[$pvKey['one.pdf']]->profileId,
         $keyed($pvUI, 'library-downloads-filter'),
     ],
     'a download of a tab of the original profile is that profile\'s, in the list and in the history; with one profile there is nothing to filter by',

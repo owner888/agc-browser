@@ -715,7 +715,11 @@ trait BrowserStateOnboardingHistory
     /** @return list<BrowserArchiveRecord> */
     public function archiveEntries(?string $query = null): array
     {
-        return $this->isPrivate() ? [] : $this->archive->entries($this->activeProfile(), $query ?? $this->libraryQuery);
+        return (
+            $this->isPrivate()
+                ? []
+                : $this->profiles->archive()->entries($this->activeProfile(), $query ?? $this->libraryQuery)
+        );
     }
 
     /** Explicitly archive an ordinary tab (closes live renderer and saves to 30-day Archive). */
@@ -770,14 +774,14 @@ trait BrowserStateOnboardingHistory
         if ($this->isPrivate() || $this->closed) {
             return;
         }
-        $row = $this->archive->get($archiveId);
+        $row = $this->profiles->archive()->get($archiveId);
         if ($row === null || $row->profileId !== $this->activeProfile()) {
             return;
         }
         $url = $row->url;
         $title = $row->title;
         $spaceId = $row->spaceId;
-        $this->archive->remove($archiveId);
+        $this->profiles->archive()->remove($archiveId);
         if ($spaceId !== null && isset($this->spaces->items[$spaceId]) && $spaceId !== $this->spaces->selection) {
             $this->switchSpace($spaceId);
         }
@@ -797,7 +801,7 @@ trait BrowserStateOnboardingHistory
         if ($this->isPrivate() || $this->closed) {
             return;
         }
-        $this->archive->remove($archiveId);
+        $this->profiles->archive()->remove($archiveId);
     }
 
     public function clearArchive(): void
@@ -805,7 +809,7 @@ trait BrowserStateOnboardingHistory
         if ($this->isPrivate() || $this->closed) {
             return;
         }
-        $this->archive->clearProfile($this->activeProfile());
+        $this->profiles->archive()->clearProfile($this->activeProfile());
         $this->showToast('archivebox', String(localized: 'Archive cleared'));
     }
 
@@ -908,7 +912,7 @@ trait BrowserStateOnboardingHistory
     /** @return list<BrowserDownloadRecord> */
     public function pastDownloads(): array
     {
-        return $this->isPrivate() ? [] : $this->downloadHistory->ordered();
+        return $this->isPrivate() ? [] : $this->profiles->downloadHistory()->ordered();
     }
 
     /** Files owns the exported copy. Only remove our receipt. */
@@ -918,7 +922,7 @@ trait BrowserStateOnboardingHistory
             return;
         }
         try {
-            $this->downloadHistory->remove($id);
+            $this->profiles->downloadHistory()->remove($id);
         } catch (Throwable) {
             $this->report('The operation couldn’t be completed.');
         }
@@ -930,7 +934,7 @@ trait BrowserStateOnboardingHistory
             return;
         }
         try {
-            $this->downloadHistory->clear();
+            $this->profiles->downloadHistory()->clear();
         } catch (Throwable $e) {
             $this->report($e->getMessage());
         }
@@ -941,7 +945,7 @@ trait BrowserStateOnboardingHistory
         if ($this->isPrivate()) {
             return;
         }
-        $row = $this->downloadHistory->items[$recordId] ?? null;
+        $row = $this->profiles->downloadHistory()->items[$recordId] ?? null;
         if ($row !== null && $row->status === 'completed' && $row->quarantined && is_file($row->path)) {
             Shell::showItemInFolder($row->path);
         }
@@ -962,7 +966,7 @@ trait BrowserStateOnboardingHistory
             }
             $path = $row['path'];
         } else {
-            $row = $this->isPrivate() ? null : $this->downloadHistory->items[$id] ?? null;
+            $row = $this->isPrivate() ? null : $this->profiles->downloadHistory()->items[$id] ?? null;
             if ($row === null || $row->status !== 'completed' || $marked && !$row->quarantined) {
                 return null;
             }
@@ -1028,7 +1032,7 @@ trait BrowserStateOnboardingHistory
             if (is_int($id)) {
                 unset($this->downloads->items[$id]);
             } elseif (!$this->isPrivate()) {
-                $this->downloadHistory->remove($id);
+                $this->profiles->downloadHistory()->remove($id);
             }
         } catch (Throwable $e) {
             $this->report($e->getMessage());
@@ -1301,7 +1305,7 @@ trait BrowserStateOnboardingHistory
             default => 'interrupted',
         };
         try {
-            $this->downloadHistory->record(
+            $this->profiles->downloadHistory()->record(
                 $row['name'],
                 $row['path'],
                 max($row['received'], $row['total']),

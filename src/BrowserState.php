@@ -63,8 +63,6 @@ final class BrowserState
     public readonly BrowserSavedItems $saved;
     public readonly BrowserSessionTabs $sessionTabs;
     public BrowserHistory $history;
-    public readonly BrowserDownloadHistory $downloadHistory;
-    public readonly BrowserArchive $archive;
     public readonly BrowserNotes $notes;
     public bool
         $historyVisible = false,
@@ -507,8 +505,6 @@ final class BrowserState
         $this->saved = $profiles->savedItems();
         $this->sessionTabs = $profiles->sessionTabs();
         $this->history = $profiles->history();
-        $this->downloadHistory = $profiles->downloadHistory();
-        $this->archive = $profiles->archive();
         $this->notes = $profiles->notes();
         $this->sidebarWidth = $profiles->sidebarWidth();
         $this->searchEngine = $profiles->searchEngine();
@@ -3432,7 +3428,7 @@ final class BrowserState
                 $this->updateClosedMenu();
                 if ($this->preview === null && !$this->isPrivate()) {
                     try {
-                        $this->archive->record(
+                        $this->profiles->archive()->record(
                             $closing['profileId'],
                             $closing['spaceId'],
                             $closedUrl,
