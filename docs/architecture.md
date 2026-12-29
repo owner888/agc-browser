@@ -3161,5 +3161,9 @@ Nook 1.7.0 `KeyboardShortcutManager.swift` excludes the command palette from clo
 
 Recheck the AGC-381 comparison (Nook 1.7.0 TabsController.swift and Chromium iOS inactive_tabs/utils.mm): logical tabs are not mounted views. As in AGC-416/424 the persistent action and an unsubmitted draft are not rows. Submit alternating example.com and example.org URLs with distinct fragments, check the selected host and count the overview header. Cover the refused 49th action, slot reuse and foreground selection. No application, storage or engine changes. The network workload is not comparable to historic bundled-page memory samples.
 
+### AGC-428 — Separate retired WebKit objects from UI allocations
+
+Repeat AGC-427 and the AGC-381 HTTPS restore workload separately. Take weak references to each PHP view and page and sample the Embed host at each commit, not just at loop idle. Drop the loop variable that would itself retain the last view. The original 48 pairs must all disappear after restoration. The isolated host checks native views, delegates and stores after teardown. Neither this nor an XCTest app footprint counts WebContent memory.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

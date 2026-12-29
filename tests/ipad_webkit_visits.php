@@ -12,6 +12,9 @@ return static function (Closure $open, Window $window, Closure $check): void {
     $s->setRestoreSession(true);
     $urls = [];
     $peak = 0;
+    $refs = [];
+    $host = FFI::cdef('int fixture_observe_isolated(void);');
+    $baseline = $host->fixture_observe_isolated();
     $started = hrtime(true);
     $visit = static function (BrowserState $state, string $url) use ($check): void {
         $id = $state->tabs->selection;
@@ -30,6 +33,9 @@ return static function (Closure $open, Window $window, Closure $check): void {
         $urls[] = $url = "https://example.com/#agc-$i";
         $s->openTab($url);
         $visit($s, $url);
+        $refs[] = WeakReference::create($s->activeView());
+        $refs[] = WeakReference::create($s->activeView()->page());
+        $check($host->fixture_observe_isolated() === ($baseline + $i), 'host saw every new WebKit view');
         $peak = max($peak, count($window->webViewList()));
         if (($i % 12) === 0) {
             printf(
@@ -44,6 +50,12 @@ return static function (Closure $open, Window $window, Closure $check): void {
     $keys = array_column($s->tabs->items, 'sessionKey');
     $check(count($ids) === 48 && !$s->canOpenTab() && $peak <= WebKitPreview::LIVE_TARGET, 'real visit budget');
     $check(!$s->isTabLoaded($ids[0]) && $s->isTabLoaded($ids[47]), 'oldest retired before newest');
+    $released = static fn(WeakReference $ref) => $ref->get() === null;
+    gc_collect_cycles();
+    $check(
+        count(array_filter($refs, $released)) === (2 * (48 - count($window->webViewList()))),
+        'sleep releases PHP views and pages',
+    );
     $s->tabs->selection = $ids[0];
     $s->selectionChanged();
     $visit($s, $urls[0]);
@@ -52,6 +64,7 @@ return static function (Closure $open, Window $window, Closure $check): void {
     foreach ($window->webViewList() as $view) {
         $view->destroy();
     }
+    unset($view);
     $s->windowClosed();
     $s = $open();
     $check(
@@ -63,6 +76,8 @@ return static function (Closure $open, Window $window, Closure $check): void {
     $s->startWebKitWorkspace();
     $visit($s, $urls[0]);
     $check(count($window->webViewList()) === 1, 'only selected visit mounted');
+    gc_collect_cycles();
+    $check(array_all($refs, $released), 'no original PHP views or pages survived restoration');
     $s->setRestoreSession(false);
     $s->activeView()->destroy();
     $s->windowClosed();
