@@ -3565,6 +3565,57 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self capture:@"Resumed second tab"];
 }
 
+#if AGC_TEST_TAB_ACTIONS
+// Each method starts its own process and returns to the same second page after every sample.
+- (void)measureTabAction:(void (^)(XCUIApplication *))action {
+    XCUIApplication *app = [self openPreview];
+    [self navigate:app to:@"example.com"];
+    [self expectTabHost:@"example.com" app:app];
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self commitDraft:1 app:app];
+    [self expectTabCount:@"2" app:app];
+    XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
+    options.iterationCount = AGC_TEST_TAB_ACTIONS;
+    [self measureWithMetrics:@[[[XCTMemoryMetric alloc] initWithApplication:app]] options:options block:^{
+        action(app);
+        [self expectTabHost:@"example.org" app:app];
+    }];
+    [self expectTabCount:@"2" app:app];
+}
+- (void)testTabAddCloseMemory {
+    [self measureTabAction:^(XCUIApplication *app) {
+        [self press:app named:@"New Tab" chinese:@"新标签页"];
+        [self commitDraft:2 app:app];
+        [self press:app named:@"Close Tab" chinese:@"关闭标签页"];
+    }];
+}
+- (void)testTabSwitchMemory {
+    [self measureTabAction:^(XCUIApplication *app) {
+        [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
+        [self expectTabHost:@"example.com" app:app];
+        [app typeKey:@"2" modifierFlags:XCUIKeyModifierCommand];
+    }];
+}
+- (void)testTabBackgroundMemory {
+    [self measureTabAction:^(XCUIApplication *app) {
+        [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                      app.state == XCUIApplicationStateRunningBackgroundSuspended);
+        [app activate];
+        XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:10]);
+    }];
+}
+- (void)testTabOverviewMemory {
+    [self measureTabAction:^(XCUIApplication *app) {
+        [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
+        XCUIElement *count = app.staticTexts[@"2"].firstMatch;
+        XCTAssertTrue([count waitForExistenceWithTimeout:8]);
+        [self press:app named:@"Done" chinese:@"完成"];
+        XCTAssertTrue([count waitForNonExistenceWithTimeout:8]);
+    }];
+}
+#endif
+
 #if AGC_TEST_TAB_CYCLES
 - (void)testTabCycles {
     XCUIApplication *app = [self openPreview];

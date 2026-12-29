@@ -3209,5 +3209,9 @@ A traversal of the retained contexts led through a scroll node to ListState::own
 
 Use xcresulttool and physical_absolute for one successful measured run, rejecting unrelated tests or missing samples. Two disposable 26.0 Release builds sampled PHP counters and existing Metal/atlas collections once per second outside draw, without collection. Across warm-up plus three passes there was one image page, one slice, four vertex and four transform buffers, one pipeline and no shader textures or canvas targets. Glyph slots at the measured endpoints: 319/319/319 vs 323/325/326. Counts do not establish GPU byte residency. vmmap and heap failed on unavailable corpse slots (invalid right); macOS footprint worked. Sampled new WebContent processes under the same simulator parent, excluding existing PIDs. This is temporal attribution, not per-tab IDs or device-wide pressure. No product probes shipped.
 
+### AGC-440 — Control one tab operation per memory sample
+
+Use a fresh regular workspace per method. Prepare two committed pages and verify the second host after each measured operation and the overview count outside measurement. The overview control includes opening the menu, without taking screenshots in its measured block. Navigation commits include the keyboard, network and scheduling; this is not an isolated allocation cost. Never compare the absolute levels of different app launches as one series.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -160,6 +160,8 @@ Opt-in launch checks: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_LAUNCH=5` and s
 
 Use `AGC_BENCH_TAB_HEAP=1 myphp test` for 26 synthetic PHP rounds (paint, overview, 11 Close clicks). `pendingContexts` counts discarded passes still alive before test-only GC. `live` and `reserved` are PHP bytes after GC and releasing the probes, **not** physical footprint. No page engine is started by this test.
 
+For single-action controls, compile with `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_ACTIONS=6` and select `testTabAddCloseMemory`, `testTabSwitchMemory`, `testTabBackgroundMemory`, `testTabOverviewMemory`. Use an empty disposable regular workspace with restoration off. Each method launches fresh, prepares two HTTPS tabs and verifies it is back on the second after every operation. Compare `physical_absolute` within each series only.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes
