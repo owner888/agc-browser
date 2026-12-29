@@ -88,4 +88,4 @@ $compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selecti
     return $root;
 };
 
-return fn() => \MyPHP\Device::isTouch() ? new \AgcBrowser\BrowserPadCommands($this, $compose) : $compose(false);
+return fn() => new \AgcBrowser\BrowserWorkspaceView($this, $compose);

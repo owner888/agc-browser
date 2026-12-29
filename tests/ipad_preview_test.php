@@ -407,6 +407,13 @@ $checkDock();
 check($ui->byLabel('Hide Sidebar') !== null, 'built-in toggle reopens sidebar');
 $tap('Preview 1');
 same('tab-1', $tabs->selection, 'sidebar selects an existing tab');
+foreach ([[820, 499, false], [820, 500, true], [599, 820, false], [600, 820, true]] as [$width, $height, $split]) {
+    [$ui->w, $ui->h] = [$width, $height];
+    $settle();
+    same($split, $ui->byLabel('Hide Sidebar') !== null, 'the workspace follows the split environment on either axis');
+    same($split, $ui->byLabel('Reload') !== null, 'commands follow the visible column, not orientation');
+    same('tab-1', $tabs->selection, 'class transitions preserve the selected tab');
+}
 [$ui->w, $ui->h] = [480, 800];
 $settle();
 check($ui->byLabel('Back') !== null && $ui->byLabel('Hide Sidebar') === null, 'compact resize pushes detail');

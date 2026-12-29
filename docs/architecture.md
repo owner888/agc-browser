@@ -3077,5 +3077,9 @@ Nook 1.7.0 `Navigation/Sidebar/SidebarHeader.swift` places Back, Forward and Rel
 
 Audit of 4c0fb7e: staging already copies the shared `view.php`, but `BrowserPadCommands` reads tab placement to infer the split, `BrowserWorkspace` emulates toolbar sizing, `BrowserWorkspaceChrome` calculates touch targets, and `BrowserCreateMenu` subtracts a private inset. MyPHP owns standard layout, available space, interaction metrics and presentation; the app owns commands, selection, shared visual choices and engine capabilities. Remove one compensation at a time with a framework regression and the same application fixture. Do not put browser dimensions into the framework. No new feature, storage, rendering hook or compute path.\n\nRevisited the AGC-403 Nook SpaceView and Chromium vertical sidebar references: neither requires channel-specific menu geometry. MyPHP bffe2e56 (UI-POPOVER-02) removes dropdown margins from declarative content. The app now specifies one padding, divider and width. Separators follow the Mac’s existing 12 pt band, not a second iPad rule style. Preserve existing Mac clipping as a separate issue.
 
+### AGC-407 — The workspace reads the same layout environment as its split
+
+The AGC-405 Nook and Chromium toolbar references do not define MyPHP window layout. Use the framework’s SwiftUI-style environment (3588a30c, UI-SPLIT-06). One `BrowserWorkspaceView` reads the split decision once for surrounding controls, instead of a touch-only wrapper probing tab placement and a separate desktop composition. A hidden column is not a collapsed stack. Keep hardware key delivery conditional on WebKit command capability; unchanged page ownership and no new preprocessing or storage.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

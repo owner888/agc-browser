@@ -8,8 +8,8 @@ use MyPHP\App;
 use MyPHP\UI\{Context, Key, Node};
 use MyPHP\UI\Declarative\{Env, View};
 
-/** Exact masks only: never claim text editing or unmodified typing. */
-final class BrowserPadCommands extends View
+/** One composition and selection for both split and stacked workspaces. */
+final class BrowserWorkspaceView extends View
 {
     public function __construct(
         private BrowserState $state,
@@ -19,8 +19,8 @@ final class BrowserPadCommands extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $s = $this->state;
-        // Use the split view’s actual placement, including short windows.
-        $node = ($this->compose)($c->tabsPlacement() === Context::TABS_BOTTOM)->render($c, $env);
+        $node = ($this->compose)($env->navigationSplitViewCollapsed())->render($c, $env);
+        // Exact masks only: never claim text editing or unmodified typing.
         if ($s->profiles->webKitWorkspace && $s->canUsePadCommands()) {
             foreach (['1234567890[]=-+sdypgjn', 'tng'] as $shift => $keys) {
                 $mods = Key::COMMAND | ($shift ? Key::SHIFT : 0);
