@@ -9,6 +9,8 @@ use MyPHP\{App, RunLoop};
 return static function (BrowserState $state): void {
     $rounds = (int) getenv('AGC_SOAK_ROUNDS');
     $mode = getenv('AGC_SOAK_MODE');
+    $metrics = FFI::cdef('int myphp_ext_soak_memory(uint64_t values[4]);');
+    $memory = FFI::new('uint64_t[4]');
     $views = new WeakMap();
     $pages = new WeakMap();
     $write = static function (array $data): void {
@@ -56,6 +58,8 @@ return static function (BrowserState $state): void {
             $expect,
             $first,
             $original,
+            $metrics,
+            $memory,
         ): void {
             $count = $phase === 'full' ? 12 : 1;
             $expect(
@@ -72,8 +76,13 @@ return static function (BrowserState $state): void {
                     'Wrong survivor',
                 );
             }
+            $expect($metrics->myphp_ext_soak_memory($memory) === 1, 'Cannot sample physical footprint');
             $write([
                 'round' => $round,
+                'physical' => $memory[0],
+                'mallocUsed' => $memory[1],
+                'mallocCapacity' => $memory[2],
+                'mallocBlocks' => $memory[3],
                 'phase' => $phase,
                 'time' => microtime(true),
                 'frames' => $state->window->runtime->frameNumber,
@@ -84,6 +93,17 @@ return static function (BrowserState $state): void {
                 'reserved' => memory_get_usage(true),
                 'gc' => gc_status()['collected'],
             ]);
+            // Keep the survivor in place until the host finishes the region snapshot.
+            if ($phase !== 'full') {
+                $ack = sys_get_temp_dir() . '/soak-' . getmypid() . '/' . $round . '-' . $phase;
+                // A file write from the host does not notify the MyPHP run loop.
+                $deadline = hrtime(true) + 15_000_000_000;
+                while (!is_file($ack) && hrtime(true) < $deadline) {
+                    App::sleep(0.05);
+                }
+                $expect(is_file($ack), 'Missing footprint acknowledgement');
+                unlink($ack);
+            }
         };
         for ($round = 0; $round <= $rounds; $round++) {
             for ($i = 1; $i <= 11; $i++) {

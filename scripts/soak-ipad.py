@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import tempfile
@@ -33,6 +34,7 @@ def build(project, sdk, output):
         source = source.replace(anchor, replacement)
     entry.write_text(source)
     shutil.copy(FIXTURE / 'Soak.php', project)
+    shutil.copytree(FIXTURE / 'native', project / 'ios/native')
     ios = cfg['ios']
     env = dict(os.environ, MYPHP_IOS_SDK='iphonesimulator', MYPHP_IOS_RELEASE='1',
                MYPHP_IOS_MINIMUM=ios['minimumVersion'], MYPHP_IOS_INFO_PLIST=json.dumps(ios['infoPlist']))
@@ -44,6 +46,19 @@ def build(project, sdk, output):
     if not info['MyPHPProduction'] or 'platform IOSSIMULATOR' not in run('xcrun', 'vtool', '-show-build', app / 'agc-browser'):
         raise ValueError('Expected a simulator Release package')
     return app
+
+
+def dirty_regions(pid):
+    # These are dirty VM bytes, not live objects or the allocator's size_in_use.
+    text = run('footprint', '--swapped', '-f', 'bytes', '-p', str(pid), timeout=12)
+    if f'agc-browser [{pid}]' not in text:
+        raise ValueError('Unexpected footprint process')
+    rows = re.findall(r'^\s*(\d+) B\s+\d+ B\s+\d+ B\s+\d+ B\s+\d+\s+(.+)$', text, re.M)
+    result = {key.strip(): int(size) for size, key in rows if key.startswith(
+        ('Malloc ', 'WebKit Malloc', 'CoreAnimation', 'IOSurface', 'Metal', 'App-Specific Tag 11'))}
+    if not any(k.startswith('Malloc ') for k in result):
+        raise ValueError('No allocator categories')
+    return result
 
 
 def drive(args, sim, bundle):
@@ -79,7 +94,10 @@ def drive(args, sim, bundle):
                     raise ValueError('Missing or reordered sample')
             elif row.get('done') != args.rounds:
                 raise ValueError('Missing completion marker')
-            dest.write(line)
+            if row.get('phase') not in ('full', None):
+                row['dirty'] = dirty_regions(pid)
+                (data / 'tmp' / f'soak-{pid}' / f"{row['round']}-{row['phase']}").touch(exist_ok=False)
+            dest.write(json.dumps(row) + '\n')
             dest.flush()
             if 'done' in row:
                 print(f'PASS: {args.rounds} measured {args.mode} rounds plus warm-up, pid {pid}')

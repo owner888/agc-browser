@@ -3259,5 +3259,9 @@ Do not promote AGC-447 to the final release gate: its launcher suppresses both o
 
 Nook 1.7.0 Packages/NookWeb/Sources/NookWeb/TabsController.swift separates window and tab ownership; Chromium new_tab_button.cc delegates to a command. Neither supplies a MyPHP memory harness. Exercise product commands with the regular MyPHP renderer and WKWebView, not a parallel model. The temporary project changes only the profile directory and startup driver. It must preserve the same initial view, activate 11 distinct HTTPS pages per round, render between checkpoints and drop their PHP wrappers without explicit GC. The host checks a single PID, ordered samples, a distinct completion marker and restoration of the original executable. This is not a keyboard event, Home cycle or replacement for testTabCycles.
 
+### AGC-451 — Sample allocator usage and dirty regions separately
+
+A simulator-only native source under the MyPHP ios/native contract reads task_vm_info and malloc_zone_statistics into a fixed caller-owned FFI buffer. Host footprint snapshots target the launch PID and are acknowledged before the next operation. The initial file predicate waited for a framework notification that external file writes do not send; switched to a bounded 50 ms sleep loop. VM categories can be absent, and their dirty bytes are neither live sizes nor additive to size_in_use. No zone enumeration while UIKit allocates, no malloc relief.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
