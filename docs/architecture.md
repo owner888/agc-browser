@@ -3177,5 +3177,9 @@ The signed CEF probe already isolates browser data, caches, logs and the probe i
 
 Use an opt-in runner control on a booted simulator. Check only iPad idiom and OS floor: no XCUIApplication, browser launch, screen interaction, network or product code. Require both xcodebuild success and a single passed test in the aggregate result; restarted empty suites are not passes. Keep the timeout, crash reporting and failure diagnostics intact. This is a test-environment check, not a product feature or a substitute for UI acceptance.
 
+### AGC-432 — Extend the real tab workload to 25 measured cycles
+
+Use the same AGC-429 Release build inputs (MyPHP 20f4f63e) with the existing 25-sample option. Check the aggregate result, 26 returns to the initial document, then extract the physical, absolute and peak metrics for the one TabCycles test run with xcresulttool. Compare end-of-cycle medians, not RSS or only the final delta. The AGC-308 bundled-page figures are not a control for HTTPS loads.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
