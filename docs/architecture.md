@@ -3229,5 +3229,9 @@ Reused the verified AGC-442 simulator executable (compared before each invocatio
 
 A/B, B/A, A/B host runs (9328a8ef vs 7964d8ea; 2089 checks per run) give three-run medians in ms: iPad Favorites 3.66 → 3.55, desktop 3.59 → 3.40, Space settle 2.26 → 2.19, 48 tabs at 1032 pt 5.52 → 5.41. Those modest headless changes and zero objects collected by the explicit post-warm-up heap probes do not establish native stability. Keep the integration for its compatibility and rendering changes, not as a fix for physical growth.
 
+### AGC-444 — Distinguish destroyed native views from retained PHP pages
+
+The AGC-437 headless heap probe does not instantiate WebKit. The AGC-428 Embed tests forced cyclic collection before checking their weak references, so they proved eventual release only. Removing the collection exposed retention on 27.2: the sleep check failed, then the fixture watchdog fired. In a separate 26.0 diagnostic executable the native registry, weak WKWebView, delegate, send block and content controller counts returned to one, not 111. The PHP Page–WebView pair and backend wire closures survived instead. Fix the ownership graph inside MyPHP (96153ff8), not with a browser timer or a new native API. Test both retirement and restoration without collector calls. No new product feature, UI change or database path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

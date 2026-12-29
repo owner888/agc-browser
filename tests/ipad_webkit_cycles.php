@@ -42,10 +42,9 @@ return static function (BrowserState $s, Window $window, Closure $check): void {
         printf("PASS: cycle %d loaded and closed %d isolated tabs\n", $cycle, count($ids));
     }
     App::later(static function () use ($s, $check, $refs): void {
-        gc_collect_cycles();
         $check(
             array_all($refs, static fn(WeakReference $ref) => $ref->get() === null),
-            'no retained PHP pages or views',
+            'no retained PHP pages or views without forcing GC',
         );
         $s->windowClosed();
         echo "PASS: iOS WebKit Embed fixture\n";
