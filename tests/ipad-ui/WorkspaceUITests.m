@@ -3582,6 +3582,26 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     }];
     [self expectTabCount:@"2" app:app];
 }
+// Use the same keyboard and text as AddClose but cancel before Return creates a page.
+- (void)measureCancelledDraft:(BOOL)typeAddress {
+    [self measureTabAction:^(XCUIApplication *app) {
+        [self press:app named:@"New Tab" chinese:@"新标签页"];
+        XCUIElement *keyboard = app.keyboards.firstMatch;
+        XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
+        XCTAssertTrue([keyboard waitForExistenceWithTimeout:8]);
+        XCTAssertTrue([panel waitForExistenceWithTimeout:8]);
+        if (typeAddress) [app typeText:@"example.com/#2"];
+        [[app coordinateWithNormalizedOffset:CGVectorMake(.95, .24)] tap];
+        XCTAssertTrue([panel waitForNonExistenceWithTimeout:8]);
+        XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+    }];
+}
+- (void)testTabEmptyDraftMemory {
+    [self measureCancelledDraft:NO];
+}
+- (void)testTabTypedDraftMemory {
+    [self measureCancelledDraft:YES];
+}
 - (void)testTabAddCloseMemory {
     [self measureTabAction:^(XCUIApplication *app) {
         [self press:app named:@"New Tab" chinese:@"新标签页"];
