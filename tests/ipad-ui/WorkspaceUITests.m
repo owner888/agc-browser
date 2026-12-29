@@ -588,6 +588,22 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self press:app named:@"Get Started" chinese:@"开始使用"];
     [self press:app named:@"DuckDuckGo" chinese:@"DuckDuckGo"];
     [self capture:@"Choose engine"];
+#if AGC_TEST_WINDOW_RESIZE
+    XCUIElement *window = app.windows.firstMatch;
+    [self resize:window by:-560];
+    @try {
+        XCTAssertLessThan(window.frame.size.width, 417);
+        XCUIElement *first = app.buttons[@"Google"].firstMatch;
+        XCUIElement *last = app.buttons[@"Baidu"].firstMatch;
+        XCTAssertTrue([last waitForExistenceWithTimeout:5] && last.hittable && first.hittable);
+        XCTAssertGreaterThan(CGRectGetMidY(last.frame), CGRectGetMidY(first.frame));
+        [last tap];
+        [self capture:@"Narrow engines"];
+    } @finally {
+        [self resize:window by:560];
+    }
+    [self capture:@"Expanded engines"];
+#endif
     [self press:app named:@"Back" chinese:@"后退"];
     [self press:app named:@"Get Started" chinese:@"开始使用"];
     [self press:app named:@"Google" chinese:@"Google"];

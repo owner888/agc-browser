@@ -3483,6 +3483,20 @@ check(
     $obState->onboardingStage === 2 && $obUI->byText('Choose your search engine') !== null,
     'skip advances to search engine selection',
 );
+foreach ([375, 1120] as $width) {
+    $obUI->w = $width;
+    $obUI->frame(5);
+    [$gx, $gy] = $obUI->middle($obUI->byText('Google'));
+    [$bx, $by] = $obUI->middle($obUI->byText('Baidu'));
+    check(
+        $width === 375 ? $gy < $by && $gx > 0 && $bx < $width : $gx < $bx && abs($gy - $by) < 1,
+        "engine fit at $width",
+    );
+    $obUI->click($bx, $by);
+    same('baidu', $obState->searchEngine, "last engine selectable at $width");
+    $obUI->click($gx, $gy);
+    same('google', $obState->searchEngine, "first engine selectable at $width");
+}
 $obState->advanceOnboarding();
 $obUI->frame(2);
 check(

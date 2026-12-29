@@ -33,6 +33,14 @@ try {
     $welcome->frame(3);
     same(2, $first->onboardingStage, 'no desktop file import in the iPad sandbox');
     check($welcome->byText('Choose your search engine') !== null, 'same search choices');
+    $welcome->w = 375;
+    $welcome->frame(5);
+    [$x, $y] = $welcome->middle($welcome->byText('Baidu'));
+    check($y > $welcome->middle($welcome->byText('Google'))[1], 'narrow touch window wraps the same actions');
+    $welcome->click($x, $y);
+    $welcome->w = 1032;
+    $welcome->frame(5);
+    same('baidu', $first->searchEngine, 'engine choice survives reopening the wide row');
     $first->backOnboarding();
     same(0, $first->onboardingStage, 'back skips unsupported import too');
     $first->advanceOnboarding();

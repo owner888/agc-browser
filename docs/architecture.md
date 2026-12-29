@@ -3125,5 +3125,9 @@ On 27.2 a real XCUI hover made the exact-label New Tab click fail. The shortcut 
 
 Nook 1.7.0 `Navigation/Sidebar/SpacesSideBarView.swift` tracks hover; `NookiOS/Chrome/FavoritesGrid.swift` separates item drops and context menus. Neither the product nor Chromium page input should infer pointer presence from an iPad device type. MyPHP UI-INPUT-02 delivers hover separately from touch presses on the native surface. Keep touch scroll, grip and menu access while pointing, permit hover on the bounded Favorites grid, and avoid parent hover updates on the virtualized overflow grid. Read touch capability once per workspace; the older development SDK exposes the same window flag on Runtime. No hardware inventory or change to web input.
 
+### AGC-419 — Wrap the engine choices to fit the proposal
+
+Preserve the AGC-393 first-run flow (Nook 1.7.0 `Onboarding/OnboardingView.swift`, Chromium iOS `ios/chrome/app/scene_controller.mm`). The desktop always chose a row; the touch `ViewThatFits` first candidate had no declared ideal or minimum width, so it also always won. Both clipped edge actions at 375 pt. Use one centered MyPHP FlowLayout with one set of engine IDs, letting intrinsic labels and available space set line breaks. The stage and selected engine remain product state; import remains capability-gated.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

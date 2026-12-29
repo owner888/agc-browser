@@ -25,19 +25,6 @@ use Weight;
 
 final class BrowserOnboardingView
 {
-    private static function engines(Closure $button): View
-    {
-        $ids = array_keys(BrowserPreferences::SEARCH_ENGINES);
-        $row = HStack(spacing: 10)(Each($ids)($button));
-        if (!\MyPHP\Device::isTouch()) {
-            return $row;
-        }
-        return ViewThatFits(in: \Axis::horizontal)(
-            $row,
-            VStack(spacing: 8)(Each($ids)($button)),
-        );
-    }
-
     public static function render(BrowserState $s, Closure $textureView): View
     {
         $stage = $s->onboardingStage;
@@ -105,17 +92,19 @@ final class BrowserOnboardingView
                         ->font(Font::system(13, Weight::medium))
                         ->foregroundStyle(Color::white->opacity(0.8))
                     : null,
-                self::engines(
-                    fn(string $id) => Button(
-                        action: fn() => $s->setSearchEngine($id),
-                        label: Text(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES[$id]['label'])
-                            ->font(Font::system(13, Weight::semibold))
-                            ->foregroundStyle($s->searchEngine === $id ? Color::black : Color::white)
-                            ->padding(Edge::vertical, 10)
-                            ->padding(Edge::horizontal, 16)
-                            ->background($s->searchEngine === $id ? Color::white : Color::white->opacity(0.16))
-                            ->cornerRadius(10),
-                    )->buttonStyle(ButtonStyle::plain),
+                FlowLayout(spacing: 10, lineSpacing: 8, alignment: HorizontalAlignment::center)(
+                    Each(array_keys(BrowserPreferences::SEARCH_ENGINES))(
+                        fn(string $id) => Button(
+                            action: fn() => $s->setSearchEngine($id),
+                            label: Text(\AgcBrowser\BrowserPreferences::SEARCH_ENGINES[$id]['label'])
+                                ->font(Font::system(13, Weight::semibold))
+                                ->foregroundStyle($s->searchEngine === $id ? Color::black : Color::white)
+                                ->padding(Edge::vertical, 10)
+                                ->padding(Edge::horizontal, 16)
+                                ->background($s->searchEngine === $id ? Color::white : Color::white->opacity(0.16))
+                                ->cornerRadius(10),
+                        )->buttonStyle(ButtonStyle::plain),
+                    ),
                 ),
             ),
             default => VStack(spacing: 12)(
