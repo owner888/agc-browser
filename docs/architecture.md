@@ -3137,5 +3137,9 @@ Nook 1.7.0 `NookTabsCore/FavoriteDropPreview.swift` models preview positions and
 
 Nook 1.7.0 `SpacesSideBarView.swift`, `FavoritesGrid.swift` and Chromium iOS `url_drag_drop_handler.mm` distinguish local moves from URL export. `BrowserSidebarDrag` gives a hit target one owner: pointer row (also split halves/folders), grip, direct tile, or a local lift over a scrolling dock. Keep MyPHP gesture recognition, per-window validation, preview and final writes separate. No URL transfer or native computation added.
 
+### AGC-422 — Virtualize the same Favorites viewport on both hosts
+
+Nook 1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` and Chromium iOS `url_drag_drop_handler.mm` as in AGC-421. Beyond three rows the direct LazyVStack owns scrolling. Keep desktop pointer insertion and cross-section moves, cell-local hover and touch local lifts. UI-SCROLL-04 (MyPHP 352047c6) reports lazy offsets including spacing so pointer insertion does not target the hidden first row. Saved items are already loaded; cache their sorted subset by store revision and scoped space IDs. No new fetches or native scans. Row views are bounded; the order snapshot still scales with item count.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

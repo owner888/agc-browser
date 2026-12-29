@@ -40,6 +40,7 @@ foreach ([
     'Views/BrowserWebsiteDataSheet',
     'Views/BrowserReader',
     'Views/BrowserTabOverview',
+    'Views/BrowserFavoriteTile',
     'Views/BrowserSidebarDrag',
     'Views/BrowserWorkspaceView',
     'Views/BrowserMediaPermissions',

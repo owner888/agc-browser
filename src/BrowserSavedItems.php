@@ -87,9 +87,17 @@ final class BrowserSavedItems
         return $this->items[$id] ?? throw new RuntimeException('Unknown saved destination');
     }
 
+    /** @var list<BrowserSavedRecord> */
+    private array $favoriteRows = [];
+    private array $favoriteSpaces = [];
+    private int $favoriteRevision = -1;
+
     /** @param list<string> $spaceIds @return list<BrowserSavedRecord> All favorites shared across the given profile's spaces. */
     public function favoritesInSpaces(array $spaceIds): array
     {
+        if ($this->favoriteRevision === $this->revision && $this->favoriteSpaces === $spaceIds) {
+            return $this->favoriteRows;
+        }
         $set = array_flip($spaceIds);
         $items = array_values(array_filter(
             $this->items,
@@ -101,7 +109,9 @@ final class BrowserSavedItems
                 $a->position <=> $b->position ?: $a->savedId <=> $b->savedId
             ),
         );
-        return $items;
+        $this->favoriteRevision = $this->revision;
+        $this->favoriteSpaces = $spaceIds;
+        return $this->favoriteRows = $items;
     }
 
     /** @return list<BrowserSavedRecord> */

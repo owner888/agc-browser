@@ -1345,6 +1345,46 @@ check(
     'reference grid fits four favorite tiles on the first row',
 );
 
+for ($i = 6; $i <= 81; ++$i) {
+    $gridState->saved->create($gridState->spaces->selection, 'favorite', "https://tile$i.example/", "Tile $i");
+}
+$gridUI->frame(5);
+$top = $gridUI->rect($gridUI->byLabel('Tile 1'));
+check(
+    $gridUI->byLabel('Tile 12') !== null && $gridUI->byLabel('Tile 81') === null,
+    'desktop builds a bounded favorite viewport',
+);
+$firstLive = $gridState->savedTab($gridState->profileFavorites()[0]->savedId);
+$gridState->tabs->update($firstLive, ['url' => 'https://away.example/', 'pendingUrl' => null]);
+$gridUI->hover(...$gridUI->middle($gridUI->byLabel('Tile 1')));
+$gridUI->frame(3);
+check(
+    $gridUI->byLabel('Reset to Pinned URL: Tile 1') !== null,
+    'a virtual favorite exposes the reset action while hovered',
+);
+same(null, $gridState->hoveredFavorite, 'overflow hover does not mutate shared state');
+$gridUI->input->push(['scroll', $top[0] + 6, $top[1] + 12, 0, -224, true, false]);
+$gridUI->frame(4);
+check($gridUI->byLabel('Tile 1') === null && $gridUI->byLabel('Tile 17') !== null, 'wheel recycles rows on desktop');
+$gridState->recordDropRect('sidebar', [0.0, 0.0, 260.0, 760.0]);
+$gridState->recordDropRect('address-bar', [8.0, $top[1] - 44, 244.0, 36.0]);
+$gridState->recordDropRect('space-title', [8.0, $top[1] + 168, 244.0, 36.0]);
+$hitGrid = new ReflectionMethod($gridState, 'resolvePointerDrop');
+$hitGrid->invoke($gridState, $gridState->profileFavorites()[0]->savedId, 'favorite', 12.0, $top[1] + 12);
+same(16, $gridState->dropIndex, 'pointer insertion follows the scrolled content, not row zero');
+$gridState->cancelDrag();
+if (getenv('AGC_BENCH_FAVORITES') === '1') {
+    $times = [];
+    for ($i = 0; $i < 100; ++$i) {
+        $start = hrtime(true);
+        $gridUI->input->push(['scroll', $top[0] + 6, $top[1] + 12, 0, ($i % 40) < 20 ? -16 : 16, true, false]);
+        $gridUI->frame(1);
+        $times[] = (hrtime(true) - $start) / 1e6;
+    }
+    sort($times);
+    printf("Desktop 81 Favorites: median %.2f ms, p95 %.2f ms\n", $times[50], $times[94]);
+}
+
 // UI layout only: no mock browser and no CEF/native process in headless tests.
 $state = new BrowserState(BrowserProfiles::memory());
 $left = $state->tabs->add('https://example.com/', true, null, $state->spaces->selection);

@@ -36,6 +36,9 @@ trait BrowserStateDragDrop
 {
     public const SIDEBAR_ROW_HEIGHT = 36.0;
     private const ROW_PITCH = self::SIDEBAR_ROW_HEIGHT + 2.0;
+
+    private float $favoriteOffset = 0.0;
+
     public const FAVORITE_TILE = 48.0;
     public const FAVORITE_GAP = 8.0;
     public const FAVORITE_PITCH = self::FAVORITE_TILE + self::FAVORITE_GAP;
@@ -909,7 +912,7 @@ trait BrowserStateDragDrop
             $count = count($favs) + ($sourceKind === BrowserSavedItems::FAVORITE ? 0 : 1);
             [$cols, $colW] = self::favoriteGridMetrics($count, $favR[2]);
             $col = min(max(0, (int) round(($px - $favR[0]) / $colW)), $cols);
-            $row = max(0, (int) floor(($py - $favR[1]) / self::FAVORITE_PITCH));
+            $row = max(0, (int) floor(($py - $favR[1] + $this->favoriteOffset) / self::FAVORITE_PITCH));
             $idx = min(max(0, ($row * $cols) + $col), count($favs));
             $this->dropIndex = $idx;
             $hit = $favs[min($idx, count($favs) - 1)]->savedId;

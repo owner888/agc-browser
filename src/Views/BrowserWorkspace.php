@@ -242,6 +242,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
         $anyDrag = $this->draggingRowId !== null;
         $favTargeted = $this->dropTargetSection === 'favorite';
         if ($favorites === []) {
+            $this->favoriteOffset = 0.0;
             if ($this->isPrivate()) {
                 return null;
             }
@@ -329,8 +330,8 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                 $focused ? 1 : 0.2,
             );
         $maxHeight = (3 * BrowserState::FAVORITE_PITCH) - BrowserState::FAVORITE_GAP;
-        $scrollable = $touch && $height > $maxHeight;
-        $order = $scrollable ? array_column($favorites, 'savedId') : null;
+        $scrollable = $height > $maxHeight;
+        $order = $touch && $scrollable ? array_column($favorites, 'savedId') : null;
         $grid = fn(array $items) => LazyVGrid(
             columns: array_fill(0, $columns, GridItem::flexible(minimum: BrowserState::FAVORITE_TILE)),
             spacing: BrowserState::FAVORITE_GAP,
@@ -365,7 +366,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                 $id = $row->savedId;
                 $title = $this->savedDisplayTitle($id);
                 $active = $this->savedActive($id);
-                $hover = $this->hoveredFavorite === $id;
+                $hover = !$scrollable && $this->hoveredFavorite === $id;
                 $icon = $this->savedDisplayIcon($id);
                 $isDragging = $this->draggingRowId === $id;
                 $unread = $this->savedUnreadBadge($id);
@@ -395,7 +396,6 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                             ->stroke($active ? $edge : Color::clear, lineWidth: 2)
                             ->allowsHitTesting(false),
                     )
-                    ->id('fav-tile-' . $id)
                     ->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())
                     ->animation($favSpring, value: $favOrderKey)
                     ->accessibilityLabel(Text(verbatim: $title))
@@ -403,9 +403,37 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                     ->contextMenu(...$savedMenu($row));
                 $tile = BrowserSidebarDrag::favorite($tile, $this, $id, $touch, $columns, $pitch, $order);
                 if ($scrollable) {
-                    return $tile;
+                    return new \AgcBrowser\BrowserFavoriteTile(function (bool $inside) use (
+                        $tile,
+                        $active,
+                        $hoverFill,
+                        $id,
+                        $title,
+                    ) {
+                        if ($inside && !$active) {
+                            $tile->background($hoverFill);
+                        }
+                        if ($inside && $this->savedHasLeftHome($id)) {
+                            $tile->overlay(
+                                Button(
+                                    action: fn() => App::later(fn() => $this->resetSavedHome($id)),
+                                    label: Image(systemName: 'arrow.uturn.backward')
+                                        ->font(Font::system(11))
+                                        ->frame(width: 14, height: 14),
+                                )
+                                    ->buttonStyle(ButtonStyle::plain)
+                                    ->accessibilityLabel(Text(verbatim: String(
+                                        localized: 'Reset to Pinned URL: {title}',
+                                        title: $title,
+                                    )))
+                                    ->padding(2),
+                                Alignment::topTrailing,
+                            );
+                        }
+                        return $tile;
+                    })->id('fav-tile-' . $id);
                 }
-                $tile->onHover(function (bool $inside) use ($id) {
+                $tile->id('fav-tile-' . $id)->onHover(function (bool $inside) use ($id) {
                     if ($inside) {
                         $this->hoveredFavorite = $id;
                     } elseif ($this->hoveredFavorite === $id) {
@@ -437,17 +465,21 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                     static fn(array $row) => $grid($row)->frame(maxWidth: INF, height: BrowserState::FAVORITE_TILE),
                 ),
             ))
+                ->onScrollGeometryChange(
+                    for: static fn($geometry) => $geometry->contentOffset[1],
+                    action: function ($old, $offset): void {
+                        $this->favoriteOffset = $offset;
+                    },
+                )
                 ->frame(height: $maxHeight)
                 ->id('fav-grid-scroll');
         }
-        $grid = $grid($displayItems)
+        $this->favoriteOffset = 0.0;
+        return $grid($displayItems)
             ->frame(height: $height)
             ->id('fav-grid')
             ->transition(\MyPHP\UI\Declarative\AnyTransition::opacity())
             ->animation($favSpring, value: $favOrderKey);
-        // Beyond three tile rows, scroll the dock so tabs stay reachable
-        // even at the minimum window height.
-        return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {
         // Keep the painted bar and the native touch target independent.
