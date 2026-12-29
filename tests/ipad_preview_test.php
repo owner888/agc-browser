@@ -674,7 +674,13 @@ $workspace->theme = MyPHP\UI\Theme::phone(false);
 $workspace->rt->clock = $ui->rt->clock;
 $workspace->frame(3);
 $regular->tabs->commit('tab-1', 'https://example.com/');
-$workspace->frame(3);
+Device::setType(DeviceType::Desktop);
+try {
+    $workspace->frame(3);
+    check($workspace->byLabel('Add to Favorites') !== null, 'the touch window keeps its action on a desktop host');
+} finally {
+    Device::setType(DeviceType::Pad);
+}
 $workspace->clickLabel('Add to Favorites');
 $regular->tabs->commit('tab-1', 'https://example.org/');
 App::dispatch();
@@ -712,6 +718,14 @@ $tiles = [];
 foreach (range(1, 5) as $i) {
     $tiles[] = $regular->saved->create($regular->spaces->selection, 'favorite', "https://example.com/$i", "Tile $i");
 }
+$workspace->frame(3);
+$tilePoint = $workspace->middle($workspace->byLabel('Tile 1'));
+$workspace->hover(...$tilePoint);
+$workspace->frame(2);
+same($tiles[0], $regular->hoveredFavorite, 'a pointer highlights a favorite in a touch window');
+$workspace->hover(700, 200);
+$workspace->frame(2);
+same(null, $regular->hoveredFavorite, 'leaving the grid clears the pointer highlight');
 $beforeOpening = $regular->tabs->items;
 $previousID = $regular->tabs->selection;
 $regular->openSaved($tiles[0]);

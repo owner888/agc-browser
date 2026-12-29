@@ -19,7 +19,7 @@ $selection = new Binding(
     set: fn(?string $id) => $this->tabs->selection = $id ?? '',
 );
 
-$compose = function (\MyPHP\UI\Declarative\Env $env) use ($workspace, $tabRow, $openTab, $selection) {
+$compose = function (\MyPHP\UI\Declarative\Env $env, bool $touch) use ($workspace, $tabRow, $openTab, $selection) {
     if ($this->privateWorkspace !== null) {
         return ($this->privateBody)()->id('private-workspace');
     }
@@ -40,6 +40,7 @@ $compose = function (\MyPHP\UI\Declarative\Env $env) use ($workspace, $tabRow, $
         $openTab,
         $closeTab,
         $env,
+        $touch,
     );
     $root = $decorate(NavigationSplitView(columnVisibility: $this->visibility, sidebar: $sidebar, detail: $detail));
     if ($this->profiles->webKitWorkspace && !$this->isPrivate() && !$this->onboardingVisible) {

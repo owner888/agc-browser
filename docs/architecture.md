@@ -3121,5 +3121,9 @@ The local MyPHP iOS series and upstream 2.3.7 both assigned event 4 to different
 
 On 27.2 a real XCUI hover made the exact-label New Tab click fail. The shortcut was concatenated into the accessible name. Nook 1.7.0 `Navigation/Sidebar/SpacesSideBarView.swift` keeps a New Tab label for its palette action; Chromium `chrome/browser/ui/views/tabs/new_tab_button.cc` assigns a stable element ID. Mark just the decorative shortcut hidden from accessibility. Keep the localized button, shortcut, pointer and menu behavior. Check the exported accessibility tree, not merely the text node.
 
+### AGC-418 — Let an iPad pointer coexist with touch targets
+
+Nook 1.7.0 `Navigation/Sidebar/SpacesSideBarView.swift` tracks hover; `NookiOS/Chrome/FavoritesGrid.swift` separates item drops and context menus. Neither the product nor Chromium page input should infer pointer presence from an iPad device type. MyPHP UI-INPUT-02 delivers hover separately from touch presses on the native surface. Keep touch scroll, grip and menu access while pointing, permit hover on the bounded Favorites grid, and avoid parent hover updates on the virtualized overflow grid. Read touch capability once per workspace; the older development SDK exposes the same window flag on Runtime. No hardware inventory or change to web input.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

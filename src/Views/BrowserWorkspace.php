@@ -9,7 +9,11 @@ $tabRows = require __DIR__ . '/BrowserTabRows.php';
 $workspacePage = require __DIR__ . '/BrowserWorkspacePage.php';
 $chrome = require __DIR__ . '/BrowserWorkspaceChrome.php';
 
-return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use ($tabRows, $workspacePage, $chrome) {
+return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool $touch) use (
+    $tabRows,
+    $workspacePage,
+    $chrome,
+) {
     $this->reconcileDrag();
     // Reference Nook's sidebar-first chrome: navigation beside the lights,
     // address below it, space heading/New Tab, tabs, then the space dock.
@@ -187,7 +191,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
     // UIKit's secondary gray nearly disappears over the active blue Space.
     // Use the desktop hint ink, not a different font or a darker Space.
     $hintColor = Color::secondary;
-    if (\MyPHP\Device::isTouch()) {
+    if ($touch) {
         static $lightHint = Color::rgb(\MyPHP\UI\Theme::light()->textMuted);
         static $darkHint = Color::rgb(\MyPHP\UI\Theme::dark()->textMuted);
         $hintColor = $dark ? $darkHint : $lightHint;
@@ -204,7 +208,17 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
     };
     $compact = $env->navigationSplitViewCollapsed();
     $besidePage = $sidebarVisible && !$compact;
-    $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor);
+    $sidebar = $tabRows(
+        $sidebar,
+        $tabRow,
+        $openTab,
+        $savedMenu,
+        $rowAction,
+        $folderTint,
+        $trackPin,
+        $hintColor,
+        $touch,
+    );
     if ($besidePage) {
         $items = $navigation(inSidebar: true);
         if ($this->preview !== null && $tab !== null) {
@@ -213,6 +227,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
         $sidebar->toolbar(...$items);
     }
     $favoriteGrid = function () use (
+        $touch,
         $favorites,
         $hintColor,
         $savedMenu,
@@ -229,7 +244,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
             if ($this->isPrivate()) {
                 return null;
             }
-            $candidate = \MyPHP\Device::isTouch() ? $this->firstFavoriteCandidate() : null;
+            $candidate = $touch ? $this->firstFavoriteCandidate() : null;
             $hint = VStack(spacing: 8)(
                 Image(systemName: 'star.circle.fill')
                     ->font(Font::system(20, Weight::regular))
@@ -313,13 +328,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                 $focused ? 1 : 0.2,
             );
         $maxHeight = (3 * 48) + (2 * 8);
-        $scrollable = \MyPHP\Device::isTouch() && $height > $maxHeight;
+        $scrollable = $touch && $height > $maxHeight;
         $order = $scrollable ? array_column($favorites, 'savedId') : [];
         $grid = fn(array $items) => LazyVGrid(
             columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)),
             spacing: 8,
         )(
             Each($items, id: 'id')(function (array $entry) use (
+                $touch,
                 $scrollable,
                 $order,
                 $savedMenu,
@@ -369,7 +385,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                 }
                 if ($scrollable) {
                     $drag = null;
-                } elseif (\MyPHP\Device::isTouch()) {
+                } elseif ($touch) {
                     $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragFavoriteTile(
                         $id,
                         $columns,
@@ -423,9 +439,6 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                         ));
                 }
                 $tile->gesture($drag);
-                if (\MyPHP\Device::isTouch()) {
-                    return $tile;
-                }
                 $tile->onHover(function (bool $inside) use ($id) {
                     if ($inside) {
                         $this->hoveredFavorite = $id;
@@ -472,7 +485,6 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
     };
     if ($sidebarVisible) {
         // Keep the painted bar and the native touch target independent.
-        $touch = \MyPHP\Device::isTouch();
         $site = $this->webKitSiteDisplay();
         $canInspect = $this->preview === null && $this->currentHost() !== '';
         $owner = $this->tabs->selection;

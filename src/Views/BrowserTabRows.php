@@ -5,9 +5,8 @@ declare(strict_types=1);
 use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord};
 use MyPHP\App;
 
-return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor) {
+return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor, bool $touch) {
     $sidebarWidth = $this->sidebarWidth;
-    $touch = \MyPHP\Device::isTouch();
     $rowHeight = \AgcBrowser\BrowserState::SIDEBAR_ROW_HEIGHT;
     $rowFont = Font::system(13, Weight::medium);
     // On touch the title is a scroll surface. Only the trailing grip
