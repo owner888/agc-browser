@@ -21,6 +21,8 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
+If XCUITest hangs at teardown, run `sh scripts/check-ipad-runner.sh "$UDID"` first on a booted iPad simulator. It runs one XCTest control with a 60-second test allowance, without launching the browser. The printed evidence directory contains `runner.log` and `runner.xcresult`. A timeout or an empty retry suite is not a pass. Keep product UI acceptance separate.
+
 The first-run engine picker wraps the same five choices as the window narrows. For `testSharedWelcome`, use a fresh disposable profile and `AGC_TEST_WINDOW_RESIZE=1` to exercise selection across resize, Back and relaunch.
 
 The AGC-418 integration uses MyPHP `9b307fa1` on the local `integration/agc-adaptive-416` branch (2.3.7 plus the iOS and shared UI changes). Use that CLI and its matching launcher together, not a mix of installed PHP bindings and a different launcher. `testIndirectInput` needs a fresh workspace, a visible software keyboard and access to example.com and example.org. It checks that the hovered New Tab action keeps its localized accessible name, then checks 15 committed rows before scrolling.

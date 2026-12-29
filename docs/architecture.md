@@ -3173,5 +3173,9 @@ The 48-visit test released its pages, but a headless tap retained a discarded pa
 
 The signed CEF probe already isolates browser data, caches, logs and the probe identity. Replacing HOME as well left a Chromium worker in defaultKeychainUI → AuthorizationCopyRights and loopback connections closed before sending requests. Use the normal login environment with the probe’s own identity. No mock keychain, change of sandbox, trust exception or prompt automation. The old timeout message captured the title after only 50 ms. Evaluate failure state at the deadline and report only fixture bit strings and flags. Keep a weak reference across draft cancellation so the check cannot extend the private page lifetime.
 
+### AGC-431 — Isolate XCTest teardown from the browser
+
+Use an opt-in runner control on a booted simulator. Check only iPad idiom and OS floor: no XCUIApplication, browser launch, screen interaction, network or product code. Require both xcodebuild success and a single passed test in the aggregate result; restarted empty suites are not passes. Keep the timeout, crash reporting and failure diagnostics intact. This is a test-environment check, not a product feature or a substitute for UI acceptance.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

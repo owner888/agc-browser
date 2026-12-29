@@ -5,6 +5,14 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
 @interface WorkspaceUITests : XCTestCase
 @end
 @implementation WorkspaceUITests
+#if AGC_TEST_RUNNER_CONTROL
+// Exercise XCTest setup and teardown without launching the browser or requesting any UI events.
+- (void)testRunnerEnvironment {
+    XCTAssertEqual(UIDevice.currentDevice.userInterfaceIdiom, UIUserInterfaceIdiomPad);
+    NSOperatingSystemVersion minimum = {26, 0, 0};
+    XCTAssertTrue([NSProcessInfo.processInfo isOperatingSystemAtLeastVersion:minimum]);
+}
+#endif
 - (void)capture:(NSString *)name {
     XCTAttachment *shot = [XCTAttachment attachmentWithScreenshot:XCUIScreen.mainScreen.screenshot];
     shot.name = name; shot.lifetime = XCTAttachmentLifetimeKeepAlways; [self addAttachment:shot];
