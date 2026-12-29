@@ -319,11 +319,11 @@ $collectRows = static function (MyPHP\UI\Node $node) use (&$collectRows, &$rows)
 };
 $collectRows($ui->root);
 same(2, count($rows), 'two tagged tab rows');
-foreach ([500, 600] as $index => $weight) {
+foreach ([500, 500] as $index => $weight) {
     $row = $rows[$index];
     $text = $ui->byText('Preview ' . ($index + 1), $row);
-    same([15.0, $weight], [$text?->ts?->size, $text?->ts?->weight], "touch row typography $index");
-    check($ui->rect($row)[3] >= 44, "touch row height $index");
+    same([13.0, $weight], [$text?->ts?->size, $text?->ts?->weight], "touch row typography $index");
+    same(36.0, $ui->rect($row)[3], "desktop row height $index");
 }
 unset($rows, $collectRows, $row, $text);
 $letters = str_split($ui->rt->commandLetters());
@@ -544,26 +544,26 @@ $tabOrder = static fn() => array_column($preview->shownOrdinaryOutline(), 'key')
 $order = $tabOrder();
 $source = $tabs->selection;
 $ui->press(216, $y);
-$ui->drag(216, $y - 46);
-$ui->release(216, $y - 46);
+$ui->drag(216, $y - 38);
+$ui->release(216, $y - 38);
 $settle();
 same('tab:' . $source, $tabOrder()[count($order) - 2], 'grip swaps two rows on lift');
 same($source, $tabs->selection, 'reordering keeps selection');
-$preview->dragTabGrip($source, false, 0, 46, false);
-$preview->dragTabGrip($source, false, 0, 46, true);
+$preview->dragTabGrip($source, false, 0, 38, false);
+$preview->dragTabGrip($source, false, 0, 38, true);
 same($order, $tabOrder(), 'one touch row down restores order');
-$preview->dragTabGrip($source, false, 0, -46, false, 22);
-$preview->dragTabGrip($source, false, 0, -46, true, 22 - 92);
+$preview->dragTabGrip($source, false, 0, -38, false, 18);
+$preview->dragTabGrip($source, false, 0, -38, true, 18 - 76);
 same('tab:' . $source, $tabOrder()[count($order) - 4], 'edge scrolling adds two rows to the one-row movement');
-$preview->dragTabGrip($source, false, 0, 46, false, 22);
-$preview->dragTabGrip($source, false, 0, 46, true, 22 + 92);
+$preview->dragTabGrip($source, false, 0, 38, false, 18);
+$preview->dragTabGrip($source, false, 0, 38, true, 18 + 76);
 same($order, $tabOrder(), 'scrolling back to the lower edge restores order');
-$preview->dragTabGrip($source, false, 0, -46, false);
-$preview->dragTabGrip($source, false, 100, -46, true);
+$preview->dragTabGrip($source, false, 0, -38, false);
+$preview->dragTabGrip($source, false, 100, -38, true);
 same($order, $tabOrder(), 'release over the web page cancels a grip');
-$preview->dragTabGrip($source, false, 0, -46, false);
+$preview->dragTabGrip($source, false, 0, -38, false);
 $preview->cancelDrag();
-$preview->dragTabGrip($source, false, 0, -46, true);
+$preview->dragTabGrip($source, false, 0, -38, true);
 same($order, $tabOrder(), 'a cancelled grip cannot commit on a stale lift');
 $preview->closeTab($tabs->selection);
 same(WebKitPreview::TAB_LIMIT - 1, count($tabs->items), 'closing last row removes only that tab');
@@ -706,14 +706,14 @@ $folder = $regular->createFolder(title: 'Reading');
 $pin = $regular->saved->create($regular->spaces->selection, 'pinned', 'https://example.com/', 'Site');
 $workspace->frame(3);
 $header = $workspace->byLabel('Reading');
-same(44.0, $workspace->rect($header)[3], 'a folder header has the same height as its child');
-$regular->dragTabGrip($pin, true, 0, -46, false);
+same(36.0, $workspace->rect($header)[3], 'a folder header has the same height as its child');
+$regular->dragTabGrip($pin, true, 0, -38, false);
 same($folder, $regular->dropTargetFolderId, 'the middle of the folder previews a pin drop');
 same(null, $regular->saved->get($pin)->parentId, 'the hover does not mutate pinned ownership');
-$regular->dragTabGrip($pin, true, 0, -46, true);
+$regular->dragTabGrip($pin, true, 0, -38, true);
 same($folder, $regular->saved->get($pin)->parentId, 'lifting over the header moves the pin inside');
-$regular->dragTabGrip($folder, true, 0, 46, false);
-$regular->dragTabGrip($folder, true, 0, 46, true);
+$regular->dragTabGrip($folder, true, 0, 38, false);
+$regular->dragTabGrip($folder, true, 0, 38, true);
 same(null, $regular->saved->get($folder)->parentId, 'dragging a folder over its own child is rejected');
 $regular->toggleFolder($folder, false);
 same(1, count($regular->shownPinnedOutline()), 'collapsed folder hides its pin');
@@ -744,25 +744,25 @@ $site = $regular->saved->create(
     parentId: $reading,
 );
 $regular->toggleFolder($books, false);
-$regular->dragTabGrip($reading, true, 0, -46, false);
+$regular->dragTabGrip($reading, true, 0, -38, false);
 same($books, $regular->dropTargetFolderId, 'a folder grip previews a move inside a closed sibling');
-$regular->dragTabGrip($reading, true, 0, -46, true);
+$regular->dragTabGrip($reading, true, 0, -38, true);
 same([$reading, $books], $regular->saved->folderChain($site), 'moving a folder preserves its pin');
 check($regular->saved->get($books)->open, 'moving inside reveals the destination');
-$regular->dragTabGrip($books, true, 0, 46, false);
+$regular->dragTabGrip($books, true, 0, 38, false);
 same(null, $regular->dropTargetFolderId, 'a descendant never highlights as a parent');
-$regular->dragTabGrip($books, true, 0, 46, true);
+$regular->dragTabGrip($books, true, 0, 38, true);
 same(null, $regular->saved->get($books)->parentId, 'a folder cannot enter a child folder');
-$regular->dragTabGrip($site, true, 0, -92, false);
-$regular->dragTabGrip($site, true, 0, -92, true);
+$regular->dragTabGrip($site, true, 0, -76, false);
+$regular->dragTabGrip($site, true, 0, -76, true);
 same([$books], $regular->saved->folderChain($site), 'a pin can move from child to parent');
-$regular->dragTabGrip($site, true, 0, -109, false);
-$regular->dragTabGrip($site, true, 0, -109, true);
+$regular->dragTabGrip($site, true, 0, -90, false);
+$regular->dragTabGrip($site, true, 0, -90, true);
 same([], $regular->saved->folderChain($site), 'the upper edge of the parent releases the pin to the root');
 $regular->removeSaved($site);
-$regular->dragTabGrip($reading, true, 0, -63, false);
+$regular->dragTabGrip($reading, true, 0, -52, false);
 $regular->moveSaved($reading, 'folder', null, $books); // same visible IDs, different nesting
-$regular->dragTabGrip($reading, true, 0, -63, true);
+$regular->dragTabGrip($reading, true, 0, -52, true);
 same(
     $books,
     $regular->shownPinnedOutline()[0]['row']->savedId,
@@ -776,13 +776,13 @@ foreach (range(2, 4) as $level) {
 $branch = $regular->createFolder(title: 'Branch');
 $leaf = $regular->createFolder($branch, title: 'Leaf');
 $regular->toggleFolder($branch, false);
-$regular->dragTabGrip($branch, true, 0, -46, false);
+$regular->dragTabGrip($branch, true, 0, -38, false);
 same(null, $regular->dropTargetFolderId, 'depth check includes hidden descendants');
-$regular->dragTabGrip($branch, true, 0, -46, true);
+$regular->dragTabGrip($branch, true, 0, -38, true);
 same([$branch], $regular->saved->folderChain($leaf), 'an over-depth move leaves the subtree intact');
 check(!$regular->showError, 'an invalid landing cancels rather than raising a save error');
-$regular->dragTabGrip($branch, true, 0, -92, false);
-$regular->dragTabGrip($branch, true, 0, -92, true);
+$regular->dragTabGrip($branch, true, 0, -76, false);
+$regular->dragTabGrip($branch, true, 0, -76, true);
 same(4, $regular->saved->folderDepth($leaf), 'a five-level tree remains valid');
 $beforeDeletion = $regular->saved->subtree($books);
 $regular->requestFolderRemoval($books);

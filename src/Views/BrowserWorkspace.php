@@ -460,11 +460,10 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
         return $height > $maxHeight ? ScrollView()($grid)->frame(height: $maxHeight) : $grid;
     };
     if ($sidebarVisible) {
-        // A neutral secondary gray disappears against a tinted Space.
-        // Keep the host primary, with the path and hint one step below it.
+        // Keep the painted bar and the native touch target independent.
         $touch = \MyPHP\Device::isTouch();
-        $addressHint = $touch ? Color::primary->opacity(0.82) : Color::secondary;
-        $addressHeight = $touch ? 44.0 : 36.0;
+        $addressHint = Color::secondary;
+        $addressHeight = 36.0;
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
         $hasPinned = $allPinnedOutline !== [];
         $spaceDotColor = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
@@ -487,7 +486,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                     Button(action: fn() => $this->focusAddress(), label: HStack(spacing: 6)(
                         $displayAddress['host'] === ''
                             ? Image(systemName: 'magnifyingglass')
-                                ->font(Font::system($touch ? 14 : 11.5, Weight::regular))
+                                ->font(Font::system(11.5, Weight::regular))
                                 ->foregroundStyle($addressHint)
                             : null,
                         ($security = $this->webKitSecuritySymbol()) !== null || $displayAddress['insecure']
@@ -510,7 +509,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                             ),
                         Spacer(),
                     ))
-                        ->font(Font::system($touch ? 15 : 12, Weight::medium))
+                        ->font(Font::system(12, Weight::medium))
                         ->buttonStyle(ButtonStyle::plain)
                         ->pointerStyle(\MyPHP\UI\Cursor::Text)
                         ->frame(maxWidth: INF, height: $touch ? 44 : 32, alignment: Alignment::leading)
@@ -659,6 +658,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                 ->clipped(),
         )
             ->padding(Edge::horizontal, 8)
+            ->padding(Edge::top, $touch && !$compact ? 8 : 0)
             ->padding(Edge::bottom, 2));
     }
     $detail = $workspacePage($tab, $page, $closeTab, $navigation, $besidePage, $dark, $folderTint);

@@ -3057,5 +3057,9 @@ Toggle accepts its binding by reference. Pass a local Binding just as in the men
 
 For build 2 an empty AWAITING_UPLOAD record appeared during Xcode export, before validation. Reconcile the app, platform, version, creation time, received date and file types before proceeding. Neither an empty reservation nor validation metadata is a delivered IPA. After a single upload, check server processing, build audience and group membership independently; never resubmit based on a local resume-file diagnostic alone.
 
+### AGC-402 — Use desktop measurements in the tablet source column
+
+Reference: Nook 1.7.0 `App/Window/WindowView.swift`, `Nook/Components/Sidebar/{SpaceSection/SplitTabRow,PinnedButtons/PinnedGrid}.swift` (selection and drop destination belong to the source list), Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` (window-owned actions). Neither provides AGC’s desktop chrome. Follow the actual 633536a macOS composition, not the old tablet defaults. MyPHP UI-SPLIT-05 (0508cae5, guide a2ab17ae) lets the existing tagged controls opt into small metrics. Keep one 36 pt source row, 38 pt pitch for drag, 16 pt fallback icon and 13 pt medium title. No scaling of web content. Render a 36 pt address bar with 12 pt title and 11.5 pt magnifier, keep the 44 pt address and dock button targets. Retain a 44 pt wide grip, never make a scrolling title drag. This changes touch row density: check adjacent taps on hardware.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

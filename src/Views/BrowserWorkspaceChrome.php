@@ -10,7 +10,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     // command bar, secondary font in the clicked sidebar address panel.
     $palette = $this->commandPalette->isVisible;
     $touch = \MyPHP\Device::isTouch();
-    $address = function () use ($palette, $touch) {
+    $address = function () use ($palette) {
         $field = TextField(
             'Search or Enter URL',
             text: $this->address,
@@ -22,7 +22,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             ->textInputAutocapitalization(TextInputAutocapitalization::never)
             ->autocorrectionDisabled()
             ->submitLabel(SubmitLabel::go)
-            ->font($palette ? Font::system(17, Weight::semibold) : Font::system($touch ? 15 : 12, Weight::medium))
+            ->font($palette ? Font::system(17, Weight::semibold) : Font::system(12, Weight::medium))
             ->selectAllOnAppear()
             ->id($this->addressFieldId())
             ->onChange(of: $this->address, action: fn() => $this->addressChoice = null)
@@ -216,9 +216,9 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     // touch accessory floats above the document instead, even in a split pair.
     if ($touch) {
         $sidebar->safeAreaInset(Edge::bottom, content: fn() => $dock()
-            ->padding(Edge::horizontal, 8)
+            ->padding(Edge::horizontal, 1)
             ->padding(Edge::top, 4)
-            ->padding(Edge::bottom, 16));
+            ->padding(Edge::bottom, 2));
     } else {
         $shell->bottomAccessory($dock);
     }
@@ -558,7 +558,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         $isFavTile = $this->dropTargetSection === 'favorite';
                         $rowW = max(140.0, $sidebarWidth - 16.0);
                         $cardW = $isFavTile ? 48.0 : $rowW;
-                        $cardH = $isFavTile ? 48.0 : (\MyPHP\Device::isTouch() ? 44.0 : 36.0);
+                        $cardH = $isFavTile ? 48.0 : \AgcBrowser\BrowserState::SIDEBAR_ROW_HEIGHT;
                         $grabFrac = max(0.0, min(1.0, $this->dragGrabX / $rowW));
                         $cardX = max(4.0, $this->dragX - ($cardW * $grabFrac));
                         $cardY = max(4.0, $this->dragY - ($isFavTile ? 24.0 : $this->dragGrabY));

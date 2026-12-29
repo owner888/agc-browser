@@ -300,7 +300,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *search = [self startSearch:app];
     XCTAssertFalse(app.keyboards.firstMatch.exists);
     XCTAssertTrue(search.hittable);
-    XCTAssertGreaterThanOrEqual(search.frame.size.height, 44);
+    XCTAssertEqualWithAccuracy(search.frame.size.height, 36, 1);
     XCTAssertLessThan(CGRectGetMaxX(search.frame) - CGRectGetMinX(app.frame), 264);
     [self capture:@"Native start"];
     [search tap];
@@ -376,7 +376,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([body waitForExistenceWithTimeout:25]);
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:5]);
-    XCTAssertGreaterThanOrEqual(app.buttons[@"Example Domain"].firstMatch.frame.size.height, 44);
+    XCTAssertEqualWithAccuracy(app.buttons[@"Example Domain"].firstMatch.frame.size.height, 36, 1);
     [self capture:@"HTTPS"];
     XCUIElement *hide = app.buttons[@"Hide Sidebar"];
     XCUIElement *show = app.buttons[@"Show Sidebar"];
@@ -2183,7 +2183,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([folder waitForExistenceWithTimeout:12]);
     XCTAssertTrue(pin.exists);
     NSLog(@"Folder before %@ / %@", NSStringFromCGRect(folder.frame), NSStringFromCGRect(pin.frame));
-    XCTAssertEqualWithAccuracy(folder.frame.size.height, 44, 1);
+    XCTAssertEqualWithAccuracy(folder.frame.size.height, 36, 1);
     XCTAssertEqualWithAccuracy(fabs(CGRectGetMidY(folder.frame)-CGRectGetMidY(pin.frame)), 46, 1);
     [self capture:@"Folder before"];
     XCUICoordinate *grip = [pin coordinateWithNormalizedOffset:CGVectorMake(.86,.5)];
@@ -2518,7 +2518,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self press:app named:@"Pin to Space" chinese:@"固定到空间"];
     [self backgroundAndRelaunch:app];
     XCTAssertTrue([tab waitForExistenceWithTimeout:12]);
-    XCTAssertGreaterThanOrEqual(tab.frame.size.height, 44);
+    XCTAssertEqualWithAccuracy(tab.frame.size.height, 36, 1);
     [self capture:@"Restored pin"];
     [tab pressForDuration:1.0];
     [self press:app named:@"Remove Pin" chinese:@"取消固定"];
@@ -3518,7 +3518,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         CGRect first = original.frame;
         NSLog(@"Top %@ dock %@", NSStringFromCGRect(first), NSStringFromCGRect(fixed));
         XCUICoordinate *point = [[dock coordinateWithNormalizedOffset:CGVectorMake(.5,.5)]
-                                 coordinateWithOffset:CGVectorMake(64,CGRectGetMidY(first) + 3 * 46 - CGRectGetMidY(fixed))];
+                                 coordinateWithOffset:CGVectorMake(64,CGRectGetMidY(first) + 3 * 38 - CGRectGetMidY(fixed))];
         [point pressForDuration:0.05 thenDragToCoordinate:[point coordinateWithOffset:CGVectorMake(0,-130)]
                           withVelocity:220 thenHoldForDuration:0.2];
         [self waitForPan:original from:CGRectGetMidY(first)];
@@ -3529,7 +3529,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         XCTAssertTrue([self startSearch:app].hittable);
         XCUICoordinate *back = [point coordinateWithOffset:CGVectorMake(0,-130)];
         [back pressForDuration:0.05 thenDragToCoordinate:point];
-        // Start in the gap after the third 44 pt row. The split view
+        // Start in the gap after the third 36 pt row. The split view
         // receives wheel deltas there too, but must not click the lift row.
         XCUICoordinate *gap = [point coordinateWithOffset:CGVectorMake(0,-23)];
         [gap pressForDuration:0.05 thenDragToCoordinate:[gap coordinateWithOffset:CGVectorMake(0,-130)]
@@ -3633,7 +3633,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         XCTAssertEqualWithAccuracy(CGRectGetMidY(row.frame), sidebarY, 2);
         // The next starts on a row, moves mostly vertically and lifts over WebKit.
         XCUICoordinate *start = [[row coordinateWithNormalizedOffset:CGVectorMake(.72,.5)]
-                                 coordinateWithOffset:CGVectorMake(0,46)];
+                                 coordinateWithOffset:CGVectorMake(0,38)];
         [start pressForDuration:0.05 thenDragToCoordinate:
             [start coordinateWithOffset:CGVectorMake(115,-170)] withVelocity:200 thenHoldForDuration:0.2];
         [self waitForPan:row from:sidebarY];

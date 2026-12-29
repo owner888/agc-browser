@@ -8,11 +8,8 @@ use MyPHP\App;
 return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin) {
     $sidebarWidth = $this->sidebarWidth;
     $touch = \MyPHP\Device::isTouch();
-    $rowHeight = $touch ? 44.0 : 36.0;
-    $rowFont = static fn(bool $active) => Font::system(
-        $touch ? 15 : 13,
-        $touch && $active ? Weight::semibold : Weight::medium,
-    );
+    $rowHeight = \AgcBrowser\BrowserState::SIDEBAR_ROW_HEIGHT;
+    $rowFont = Font::system(13, Weight::medium);
     // On touch the title is a scroll surface. Only the trailing grip
     // owns a drag; the rest of the row keeps its tap and context menu.
     $grip = function (string $id, bool $pinned) {
@@ -36,7 +33,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             // Local value drag: let the enclosing list scroll near its edges
             // without exporting a tab URL or starting a system data transfer.
             Representable(static function (\MyPHP\UI\Context $c) use ($value) {
-                $hit = $c->box(44, 44, 0);
+                $hit = $c->box(44, \AgcBrowser\BrowserState::SIDEBAR_ROW_HEIGHT, 0);
                 $hit->color = null;
                 return $c->drag($hit, $value);
             })->gesture($drag),
@@ -47,7 +44,9 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
         bool $pinned,
         \MyPHP\UI\Declarative\Label $row,
         \MyPHP\UI\Declarative\DragGesture $drag,
-    ) => $touch ? $row->sidebarTrailing(static fn() => $grip($id, $pinned)) : $row->gesture($drag);
+    ) => $touch
+        ? $row->controlSize(ControlSize::small)->sidebarTrailing(static fn() => $grip($id, $pinned))
+        : $row->gesture($drag);
     // A folded pinned section still shows its selected tab, as Nook/Arc do; the split pair is one row.
     $pinnedOutline = $this->shownPinnedOutline();
     $folders = $this->isPrivate() ? [] : $this->saved->foldersInSpace($this->spaces->selection);
@@ -342,7 +341,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     ->foregroundStyle($folderTint)
                     ->frame(width: 16, height: 16),
                 Text(verbatim: $row->title)
-                    ->font($rowFont(false))
+                    ->font($rowFont)
                     ->foregroundStyle(Color::primary)
                     ->lineLimit(1),
                 Spacer(),
@@ -414,17 +413,17 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             true,
             Label(
                 Text(verbatim: $title),
-                systemImage: $icon === null ? ($touch ? 'pin.fill' : 'globe') : null,
+                systemImage: $icon === null ? 'globe' : null,
                 image: $icon,
             )
                 ->id('saved-row-' . $id)
                 ->tag($this->savedTag($id))
-                ->font($rowFont($touch && $this->savedActive($id)))
-                ->tint($touch ? Color::primary : Color::secondary)
+                ->font($rowFont)
+                ->tint(Color::secondary)
                 ->frame(height: $rowHeight)
                 ->cornerRadius(12)
                 ->padding(Edge::leading, $indent)
-                ->opacity($isDragging ? 0.3 : ($loaded ? 1 : ($touch ? 0.78 : 0.55)))
+                ->opacity($isDragging ? 0.3 : ($loaded ? 1 : 0.55))
                 ->sidebarTrailing(function (bool $hovered) use ($id, $title, $loaded, $rowAction) {
                     if (!$hovered) {
                         if ($this->hoveredTabAction === 'close-' . $id || $this->hoveredTabAction === 'reset-' . $id) {
@@ -511,7 +510,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 action: $openTab,
                 label: HStack(spacing: 8)(
                     Image(systemName: 'plus')->font(Font::system(16, Weight::medium)),
-                    Text('New Tab')->font($rowFont(false)),
+                    Text('New Tab')->font($rowFont),
                     Spacer(),
                     $this->newTabHovered
                         ? Text('⌘T')->font(Font::system(11, Weight::medium))->foregroundStyle(Color::secondary)
@@ -522,7 +521,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     ->frame(maxWidth: INF, height: $rowHeight, alignment: Alignment::leading),
             )
                 ->foregroundStyle(
-                    $this->draftNewTab ? Color::primary : ($touch ? Color::primary->opacity(0.82) : Color::secondary),
+                    $this->draftNewTab ? Color::primary : Color::secondary,
                 )
                 ->buttonStyle(ButtonStyle::plain)
                 ->background(Color::primary->opacity($this->draftNewTab ? 0.12 : ($this->newTabHovered ? 0.045 : 0)))
@@ -609,7 +608,6 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
             $addToFolderMenu,
             $inlineRename,
             $folderTint,
-            $touch,
             $rowHeight,
             $rowFont,
             $ordAboveMap,
@@ -638,8 +636,8 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                 $id,
                 false,
                 $tabRow($row)
-                    ->font($rowFont($id === $this->tabs->selection))
-                    ->tint($touch ? Color::primary : Color::secondary)
+                    ->font($rowFont)
+                    ->tint(Color::secondary)
                     ->frame(height: $rowHeight)
                     ->cornerRadius(12)
                     ->opacity($isDragging ? 0.3 : ($row['showWeb'] ? 1 : 0.55))

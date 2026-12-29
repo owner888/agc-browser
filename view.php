@@ -9,7 +9,7 @@ $tabRow = fn(array $row) => Label(
     Text(verbatim: $this->tabLabel($row)),
     systemImage: $row['favicon'] !== null
         ? null
-        : (\MyPHP\Device::isTouch() && $row['url'] === 'about:blank' ? 'doc' : 'globe'),
+        : 'globe',
     image: $row['favicon'],
 )->id('ord-row-' . $row['id'])->tag($row['id']);
 $openTab = fn() => App::later(fn() => $this->requestNewTab());

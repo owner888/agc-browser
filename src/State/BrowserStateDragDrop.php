@@ -34,6 +34,9 @@ use WeakReference;
 /** Favorites, Pinned Destinations, Nested Folders & Pointer Drag-and-Drop methods for BrowserState. */
 trait BrowserStateDragDrop
 {
+    public const SIDEBAR_ROW_HEIGHT = 36.0;
+    private const ROW_PITCH = self::SIDEBAR_ROW_HEIGHT + 2.0;
+
     /** @return list<string> Space IDs belonging to the active profile (shared Favorites scope). */
     public function profileSpaceIds(): array
     {
@@ -911,7 +914,7 @@ trait BrowserStateDragDrop
             $this->dropPlacement = 'before';
             return true;
         }
-        $stride = 38.0;
+        $stride = self::ROW_PITCH;
         // 3. Pinned section (above New Tab button).
         if ($canPin && $ntR !== null && $py < $ntR[1]) {
             $outline = $this->shownPinnedOutline(); // the rows drawn: a folded section's one, the split pair as one
@@ -1550,7 +1553,7 @@ trait BrowserStateDragDrop
             $this->dropTargetSection = null;
             return;
         }
-        $steps = (int) round($dy / 38.0);
+        $steps = (int) round($dy / self::ROW_PITCH);
         if ($moving->kind === BrowserSavedItems::PINNED) {
             if (($idx + $steps) < 0 && $dy <= -48.0) {
                 $this->dropTargetSection = 'favorite';
@@ -1563,7 +1566,7 @@ trait BrowserStateDragDrop
         }
         $targetIdx = max(0, min(count($outline) - 1, $idx + $steps));
         $targetRow = $outline[$targetIdx]['row'];
-        $offset = $dy - (($targetIdx - $idx) * 38.0);
+        $offset = $dy - (($targetIdx - $idx) * self::ROW_PITCH);
         if (
             $targetRow->savedId !== $id
             && $targetRow->kind === BrowserSavedItems::FOLDER
@@ -1606,7 +1609,7 @@ trait BrowserStateDragDrop
         if ($idx === null) {
             return;
         }
-        $steps = (int) round($dy / 38.0);
+        $steps = (int) round($dy / self::ROW_PITCH);
         if ($moving->kind === BrowserSavedItems::PINNED) {
             if (($idx + $steps) < 0 && $dy <= -48.0) {
                 $this->moveSaved($id, BrowserSavedItems::FAVORITE);
@@ -1649,14 +1652,14 @@ trait BrowserStateDragDrop
     private ?array $grip = null;
 
     /** UIKit clears hover on lift. Resolve from translation in the source
-     * section, not the last hover point or the desktop 38 pt row pitch. */
+     * section, with the same row pitch as pointer-driven reordering. */
     public function dragTabGrip(
         string $id,
         bool $pinned,
         float $dx,
         float $dy,
         bool $ended,
-        float $originY = 22.0,
+        float $originY = self::SIDEBAR_ROW_HEIGHT / 2,
     ): void {
         if (
             $this->closed
@@ -1742,9 +1745,9 @@ trait BrowserStateDragDrop
         // source's current coordinates also tracks movement under a still finger.
         $dy += $originY - $this->grip['originY'];
         if ($pinned) {
-            $dy += $this->grip['originY'] - 22.0; // measure the landing from the source row's center
+            $dy += $this->grip['originY'] - (self::SIDEBAR_ROW_HEIGHT / 2); // measure the landing from the source row's center
         }
-        $stride = 46.0; // 44 pt label and 2 pt source-list gap
+        $stride = self::ROW_PITCH;
         $steps = (int) round($dy / $stride);
         $target = $this->grip['index'] + $steps;
         $key = $this->grip['keys'][$target] ?? null;
@@ -1829,7 +1832,7 @@ trait BrowserStateDragDrop
             $this->dropTargetSection = null;
             return;
         }
-        $steps = (int) round($dy / 38.0);
+        $steps = (int) round($dy / self::ROW_PITCH);
         if (
             !$this->isPrivate()
             && ($this->tabs->items[$id]['url'] ?? 'about:blank') !== 'about:blank'
@@ -1881,7 +1884,7 @@ trait BrowserStateDragDrop
         if ($idx === null) {
             return;
         }
-        $steps = (int) round($dy / 38.0);
+        $steps = (int) round($dy / self::ROW_PITCH);
         // Cross-section drag: upward into Favorites, Folder, or Pinned section.
         if (
             !$this->isPrivate()
