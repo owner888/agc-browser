@@ -355,7 +355,7 @@ Choose **File > Import Browser Data… > Chrome**. Select the source browser’s
 
 ### macOS private-window lifecycle check
 
-Run `php tests/profile_lifecycle_smoke.php ../myphp private` in the normal login environment. The signed probe uses its own identifier and temporary browser data, cache and logs. Do not replace `HOME`: the real macOS keychain still needs the login environment. If the OS asks for consent, pause for the user. Require both in-session and restart success, including zero runtime handles and live handlers. Menu dispatch is automated, not a physical click.
+Run `php tests/profile_lifecycle_smoke.php ../myphp private` in the normal login environment. The signed probe uses its own identifier and temporary browser data, cache and logs. Do not replace `HOME`: the real macOS keychain still needs the login environment. If the OS asks for consent, pause for the user. Require both in-session and restart success, including zero runtime handles and live handlers. Menu dispatch is automated, not a physical click. The fixture also minimizes Settings and checks that the same window returns for its regular owner. On an unlocked foreground Mac set `AGC_TEST_SETTINGS_FOCUS=1` to require actual key-window ownership. Inactive-session restoration alone does not verify keyboard focus.
 
 ### macOS arm64 bundled candidate
 

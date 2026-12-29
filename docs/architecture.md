@@ -3185,5 +3185,9 @@ Use the same AGC-429 Release build inputs (MyPHP 20f4f63e) with the existing 25-
 
 Rechecked Nook 1.7 TabSheetRows.swift (Space-local rows) and Chromium iOS snapshot_tab_helper.mm (avoid stale results). Reuse the existing native thumbnail capture and invalidation counter. Close, sleep and resign already evict previews; now also release them on a Space switch and discard a pinned tab’s preview even if it is being captured. Saved favicons keep their separate ownership and URL checks. No image work on the PHP render path.
 
+### AGC-434 — Distinguish Settings window reuse from application activation
+
+Recheck AGC-423 and Nook SettingsWindow.swift pane ownership. MyPHP already calls makeKeyAndOrderFront: and requests cooperative activation. The Mac console is locked; App::isActive() and isFocused() are false for the primary window even before opening Settings. The same native focus method successfully restores a minimized window. Do not force activation or create another window. Verify the actual menu, Dock restoration and regular ownership with private and normal windows open; require the key window when active or explicitly testing focus.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

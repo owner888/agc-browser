@@ -128,6 +128,36 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             }
             $visit($a, 'site-check', 'Site 000000');
             $visit($a, 'site-seed', 'Site 111111');
+
+            // Exercise the singleton while both kinds of browser window are open.
+            $click('browser-settings', $normal);
+            $settings = $browser->settings();
+            $wait(fn() => $settings->window?->isVisible() === true, 'Settings window did not open');
+            $panel = $settings->window;
+            $panel->minimize();
+            $wait(fn() => $panel->isMinimized(), 'Settings did not minimize');
+            $normal->window->focus();
+            $click('browser-settings', $normal);
+            $wait(fn() => $panel->isVisible() && !$panel->isMinimized(), 'Settings did not return from the Dock');
+            if (
+                $settings->window !== $panel
+                || $settings->target() !== $normal
+                || $normal->settingsPresented
+                || $a->settingsPresented
+            ) {
+                throw new RuntimeException('Repeated Settings lost its owner or presented a second surface');
+            }
+            if (App::isActive() || getenv('AGC_TEST_SETTINGS_FOCUS') === '1') {
+                $wait(
+                    fn() => App::isActive() && $panel->isFocused() && MyPHP\Window::focused() === $panel,
+                    'Settings did not become the key window',
+                );
+                Logger::info('AGC Settings key window verified', 'browser');
+            } else {
+                Logger::info('AGC Settings restored; app inactive, keyboard focus unverified', 'browser');
+            }
+            $panel->close();
+            $wait(fn() => $settings->window === null, 'Settings singleton kept its closed window');
             $workItem = $normal->profileMenu()[1]; // an earlier regular submenu cannot act from private window
             ($workItem->click)($workItem, $a->window);
             App::sleep(0.05);
