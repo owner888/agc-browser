@@ -3243,5 +3243,9 @@ Other diagnostic launches used task_vm_info, malloc_zone_statistics and weak nat
 
 AGC-445 isolated a path independent of page creation. In MyPHP 96153ff8 the address field sent traits and document updates, then requested dismissal. Two queued refreshes could still reach the outgoing responder before endEditing. MyPHP e3207ccc keeps the state updates and guards only the refreshes. No browser workarounds or changes to text entry. In a diagnostic A/B/B/A sequence (55 empty drafts per process), each guarded run skipped 110 outgoing refresh paths. Mean settled native in-use bytes 39968960 → 39528160 and physical 116100588 → 112651804, but growth across batches 1–5 varied and was not consistently lower. Do not infer a memory trend from these four launches.
 
+### AGC-447 — Measure lifetime fixes on the full HTTPS loop
+
+Run the same uninstrumented Release executable as AGC-446, verifying its bytes against the installed executable. A single XCTest process returned to the original document 26 times; independently sample macOS footprint at each endpoint. The first-to-last dirty change in App-Specific Tag 11 fell from +9,551,872 to +1,064,960 B; do not equate this category with the PHP heap. Malloc categories still grew +32,997,376 B (previously +33,292,288). CoreAnimation increased by 6,635,520 B vs −425,984 B previously, requiring independent characterization. Track this separately instead of inferring a fix from the lower aggregate. No pressure-relief calls, forced GC or diagnostic sampler in the production path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
