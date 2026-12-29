@@ -172,7 +172,7 @@ a matching MyPHP test host (IOS-WK-57) and real SDK capabilities, but
 does not request external URLs. Omit that variable for standard smoke.
 For the longer repeat use `AGC_TEST_TAB_CYCLES=25`. With the isolated result run `php scripts/report-ipad-memory.php <result.xcresult> 25` for a Markdown table. Check 26 complete
 cycles including warm-up and 25 physical memory samples; compare the
-first/last values, medians of five and last ten range. Export the raw samples with `xcrun xcresulttool get test-results metrics --path <result.xcresult>` and use `physical_absolute` for the end values. A passing UI cycle is not a memory stability verdict. This measures the
+first/last values, medians of five and last ten range. Export the raw samples with `xcrun xcresulttool get test-results metrics --path <result.xcresult>` and use `physical_absolute` for the end values. A passing UI cycle is not a memory stability verdict. The 26.0 repeat with MyPHP `9328a8ef` reduced first-to-last growth to 43,566 kB from 190,825 kB, but the five-round medians still rose (AGC-441). This measures the
 app process, not WebContent or total device pressure. Repackage with MyPHP `9328a8ef` (includes `20f4f63e`) or a build containing both fixes for immediate release of discarded memo passes and hidden list owners. The headless touch-close check uses weak references and does not force collection after the tap.
 
 `testWindowResize` is opt-in: add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_WINDOW_RESIZE=1`

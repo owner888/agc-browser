@@ -3213,5 +3213,9 @@ Use xcresulttool and physical_absolute for one successful measured run, rejectin
 
 Use a fresh regular workspace per method. Prepare two committed pages and verify the second host after each measured operation and the overview count outside measurement. The overview control includes opening the menu, without taking screenshots in its measured block. Navigation commits include the keyboard, network and scheduling; this is not an isolated allocation cost. Never compare the absolute levels of different app launches as one series.
 
+### AGC-441 — Verify the uninstrumented long-run browser after list teardown
+
+Repeat AGC-432 with the same HTTPS interaction and no in-app sampler. The original and latest browser revisions differ beyond ListState, so use AGC-439 for a paired comparison and the longer runs for end-to-end trend only. A separate macOS footprint sample after each return matched one browser PID. First to last measured change in dirty categories: Malloc* +27,983,872 B, App-Specific Tag 11 +10,584,064 B and WebKit Malloc +196,608 B. These are not additive object attribution or proof of a leak. Next isolate live native allocations versus allocator retention, keeping process and app data isolated. Do not add periodic GC or a platform-specific UI branch.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
