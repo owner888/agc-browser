@@ -156,7 +156,7 @@ link, and entering and closing private tabs. It installs only the test
 runner, not the browser. Use a fresh test directory for each run.
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
-12 tabs with bundled pages, backgrounds and reactivates, then closes
+12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes
 the eleven new tabs. Use a separate run for the native lifetime test:
 set `SIMCTL_CHILD_AGC_TEST_IPAD_TAB_CYCLES=1` for the `ipad_webkit_smoke.php`
 Embed command. Expect 24 distinct isolated views released. This requires
@@ -210,7 +210,7 @@ Sidebar rows and split halves use one drag binding. A held Favorite in a scrolli
 `testFavoriteReorder` exchanges two 48 pt Favorite tiles, checks relaunch, cancels a drop over the page, checks again and removes both. It asserts positions by accessible name even when both icons are generic.
 After relaunch tap a Favorite or a pin to open its saved HTTPS home. Selecting a live pin retains its current page. `testFavoriteReorder` checks the actual document after relaunch; `testPinReorder` navigates inside the pin, switches to another, returns and goes Back. This does not enable automatic browsing on startup or importing CEF history.
 With the resize flag, `testGestureBoundary` pans an IANA page across the sidebar edge, then a tab row across the WebKit edge. Each gesture scrolls only its starting surface. It checks explicit Back and restores the window. Use a full-size windowed 13-inch simulator.
-`testTabCycles` uses ordinary Close taps and checks every tab count after returning to the foreground. Use the matching MyPHP launcher (UI-TAP-01) and PHP sources. The earlier 120 ms press was a diagnostic control, not the fix. Inspect per-sample physical memory, not just the mean peak.
+`testTabCycles` uses ordinary Close taps, checks the selected host after each close and verifies the overview count before and after backgrounding and after closing all eleven additions. Use the matching MyPHP launcher (UI-TAP-01) and PHP sources. The earlier 120 ms press was a diagnostic control, not the fix. Inspect per-sample physical memory, not just the mean peak.
 On iPad, an explicit Favorite or Pin keeps its available WebKit icon with the saved URL. It survives relaunch without tab restoration or persistent website data. Editing the URL clears it. Sites without a supported icon keep the standard symbol. No external icon service or cross-tab cache.
 Drag a tab grip to the top or bottom of the touch sidebar and hold to scroll. Release over the intended row in that section. `testTabEdge` checks a full twelve-row move, reverse scrolling and release over the header.
 On touch, drag a pinned page by its grip to the center of a folder header to file it. Tap the title to expand or collapse. `testPinFolder` checks a fresh folder, child ownership across relaunch, HTTPS reopening, and cleanup.
@@ -287,7 +287,7 @@ In the regular iPad window, open **More → Switch Tab → Unload inactive tabs 
 Direct HTTPS tabs no longer load a competing start document. For the optional capacity test run `tests/ipad_webkit_restore.php` with `SIMCTL_CHILD_AGC_TEST_IPAD_HTTPS=1`, `SIMCTL_CHILD_AGC_TEST_VISITS=1` and `SIMCTL_CHILD_MYPHP_TEST_LONG_WEBKIT=1` (MyPHP IOS-WK-90, simulator Embed watchdog 110 seconds rather than 15). Use the same watchdog with `SIMCTL_CHILD_AGC_TEST_IDLE_TICK=1` and `tests/ipad_webkit_sleep.php` to check the real minute timer instead. It opens one cacheable HTTPS document in 48 separate tabs with distinct fragments, not 48 unrelated sites.
 `testSplitPanes` checks the actual window-width change after rotation. With windowing enabled, a landscape window can be narrower than the previous portrait window.
 `testColdCommand` now requires a submitted example.com navigation and process exit on each pass. Keyboard tests submit via a text newline. `testAddressAfterHome` independently exercises the software Go button. These are simulator checks, not physical key presses.
-`testFullWorkspace` uses a clean regular Space with one example.com page and 47 start tabs. It tests the signed app at capacity, closing and refilling a slot, returning from Home and selecting both ends with keyboard commands.
+`testFullWorkspace` uses a clean regular Space with 48 committed HTTPS tabs on alternating example.com and example.org hosts. Allow more than four minutes for this test alone. It tests the signed app at capacity, closing and refilling a slot, returning from Home and selecting both ends with keyboard commands.
 To measure download inactivity without a shortened test deadline, use `MYPHP_TEST_DOWNLOAD_DEADLINE=1 bash ../myphp/scripts/check-ios-webkit.sh <iPad-simulator-UDID>` with MyPHP IOS-WK-91 or later. Append `--ios26` on 26.0. This is a loopback simulator test, not an actual system background grant.
 When a progress notification lags, an ordinary download can catch up from the partial bytes staged by WebKit. This does not enable pause without a validator, imply a background grant or confirm a save.
 `testWebsiteScriptPolicy` checks a public Selenium page without running

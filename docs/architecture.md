@@ -3157,5 +3157,9 @@ Nook 1.7.0 `PlatformPageView+macOS.swift`, `SpacesSideBarView.swift` and NookDes
 
 Nook 1.7.0 `KeyboardShortcutManager.swift` excludes the command palette from closing the selected tab. Chromium iOS `key_commands_coordinator.mm` routes Close Tab to the current tab; AGC has no tab yet when composing a new one. Route menu and hardware Close Tab through the same deferred owner check. Compare selection, draft state and palette generation before dismissing or closing; explicit tab-row close remains independent. No engine work.
 
+### AGC-427 — Count committed tabs, not New Tab actions
+
+Recheck the AGC-381 comparison (Nook 1.7.0 TabsController.swift and Chromium iOS inactive_tabs/utils.mm): logical tabs are not mounted views. As in AGC-416/424 the persistent action and an unsubmitted draft are not rows. Submit alternating example.com and example.org URLs with distinct fragments, check the selected host and count the overview header. Cover the refused 49th action, slot reuse and foreground selection. No application, storage or engine changes. The network workload is not comparable to historic bundled-page memory samples.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -3410,16 +3410,21 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([field waitForExistenceWithTimeout:12]);
 }
 
-// New Tab is both the add action and each blank row. Count changes
-// confirm the preceding tap reached the application, never retry a tap.
-- (void)expectButtons:(XCUIElementQuery *)buttons count:(NSUInteger)expected {
-    if (buttons.count == expected) return;
-    NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(XCUIElementQuery *items, NSDictionary *bindings) {
-        return items.count == expected;
-    }];
-    [self expectationForPredicate:settled evaluatedWithObject:buttons handler:nil];
-    [self waitForExpectationsWithTimeout:5 handler:nil];
-    XCTAssertEqual(buttons.count, expected);
+// The sidebar is virtualized and New Tab opens a draft. Alternate hosts so
+// accepting the previous selection cannot masquerade as a committed tab.
+- (void)expectTabHost:(NSString *)host app:(XCUIApplication *)app {
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@", host]
+               evaluatedWithObject:address handler:nil];
+    [self waitForExpectationsWithTimeout:12 handler:nil];
+}
+- (void)commitDraft:(NSUInteger)index app:(XCUIApplication *)app {
+    NSString *host = index % 2 ? @"example.org" : @"example.com";
+    XCUIElement *keyboard = app.keyboards.firstMatch;
+    XCTAssertTrue([keyboard waitForExistenceWithTimeout:8]);
+    [app typeText:[NSString stringWithFormat:@"%@/#%lu\n",host,(unsigned long)index]];
+    XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
+    [self expectTabHost:host app:app];
 }
 - (void)expectTabCount:(NSString *)count app:(XCUIApplication *)app {
     // Count in the overview header, not the virtualized sidebar or the set of mounted pages.
@@ -3435,29 +3440,34 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([body waitForExistenceWithTimeout:25]);
-    XCUIElement *start = [self startSearch:app];
-    for (int i = 1; i < 48; ++i) {
+    XCUIElement *add = [self startSearch:app];
+    for (NSUInteger i = 1; i < 48; ++i) {
         [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+        [self commitDraft:i app:app];
     }
-    XCTAssertTrue([start waitForExistenceWithTimeout:12]);
+    XCTAssertFalse(add.enabled);
     [self expectTabCount:@"48" app:app];
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
     [self expectTabCount:@"48" app:app];
     [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabHost:@"example.com" app:app];
     [self expectTabCount:@"47" app:app];
+    XCTAssertTrue(add.enabled);
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
+    [self commitDraft:47 app:app];
     [self expectTabCount:@"48" app:app];
     [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
     XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
                   app.state == XCUIApplicationStateRunningBackgroundSuspended);
     [app activate];
-    XCTAssertTrue([start waitForExistenceWithTimeout:12]);
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:10]);
+    [self expectTabHost:@"example.org" app:app];
     [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForNonExistenceWithTimeout:10]);
+    [self expectTabHost:@"example.com" app:app];
     XCTAssertTrue([body waitForExistenceWithTimeout:20]);
     [self capture:@"First page at capacity"];
     [app typeKey:@"9" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForExistenceWithTimeout:10]);
+    [self expectTabHost:@"example.org" app:app];
     [self capture:@"Last page at capacity"];
 }
 
@@ -3466,26 +3476,26 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self navigate:app to:@"example.com"];
     XCUIElement *original = app.buttons[@"Example Domain"].firstMatch;
     XCTAssertTrue([original waitForExistenceWithTimeout:25]);
-    XCUIElementQuery *buttons = [app.buttons matchingPredicate:
-        [NSPredicate predicateWithFormat:@"label IN %@", @[@"New Tab", @"新标签页"]]];
-    NSUInteger baseline = buttons.count;
-    XCUIElement *add = buttons.firstMatch;
+    XCUIElement *add = [self startSearch:app];
     for (NSUInteger i = 1; i < 15; ++i) {
         XCTAssertTrue(add.enabled);
         [add tap];
-        [self expectButtons:buttons count:baseline + i];
+        [self commitDraft:i app:app];
     }
-    XCTAssertTrue(add.enabled);
+    [self expectTabCount:@"15" app:app];
     [self capture:@"Fifteen tabs"];
-    [original tap];
+    [app typeKey:@"2" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabHost:@"example.org" app:app];
+    [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabHost:@"example.com" app:app];
     XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([body waitForExistenceWithTimeout:20]);
-    [[buttons elementBoundByIndex:baseline] tap];
-    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    [app typeKey:@"2" modifierFlags:XCUIKeyModifierCommand];
+    [self expectTabHost:@"example.org" app:app];
     [self navigate:app to:@"www.iana.org/help/example-domains"];
-    XCTAssertTrue([app.webViews.links[@"Public Technical Identifiers"].firstMatch waitForExistenceWithTimeout:25]);
-    [self capture:@"Resumed start tab"];
+    XCTAssertTrue([app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:25]);
+    [self capture:@"Resumed second tab"];
 }
 
 #if AGC_TEST_TAB_CYCLES
@@ -3497,11 +3507,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([body waitForExistenceWithTimeout:25]);
     XCUIElement *add = [self button:app named:@"New Tab" chinese:@"新标签页"];
     XCUIElement *close = [self button:app named:@"Close Tab" chinese:@"关闭标签页"];
-    XCUIElement *intro = [self startSearch:app];
-    XCUIElementQuery *buttons = [app.buttons matchingPredicate:
-        [NSPredicate predicateWithFormat:@"label IN %@", @[@"New Tab", @"新标签页"]]];
-    NSUInteger baseline = buttons.count;
-    XCTAssertGreaterThan(baseline, 0);
+    [self expectTabHost:@"example.com" app:app];
     XCTMeasureOptions *options = [XCTMeasureOptions defaultOptions];
     options.iterationCount = AGC_TEST_TAB_CYCLES;
     __block NSInteger cycles = 0;
@@ -3510,9 +3516,9 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         for (NSUInteger i = 1; i < 12; i++) {
             XCTAssertTrue(add.enabled);
             [add tap];
-            [self expectButtons:buttons count:baseline + i];
+            [self commitDraft:i app:app];
         }
-        XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
+        [self expectTabCount:@"12" app:app];
         XCTAssertTrue(add.exists && add.enabled);
         if (!cycles) [self capture:@"Twelve tabs"];
         [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
@@ -3520,14 +3526,14 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
                       app.state == XCUIApplicationStateRunningBackgroundSuspended);
         [app activate];
         XCTAssertTrue([app waitForState:XCUIApplicationStateRunningForeground timeout:10]);
-        XCTAssertTrue([intro waitForExistenceWithTimeout:12]);
-        XCTAssertTrue(close.hittable);
-        [self expectButtons:buttons count:baseline + 11];
+        [self expectTabHost:@"example.org" app:app];
+        [self expectTabCount:@"12" app:app];
         for (NSUInteger i = 1; i < 12; i++) {
             XCTAssertTrue(close.hittable);
             [close tap];
-            [self expectButtons:buttons count:baseline + 11 - i];
+            [self expectTabHost:i % 2 ? @"example.com" : @"example.org" app:app];
         }
+        [self expectTabCount:@"1" app:app];
         XCTAssertTrue([body waitForExistenceWithTimeout:15]);
         XCTAssertTrue(add.enabled);
         ++cycles;
