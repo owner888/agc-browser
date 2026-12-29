@@ -3271,5 +3271,9 @@ Read Native/TextEngine.php (ctFont by style, fontOf by pointer), Native/CoreText
 
 Drive another simulator app (Settings, without changing preferences), then request the original bundle by ID. Do not infer activation from simctl: sample this scene’s background and activation notifications on the UI thread and verify the original PID. The first fixed 0.8 s delay was too short; wait for the matching activation count before settling. Use a unique temporary profile and remove it after termination. Idle samples at 60 and 300 seconds share a monotonic origin and may reuse the last rendered frame. No cache purge or memory warning is injected.
 
+### AGC-454 — Compare uninterrupted simulator input soaks, not isolated endpoints
+
+The reporter accepts exactly 51 full/return pairs on one PID, input mode, measured frames, warm-up, scene transitions, 60/300 s checks, recovery and completion. Compare returns 1 through 50 separately per run, not the largest sampled full or the XCTest metric. Both simulators ran concurrently on one Mac with the same launcher sources (7e191641), but not the same OS, simulated iPad model or allocator. On 26.0, malloc reported +1942318 blocks and +32739856 B in use, with Nano and Tiny dirty +15564800/+12795904 B. After five minutes, physical was only 196608 B below the last return. On 27.2, +605 blocks and +338928 B in use, no sustained physical climb in this run. Static primary/native/run font counts 5/21/14, glyph slots ending at 223, no atlas resets or GC collections on either. Do not infer the allocation site, clear caches, or treat the discrepancy as an OS-only effect. A separate stack-logging experiment distorted the counters and malloc_history could not obtain DYLD info; excluded. Original apps restored, binary hashes and signatures verified.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
