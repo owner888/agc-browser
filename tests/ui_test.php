@@ -4206,13 +4206,13 @@ same([840.0, 420.0, 420.0, 420.0], array_map(static fn(string $tab) => BrowserSt
     'downloads',
 ]), 'the Library is 840 wide for its Spaces and 420 for a list, in a window with room');
 same(
-    [744.0, 417.0, 417.0],
+    [744.0, 300.0, 400.0],
     [
         BrowserState::libraryWidth('spaces', 800.0),
         BrowserState::libraryWidth('spaces', 300.0),
         BrowserState::libraryWidth('history', 400.0),
     ],
-    'narrower in a narrow window, 56 short of its width, and never under 417',
+    'reserve the edge gap where possible and never exceed the window width',
 );
 same(
     [true, false, true, false],

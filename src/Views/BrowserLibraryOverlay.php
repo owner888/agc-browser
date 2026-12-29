@@ -75,7 +75,7 @@ final class BrowserLibraryOverlay
                 // complete from the first frame and the browser slides away from it; on close it is removed
                 // immediately while the browser slides back.
                 $shown > 0.0
-                    ? BrowserSidebarMenu::body($s)
+                    ? BrowserSidebarMenu::body($s, $width)
                         ->frame(width: $width)
                         ->frame(maxHeight: INF)
                         ->offset(x: $at['panelOffset'])

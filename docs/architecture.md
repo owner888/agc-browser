@@ -3105,5 +3105,9 @@ Nook 1.7.0 `SpaceContextMenu.swift` and `SpaceView.swift` distinguish commands f
 
 As in AGC-398, Nook SettingsWindow separates the host from the selected page; Chromium iOS presents from its scene. Keep a single ordered list of language, startup, unloading and search controls. Insert capability-specific sections without returning a second form. Use the same hero with a localized summary of supported actions. Keep the native window/sheet and explicit retention approval distinct.
 
+### AGC-414 — Fit the Library to its actual window
+
+Nook 1.7.0 SidebarMenu/SidebarMenuTab use a fixed rail and adjacent pages. The calibrated 417 pt nominal minimum cannot be a hard floor in a smaller window. Cap it at the proposal; give each Space at most the remaining width after rail and insets. Use MyPHP ViewThatFits vertically on the bounded set of categories and keep Back outside its scroll region. Preview colors stay local; never set a scene preference from a preview. No change to page state, storage or query paths.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -27,8 +27,10 @@ use Weight;
  */
 final class BrowserSidebarMenu
 {
-    /** SidebarMenu's body. The tab column has a fixed width; the page gets the remaining width and the full height. */
-    public static function body(BrowserState $s): View
+    private const RAIL = 110.0, TAB = 80.0, GAP = 20.0;
+
+    /** The tab rail has a fixed width; the page gets the remaining width and the full height. */
+    public static function body(BrowserState $s, float $width): View
     {
         return HStack(alignment: VerticalAlignment::center, spacing: 0)(
             self::tabs($s),
@@ -37,6 +39,7 @@ final class BrowserSidebarMenu
                 'downloads' => BrowserSidebarMenuDownloadsTab::body($s),
                 'spaces' => BrowserSidebarMenuSpacesTab::body(
                     $s,
+                    $width - self::RAIL,
                     onOpenSpace: fn(string $id) => self::openSpace($s, $id),
                     onNewSpace: fn() => self::newSpace($s),
                 ),
@@ -66,28 +69,33 @@ final class BrowserSidebarMenu
     private static function tabs(BrowserState $s): View
     {
         $pages = $s->libraryTabs();
+        $buttons = VStack(spacing: self::GAP)(
+            self::tab($s, 'history', 'clock', 'clock.fill', 'History'),
+            in_array('archive', $pages, true)
+                ? self::tab($s, 'archive', 'archivebox', 'archivebox.fill', 'Archive')
+                : null,
+            in_array('spaces', $pages, true)
+                ? self::tab($s, 'spaces', 'square.on.square', 'square.fill.on.square.fill', 'Spaces')
+                : null,
+            self::tab($s, 'downloads', 'arrow.down.circle', 'arrow.down.circle.fill', 'Downloads'),
+        );
+        // Let the categories scroll before they push Back out of the rail.
+        $ideal = (count($pages) * self::TAB) + ((count($pages) - 1) * self::GAP);
         return VStack(spacing: 0)(
-            Spacer(),
-            VStack(spacing: 20)(
-                self::tab($s, 'history', 'clock', 'clock.fill', 'History'),
-                in_array('archive', $pages, true)
-                    ? self::tab($s, 'archive', 'archivebox', 'archivebox.fill', 'Archive')
-                    : null,
-                in_array('spaces', $pages, true)
-                    ? self::tab($s, 'spaces', 'square.on.square', 'square.fill.on.square.fill', 'Spaces')
-                    : null,
-                self::tab($s, 'downloads', 'arrow.down.circle', 'arrow.down.circle.fill', 'Downloads'),
-            ),
-            Spacer(),
+            ViewThatFits(in: \Axis::vertical)(
+                VStack(spacing: 0)(Spacer(), $buttons, Spacer())->frame(idealHeight: $ideal),
+                ScrollView()($buttons),
+            )->frame(maxHeight: INF),
             HStack(spacing: 0)(
-                self::iconButton($s, 'library-back', 'Back', 'arrow.backward', fn() => $s->closeLibrary()),
+                self::iconButton($s, 'library-back', 'Back', 'arrow.backward', fn() => $s->closeLibrary())
+                    ->controlSize(\ControlSize::regular),
                 Spacer(),
             )
                 ->padding(Edge::leading, 8)
                 ->padding(Edge::bottom, 8),
         )
             ->padding(8)
-            ->frame(width: 110)
+            ->frame(width: self::RAIL)
             ->frame(maxHeight: INF)
             ->background(Color::primary->opacity(0.045))
             ->gesture(WindowDragGesture())
@@ -115,7 +123,7 @@ final class BrowserSidebarMenu
                     ->foregroundStyle($isActive ? Color::green : Color::primary),
                 Text($title)->font(Font::system(12, Weight::medium))->foregroundStyle(Color::primary),
             )
-                ->frame(height: 80)
+                ->frame(height: self::TAB)
                 ->frame(maxWidth: INF)
                 ->background(self::hoverFill(!$isActive && $s->libraryHover === $id, 16))
                 ->background(self::rowSelection($isActive, 16)),

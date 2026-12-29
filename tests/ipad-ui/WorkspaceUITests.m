@@ -3698,6 +3698,26 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         [self setShort:NO window:window];
     }
 }
+- (void)testLibraryResize {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *window = app.windows.firstMatch;
+    [self press:app named:@"Library" chinese:@"资料库"];
+    [self press:app named:@"Spaces" chinese:@"空间"];
+    [self capture:@"Wide library"];
+    [self resize:window by:-560];
+    @try {
+        XCTAssertLessThan(window.frame.size.width, 417);
+        XCUIElement *back = [self button:app named:@"Back" chinese:@"后退"];
+        XCTAssertTrue([back waitForExistenceWithTimeout:5] && back.hittable);
+        [self capture:@"Narrow library"];
+        [self press:app named:@"History" chinese:@"历史记录"];
+        [self capture:@"Narrow history"];
+        [back tap];
+        XCTAssertTrue([[self button:app named:@"Library" chinese:@"资料库"] waitForExistenceWithTimeout:6]);
+    } @finally {
+        [self resize:window by:560];
+    }
+}
 - (void)testWindowResize {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

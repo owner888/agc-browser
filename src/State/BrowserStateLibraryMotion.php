@@ -80,14 +80,14 @@ trait BrowserStateLibraryMotion
 
     // MARK: LibrarySwipeDecision
 
-    /** Width rule taken from Arc: the preferred width, but at least 56 points short of the window's and never below 417. */
+    /** Keep the reference width and edge gap when possible. A narrow window cannot fit the nominal minimum. */
     public static function libraryWidthIn(
         float $preferred,
         float $windowWidth,
         float $minimum = self::LIBRARY_MIN,
         float $edgeGap = self::LIBRARY_EDGE_GAP,
     ): float {
-        return max($minimum, min($preferred, $windowWidth - $edgeGap));
+        return min(max(0.0, $windowWidth), max($minimum, min($preferred, $windowWidth - $edgeGap)));
     }
 
     /**

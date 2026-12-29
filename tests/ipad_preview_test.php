@@ -560,6 +560,16 @@ check(
     $preview->libraryVisible && $ui->byText('History') !== null && $ui->byText('Downloads') !== null,
     'real library opens',
 );
+$preview->selectLibraryTab('spaces');
+foreach ([[375, 760], [375, 340], [1032, 1376]] as [$ui->w, $ui->h]) {
+    $settle();
+    same('spaces', $preview->libraryTab, 'Library selection survives resizing');
+    [$backX, $backY, $backW, $backH] = $ui->rect($ui->byLabel('Back'));
+    check(
+        $backX >= 0 && $backY >= 0 && ($backY + $backH) <= $ui->h && $backW >= 44 && $backH >= 44,
+        "Library Back remains reachable in $ui->w by $ui->h",
+    );
+}
 $tap('Back');
 check(!$preview->libraryVisible, 'library Back returns to the workspace');
 $settle();
