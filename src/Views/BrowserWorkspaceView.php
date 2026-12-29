@@ -19,7 +19,7 @@ final class BrowserWorkspaceView extends View
     protected function build(Context $c, Env $env): ?Node
     {
         $s = $this->state;
-        $node = ($this->compose)($env->navigationSplitViewCollapsed())->render($c, $env);
+        $node = ($this->compose)($env)->render($c, $env);
         // Exact masks only: never claim text editing or unmodified typing.
         if ($s->profiles->webKitWorkspace && $s->canUsePadCommands()) {
             foreach (['1234567890[]=-+sdypgjn', 'tng'] as $shift => $keys) {

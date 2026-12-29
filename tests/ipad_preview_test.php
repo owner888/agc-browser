@@ -487,7 +487,16 @@ $spaceMark = static function (string $space) use ($ui): \MyPHP\UI\Node {
     }
     throw new RuntimeException('Missing Space mark');
 };
-// The 44 pt outer hit area does not move. Its child is the glyph.
+// Geometry follows the window's control metrics, not the device name.
+$normal = $ui->theme;
+$ui->theme = clone $normal;
+$ui->theme->controlHeight = 48.0;
+$settle();
+same([48.0, 48.0], array_slice($ui->rect($spaceMark($personal)), 2), 'Space targets follow the window theme');
+$ui->theme = $normal;
+$settle();
+same([44.0, 44.0], array_slice($ui->rect($spaceMark($personal)), 2), 'the normal dock metrics return');
+// The outer hit area does not move. Its child is the glyph.
 $markScale = static fn(string $space): float => $spaceMark($space)->kids[0]->poseM->a;
 $settle();
 same([1.0, 0.75], [$markScale($personal), $markScale($work)], 'active and resting Space marks');

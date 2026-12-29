@@ -5,11 +5,10 @@ declare(strict_types=1);
 use AgcBrowser\{BrowserSavedItems, BrowserSpaceRecord, NavigationInput};
 use MyPHP\App;
 
-return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, $dark, $folderTint) {
+return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, $dark, $folderTint, float $target) {
     // Nook v1.7 has two distinct editors: heading font in its global
     // command bar, secondary font in the clicked sidebar address panel.
     $palette = $this->commandPalette->isVisible;
-    $touch = \MyPHP\Device::isTouch();
     $address = function () use ($palette) {
         $field = TextField(
             'Search or Enter URL',
@@ -58,7 +57,11 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
             action: fn() => $this->commandPaletteVisibilityChanged(),
         )
         ->onChange(of: $this->dialog->isVisible, action: fn() => $this->dialogVisibilityChanged());
-    $spaceHeight = $touch ? 44 : 28;
+    // Preserve the same gutter centers as targets grow around their artwork.
+    $spaceHeight = max(28.0, $target);
+    $dockHeight = max(32.0, $target);
+    $buttonSide = max(30.0, $target);
+    $gutter = $buttonSide + 2;
     $dock = fn() => VStack(spacing: 6)(
         ($mediaTab = $this->audibleBackgroundTab()) !== null
             ? HStack(spacing: 4)(
@@ -130,48 +133,44 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                             fn() => $this->endPrivateBrowsing(),
                         ))
                             ->frame(maxWidth: INF)
-                            ->padding(Edge::horizontal, $touch ? 46 : 0)
+                            ->padding(Edge::horizontal, $gutter)
                             ->accessibilityLabel('Close Private Tabs')
                         : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
                 )
-                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme, $touch, $spaceHeight) {
+                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme, $target, $spaceHeight) {
                     // Nook dock geometry: 4pt gaps, 8...24pt icons,
                     // scroll horizontally once the floor no longer fits.
                     $count = count($this->spaces->items);
                     $width = max(0.0, $g->size[0]);
-                    $size = $touch ? 44.0 : min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)));
+                    $size = max($target, min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count))));
                     $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - ($size * $count)) / ($count - 1)));
                     $row = HStack(spacing: $gap)(Each(
                         array_values($this->spaces->items),
                         id: 'spaceId',
-                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme, $spaceHeight, $touch) {
+                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme, $spaceHeight) {
                         $selected = $this->spaces->selection === $space->spaceId;
                         $p = $this->spaceDotProgress($space->spaceId);
                         $theme = $selected ? $spaceTheme : $space->theme();
                         $color = $theme !== null
                             ? Color::rgb($theme->accent())
                             : ($selected ? Color::accentColor : Color::secondary);
-                        $dot = $touch ? 8.0 : 6.0 + (2.0 * $p);
+                        $dot = $size < 22 || $space->icon === 'circle.fill';
                         $dotColor = $p > 0.5
                             ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
                             : Color::secondary->opacity(0.55 + (0.35 * $p));
-                        $mark =
-                            $size < 22 || $space->icon === 'circle.fill'
-                                ? Circle()->fill($dotColor)->frame(width: $dot, height: $dot)
-                                : Image(systemName: $space->icon)
-                                    ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
-                                    ->frame(width: 13.0 + (2.0 * $p), height: 13.0 + (2.0 * $p));
-                        if ($touch) {
-                            // Animate the mark alone. Its 44 pt button and the
-                            // other Space hit targets stay still throughout.
-                            $mark
-                                ->scaleEffect(0.75 + (0.25 * $p))
-                                ->animation(\MyPHP\UI\Animation::easeInOut(0.18), value: $selected)
-                                ->id('space-mark-' . $space->spaceId);
-                        }
+                        $mark = $dot
+                            ? Circle()->fill($dotColor)->frame(width: 8, height: 8)
+                            : Image(systemName: $space->icon)
+                                ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
+                                ->frame(width: 15, height: 15);
+                        // Scale the indicator alone; its button never moves during selection.
+                        $mark
+                            ->scaleEffect($dot ? (6 + (2 * $p)) / 8 : (13 + (2 * $p)) / 15)
+                            ->animation(\MyPHP\UI\Animation::easeInOut(0.18), value: $selected)
+                            ->id('space-mark-' . $space->spaceId);
                         return Button(
                             action: fn() => App::later(fn() => $this->switchSpace($space->spaceId)),
-                            label: $touch ? $mark->frame(width: $size, height: $spaceHeight) : $mark,
+                            label: $mark->frame(width: $size, height: $spaceHeight),
                         )
                             ->frame(width: $size, height: $spaceHeight)
                             ->background(Color::clear)
@@ -183,9 +182,6 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         return $row->frame(maxWidth: INF, height: $spaceHeight);
                     }
                     $strip = ScrollView(Axis::horizontal)($row)->frame(height: $spaceHeight);
-                    if (!$touch) {
-                        return $strip;
-                    }
                     // Each supplies the Space IDs. Reveal only on entry or a
                     // selection/layout change, never while browsing the strip.
                     $active = $this->spaces->active();
@@ -202,26 +198,22 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                 })
                     ->frame(height: $spaceHeight)
                     ->frame(maxWidth: INF)
-                    ->padding(Edge::horizontal, $touch ? 46 : 32),
+                    ->padding(Edge::horizontal, $gutter),
             HStack(spacing: 2)(
                 \AgcBrowser\BrowserSidebarLibraryButton::view($this),
                 Spacer(minLength: 0),
                 $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
             ),
         )
-            ->frame(height: $touch ? 44 : 32)
+            ->frame(height: $dockHeight)
             ->buttonStyle(ButtonStyle::borderless),
     );
-    // Library, Spaces and Create belong to the sidebar. A split's generic
-    // touch accessory floats above the document instead, even in a split pair.
-    if ($touch) {
-        $sidebar->safeAreaInset(Edge::bottom, content: fn() => $dock()
-            ->padding(Edge::horizontal, 1)
-            ->padding(Edge::top, 4)
-            ->padding(Edge::bottom, 2));
-    } else {
-        $shell->bottomAccessory($dock);
-    }
+    // Keep the dock on the source column, including when the split becomes a stack.
+    // Arc reference: centers 23 pt from each side and 24 pt above the base.
+    $sidebar->safeAreaInset(Edge::bottom, content: fn() => $dock()
+        ->padding(Edge::horizontal, max(0, 23 - ($buttonSide / 2)))
+        ->padding(Edge::top, 4)
+        ->padding(Edge::bottom, max(0, 24 - ($dockHeight / 2))));
     $textureView = static fn(string $kind, float $opacity) => NoiseTexture($kind, opacity: $opacity);
     // Unified window chrome across both sidebar and page gutter (like Nook/Arc): the split view draws none of its
     // own, which suppresses the 1pt split seam so the rounded page corner has no dark notch.

@@ -9,11 +9,7 @@ $tabRows = require __DIR__ . '/BrowserTabRows.php';
 $workspacePage = require __DIR__ . '/BrowserWorkspacePage.php';
 $chrome = require __DIR__ . '/BrowserWorkspaceChrome.php';
 
-return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) use (
-    $tabRows,
-    $workspacePage,
-    $chrome,
-) {
+return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use ($tabRows, $workspacePage, $chrome) {
     $this->reconcileDrag();
     // Reference Nook's sidebar-first chrome: navigation beside the lights,
     // address below it, space heading/New Tab, tabs, then the space dock.
@@ -206,6 +202,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
             }
         })->allowsHitTesting(false);
     };
+    $compact = $env->navigationSplitViewCollapsed();
     $besidePage = $sidebarVisible && !$compact;
     $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor);
     if ($besidePage) {
@@ -691,6 +688,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
             $spaceTheme,
             $dark,
             $folderTint,
+            $env->theme->controlHeight,
         ),
     ];
 };

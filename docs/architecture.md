@@ -3093,5 +3093,9 @@ Revisit AGC-405 (Nook SidebarHeader/NavButton and Chromium vertical sidebar): ke
 
 Revisit Nook NavButton and the AGC-405 grouped toolbar: keep the 30 pt face and 15 pt symbol, and the 36 pt address background. Opt into the framework regular control target on the three buttons, not a different layout on each device. MyPHP 3988a8a5 owns the target, leaving the short desktop face and popover rows unchanged.
 
+### AGC-411 — One Space switcher in the sidebar safe-area inset
+
+Revisited AGC-298, Nook 1.7.0 `SidebarBottomBar.swift`, `SpacesList.swift` and Chromium vertical sidebar fixed actions. One geometry reader uses the window theme control height as a floor. Both modes share end controls, centered complete slots, overflow reveal, selection animation and reduced motion. Keep the visual centers of the Mac dock; a source-column inset follows it when the split collapses. Reuse MyPHP variable control targets and ScrollViewReader. No per-frame data query.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
