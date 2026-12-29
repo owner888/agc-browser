@@ -3239,5 +3239,9 @@ Separate disposable 26.0 Release processes used the same native 1 Hz sampler in 
 
 Other diagnostic launches used task_vm_info, malloc_zone_statistics and weak native observers. After 110 closes only the survivor, its delegate, send block, controller and shared store remained. A synthetic UI run initially selected a row, which mounted WebKit, so use background rows and assert no extra mounts. A 250 ms local document check was unreliable; await didFinishLoad instead. First to tenth return changes (physical / malloc in-use MB): UI rows +0.44/+0.18, bundled pages +2.93/+0.97, direct HTTPS +4.11/+1.11, HTTPS with overview +5.49/+0.76, draft-only +7.36/+1.17. Test-only allocator relief plus one second idle reduced draft footprint 10.94 MB, not bytes in use. Not proof of an allocator leak, nor a reason to force collection or pressure relief in production.
 
+### AGC-446 — Avoid refreshing a dismissed input session
+
+AGC-445 isolated a path independent of page creation. In MyPHP 96153ff8 the address field sent traits and document updates, then requested dismissal. Two queued refreshes could still reach the outgoing responder before endEditing. MyPHP e3207ccc keeps the state updates and guards only the refreshes. No browser workarounds or changes to text entry. In a diagnostic A/B/B/A sequence (55 empty drafts per process), each guarded run skipped 110 outgoing refresh paths. Mean settled native in-use bytes 39968960 → 39528160 and physical 116100588 → 112651804, but growth across batches 1–5 varied and was not consistently lower. Do not infer a memory trend from these four launches.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
