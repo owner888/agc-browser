@@ -3706,6 +3706,8 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         XCTAssertTrue([app.keyboards.firstMatch waitForNonExistenceWithTimeout:8]);
         [back tap];
         XCTAssertTrue([self button:app named:@"Actions" chinese:@"操作"].hittable);
+        // Wait for the navigation transition surface to leave the list.
+        [NSThread sleepForTimeInterval:0.6];
         [self capture:@"Compact list"];
         XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:6]);
         [app.buttons[@"Example Domain"].firstMatch tap];

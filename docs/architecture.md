@@ -3081,5 +3081,9 @@ Audit of 4c0fb7e: staging already copies the shared `view.php`, but `BrowserPadC
 
 The AGC-405 Nook and Chromium toolbar references do not define MyPHP window layout. Use the framework’s SwiftUI-style environment (3588a30c, UI-SPLIT-06). One `BrowserWorkspaceView` reads the split decision once for surrounding controls, instead of a touch-only wrapper probing tab placement and a separate desktop composition. A hidden column is not a collapsed stack. Keep hardware key delivery conditional on WebKit command capability; unchanged page ownership and no new preprocessing or storage.
 
+### AGC-408 — Keep the same sidebar background in the compact stack
+
+AGC-407 exposed a grouped Settings card over the Space gradient after the split collapsed. As in the AGC-404 window reference, keep the Space surface behind the list. The existing SwiftUI declarations `listStyle(.plain)` and `scrollContentBackground(.hidden)` express separate choices: no rounded card and no opaque scroll background. Use both on the one sidebar, not a custom compact view. MyPHP 3ef01b5d fixes the ignored plain style in explicit touch lists. No changes to the data source, virtualization, gestures or page lifecycle.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

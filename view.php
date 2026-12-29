@@ -33,7 +33,7 @@ $compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selecti
         ->help('Close Tab');
 
     [$sidebar, $detail, $decorate] = $workspace(
-        ListView(selection: $selection),
+        ListView(selection: $selection)->listStyle(ListStyle::plain)->scrollContentBackground(Visibility::hidden),
         $tab,
         $web === null ? null : WebView($web),
         $tabRow,

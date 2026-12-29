@@ -432,6 +432,23 @@ $tap('Back');
 same('', $tabs->selection, 'compact Back clears selection without passing null into BrowserTabs');
 same(2, count($tabs->items), 'Back does not close tabs');
 check($ui->byLabel('Library') !== null && $ui->byLabel('Actions') !== null, 'compact list keeps its dock');
+$compactList = static function (MyPHP\UI\Node $node) use (&$compactList, $ui): ?MyPHP\UI\Node {
+    if ($node->scroll !== null && $ui->byLabel('Preview 1', $node) !== null) {
+        return $node;
+    }
+    foreach ($node->kids as $child) {
+        if (($list = $compactList($child)) !== null) {
+            return $list;
+        }
+    }
+    return null;
+};
+$list = $compactList($ui->root);
+check($list !== null && $list->color === null, 'compact tab list leaves the shared Space background visible');
+$group = array_find($list->kids, static fn($node) => $node->role === MyPHP\UI\Role::GROUP);
+$card = $group->kids[0];
+check($card->color === null && $ui->rect($card)[2] === $ui->rect($list)[2], 'no opaque inset card behind compact tabs');
+$compactList = null;
 $tap('Preview 1');
 same('tab-1', $tabs->selection, 'compact tagged row pushes its detail');
 $tap('Close Tab');
