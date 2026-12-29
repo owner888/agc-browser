@@ -502,6 +502,10 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
     XCTAssertTrue([address waitForExistenceWithTimeout:8]);
     XCTAssertLessThan(CGRectGetMaxX(address.frame) - CGRectGetMinX(app.frame), 264);
+    XCUIElement *reload = [self button:app named:@"Reload" chinese:@"重新载入"];
+    XCTAssertTrue([reload waitForExistenceWithTimeout:6]);
+    CGFloat reloadX = CGRectGetMidX(reload.frame);
+    XCTAssertEqualWithAccuracy(reloadX - CGRectGetMinX(app.windows.firstMatch.frame), 240, 1);
     [self capture:@"Sidebar"];
     [self navigate:app to:@"example.com"];
     XCUIElement *body = [app.webViews.staticTexts matchingPredicate:
@@ -513,6 +517,11 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         XCTAssertLessThanOrEqual(CGRectGetMaxX(command.frame)-CGRectGetMinX(app.frame), 260.5);
         XCTAssertLessThan(CGRectGetMidY(command.frame), CGRectGetMinY(address.frame));
     }
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(reload.frame), reloadX, .5);
+    XCUIElement *back = [self button:app named:@"Back" chinese:@"后退"];
+    XCUIElement *forward = [self button:app named:@"Forward" chinese:@"前进"];
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(forward.frame), reloadX - 34, 1);
+    XCTAssertEqualWithAccuracy(CGRectGetMidX(back.frame), reloadX - 68, 1);
     [self capture:@"Active sidebar"];
     [toggle tap];
     XCTAssertTrue([app.buttons[@"Show Sidebar"] waitForExistenceWithTimeout:10]);

@@ -3069,5 +3069,9 @@ Nook 1.7.0 `Nook/Components/Sidebar/SpaceSection/SpaceView.swift` separates cont
 
 Nook 1.7.0 `App/Window/WindowView.swift` uses a focus-aware Space background and Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` separates the toolbar surface from its controls. MyPHP can extend just this noninteractive gradient into container insets. Neither content, gestures nor the keyboard get a different safe area. Resolve hint colors from the desktop light/dark themes to avoid UIKit’s neutral gray over the blue tint. No image generation, native capture hook or new platform API is needed.
 
+### AGC-405 — Anchor Back, Forward and Reload across tab changes
+
+Nook 1.7.0 `Navigation/Sidebar/SidebarHeader.swift` places Back, Forward and Reload above the address. `Packages/NookUI/Sources/NookUI/NavButton.swift` separates the symbol from its button. Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` keeps backward and forward commands grouped. The AGC macOS reference uses a 13 pt base × 1.2 symbol, a roughly 32 pt cell and a 2 pt gap. Keep these three actions trailing in a regular iPad sidebar, with touch-only Close and Find in the leading space. The compact stack retains its native navigation affordances.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

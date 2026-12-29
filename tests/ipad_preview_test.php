@@ -934,6 +934,10 @@ foreach (['Back', 'Forward', 'Reload', 'Find in page', 'Close Tab'] as $label) {
     [$x, $y, $width] = $screen->rect($item);
     check($x >= 0 && ($x + $width) <= $browser->sidebarWidth && $y < 44, "$label inside the shared sidebar header");
 }
+foreach (['Back' => 172.0, 'Forward' => 206.0, 'Reload' => 240.0] as $label => $x) {
+    // Headless measures the inner glyph, not the full native hit rectangle.
+    check(abs($x - $screen->middle($screen->byLabel($label))[0]) <= 2, "$label stays in its desktop slot");
+}
 $screen->clickLabel('Find in page');
 App::dispatch();
 $screen->frame(3);

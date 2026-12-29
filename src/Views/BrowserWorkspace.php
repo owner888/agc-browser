@@ -50,7 +50,20 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
             },
         );
     };
-    $navigation = fn() => [
+    $find = fn() => (
+        \MyPHP\Device::isTouch()
+        && $page !== null
+        && ($tab['showWeb'] ?? false)
+        && (!$this->preview?->browsing() || $tab['url'] !== 'about:blank')
+                ? [
+                    Button(
+                        'Find in page',
+                        action: fn() => App::later(fn() => $this->showFind()),
+                        systemImage: 'doc.text.magnifyingglass',
+                    )->help('Find in page'),
+                ] : []
+    );
+    $navigation = fn(bool $inSidebar = false) => [
         Button('Back', action: fn() => App::later(fn() => $this->back()), systemImage: 'arrow.left')
             ->disabled(!($tab['back'] ?? false))
             ->help('Back'),
@@ -73,19 +86,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
         )
             ->disabled($page === null && !($tab['loading'] ?? false))
             ->help($tab['loading'] ?? false ? 'Stop Loading' : 'Reload'),
-        ...(
-            \MyPHP\Device::isTouch()
-            && $page !== null
-            && ($tab['showWeb'] ?? false)
-            && (!$this->preview?->browsing() || $tab['url'] !== 'about:blank')
-                ? [
-                    Button(
-                        'Find in page',
-                        action: fn() => App::later(fn() => $this->showFind()),
-                        systemImage: 'doc.text.magnifyingglass',
-                    )->help('Find in page'),
-                ] : []
-        ),
+        ...($inSidebar ? [] : $find()),
     ];
     // Arc's Favorite and Pinned Tab context menus, item for item (verified on Arc 1.178.1):
     // Copy Link, Share | Rename…, Mute/Unmute, Customize Page… (Pinned only once loaded), Edit Pinned Page ▸ |
@@ -208,9 +209,16 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
     $besidePage = $sidebarVisible && !$compact;
     $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor);
     if ($besidePage) {
-        $items = $navigation();
-        if (\MyPHP\Device::isTouch() && $tab !== null) {
-            $items[] = $closeTab();
+        $items = $navigation(inSidebar: true);
+        if (\MyPHP\Device::isTouch()) {
+            // Keep the right-hand navigation cluster fixed as a page loads.
+            // Match the Mac's default symbol (13 pt × 1.2) and 32 pt slot.
+            foreach ($items as $item) {
+                $item->font(Font::system(15.6))->frame(width: 32, height: 36);
+            }
+            if ($tab !== null) {
+                $items = [$closeTab(), ...$find(), Spacer(minLength: 0), ...$items];
+            }
         }
         $sidebar->toolbar(...$items);
     }
