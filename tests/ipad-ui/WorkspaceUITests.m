@@ -3002,6 +3002,28 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self press:app named:@"Space Actions" chinese:@"空间操作"];
     [self press:app named:@"Edit Theme Color…" chinese:@"编辑主题颜色…"];
 }
+- (void)testSidebarContextActions {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *heading = app.buttons[@"Personal"].firstMatch;
+    XCTAssertLessThan(CGRectGetMidY(heading.frame), CGRectGetMidY(app.frame));
+    [heading pressForDuration:0.9];
+    XCTAssertTrue([[self button:app named:@"Rename Space…" chinese:@"重命名空间…"] waitForExistenceWithTimeout:6]);
+    [self capture:@"Space context"];
+    [self press:app named:@"Edit Theme Color…" chinese:@"编辑主题颜色…"];
+    [self press:app named:@"Done" chinese:@"完成"];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    XCTAssertTrue([[self button:app named:@"Reload" chinese:@"重新载入"] waitForExistenceWithTimeout:20]);
+    [address pressForDuration:0.9];
+    [self capture:@"Address context"];
+    XCTAssertTrue([[self button:app named:@"Copy Link" chinese:@"拷贝链接"] waitForExistenceWithTimeout:6]);
+    XCTAssertTrue([self button:app named:@"Site Settings" chinese:@"网站设置"].exists);
+    [self press:app named:@"Site Settings" chinese:@"网站设置"];
+    [self press:app named:@"Cancel" chinese:@"取消"];
+    XCTAssertTrue([app.webViews.firstMatch waitForExistenceWithTimeout:6]);
+    XCTAssertFalse(app.keyboards.firstMatch.exists);
+}
+
 - (void)testSpaceAppearance {
     XCUIApplication *app = [self openPreview];
     XCUIElement *space = app.buttons[@"Tint297"].firstMatch;

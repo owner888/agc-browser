@@ -473,6 +473,67 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
     if ($sidebarVisible) {
         // Keep the painted bar and the native touch target independent.
         $touch = \MyPHP\Device::isTouch();
+        $site = $this->webKitSiteDisplay();
+        $canInspect = $this->preview === null && $this->currentHost() !== '';
+        $owner = $this->tabs->selection;
+        $siteButton = !$this->addressPanelVisible() && ($site !== null || $canInspect)
+            ? Button(
+                'Site Settings',
+                action: fn() => App::later(fn() => (
+                    $site !== null
+                        ? $this->openWebKitSiteSettings($site)
+                        : ($this->tabs->selection === $owner ? $this->toggleSiteSettings() : null)
+                )),
+                systemImage: 'switch.2',
+            )
+                ->labelStyle(LabelStyle::iconOnly)
+                ->buttonStyle(ButtonStyle::borderless)
+                ->help('Site Settings')
+            : null;
+        $copyButton = !$this->addressPanelVisible() && $displayAddress['host'] !== ''
+            ? Button(
+                'Copy Link',
+                action: fn() => App::later(fn() => $this->tabs->selection === $owner ? $this->copyCurrentURL() : null),
+                systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link',
+            )
+                ->labelStyle(LabelStyle::iconOnly)
+                ->buttonStyle(ButtonStyle::borderless)
+                ->help('Copy Link')
+            : null;
+        $spaceActions = $this->isPrivate()
+            ? []
+            : [
+                Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(
+                    fn() => $this->createFolder(),
+                )),
+                Button(
+                    'Edit Theme Color…',
+                    systemImage: 'paintpalette',
+                    action: fn() => $this->openThemeEditor(),
+                ),
+                Button('Rename Space…', action: fn() => App::later(fn() => App::go(
+                    $this->renameCurrentSpace(...),
+                ))),
+                count($this->spaces->items) > 1
+                    ? Menu('Move to')(Each(array_values($this->spaces->items), id: 'spaceId')(
+                        fn(BrowserSpaceRecord $target) => Button(
+                            $target->name,
+                            action: fn() => App::later(fn() => $this->moveCurrentSpace(
+                                $spaceId,
+                                $target->spaceId,
+                            )),
+                        )->disabled($target->spaceId === $spaceId),
+                    ))
+                    : null,
+                Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(
+                    BrowserSpaces::ICONS[$symbol],
+                    systemImage: $symbol,
+                    action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol)),
+                ))),
+                Button('Delete Space…', action: fn() => App::later(fn() => App::go(
+                    $this->deleteCurrentSpace(...),
+                )))->disabled(count($this->spaces->items) <= 1),
+            ];
         $addressHint = $hintColor;
         $addressHeight = 36.0;
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
@@ -529,17 +590,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                         ->accessibilityValue($displayAddress['host'])
                         ->help('Search or enter address'),
                 ),
-                !$this->addressPanelVisible()
-                && ($this->addressHovered || $this->siteSettingsVisible)
-                && $this->currentHost() !== ''
-                    ? Button(
-                        action: fn() => App::later(fn() => $this->toggleSiteSettings()),
-                        label: Label('Site Settings', systemImage: 'switch.2'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Site Settings')
-                    : null,
+                $this->addressHovered || $this->siteSettingsVisible ? $siteButton : null,
                 Each(
                     array_slice(
                         array_values(array_filter(
@@ -557,15 +608,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                     ->labelStyle(LabelStyle::iconOnly)
                     ->buttonStyle(ButtonStyle::borderless)
                     ->help(Text(verbatim: $ext['name']))),
-                !$this->addressPanelVisible() && $this->addressHovered && $displayAddress['host'] !== ''
-                    ? Button(
-                        action: fn() => App::later(fn() => $this->copyCurrentURL()),
-                        label: Label('Copy Link', systemImage: $this->copiedLinkBadge ? 'checkmark' : 'link'),
-                    )
-                        ->labelStyle(LabelStyle::iconOnly)
-                        ->buttonStyle(ButtonStyle::borderless)
-                        ->help('Copy Link')
-                    : null,
+                $this->addressHovered ? $copyButton : null,
                 $touch && $this->canStartPrivateBrowsing()
                     ? \AgcBrowser\BrowserCreateMenu::more($this)
                     : null,
@@ -576,6 +619,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                 ->background($addrFill)
                 ->cornerRadius(12)
                 ->onHover(fn(bool $inside) => $this->addressHovered = $inside)
+                ->contextMenu($siteButton, $copyButton)
                 ->id('address-bar'),
             $favoriteGrid(),
             ZStack(alignment: Alignment::topLeading)(
@@ -606,42 +650,11 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                                         )
                                 ),
                         ),
-                    $this->isPrivate() || !$this->spaceHeaderHovered && !\MyPHP\Device::isTouch()
-                        ? null
-                        : Menu('Space Actions', systemImage: 'ellipsis')(
-                            Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(
-                                fn() => $this->createFolder(),
-                            )),
-                            Button(
-                                'Edit Theme Color…',
-                                systemImage: 'paintpalette',
-                                action: fn() => $this->openThemeEditor(),
-                            ),
-                            Button('Rename Space…', action: fn() => App::later(fn() => App::go(
-                                $this->renameCurrentSpace(...),
-                            ))),
-                            count($this->spaces->items) > 1
-                                ? Menu('Move to')(Each(array_values($this->spaces->items), id: 'spaceId')(
-                                    fn(BrowserSpaceRecord $target) => Button(
-                                        $target->name,
-                                        action: fn() => App::later(fn() => $this->moveCurrentSpace(
-                                            $spaceId,
-                                            $target->spaceId,
-                                        )),
-                                    )->disabled($target->spaceId === $spaceId),
-                                ))
-                                : null,
-                            Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(
-                                BrowserSpaces::ICONS[$symbol],
-                                systemImage: $symbol,
-                                action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol)),
-                            ))),
-                            Button('Delete Space…', action: fn() => App::later(fn() => App::go(
-                                $this->deleteCurrentSpace(...),
-                            )))->disabled(count($this->spaces->items) <= 1),
-                        )
+                    $spaceActions !== [] && ($this->spaceHeaderHovered || $touch)
+                        ? Menu('Space Actions', systemImage: 'ellipsis')(...$spaceActions)
                             ->labelStyle(LabelStyle::iconOnly)
-                            ->help('Space Actions'),
+                            ->help('Space Actions')
+                        : null,
                 )
                     ->padding(Edge::horizontal, 8)
                     ->frame(height: 36)
@@ -652,20 +665,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env) use 
                     )
                     ->cornerRadius(12)
                     ->onHover(fn(bool $inside) => $this->spaceHeaderHovered = $inside)
-                    ->contextMenu(
-                        $this->isPrivate()
-                            ? null
-                            : Button('New Folder', systemImage: 'folder.badge.plus', action: fn() => App::later(
-                                fn() => $this->createFolder(),
-                            )),
-                        $this->isPrivate()
-                            ? null
-                            : Button(
-                                'Edit Theme Color…',
-                                systemImage: 'paintpalette',
-                                action: fn() => $this->openThemeEditor(),
-                            ),
-                    )
+                    ->contextMenu(...$spaceActions)
                     ->id('space-header')
                     ->offset(x: $this->spaceSwipeOffset),
             )

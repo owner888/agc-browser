@@ -202,6 +202,14 @@ check(
     $profileState->spaceHeaderHovered && $profileUI->byLabel('Space Actions') !== null,
     'space heading reveals actions on hover',
 );
+$profileUI->rightClick(...$profileUI->middle($profileUI->byText('Office Space')));
+$profileUI->frame(2);
+same(
+    ['New Folder', 'Edit Theme Color…', 'Rename Space…', 'Move to', 'Space Icon', 'Delete Space…'],
+    $profileUI->menuLabels(),
+    'secondary click offers the full Space Actions menu',
+);
+$profileUI->closeMenu();
 $addressNode = $profileUI->byLabel('Address');
 check($addressNode !== null && $profileUI->rect($addressNode)[0] < 220, 'address field is placed in the sidebar');
 $dock = $profileUI->byLabel('Personal');
@@ -3443,6 +3451,10 @@ $m27UI->frame(3);
 $m27->addressHovered = true;
 $m27UI->frame(3);
 check($m27UI->byLabel('Copy Link') !== null, 'hovered address bar reveals Copy Link button');
+$m27UI->rightClick(...$m27UI->middle($m27UI->byLabel('Address')));
+$m27UI->frame(2);
+same(['Site Settings', 'Copy Link'], $m27UI->menuLabels(), 'secondary click offers address hover commands');
+$m27UI->closeMenu();
 unset($m27UI, $m27);
 
 // First-launch Onboarding & real Arc / Safari / Dia data importers.

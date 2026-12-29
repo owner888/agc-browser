@@ -3097,5 +3097,9 @@ Revisit Nook NavButton and the AGC-405 grouped toolbar: keep the 30 pt face and 
 
 Revisited AGC-298, Nook 1.7.0 `SidebarBottomBar.swift`, `SpacesList.swift` and Chromium vertical sidebar fixed actions. One geometry reader uses the window theme control height as a floor. Both modes share end controls, centered complete slots, overflow reveal, selection animation and reduced motion. Keep the visual centers of the Mac dock; a source-column inset follows it when the split collapses. Reuse MyPHP variable control targets and ScrollViewReader. No per-frame data query.
 
+### AGC-412 — Share contextual commands instead of simulating hover
+
+Nook 1.7.0 `SpaceContextMenu.swift` and `SpaceView.swift` distinguish commands from pointer feedback. Chromium vertical sidebar buttons group contextual actions; AGC keeps its own Space actions. Declare them once for the ellipsis and header context menu. Also use the same address actions for hover and secondary clicks/holds, preserving the active engine’s settings and validated WebKit site identity. Reuse MyPHP contextMenu (touch hold / secondary click), not another press recognizer. Keep discoverable touch menus and separate drag grips.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
