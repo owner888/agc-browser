@@ -3247,5 +3247,9 @@ AGC-445 isolated a path independent of page creation. In MyPHP 96153ff8 the addr
 
 Run the same uninstrumented Release executable as AGC-446, verifying its bytes against the installed executable. A single XCTest process returned to the original document 26 times; independently sample macOS footprint at each endpoint. The first-to-last dirty change in App-Specific Tag 11 fell from +9,551,872 to +1,064,960 B; do not equate this category with the PHP heap. Malloc categories still grew +32,997,376 B (previously +33,292,288). CoreAnimation increased by 6,635,520 B vs −425,984 B previously, requiring independent characterization. Track this separately instead of inferring a fix from the lower aggregate. No pressure-relief calls, forced GC or diagnostic sampler in the production path.
 
+### AGC-448 — Retain one input-document refresh after the CoreAnimation control
+
+The first three Home/return cycles of AGC-446 used 294912, 589824 and 884736 B more CoreAnimation dirty memory than the pre-change control. With the callback fix alone, repeated endpoints remained in the old range; disabling only the duplicate trait refresh also returned to 81920/507904/81920 B. Empty drafts alone did not reproduce the same per-round staircase. These are category observations, not a layer census. MyPHP 7e191641 keeps the outgoing document update before endEditing. After the temporary runtime headers expired, two diagnostic builds failed (zend_config.h and build-defs.h). Restored generated header inputs in an isolated copy using the source configure rule and matching 8.5.12 simulator metadata. Verified the same PHP and libffi archives. No change to release assets or the global SDK.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
