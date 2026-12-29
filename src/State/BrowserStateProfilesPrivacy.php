@@ -155,7 +155,11 @@ trait BrowserStateProfilesPrivacy
                     return;
                 }
             }
+            $changed = $id !== $this->spaces->selection;
             $this->spaces->select($id);
+            if ($changed && $this->profiles->webKitWorkspace) {
+                $this->clearTabPreviews();
+            }
             $next = $this->selectedBySpace[$id] ?? '';
             if (!isset($this->tabs->items[$next]) || !$this->tabVisibleInSpace($this->tabs->items[$next], $id)) {
                 $live = array_values(array_filter(

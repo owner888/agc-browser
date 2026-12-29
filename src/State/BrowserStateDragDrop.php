@@ -359,6 +359,7 @@ trait BrowserStateDragDrop
                 $this->saved->toggleFolder($parentId, true);
             }
             $this->tabs->update($tab, ['savedId' => $id]);
+            unset($this->tabPreviews[$tab]);
             if ($row['favicon'] !== null && ($this->preview === null || $png !== null)) {
                 $this->savedImages[$id] = $row['favicon'];
             }

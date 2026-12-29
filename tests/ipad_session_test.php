@@ -251,6 +251,43 @@ try {
     $settings->saveSiteDisplay('', ['example.com' => 'desktop']);
     $settings->saveSiteDisplay(null, []);
     same([], $open()->profiles->siteDisplayChoices(), 'website reset forgets choices');
+    // Prove that the cache releases the actual pixel owners, not just the visible rows.
+    $cache = new ReflectionProperty(BrowserState::class, 'tabPreviews');
+    $seed = static function (BrowserState $state) use ($cache): array {
+        $refs = $images = [];
+        foreach (array_slice($state->tabs->items, 0, 8, true) as $id => $tab) {
+            $image = MyPHP\UI\Image::fromPixels(320, 240, str_repeat("\0", 320 * 240 * 4));
+            $images[$id] = [$tab['url'], $image];
+            $refs[$id] = WeakReference::create($image);
+        }
+        $cache->setValue($state, $images);
+        return $refs;
+    };
+    $pool = $open();
+    for ($i = 1; $i <= 8; ++$i) {
+        $pool->openTab();
+        $pool->tabs->commit($pool->tabs->selection, "https://example.com/$i");
+    }
+    $here = $pool->spaces->selection;
+    $there = $pool->spaces->create('Preview cleanup', null);
+    $refs = $seed($pool);
+    $pool->switchSpace($here);
+    same(8, count($cache->getValue($pool)), 'same Space keeps its previews');
+    $pool->overviewVisible = true;
+    $pool->switchSpace($there);
+    check(
+        !$pool->overviewVisible && array_all($refs, static fn($r) => $r->get() === null),
+        'Space switch releases all eight preview rasters',
+    );
+    $pool->switchSpace($here);
+    $pool->removeConfirmedSpace($there);
+    $refs = $seed($pool);
+    $pool->closeTab('tab-1');
+    check($refs['tab-1']->get() === null && $refs['tab-2']->get() !== null, 'closing only releases its preview');
+    $pool->resignWebKitWorkspace();
+    check(array_all($refs, static fn($r) => $r->get() === null), 'backgrounding clears every preview');
+    $pool->windowClosed();
+
     $icons = $open();
     $icons->openTab();
     $url = 'https://example.com/home';
@@ -265,7 +302,9 @@ try {
     $icons->tabs->update('tab-1', ['showWeb' => true]);
     $send($icons, $url);
     same([], $open()->saved->items, 'a live icon writes no saved site');
+    $refs = $seed($icons);
     $icons->pinTab('tab-1', 'favorite');
+    check($refs['tab-1']->get() === null, 'saved destinations retain icons but not overview rasters');
     $favorite = $icons->tabs->active()['savedId'];
     $icons->openTab();
     $icons->tabs->commit('tab-2', $url);

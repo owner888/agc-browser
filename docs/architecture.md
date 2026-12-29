@@ -3181,5 +3181,9 @@ Use an opt-in runner control on a booted simulator. Check only iPad idiom and OS
 
 Use the same AGC-429 Release build inputs (MyPHP 20f4f63e) with the existing 25-sample option. Check the aggregate result, 26 returns to the initial document, then extract the physical, absolute and peak metrics for the one TabCycles test run with xcresulttool. Compare end-of-cycle medians, not RSS or only the final delta. The AGC-308 bundled-page figures are not a control for HTTPS loads.
 
+### AGC-433 — Limit the lifetime of tab previews to ordinary tabs in the active Space
+
+Rechecked Nook 1.7 TabSheetRows.swift (Space-local rows) and Chromium iOS snapshot_tab_helper.mm (avoid stale results). Reuse the existing native thumbnail capture and invalidation counter. Close, sleep and resign already evict previews; now also release them on a Space switch and discard a pinned tab’s preview even if it is being captured. Saved favicons keep their separate ownership and URL checks. No image work on the PHP render path.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

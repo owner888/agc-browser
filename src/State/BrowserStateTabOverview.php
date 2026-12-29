@@ -59,6 +59,7 @@ trait BrowserStateTabOverview
                     && $request === $this->documentRequest
                     && $this->webKitShareURL() === $row['url']
                     && $view === $this->activeView()
+                    && $this->tabs->items[$id]['savedId'] === null
                     && isset($this->sleepableVisits[$id])
                 ) {
                     $this->tabPreviews[$id] = [$row['url'], Image::fromBytes($bytes, 322)];

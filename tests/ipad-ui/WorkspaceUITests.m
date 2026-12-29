@@ -2796,7 +2796,9 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [self capture:@"Tab preview"];
     [done tap];
     [self press:app named:@"New Tab" chinese:@"新标签页"];
-    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:8]);
+    [app typeText:@"www.iana.org/help/example-domains\n"];
+    XCTAssertTrue([app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:25]);
     [self menu:app choose:@"Switch Tab" chinese:@"切换标签页"];
     XCUIElement *select = [self button:app named:@"Switch Tab · Example Domain" chinese:@"切换标签页 · Example Domain"];
     XCTAssertTrue([select waitForExistenceWithTimeout:10]);
@@ -2812,7 +2814,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
         waitForNonExistenceWithTimeout:8]);
     [self capture:@"Removed preview"];
     [self press:app named:@"Done" chinese:@"完成"];
-    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch waitForExistenceWithTimeout:15]);
 }
 - (void)testReader {
     XCUIApplication *app = [self openPreview];
