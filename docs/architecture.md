@@ -3073,5 +3073,9 @@ Nook 1.7.0 `App/Window/WindowView.swift` uses a focus-aware Space background and
 
 Nook 1.7.0 `Navigation/Sidebar/SidebarHeader.swift` places Back, Forward and Reload above the address. `Packages/NookUI/Sources/NookUI/NavButton.swift` separates the symbol from its button. Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` keeps backward and forward commands grouped. The AGC macOS reference uses a 13 pt base × 1.2 symbol, a roughly 32 pt cell and a 2 pt gap. Keep these three actions trailing in a regular iPad sidebar, with touch-only Close and Find in the leading space. The compact stack retains its native navigation affordances.
 
+### AGC-406 — One declaration per adaptive control, starting with popovers
+
+Audit of 4c0fb7e: staging already copies the shared `view.php`, but `BrowserPadCommands` reads tab placement to infer the split, `BrowserWorkspace` emulates toolbar sizing, `BrowserWorkspaceChrome` calculates touch targets, and `BrowserCreateMenu` subtracts a private inset. MyPHP owns standard layout, available space, interaction metrics and presentation; the app owns commands, selection, shared visual choices and engine capabilities. Remove one compensation at a time with a framework regression and the same application fixture. Do not put browser dimensions into the framework. No new feature, storage, rendering hook or compute path.\n\nRevisited the AGC-403 Nook SpaceView and Chromium vertical sidebar references: neither requires channel-specific menu geometry. MyPHP bffe2e56 (UI-POPOVER-02) removes dropdown margins from declarative content. The app now specifies one padding, divider and width. Separators follow the Mac’s existing 12 pt band, not a second iPad rule style. Preserve existing Mac clipping as a separate issue.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

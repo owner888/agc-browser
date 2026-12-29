@@ -119,9 +119,7 @@ final class BrowserCreateMenu
 
     private static function separator(): View
     {
-        // Keep the touch group's breathing room outside the painted rule.
-        $rule = Divider();
-        return (\MyPHP\Device::isTouch() ? VStack(spacing: 0)($rule) : $rule)
+        return Divider()
             ->padding(Edge::vertical, 6)
             ->padding(Edge::horizontal, 10);
     }
@@ -134,9 +132,6 @@ final class BrowserCreateMenu
             $s->shortcutFor($action),
         ));
         $profiles = $s->namedProfiles();
-        // A touch popover adds a panel inset outside its content. The Mac
-        // popover is a separate 230 x 280 pt window with no such inset.
-        $inset = \MyPHP\Device::isTouch() ? App::theme()->space(1) : 0.0;
         return VStack(spacing: 0)(
             $profiles === []
                 ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
@@ -183,9 +178,8 @@ final class BrowserCreateMenu
                 !$s->canOpenTab(),
             ),
         )
-            ->padding(Edge::horizontal, 8 - $inset)
-            ->padding(Edge::vertical, $inset > 0 ? 7 - $inset : 8)
-            ->frame(width: self::WIDTH - (2 * $inset))
+            ->padding(8)
+            ->frame(width: self::WIDTH)
             ->id('create-menu');
     }
 

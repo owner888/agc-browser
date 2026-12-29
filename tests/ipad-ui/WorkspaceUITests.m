@@ -462,7 +462,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([folder waitForExistenceWithTimeout:6]);
     XCTAssertTrue(folder.hittable && easel.hittable);
     XCTAssertEqualWithAccuracy(folder.frame.size.width, 214, 1);
-    XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 53, .5);
+    XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 52, .5);
     [self capture:@"Actions"];
     [[app coordinateWithNormalizedOffset:CGVectorMake(.8, .3)] tap];
     XCTAssertTrue([folder waitForNonExistenceWithTimeout:5]);

@@ -797,11 +797,13 @@ check(
     $workspace->byLabel('Private Browsing') === null && $workspace->byLabel('Settings') === null,
     'desktop create menu has no tablet-only controls',
 );
+$panel = array_find($workspace->root->kids, static fn($n) => $n->role === \MyPHP\UI\Role::POPUP);
+same([230.0, 280.0], array_slice($workspace->rect($panel), 2), 'create content sets the complete popover size');
 same(214.0, $workspace->rect($workspace->byLabel('New Folder'))[2], 'the 230 pt create panel has two 8 pt insets');
 $menuY = static fn(string $title) => $workspace->middle($workspace->byLabel($title))[1];
 same(40.0, $menuY('New Folder') - $menuY('New Space'), 'Arc Create group retains 40 pt rows');
-same(53.0, $menuY('New Easel') - $menuY('New Folder'), 'first rule plus two 6 pt gaps');
-same(53.0, $menuY('New Split') - $menuY('New Boost'), 'second group has the same inset rule');
+same(52.0, $menuY('New Easel') - $menuY('New Folder'), 'first separator takes the same 12 pt as on Mac');
+same(52.0, $menuY('New Split') - $menuY('New Boost'), 'second group has the same inset rule');
 $regular->createMenuVisible = false;
 $workspace->frame(4);
 $workspace->clickLabel('More');
