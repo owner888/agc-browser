@@ -3267,5 +3267,9 @@ A simulator-only native source under the MyPHP ios/native contract reads task_vm
 
 Read Native/TextEngine.php (ctFont by style, fontOf by pointer), Native/CoreText.php (adopt by CFHash), Text/System.php (layout age/limit) and the iOS launcher (takeDocument, setMarkedText, insertText). Count cache entries only at checkpoints; private cache names are tied to the test SDK and never used by product code. Test the real UITextInput implementation on the active Metal view with a weak previous editor, replace a marked prefix, verify the browser draft before navigating and require the editor to be inactive with no marked range on return. Do not drive a WK content view. A synthetic composition is not a system keyboard or an actual IME.
 
+### AGC-453 — Require scene reactivation and natural idle recovery
+
+Drive another simulator app (Settings, without changing preferences), then request the original bundle by ID. Do not infer activation from simctl: sample this scene’s background and activation notifications on the UI thread and verify the original PID. The first fixed 0.8 s delay was too short; wait for the matching activation count before settling. Use a unique temporary profile and remove it after termination. Idle samples at 60 and 300 seconds share a monotonic origin and may reuse the last rendered frame. No cache purge or memory warning is injected.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

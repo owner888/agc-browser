@@ -24,7 +24,7 @@ def build(project, sdk, output):
     entry = project / 'app.php'
     source = entry.read_text()
     for anchor, replacement in [
-        ('$root = App::path(MyPHP\\PathName::UserData);', "$root = sys_get_temp_dir() . '/soak-' . getmypid();"),
+        ('$root = App::path(MyPHP\\PathName::UserData);', "$root = sys_get_temp_dir() . '/' . getenv('AGC_SOAK_ID');"),
         ('$state->startWebKitWorkspace();', """$state->startWebKitWorkspace();
             App::after(1, static fn() => (require __DIR__ . '/Soak.php')($state));
             return;"""),
@@ -63,12 +63,24 @@ def dirty_regions(pid):
 
 def drive(args, sim, bundle):
     data = Path(sim('get_app_container', bundle, 'data'))
-    log = data / 'tmp/agc-soak.jsonl'
-    log.unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(prefix='soak-', dir=data / 'tmp') as tmp:
+        try:
+            collect(args, sim, bundle, Path(tmp))
+        finally:
+            subprocess.run(['xcrun', 'simctl', 'terminate', args.udid, bundle], capture_output=True)
+
+
+def collect(args, sim, bundle, folder):
+    log = folder / 'events.jsonl'
     launch = sim('launch', bundle, env=dict(os.environ, SIMCTL_CHILD_AGC_SOAK_ROUNDS=str(args.rounds),
-                                            SIMCTL_CHILD_AGC_SOAK_MODE=args.mode))
+                                            SIMCTL_CHILD_AGC_SOAK_MODE=args.mode, SIMCTL_CHILD_AGC_SOAK_ID=folder.name,
+                                            SIMCTL_CHILD_AGC_SOAK_BACKGROUND=str(int(args.background)),
+                                            SIMCTL_CHILD_AGC_SOAK_RECOVERY=str(int(args.recovery))))
     pid = int(launch.split(':')[-1])
     expected = [(n, phase) for n in range(args.rounds + 1) for phase in ('full', 'return')]
+    if args.recovery:
+        expected.extend((args.rounds, phase) for phase in ('idle60', 'idle300', 'resumed'))
+    trips = 0
     pos = 0
     frames = 0
     deadline = time.monotonic() + 90
@@ -87,23 +99,34 @@ def drive(args, sim, bundle):
             if row['pid'] != pid or 'error' in row:
                 raise RuntimeError(row)
             if expected:
-                if row['frames'] <= frames:
+                if row['trips'] != trips:
+                    raise RuntimeError('Missing or unexpected background transition')
+                if row['frames'] <= frames and row['phase'] in ('full', 'return'):
                     raise RuntimeError('Workspace did not render between checkpoints')
                 frames = row['frames']
                 if (row['round'], row['phase']) != expected.pop(0):
                     raise ValueError('Missing or reordered sample')
             elif row.get('done') != args.rounds:
                 raise ValueError('Missing completion marker')
-            if row.get('phase') not in ('full', None):
+            phase = row.get('phase')
+            if phase and phase != 'full':
                 row['dirty'] = dirty_regions(pid)
-                (data / 'tmp' / f'soak-{pid}' / f"{row['round']}-{row['phase']}").touch(exist_ok=False)
-            dest.write(json.dumps(row) + '\n')
+            if phase == 'idle300' or phase == 'full' and args.background:
+                sim('launch', 'com.apple.Preferences', timeout=10)
+                time.sleep(2)
+                if sim('launch', bundle, timeout=10) != launch:
+                    raise RuntimeError('Browser relaunched instead of resuming')
+                trips += 1
+            if phase and (phase != 'full' or args.background):
+                (folder / f"{row['round']}-{phase}").touch(exist_ok=False)
+            dest.write(json.dumps(dict(row, mode=args.mode)) + '\n')
             dest.flush()
             if 'done' in row:
                 print(f'PASS: {args.rounds} measured {args.mode} rounds plus warm-up, pid {pid}')
                 return
-            deadline = time.monotonic() + 90
-    raise TimeoutError('No complete checkpoint for 90 seconds')
+            idle = {'idle60': 60, 'idle300': 240}.get(expected[0][1], 0) if expected else 0
+            deadline = time.monotonic() + 90 + idle
+    raise TimeoutError('Timed out awaiting a complete checkpoint')
 
 
 def main():
@@ -113,6 +136,8 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--rounds', type=int, default=50)
     parser.add_argument('--mode', choices=['direct', 'address', 'input'], default='address')
+    parser.add_argument('--background', action='store_true', help='Switch to Settings and back with 12 tabs')
+    parser.add_argument('--recovery', action='store_true', help='Check after 60 and 300 seconds idle, then resume')
     args = parser.parse_args()
     args.sdk = args.sdk.resolve()
     args.output = args.output.resolve()
@@ -144,7 +169,6 @@ def main():
                 sim('install', app)
                 drive(args, sim, bundle)
             finally:
-                subprocess.run(['xcrun', 'simctl', 'terminate', args.udid, bundle], capture_output=True)
                 sim('install', backup)
                 restored = Path(sim('get_app_container', bundle))
                 run('cmp', backup / 'agc-browser', restored / 'agc-browser')

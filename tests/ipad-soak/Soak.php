@@ -9,16 +9,19 @@ use MyPHP\{App, RunLoop};
 return static function (BrowserState $state): void {
     $rounds = (int) getenv('AGC_SOAK_ROUNDS');
     $mode = getenv('AGC_SOAK_MODE');
+    $background = getenv('AGC_SOAK_BACKGROUND') === '1';
+    $folder = sys_get_temp_dir() . '/' . getenv('AGC_SOAK_ID');
     $metrics = FFI::cdef('
+        int myphp_ext_soak_trips(void);
         int myphp_ext_soak_memory(uint64_t values[4]);
         int myphp_ext_soak_input(int step, const char *url);
     ');
     $memory = FFI::new('uint64_t[4]');
     $views = new WeakMap();
     $pages = new WeakMap();
-    $write = static function (array $data): void {
+    $write = static function (array $data) use ($folder): void {
         file_put_contents(
-            sys_get_temp_dir() . '/agc-soak.jsonl',
+            $folder . '/events.jsonl',
             json_encode(['pid' => getmypid()] + $data, JSON_THROW_ON_ERROR) . "\n",
             FILE_APPEND,
         );
@@ -46,6 +49,7 @@ return static function (BrowserState $state): void {
             $state->allowsWebNavigation() && !$state->tabs->items && !$state->showError,
             'Expected empty online workspace',
         );
+        $expect($metrics->myphp_ext_soak_trips() === 0, 'Expected a single foreground scene');
         if ($state->onboardingVisible) {
             $state->completeOnboarding();
         }
@@ -63,6 +67,8 @@ return static function (BrowserState $state): void {
             $original,
             $metrics,
             $memory,
+            $folder,
+            $background,
         ): void {
             $count = $phase === 'full' ? 12 : 1;
             $expect(
@@ -86,6 +92,7 @@ return static function (BrowserState $state): void {
             // Inspect cache cardinalities only, never copy or export user text.
             $ct = new ReflectionProperty($engine, 'ct');
             $write([
+                'trips' => $metrics->myphp_ext_soak_trips(),
                 'glyphs' => $text->glyphCount(),
                 'lines' => $text->lineCount(),
                 'atlasResets' => $text->resets,
@@ -111,8 +118,8 @@ return static function (BrowserState $state): void {
                 'gc' => gc_status()['collected'],
             ]);
             // Keep the survivor in place until the host finishes the region snapshot.
-            if ($phase !== 'full') {
-                $ack = sys_get_temp_dir() . '/soak-' . getmypid() . '/' . $round . '-' . $phase;
+            if ($phase !== 'full' || $background) {
+                $ack = $folder . '/' . $round . '-' . $phase;
                 // A file write from the host does not notify the MyPHP run loop.
                 $deadline = hrtime(true) + 15_000_000_000;
                 while (!is_file($ack) && hrtime(true) < $deadline) {
@@ -120,6 +127,15 @@ return static function (BrowserState $state): void {
                 }
                 $expect(is_file($ack), 'Missing footprint acknowledgement');
                 unlink($ack);
+                if ($phase === 'full' || $phase === 'idle300') {
+                    $expected = $phase === 'full' ? $round + 1 : ($background ? $round + 2 : 1);
+                    $deadline = hrtime(true) + 8_000_000_000;
+                    while ($metrics->myphp_ext_soak_trips() !== $expected && hrtime(true) < $deadline) {
+                        App::sleep(0.1);
+                    }
+                    $trips = $metrics->myphp_ext_soak_trips();
+                    $expect($trips === $expected, "Expected {$expected} reactivations, got {$trips}");
+                }
             }
         };
         for ($round = 0; $round <= $rounds; $round++) {
@@ -148,6 +164,9 @@ return static function (BrowserState $state): void {
                 App::sleep(0.1);
             }
             $report($round, 'full');
+            if ($background) {
+                App::sleep(0.8);
+            }
             for ($i = 0; $i < 11; $i++) {
                 $state->closeTab($state->tabs->selection);
                 App::sleep(0.1);
@@ -157,6 +176,15 @@ return static function (BrowserState $state): void {
                 $expect($metrics->myphp_ext_soak_input(0, null) === 1, 'Editor still active after submission');
             }
             $report($round, 'return');
+        }
+        if (getenv('AGC_SOAK_RECOVERY') === '1') {
+            $start = hrtime(true);
+            foreach ([60, 300] as $delay) {
+                App::sleep(max(0.0, $delay - ((hrtime(true) - $start) / 1e9)));
+                $report($rounds, 'idle' . $delay);
+            }
+            App::sleep(1.5);
+            $report($rounds, 'resumed');
         }
         $write(['done' => $rounds]);
     } catch (Throwable $e) {
