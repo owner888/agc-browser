@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord, BrowserSpaceRecord, BrowserSpaces};
+use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord, BrowserSpaceRecord, BrowserSpaces, BrowserState};
 use MyPHP\App;
 
 $tabRows = require __DIR__ . '/BrowserTabRows.php';
@@ -307,8 +307,8 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
         // NookDesign.Motion.spring = Animation.snappy(duration: 0.3)
         $favSpring = new \MyPHP\UI\Animation(spring: new \MyPHP\UI\SpringOptions(0.3, 0.15));
         $width = $sidebarWidth - (2 * 8);
-        $columns = min(4, count($displayItems), max(1, (int) floor(($width + 8) / (48 + 8))));
-        $height = (ceil(count($displayItems) / $columns) * 48) + ((ceil(count($displayItems) / $columns) - 1) * 8);
+        [$columns, $pitch] = BrowserState::favoriteGridMetrics(count($displayItems), $width);
+        $height = (ceil(count($displayItems) / $columns) * BrowserState::FAVORITE_PITCH) - BrowserState::FAVORITE_GAP;
         $fill = $spaceTheme === null
             ? Color::primary->opacity(0.045)
             : Color::rgb(\MyPHP\UI\Theme::mix($themeStops[0], $dark ? 0xffffff : 0, $dark ? 0.07 : 0.054));
@@ -327,12 +327,12 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                 \MyPHP\UI\Theme::mix($selectedRGB, $dark ? 0xffffff : 0, $dark ? 0.14 : 0.2),
                 $focused ? 1 : 0.2,
             );
-        $maxHeight = (3 * 48) + (2 * 8);
+        $maxHeight = (3 * BrowserState::FAVORITE_PITCH) - BrowserState::FAVORITE_GAP;
         $scrollable = $touch && $height > $maxHeight;
         $order = $scrollable ? array_column($favorites, 'savedId') : [];
         $grid = fn(array $items) => LazyVGrid(
-            columns: array_fill(0, $columns, GridItem::flexible(minimum: 48)),
-            spacing: 8,
+            columns: array_fill(0, $columns, GridItem::flexible(minimum: BrowserState::FAVORITE_TILE)),
+            spacing: BrowserState::FAVORITE_GAP,
         )(
             Each($items, id: 'id')(function (array $entry) use (
                 $touch,
@@ -348,12 +348,12 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                 $favSpring,
                 $favOrderKey,
                 $columns,
-                $width,
+                $pitch,
             ) {
                 if ($entry['row'] === null) {
                     return RoundedRectangle(cornerRadius: 12)
                         ->fill(Color::primary->opacity(0.1))
-                        ->frame(maxWidth: INF, height: 48)
+                        ->frame(maxWidth: INF, height: BrowserState::FAVORITE_TILE)
                         ->id('fav-tile-placeholder')
                         ->transition(\MyPHP\UI\Declarative\AnyTransition::scale(0.85))
                         ->animation($favSpring, value: $favOrderKey)
@@ -389,7 +389,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                     $move = fn(\MyPHP\UI\Declarative\DragGestureValue $v, bool $ended) => $this->dragFavoriteTile(
                         $id,
                         $columns,
-                        ($width + 8) / $columns,
+                        $pitch,
                         $v->translation->width,
                         $v->translation->height,
                         $ended,
@@ -414,7 +414,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                 }
                 $tile = Button(action: fn() => App::later(fn() => $this->openSaved($id)), label: $tileIcon)
                     ->buttonStyle(ButtonStyle::plain)
-                    ->frame(maxWidth: INF, height: 48)
+                    ->frame(maxWidth: INF, height: BrowserState::FAVORITE_TILE)
                     ->background($active ? $selected : ($hover ? $hoverFill : $fill))
                     ->cornerRadius(12)
                     ->opacity($isDragging ? 0.3 : 1)
@@ -466,9 +466,9 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
         );
         if ($scrollable) {
             $rows = array_chunk($displayItems, $columns);
-            return ScrollView()(LazyVStack(spacing: 8)(
+            return ScrollView()(LazyVStack(spacing: BrowserState::FAVORITE_GAP)(
                 Each($rows, id: static fn(array $row) => $row[0]['id'])(
-                    static fn(array $row) => $grid($row)->frame(maxWidth: INF, height: 48),
+                    static fn(array $row) => $grid($row)->frame(maxWidth: INF, height: BrowserState::FAVORITE_TILE),
                 ),
             ))
                 ->frame(height: $maxHeight)

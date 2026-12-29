@@ -36,6 +36,17 @@ trait BrowserStateDragDrop
 {
     public const SIDEBAR_ROW_HEIGHT = 36.0;
     private const ROW_PITCH = self::SIDEBAR_ROW_HEIGHT + 2.0;
+    public const FAVORITE_TILE = 48.0;
+    public const FAVORITE_GAP = 8.0;
+    public const FAVORITE_PITCH = self::FAVORITE_TILE + self::FAVORITE_GAP;
+
+    /** @return array{int, float} Column count and horizontal pitch for the visible grid or insertion preview. */
+    public static function favoriteGridMetrics(int $count, float $width): array
+    {
+        $available = max(1.0, $width) + self::FAVORITE_GAP;
+        $columns = max(1, min(4, $count, (int) floor($available / self::FAVORITE_PITCH)));
+        return [$columns, $available / $columns];
+    }
 
     /** @return list<string> Space IDs belonging to the active profile (shared Favorites scope). */
     public function profileSpaceIds(): array
@@ -895,12 +906,10 @@ trait BrowserStateDragDrop
                 $this->dropIndex = 0;
                 return true;
             }
-            $width = max(1.0, $favR[2]);
             $count = count($favs) + ($sourceKind === BrowserSavedItems::FAVORITE ? 0 : 1);
-            $cols = min(4, max(1, $count), max(1, (int) floor(($width + 8.0) / (48.0 + 8.0))));
-            $colW = max(1.0, ($width + 8.0) / $cols);
+            [$cols, $colW] = self::favoriteGridMetrics($count, $favR[2]);
             $col = min(max(0, (int) round(($px - $favR[0]) / $colW)), $cols);
-            $row = max(0, (int) floor(($py - $favR[1]) / 56.0));
+            $row = max(0, (int) floor(($py - $favR[1]) / self::FAVORITE_PITCH));
             $idx = min(max(0, ($row * $cols) + $col), count($favs));
             $this->dropIndex = $idx;
             $hit = $favs[min($idx, count($favs) - 1)]->savedId;
@@ -1381,7 +1390,15 @@ trait BrowserStateDragDrop
      * boundary. A touch outside this grid must never unpin a site. */
     public function dragFavoriteTile(string $id, int $columns, float $pitch, float $dx, float $dy, bool $ended): void
     {
-        if ($this->closed || $this->isPrivate() || $columns < 1 || $pitch <= 0 || !is_finite($dx) || !is_finite($dy)) {
+        if (
+            $this->closed
+            || $this->isPrivate()
+            || $columns < 1
+            || !is_finite($pitch)
+            || $pitch <= 0
+            || !is_finite($dx)
+            || !is_finite($dy)
+        ) {
             $this->cancelDrag();
             return;
         }
@@ -1391,16 +1408,33 @@ trait BrowserStateDragDrop
             if ($index === false) {
                 return;
             }
-            $this->grip = ['keys' => $keys, 'index' => $index];
+            $this->grip = ['keys' => $keys, 'index' => $index, 'grid' => [$columns, $pitch]];
             $this->draggingRowId = $id;
-            $this->updateDragPointer($this->savedDisplayTitle($id), $this->savedDisplayIcon($id), 'globe', 24, 24);
+            $this->updateDragPointer(
+                $this->savedDisplayTitle($id),
+                $this->savedDisplayIcon($id),
+                'globe',
+                self::FAVORITE_TILE / 2,
+                self::FAVORITE_TILE / 2,
+            );
         }
         if ($this->grip === null || $this->draggingRowId !== $id) {
             return;
         }
+        if (($this->grip['grid'] ?? null) !== [$columns, $pitch]) {
+            // Keep the invalid grip until lift: later changes are still
+            // part of this gesture, even if the original width returns.
+            if ($ended) {
+                $this->cancelDrag();
+            } else {
+                unset($this->grip['grid']);
+                $this->dropTargetSection = $this->dropIndex = null;
+            }
+            return;
+        }
         ['keys' => $keys, 'index' => $index] = $this->grip;
         $col = ($index % $columns) + (int) round($dx / $pitch);
-        $row = intdiv($index, $columns) + (int) round($dy / 56.0);
+        $row = intdiv($index, $columns) + (int) round($dy / self::FAVORITE_PITCH);
         $target = ($row * $columns) + $col;
         $valid = $col >= 0 && $col < $columns && isset($keys[$target]);
         if (!$ended) {
@@ -1478,7 +1512,7 @@ trait BrowserStateDragDrop
         }
         $favs = $this->profileFavorites();
         $idx = array_find_key($favs, static fn(BrowserSavedRecord $r) => $r->savedId === $id);
-        $steps = (int) round($dx / 56.0);
+        $steps = (int) round($dx / self::FAVORITE_PITCH);
         if ($idx === null || $steps === 0 || count($favs) <= 1) {
             $this->dropTargetSection = 'favorite';
             $this->dropIndicatorId = null;
@@ -1511,7 +1545,7 @@ trait BrowserStateDragDrop
         if ($idx === null || count($favs) <= 1) {
             return;
         }
-        $steps = (int) round($dx / 56.0);
+        $steps = (int) round($dx / self::FAVORITE_PITCH);
         if ($steps === 0) {
             return;
         }
@@ -1648,7 +1682,7 @@ trait BrowserStateDragDrop
         $this->moveSaved($id, $moving->kind, $destParent, $afterId);
     }
 
-    /** @var array{keys:list<string>,index:int,start?:array{float,float}|null,favorite?:array{string,string}|null,originY?:float,depths?:list<int>,height?:int}|null Stable slots from press until lift. */
+    /** @var array{keys:list<string>,index:int,grid?:array{int,float},start?:array{float,float}|null,favorite?:array{string,string}|null,originY?:float,depths?:list<int>,height?:int}|null Stable slots from press until lift. */
     private ?array $grip = null;
 
     /** UIKit clears hover on lift. Resolve from translation in the source

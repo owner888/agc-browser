@@ -3129,5 +3129,9 @@ Nook 1.7.0 `Navigation/Sidebar/SpacesSideBarView.swift` tracks hover; `NookiOS/C
 
 Preserve the AGC-393 first-run flow (Nook 1.7.0 `Onboarding/OnboardingView.swift`, Chromium iOS `ios/chrome/app/scene_controller.mm`). The desktop always chose a row; the touch `ViewThatFits` first candidate had no declared ideal or minimum width, so it also always won. Both clipped edge actions at 375 pt. Use one centered MyPHP FlowLayout with one set of engine IDs, letting intrinsic labels and available space set line breaks. The stage and selected engine remain product state; import remains capability-gated.
 
+### AGC-420 — Keep the Favorite grid and its drop coordinates in sync
+
+Nook 1.7.0 `NookTabsCore/FavoriteDropPreview.swift` models preview positions and `NookiOS/Chrome/FavoritesGrid.swift` accepts a grid drop. Retain the AGC-311/396 distinction between pointer insertion, a direct touch cell and a held scrollable tile. Share column count, pitch, tile height and gap between the drawing and drop calculations. A direct tile grip now captures its geometry with the existing ordered IDs. A changed pitch or column count invalidates that grip through release, even if the previous dimensions return. This is constant work per move, not a saved-items rescan.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

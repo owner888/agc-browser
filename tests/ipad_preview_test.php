@@ -741,6 +741,17 @@ same($beforeOpening, $regular->tabs->items, 'saved copies and splits cannot bypa
 check(!$regular->isSplit(), 'a rejected saved website cannot start a split');
 $regular->showError = false;
 $tileOrder = static fn() => array_column($regular->profileFavorites(), 'savedId');
+same([4, 63.0], BrowserState::favoriteGridMetrics(5, 244), 'desktop and touch share a four-column pitch');
+same([3, 60.0], BrowserState::favoriteGridMetrics(5, 172), 'narrow favorites reflow without smaller hit targets');
+$regular->dragFavoriteTile($tiles[0], 4, 63, 0, 56, false);
+$regular->dragFavoriteTile($tiles[0], 3, 60, 0, 56, true);
+same($tiles, $tileOrder(), 'a resize cannot reinterpret a pending favorite drop in a different row');
+$regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, false);
+$regular->dragFavoriteTile($tiles[0], 4, 75, 63, 0, false);
+$regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, false);
+$regular->dragFavoriteTile($tiles[0], 4, 63, 63, 0, true);
+same($tiles, $tileOrder(), 'a width change invalidates the grip even at the same column count');
+same(null, $regular->draggingRowId, 'a rejected drop clears the preview');
 $regular->dragFavoriteTile($tiles[0], 4, 63, 0, 56, false);
 same($tiles, $tileOrder(), 'the live preview does not write the order');
 same(
