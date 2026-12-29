@@ -187,6 +187,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
     $sidebarWidth = $this->sidebarWidth;
     $spaceTheme = $this->activeTheme();
     $dark = $spaceTheme !== null ? $spaceTheme->effectiveDark(App::theme()->dark) : App::theme()->dark;
+    // UIKit's secondary gray nearly disappears over the active blue Space.
+    // Use the desktop hint ink, not a different font or a darker Space.
+    $hintColor = Color::secondary;
+    if (\MyPHP\Device::isTouch()) {
+        static $lightHint = Color::rgb(\MyPHP\UI\Theme::light()->textMuted);
+        static $darkHint = Color::rgb(\MyPHP\UI\Theme::dark()->textMuted);
+        $hintColor = $dark ? $darkHint : $lightHint;
+    }
     $themeStops = $spaceTheme?->stops($dark, $this->window?->isFocused() ?? true) ?? [];
     $folderTint = $spaceTheme !== null ? Color::rgb($spaceTheme->accent()) : Color::accentColor;
     $trackPin = function (string $key, float $h) use ($sidebarWidth): \MyPHP\UI\Declarative\View {
@@ -198,7 +206,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
         })->allowsHitTesting(false);
     };
     $besidePage = $sidebarVisible && !$compact;
-    $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin);
+    $sidebar = $tabRows($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor);
     if ($besidePage) {
         $items = $navigation();
         if (\MyPHP\Device::isTouch() && $tab !== null) {
@@ -208,6 +216,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
     }
     $favoriteGrid = function () use (
         $favorites,
+        $hintColor,
         $savedMenu,
         $sidebarWidth,
         $spaceTheme,
@@ -226,14 +235,14 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
             $hint = VStack(spacing: 8)(
                 Image(systemName: 'star.circle.fill')
                     ->font(Font::system(20, Weight::regular))
-                    ->foregroundStyle($favTargeted ? Color::primary : Color::secondary),
+                    ->foregroundStyle($favTargeted ? Color::primary : $hintColor),
                 VStack(spacing: 2)(
                     Text($candidate === null ? 'Drag to add Favorites' : 'Add to Favorites')
                         ->font(Font::system(13, Weight::semibold))
-                        ->foregroundStyle($favTargeted ? Color::primary : Color::secondary),
+                        ->foregroundStyle($favTargeted ? Color::primary : $hintColor),
                     Text("Favorites keep your most\nused sites and apps close")
                         ->font(Font::system(12, Weight::medium))
-                        ->foregroundStyle(Color::secondary->opacity(0.65))
+                        ->foregroundStyle($hintColor->opacity(0.65))
                         ->multilineTextAlignment(TextAlignment::center),
                 ),
             )
@@ -246,7 +255,11 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                         : ($anyDrag ? Color::primary->opacity(0.05) : Color::clear),
                 )
                 ->cornerRadius(12)
-                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use ($favTargeted, $anyDrag): void {
+                ->overlay(Canvas(static function (GraphicsContext $g, CGSize $s) use (
+                    $favTargeted,
+                    $anyDrag,
+                    $hintColor,
+                ): void {
                     if ($s->width <= 2 || $s->height <= 2) {
                         return;
                     }
@@ -255,7 +268,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                         $p,
                         with: $favTargeted
                             ? Color::primary->opacity(0.5)
-                            : ($anyDrag ? Color::primary->opacity(0.4) : Color::secondary->opacity(0.3)),
+                            : ($anyDrag ? Color::primary->opacity(0.4) : $hintColor->opacity(0.3)),
                         lineWidth: 1,
                     );
                 })->allowsHitTesting(false));
@@ -462,7 +475,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
     if ($sidebarVisible) {
         // Keep the painted bar and the native touch target independent.
         $touch = \MyPHP\Device::isTouch();
-        $addressHint = Color::secondary;
+        $addressHint = $hintColor;
         $addressHeight = 36.0;
         $addrFill = $dark ? Color::white->opacity($this->addressHovered ? 0.15 : 0.10) : Color::black->opacity(0.08);
         $hasPinned = $allPinnedOutline !== [];

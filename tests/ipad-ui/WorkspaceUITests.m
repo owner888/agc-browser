@@ -598,7 +598,15 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:20]);
     XCUIElement *keyboard = app.keyboards.firstMatch;
     if ([keyboard waitForExistenceWithTimeout:4]) {
-        [[app coordinateWithNormalizedOffset:CGVectorMake(0.95,0.24)] tap];
+        // The keyboard moves the palette while the scene is settling. Dismiss
+        // in the outer document margin, not near the moving search field.
+        XCUIElement *panel = [self button:app named:@"Address Search Panel" chinese:@"地址搜索面板"];
+        XCTAssertTrue([panel waitForExistenceWithTimeout:6]);
+        XCUICoordinate *outside = [[app.windows.firstMatch coordinateWithNormalizedOffset:CGVectorMake(1,.16)]
+                                    coordinateWithOffset:CGVectorMake(-8,0)];
+        XCTAssertGreaterThan(outside.screenPoint.x, CGRectGetMaxX(panel.frame));
+        [outside tap];
+        XCTAssertTrue([panel waitForNonExistenceWithTimeout:6]);
         XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
     }
     return app;

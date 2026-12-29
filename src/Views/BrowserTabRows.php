@@ -5,7 +5,7 @@ declare(strict_types=1);
 use AgcBrowser\{BrowserSavedItems, BrowserSavedRecord};
 use MyPHP\App;
 
-return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin) {
+return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTint, $trackPin, $hintColor) {
     $sidebarWidth = $this->sidebarWidth;
     $touch = \MyPHP\Device::isTouch();
     $rowHeight = \AgcBrowser\BrowserState::SIDEBAR_ROW_HEIGHT;
@@ -521,7 +521,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     ->frame(maxWidth: INF, height: $rowHeight, alignment: Alignment::leading),
             )
                 ->foregroundStyle(
-                    $this->draftNewTab ? Color::primary : Color::secondary,
+                    $this->draftNewTab ? Color::primary : $hintColor,
                 )
                 ->buttonStyle(ButtonStyle::plain)
                 ->background(Color::primary->opacity($this->draftNewTab ? 0.12 : ($this->newTabHovered ? 0.045 : 0)))

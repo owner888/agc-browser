@@ -351,6 +351,34 @@ same(
     [$gradientIn($plainUI, [0.0, 0.0, 1120.0, 760.0]), $keyed($plainUI, 'private-tint')],
     'a window on a Space without a theme is filled top to bottom from the system accent, and carries no tint',
 );
+$padView = Content::file(__DIR__ . '/../view.php', new BrowserState(BrowserProfiles::memory()))->view;
+$padChrome = new Headless(
+    static function (\MyPHP\UI\Context $c) use ($padView): void {
+        $c->windowSafeArea = $c->safeArea = [53.0, 0.0, 10.0, 0.0];
+        $padView($c);
+    },
+    867,
+    773,
+);
+$padChrome->rt->touch = true;
+$padChrome->theme = \MyPHP\UI\Theme::phone(false);
+\MyPHP\Device::setType(\MyPHP\DeviceType::Pad);
+try {
+    $padChrome->frame(3);
+} finally {
+    \MyPHP\Device::setType(null);
+}
+check(
+    $gradientIn($padChrome, [0.0, 0.0, 867.0, 773.0]) !== null,
+    'the Space gradient reaches both system margins of a floating tablet window',
+);
+same(105.0, $padChrome->rect($keyed($padChrome, 'address-bar'))[1], 'the address stays 52 pt below system controls');
+same(
+    ($systemDark ? \MyPHP\UI\Theme::dark() : \MyPHP\UI\Theme::light())->textMuted,
+    $padChrome->byText('Drag to add Favorites')?->ts?->color,
+    'the tablet Favorites hint uses the same secondary ink as desktop',
+);
+unset($padChrome, $padView);
 $privateTint = $keyed($privateUI, 'private-tint');
 same(
     [

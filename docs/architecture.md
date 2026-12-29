@@ -3065,5 +3065,9 @@ Reference: Nook 1.7.0 `App/Window/WindowView.swift`, `Nook/Components/Sidebar/{S
 
 Nook 1.7.0 `Nook/Components/Sidebar/SpaceSection/SpaceView.swift` separates contextual commands from New Tab. Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` keeps tools in the toolbar. AGC macOS’s + menu is the product reference. Share exactly six commands and their availability. Use the address row for More on iPad so the rest remain discoverable without a Mac menu bar. Both presentations block shortcuts and address drops. Account for MyPHP’s touch panel padding rather than copying a width from the desktop content view.
 
+### AGC-404 — Extend the Space background only, not the hit regions
+
+Nook 1.7.0 `App/Window/WindowView.swift` uses a focus-aware Space background and Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` separates the toolbar surface from its controls. MyPHP can extend just this noninteractive gradient into container insets. Neither content, gestures nor the keyboard get a different safe area. Resolve hint colors from the desktop light/dark themes to avoid UIKit’s neutral gray over the blue tint. No image generation, native capture hook or new platform API is needed.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

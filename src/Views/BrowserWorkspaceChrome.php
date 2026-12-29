@@ -236,6 +236,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     return ZStack(alignment: Alignment::topLeading)(
         \AgcBrowser\BrowserSpaceChrome::windowBackground($this, $spaceTheme, $dark)
             ->frame(maxWidth: INF, maxHeight: INF)
+            ->ignoresSafeArea(SafeAreaRegions::container)
             ->allowsHitTesting(false),
         \AgcBrowser\BrowserLibraryOverlay::pushContainer(
             $this,
