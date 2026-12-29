@@ -3193,5 +3193,9 @@ Recheck AGC-423 and Nook SettingsWindow.swift pane ownership. MyPHP already call
 
 Extend M2.4 lazy restoration (Nook DeviceState and TabsController). A window needs restored rows and one selected page, not an archive or download catalog. Use BrowserProfiles’ existing per-profile factories directly at first use. No new cache, SQLite query, engine path or native API. A virtual getter still loaded both stores because reactive binding enumerates the state with get_object_vars. Test both deferred load and first access after real layout. Measure responsiveness with XCTApplicationLaunchMetric, not network completion. Process starts may reuse OS caches.
 
+### AGC-436 — Retain aggregate XCTest failure evidence
+
+Separate build-for-testing from test-without-building with the same browser-free control as AGC-431. Both builds work. In 27.2 the runner again waits inside XCTestCase._waitForPendingCrashlogsIfNeeded, not a browser action. A longer timeout did not fix it. Keep aggregate JSON and report the failing test even if a retry logs a successful empty suite; preserve failing xcodebuild status. Do not suppress OS reports, restart host services, or infer causation from the locked login session.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

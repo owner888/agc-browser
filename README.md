@@ -21,7 +21,7 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-If XCUITest hangs at teardown, run `sh scripts/check-ipad-runner.sh "$UDID"` first on a booted iPad simulator. It runs one XCTest control with a 60-second test allowance, without launching the browser. The printed evidence directory contains `runner.log` and `runner.xcresult`. A timeout or an empty retry suite is not a pass. Keep product UI acceptance separate.
+If XCUITest hangs at teardown, run `sh scripts/check-ipad-runner.sh "$UDID"` first on a booted iPad simulator. It runs one XCTest control with a 60-second test allowance, without launching the browser. The printed evidence directory contains `runner.log`, `runner.xcresult` and, when the result bundle is readable, `summary.json` even after a test failure. A timeout or an empty retry suite is not a pass. Keep product UI acceptance separate.
 
 The first-run engine picker wraps the same five choices as the window narrows. For `testSharedWelcome`, use a fresh disposable profile and `AGC_TEST_WINDOW_RESIZE=1` to exercise selection across resize, Back and relaunch.
 
