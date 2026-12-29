@@ -54,6 +54,7 @@ $compose = function (bool $compact) use ($workspace, $tabRow, $openTab, $selecti
         $this->preview !== null
         && !$this->libraryVisible
         && !$this->createMenuVisible
+        && !$this->moreMenuVisible
         && !$this->readerVisible
         && !$this->overviewVisible
     ) {

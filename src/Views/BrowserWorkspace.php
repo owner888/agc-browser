@@ -554,6 +554,9 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $compact) 
                         ->buttonStyle(ButtonStyle::borderless)
                         ->help('Copy Link')
                     : null,
+                $touch && $this->canStartPrivateBrowsing()
+                    ? \AgcBrowser\BrowserCreateMenu::more($this)
+                    : null,
                 $trackPin('address-bar', $addressHeight),
             )
                 ->padding(Edge::horizontal, 10)

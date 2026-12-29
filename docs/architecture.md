@@ -3061,5 +3061,9 @@ For build 2 an empty AWAITING_UPLOAD record appeared during Xcode export, before
 
 Reference: Nook 1.7.0 `App/Window/WindowView.swift`, `Nook/Components/Sidebar/{SpaceSection/SplitTabRow,PinnedButtons/PinnedGrid}.swift` (selection and drop destination belong to the source list), Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` (window-owned actions). Neither provides AGC’s desktop chrome. Follow the actual 633536a macOS composition, not the old tablet defaults. MyPHP UI-SPLIT-05 (0508cae5, guide a2ab17ae) lets the existing tagged controls opt into small metrics. Keep one 36 pt source row, 38 pt pitch for drag, 16 pt fallback icon and 13 pt medium title. No scaling of web content. Render a 36 pt address bar with 12 pt title and 11.5 pt magnifier, keep the 44 pt address and dock button targets. Retain a 44 pt wide grip, never make a scrolling title drag. This changes touch row density: check adjacent taps on hardware.
 
+### AGC-403 — The + popover is for creation, not all iPad commands
+
+Nook 1.7.0 `Nook/Components/Sidebar/SpaceSection/SpaceView.swift` separates contextual commands from New Tab. Chromium iOS `ios/chrome/browser/toolbar/ui/vertical_sidebar_view_controller.mm` keeps tools in the toolbar. AGC macOS’s + menu is the product reference. Share exactly six commands and their availability. Use the address row for More on iPad so the rest remain discoverable without a Mac menu bar. Both presentations block shortcuts and address drops. Account for MyPHP’s touch panel padding rather than copying a width from the desktop content view.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

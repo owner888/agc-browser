@@ -793,11 +793,21 @@ $regular->removeSaved($books);
 $workspace->frame(3);
 $workspace->clickLabel('Actions');
 $workspace->frame(3);
-check($workspace->byLabel('Private Browsing') !== null, 'iPad create menu offers private mode');
+check(
+    $workspace->byLabel('Private Browsing') === null && $workspace->byLabel('Settings') === null,
+    'desktop create menu has no tablet-only controls',
+);
+same(214.0, $workspace->rect($workspace->byLabel('New Folder'))[2], 'the 230 pt create panel has two 8 pt insets');
 $menuY = static fn(string $title) => $workspace->middle($workspace->byLabel($title))[1];
 same(40.0, $menuY('New Folder') - $menuY('New Space'), 'Arc Create group retains 40 pt rows');
 same(53.0, $menuY('New Easel') - $menuY('New Folder'), 'first rule plus two 6 pt gaps');
 same(53.0, $menuY('New Split') - $menuY('New Boost'), 'second group has the same inset rule');
+$regular->createMenuVisible = false;
+$workspace->frame(4);
+$workspace->clickLabel('More');
+$workspace->frame(3);
+check($regular->moreMenuVisible && !$regular->canUsePadCommands(), 'the tools popover owns command routing');
+check($workspace->byLabel('New Folder') === null, 'tools do not duplicate creation rows');
 $workspace->clickLabel('Private Browsing');
 App::dispatch();
 $workspace->frame(3);

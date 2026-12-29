@@ -163,6 +163,7 @@ final class BrowserState
     public bool $siteSettingsVisible = false;
     /** The sidebar's create menu, Arc's popover above its + (BrowserCreateMenu). */
     public bool $createMenuVisible = false;
+    public bool $moreMenuVisible = false;
     /** @var array<string, string> cached site permission states for Site Settings popover */
     public array $siteSettingsPermissions = [];
     // M3.7: Split View, Peek overlay, and External Mini Window mode.

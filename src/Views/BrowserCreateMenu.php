@@ -134,9 +134,9 @@ final class BrowserCreateMenu
             $s->shortcutFor($action),
         ));
         $profiles = $s->namedProfiles();
-        $site = $s->webKitSiteDisplay();
-        $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
-        $keep = BrowserSettingsPages::websiteRetention($s);
+        // A touch popover adds a panel inset outside its content. The Mac
+        // popover is a separate 230 x 280 pt window with no such inset.
+        $inset = \MyPHP\Device::isTouch() ? App::theme()->space(1) : 0.0;
         return VStack(spacing: 0)(
             $profiles === []
                 ? self::row($s, 'new-space', 'New Space', 'plus.square.on.square', '', fn() => App::go(
@@ -182,7 +182,33 @@ final class BrowserCreateMenu
                 fn() => $s->requestNewTab(),
                 !$s->canOpenTab(),
             ),
-            $s->canStartPrivateBrowsing() ? self::separator() : null,
+        )
+            ->padding(Edge::horizontal, 8 - $inset)
+            ->padding(Edge::vertical, $inset > 0 ? 7 - $inset : 8)
+            ->frame(width: self::WIDTH - (2 * $inset))
+            ->id('create-menu');
+    }
+
+    /** Page and window commands that desktop exposes outside its + popover. */
+    public static function more(BrowserState $s): View
+    {
+        return BrowserSidebarMenu::iconButton(
+            $s,
+            'sidebar-more',
+            'More',
+            'ellipsis.circle',
+            fn() => $s->moreMenuVisible = !$s->moreMenuVisible,
+            36,
+            symbol: Image(systemName: 'ellipsis.circle')->font(Font::system(14))->foregroundStyle(Color::secondary),
+        )->popover(isPresented: $s->moreMenuVisible, content: fn() => self::tools($s), arrowEdge: Edge::bottom);
+    }
+
+    private static function tools(BrowserState $s): View
+    {
+        $site = $s->webKitSiteDisplay();
+        $restore = new \Binding(fn() => $s->restoreSession, fn(bool $on) => $s->setRestoreSession($on));
+        $keep = BrowserSettingsPages::websiteRetention($s);
+        return VStack(spacing: 0)(
             $s->canStartPrivateBrowsing()
                 ? self::row($s, 'private', 'Private Browsing', 'eye.slash', '', fn() => $s->startPrivateBrowsing())
                 : null,
@@ -273,14 +299,14 @@ final class BrowserCreateMenu
                 : null,
         )
             ->padding(8)
-            ->frame(width: $s->profiles->webKitWorkspace ? 284 : self::WIDTH)
-            ->id('create-menu');
+            ->frame(width: 284)
+            ->id('browser-tools');
     }
 
     /** The popover closes, then the row's action runs, on the next turn as a menu's does. */
     private static function run(BrowserState $s, Closure $action): void
     {
-        $s->createMenuVisible = false;
+        $s->createMenuVisible = $s->moreMenuVisible = false;
         $s->libraryHover = '';
         App::later($action);
     }

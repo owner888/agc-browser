@@ -99,7 +99,7 @@ final class BrowserSettingsPages
     public static function websiteRetention(BrowserState $s): Binding
     {
         return new Binding($s->keepsWebsiteData(...), static function (bool $on) use ($s): void {
-            $s->createMenuVisible = $s->settingsPresented = false;
+            $s->moreMenuVisible = $s->settingsPresented = false;
             $s->libraryHover = '';
             App::later(static function () use ($s, $on): void {
                 if (!$s->canStartPrivateBrowsing() || !$s->profiles->webKitWorkspace) {

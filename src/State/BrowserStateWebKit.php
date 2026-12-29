@@ -205,6 +205,7 @@ trait BrowserStateWebKit
             || !$emptyLaunch && ($this->addressPanelVisible() || $this->commandPalette->opening)
             || $this->libraryVisible
             || $this->createMenuVisible
+            || $this->moreMenuVisible
             || $this->readerVisible
             || $this->overviewVisible
             || $this->dialog->isVisible
@@ -906,7 +907,7 @@ trait BrowserStateWebKit
             return null;
         }
         $this->dismissAddress();
-        $this->createMenuVisible = false;
+        $this->createMenuVisible = $this->moreMenuVisible = false;
         $this->websiteData->dismiss();
         $this->confirmClearWebKit = false;
         $this->confirmKeepWebKit = false;

@@ -372,7 +372,7 @@ try {
     $ui->rt->reduceMotion = true;
     $ui->theme = MyPHP\UI\Theme::phone(false);
     $ui->frame(3);
-    $ui->clickLabel('Actions');
+    $ui->clickLabel('More');
     $ui->frame(3);
     $ui->clickLabel('Settings');
     App::dispatch();
@@ -396,7 +396,7 @@ try {
     $ui->clickText('Cancel');
     $ui->frame(4);
     check(!$s->keepsWebsiteData() && !$s->confirmKeepWebKit, 'cancelling leaves website retention off');
-    $ui->clickLabel('Actions');
+    $ui->clickLabel('More');
     $ui->frame(3);
     $ui->clickLabel('Restore tabs on startup');
     $ui->frame(2);
@@ -506,7 +506,7 @@ try {
     $panel->theme = MyPHP\UI\Theme::phone(false);
     $panel->frame(3);
     foreach (['Cancel', 'Clear'] as $action) {
-        $panel->clickLabel('Actions');
+        $panel->clickLabel('More');
         $panel->frame(3);
         $panel->clickLabel('Clear Site Data…');
         App::dispatch();
@@ -522,7 +522,7 @@ try {
     check(!$reset->isSplit() && $reset->restoreSession && $open()->tabs->items === [], 'no split or restore replay');
     check(!$reset->keepsWebsiteData(), 'tab restoration does not retain sign-ins');
     foreach (['Cancel', 'Save'] as $action) {
-        $panel->clickLabel('Actions');
+        $panel->clickLabel('More');
         $panel->frame(3);
         $panel->clickLabel('Keep website data');
         App::dispatch();
@@ -559,7 +559,7 @@ try {
     check(!$reset->controlWebKitDownload($active, 80, 'defer'), 'no stale checkpoint');
     unset($reset->webKitTransfers[$active]);
     $panel->frame(3);
-    $panel->clickLabel('Actions');
+    $panel->clickLabel('More');
     $panel->frame(3);
     $panel->clickLabel('Keep website data');
     App::dispatch();

@@ -437,7 +437,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:6]);
     [self capture:@"Document"];
     // The first tap at this link must only dismiss the popover.
-    [[self button:app named:@"Actions" chinese:@"操作"] tap];
+    [[self button:app named:@"More" chinese:@"更多"] tap];
     XCUIElement *choice = [self button:app named:@"Private Browsing" chinese:@"无痕浏览"];
     XCTAssertTrue([choice waitForExistenceWithTimeout:6]);
     [link tap];
@@ -456,17 +456,20 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([actions waitForExistenceWithTimeout:6]);
     [actions tap];
     XCUIElement *start = [self button:app named:@"Private Browsing" chinese:@"无痕浏览"];
-    XCTAssertTrue([start waitForExistenceWithTimeout:6]);
+    XCTAssertFalse(start.exists);
     XCUIElement *folder = [self button:app named:@"New Folder" chinese:@"新建文件夹"];
     XCUIElement *easel = [self button:app named:@"New Easel" chinese:@"新建画板"];
+    XCTAssertTrue([folder waitForExistenceWithTimeout:6]);
     XCTAssertTrue(folder.hittable && easel.hittable);
-    XCTAssertLessThan(CGRectGetMinY(folder.frame), CGRectGetMinY(start.frame));
+    XCTAssertEqualWithAccuracy(folder.frame.size.width, 214, 1);
     XCTAssertEqualWithAccuracy(CGRectGetMidY(easel.frame) - CGRectGetMidY(folder.frame), 53, .5);
     [self capture:@"Actions"];
     [[app coordinateWithNormalizedOffset:CGVectorMake(.8, .3)] tap];
-    XCTAssertTrue([start waitForNonExistenceWithTimeout:5]);
-    [actions tap];
+    XCTAssertTrue([folder waitForNonExistenceWithTimeout:5]);
+    [self press:app named:@"More" chinese:@"更多"];
     XCTAssertTrue([start waitForExistenceWithTimeout:6]);
+    XCTAssertFalse(folder.exists);
+    [self capture:@"Browser tools"];
     [start tap];
     XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];
     XCTAssertTrue([close waitForExistenceWithTimeout:10]);
@@ -620,7 +623,11 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCTAssertTrue([keyboard waitForNonExistenceWithTimeout:8]);
 }
 - (void)menu:(XCUIApplication *)app choose:(NSString *)title chinese:(NSString *)zh {
-    [[self button:app named:@"Actions" chinese:@"操作"] tap];
+    if ([@[@"New Space", @"New Folder", @"New Easel", @"New Boost", @"New Split", @"New Tab"] containsObject:title]) {
+        [self press:app named:@"Actions" chinese:@"操作"];
+    } else {
+        [self press:app named:@"More" chinese:@"更多"];
+    }
     XCUIElement *choice = [self button:app named:title chinese:zh];
     XCTAssertTrue([choice waitForExistenceWithTimeout:8]);
     [choice tap];
@@ -933,7 +940,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [app launch];
 }
 - (void)toggleRestore:(XCUIApplication *)app from:(BOOL)enabled {
-    [self press:app named:@"Actions" chinese:@"操作"];
+    [self press:app named:@"More" chinese:@"更多"];
     XCUIElement *restore = [app.switches matchingPredicate:[NSPredicate predicateWithFormat:
         @"label IN {'Restore tabs on startup','启动时恢复标签页'}"]].firstMatch;
     XCTAssertTrue([restore waitForExistenceWithTimeout:8]);
@@ -2621,7 +2628,7 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     XCUIElement *source = [app.webViews.staticTexts matchingPredicate:
         [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
     XCTAssertTrue([source waitForExistenceWithTimeout:25]);
-    [self press:app named:@"Actions" chinese:@"操作"];
+    [self press:app named:@"More" chinese:@"更多"];
     XCUIElement *reader = [self button:app named:@"Reading" chinese:@"阅读"];
     XCTAssertTrue([reader waitForExistenceWithTimeout:8]);
     XCUIElement *translate = [self button:app named:@"Translate Page" chinese:@"翻译页面"];

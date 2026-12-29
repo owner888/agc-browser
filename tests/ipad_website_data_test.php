@@ -31,7 +31,7 @@ $settle = static function () use ($ui, &$now): void {
     $ui->frame(3);
 };
 $settle();
-$ui->clickLabel('Actions');
+$ui->clickLabel('More');
 $settle();
 $ui->clickLabel('Website Data');
 $settle();
@@ -70,7 +70,7 @@ check(!$data->visible && $data->filtered() === [] && $data->query === '', 'dismi
 $s->tabs->commit($s->tabs->selection, 'https://example.com/');
 $s->tabs->update($s->tabs->selection, ['showWeb' => true, 'secureContent' => true, 'loading' => false]);
 $settle();
-$ui->clickLabel('Actions');
+$ui->clickLabel('More');
 $settle();
 $ui->clickLabel('Site Permissions…');
 $settle();

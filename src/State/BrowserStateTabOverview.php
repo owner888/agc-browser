@@ -88,6 +88,7 @@ trait BrowserStateTabOverview
             && !$this->readerVisible
             && !$this->libraryVisible
             && !$this->createMenuVisible
+            && !$this->moreMenuVisible
             && !$this->themeEditorVisible
             && !$this->dialog->isVisible
             && !$this->addressPanelVisible()
