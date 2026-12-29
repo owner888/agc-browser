@@ -3145,5 +3145,9 @@ Nook 1.7.0 `NookiOS/Chrome/FavoritesGrid.swift` and Chromium iOS `url_drag_drop_
 
 Nook 1.7.0 `Nook/Components/Settings/SettingsWindow.swift` retains pane history, Chromium iOS `scene_controller.mm` presents from the current scene. MyPHP UI-PRESENT-01 (`eb35ceb9`) derives an auxiliary-window preference from size classes, independent of pointer activity. Use the same Settings request with an optional desktop scene host. Resolve once per request. Keep the singleton menu window when no browser is open, keep specialist panes explicit, and gate storage, private sessions and onboarding separately. No engine or FFI change.
 
+### AGC-424 — Use the same action IDs for menu and keyboard
+
+Nook 1.7.0 KeyboardShortcutManager.swift checks conflicts, while NookiOS BrowserModel+Seams leaves detection empty. As in AGC-285 use UIKit scene responders, not page detection or a global key monitor. Desktop menu, displayed hints and tablet command masks derive from BrowserShortcuts. Retain Command-J alongside the desktop Downloads default. Resolve bindings only when profile shortcuts or command scope change; after dispatch verify the tab, overlay and private scope again. IOS-KEY-COMMA (7c395205) fixes both native and PHP allowlists.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

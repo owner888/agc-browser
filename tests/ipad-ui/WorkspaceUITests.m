@@ -3270,26 +3270,43 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
 }
 #endif
 
+- (void)testSettingsShortcut {
+    XCUIApplication *app = [self openPreview];
+    XCUIElement *more = [self button:app named:@"More" chinese:@"更多"];
+    XCTAssertTrue([more waitForExistenceWithTimeout:10]);
+    [app typeKey:@"," modifierFlags:XCUIKeyModifierCommand];
+    XCUIElement *engine = [self button:app named:@"Search Engine" chinese:@"搜索引擎"];
+    XCTAssertTrue([engine waitForExistenceWithTimeout:8]);
+    [self capture:@"Settings shortcut"];
+    [self press:app named:@"Done" chinese:@"完成"];
+    XCTAssertTrue([engine waitForNonExistenceWithTimeout:8]);
+}
 - (void)testPadCommands {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];
     XCUIElement *title = app.buttons[@"Example Domain"].firstMatch;
     XCTAssertTrue([title waitForExistenceWithTimeout:25]);
-    XCUIElement *start = [self startSearch:app];
+    // The permanent New Tab button cannot identify a draft or selection.
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    void (^expectHost)(NSString *) = ^(NSString *host) {
+        [self expectationForPredicate:[NSPredicate predicateWithFormat:@"value == %@", host]
+                   evaluatedWithObject:address handler:nil];
+        [self waitForExpectationsWithTimeout:10 handler:nil];
+    };
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForExistenceWithTimeout:10]);
+    XCTAssertTrue([app.keyboards.firstMatch waitForExistenceWithTimeout:10]);
+    [self navigate:app to:@"example.org"];
+    expectHost(@"example.org");
     [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForNonExistenceWithTimeout:8]);
+    expectHost(@"example.com");
     XCTAssertTrue(app.webViews.staticTexts.firstMatch.exists);
     [self capture:@"First tab shortcut"];
     [app typeKey:@"9" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForExistenceWithTimeout:8]);
-    [app typeKey:@"1" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForNonExistenceWithTimeout:8]);
+    expectHost(@"example.org");
     [app typeKey:@"w" modifierFlags:XCUIKeyModifierCommand];
-    XCTAssertTrue([start waitForExistenceWithTimeout:8]);
+    expectHost(@"example.com");
     [app typeKey:@"t" modifierFlags:XCUIKeyModifierCommand | XCUIKeyModifierShift];
-    XCTAssertTrue([app.buttons[@"Example Domain"].firstMatch waitForExistenceWithTimeout:25]);
+    expectHost(@"example.org");
     [self capture:@"Reopened by shortcut"];
     [app typeKey:@"n" modifierFlags:XCUIKeyModifierCommand | XCUIKeyModifierShift];
     XCUIElement *close = [self button:app named:@"Close Private Tabs" chinese:@"关闭无痕标签页"];

@@ -78,26 +78,11 @@ trait BrowserStateTabOverview
     public function canUsePadCommands(): bool
     {
         return (
-            $this->canRestorePadTabs()
-            && !$this->closed
-            && !$this->privateWorkspace
+            $this->canUseWorkspaceCommands()
+            && $this->canRestorePadTabs()
             && !$this->isPrivate()
-            && !$this->onboardingVisible
-            && !$this->settingsPresented
-            && !$this->overviewVisible
-            && !$this->readerVisible
-            && !$this->libraryVisible
-            && !$this->createMenuVisible
-            && !$this->moreMenuVisible
-            && !$this->themeEditorVisible
-            && !$this->dialog->isVisible
             && !$this->addressPanelVisible()
             && !$this->commandPalette->opening
-            && !$this->changingStorage
-            && !$this->websiteData->visible
-            && !$this->webKitMediaVisible
-            && !$this->webKitDisplayVisible
-            && !$this->showError
         );
     }
 
@@ -108,9 +93,46 @@ trait BrowserStateTabOverview
         }
     }
 
-    public function runPadCommand(string $id, string $key): void
+    public function canUseWorkspaceCommands(): bool
     {
-        if (!$this->canUsePadCommands() || $this->tabs->selection !== $id) {
+        return (
+            $this->preview !== null
+            && !$this->closed
+            && !$this->privateWorkspace
+            && !$this->onboardingVisible
+            && !$this->settingsPresented
+            && !$this->libraryVisible
+            && !$this->createMenuVisible
+            && !$this->moreMenuVisible
+            && !$this->readerVisible
+            && !$this->overviewVisible
+            && !$this->dialog->isVisible
+            && !$this->themeEditorVisible
+            && !$this->changingStorage
+            && !$this->websiteData->visible
+            && !$this->webKitMediaVisible
+            && !$this->webKitDisplayVisible
+            && !$this->showError
+        );
+    }
+
+    public function runWorkspaceCommand(string $id, string $key): void
+    {
+        if (!$this->canUseWorkspaceCommands() || $this->tabs->selection !== $id) {
+            return;
+        }
+        if (in_array($key, BrowserShortcuts::BASIC, true)) {
+            $tab = $this->tabs->active();
+            match ($key) {
+                'command_bar' => $this->openCommandBar(),
+                'new_tab' => $this->requestNewTab(),
+                'close_tab' => $tab !== null ? $this->closeTab($id) : null,
+                'reload' => $tab !== null && !($tab['loading'] ?? false) ? $this->reload($id) : null,
+                'find' => $this->showFind(),
+            };
+            return;
+        }
+        if (!$this->profiles->webKitWorkspace || !$this->canUsePadCommands()) {
             return;
         }
         if (strlen($key) === 1 && $key >= '1' && $key <= '9') {
@@ -124,18 +146,21 @@ trait BrowserStateTabOverview
         }
         $site = $this->webKitSiteDisplay();
         match ($key) {
-            'T' => $this->reopenClosedTab(),
-            'N' => $this->startPrivateBrowsing(),
-            'n' => $this->openPadWindow(),
-            's' => $this->toggleSidebar(),
-            'y' => $this->openLibrary('history'),
-            'j' => $this->openLibrary('downloads'),
-            '[' => $this->back(),
-            ']' => $this->forward(),
-            'g', 'G' => $this->find->visible ? $this->searchFind(true, $key === 'G') : null,
+            'settings' => $this->presentSettings(),
+            'reopen_tab' => $this->reopenClosedTab(),
+            'private_window' => $this->startPrivateBrowsing(),
+            'new_window' => $this->openPadWindow(),
+            'toggle_sidebar' => $this->toggleSidebar(),
+            'history' => $this->openLibrary('history'),
+            'downloads' => $this->openLibrary('downloads'),
+            'back' => $this->back(),
+            'forward' => $this->forward(),
+            'next_match', 'previous_match' => $this->find->visible
+                ? $this->searchFind(true, $key === 'previous_match')
+                : null,
             '=', '+', '-', '0' => $site ? $this->zoom($key === '0' ? 0 : ($key === '-' ? -1 : 1)) : null,
-            'p' => $site && $this->webKitShareURL() ? $this->printWebKitSite($site) : null,
-            'd' => $this->webKitShareURL() ? $this->togglePinCurrentTab() : null,
+            'print' => $site && $this->webKitShareURL() ? $this->printWebKitSite($site) : null,
+            'pin_tab' => $this->webKitShareURL() ? $this->togglePinCurrentTab() : null,
             default => null,
         };
     }

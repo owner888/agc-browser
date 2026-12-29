@@ -51,34 +51,8 @@ $compose = function (\MyPHP\UI\Declarative\Env $env, bool $touch) use ($workspac
     if ($this->onboardingVisible || $this->settingsPresented) {
         return $root;
     }
-    if (
-        $this->preview !== null
-        && !$this->libraryVisible
-        && !$this->createMenuVisible
-        && !$this->moreMenuVisible
-        && !$this->readerVisible
-        && !$this->overviewVisible
-    ) {
-        $commands = [
-            ',' => $this->presentSettings(...),
-            'l' => $this->openCommandBar(...),
-            't' => $this->requestNewTab(...),
-            'w' => fn() => $tab !== null ? $this->closeTab($tab['id']) : null,
-            'r' => fn() => $tab !== null && !($tab['loading'] ?? false) ? $this->reload($tab['id']) : null,
-            'f' => $this->showFind(...),
-        ];
-        foreach ($commands as $letter => $action) {
-            $root->onKeyPress($letter, static function (KeyPress $key) use ($action) {
-                if ($key->modifiers !== [EventModifiers::command]) {
-                    return KeyPressResult::ignored;
-                }
-                App::later($action);
-                return KeyPressResult::handled;
-            });
-        }
-    }
-    // One active Space owns the iPad scene's appearance. Return to the
-    // system preference for private browsing, reset or an unthemed Space.
+
+    // Let the active Space own the scene, otherwise use the system appearance.
     if ($this->preview !== null) {
         $root->preferredColorScheme(match ($this->activeTheme()?->appearance) {
             'dark' => ColorScheme::dark,

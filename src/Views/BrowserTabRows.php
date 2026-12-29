@@ -459,7 +459,7 @@ return function ($sidebar, $tabRow, $openTab, $savedMenu, $rowAction, $folderTin
                     Text('New Tab')->font($rowFont),
                     Spacer(),
                     $this->newTabHovered
-                        ? Text('⌘T')
+                        ? Text(verbatim: \AgcBrowser\BrowserShortcuts::hint($this, 'new_tab'))
                             ->font(Font::system(11, Weight::medium))
                             ->foregroundStyle(Color::secondary)
                             ->accessibilityHidden(true)

@@ -450,7 +450,7 @@ final class BrowserApplication
                 }
                 $target->presentSettings($settings->show(...));
             }),
-            'CmdOrCtrl+,',
+            BrowserShortcuts::FIXED['settings'],
             id: 'browser-settings',
         );
         // Apple HIG: Settings… sits in the app menu under About, as a SwiftUI Settings scene puts it; the app menu is macOS's alone, so elsewhere it stays in View.
@@ -531,13 +531,13 @@ final class BrowserApplication
                 new MenuItem(
                     String(localized: 'New Window'),
                     fn() => App::later($this->newWindow(...)),
-                    'CmdOrCtrl+N',
+                    BrowserShortcuts::FIXED['new_window'],
                     id: 'browser-new-window',
                 ),
                 new MenuItem(
                     String(localized: 'New Private Window'),
                     fn() => App::later(fn() => App::go($this->openPrivateFromMenu(...))),
-                    'CmdOrCtrl+Shift+N',
+                    BrowserShortcuts::FIXED['private_window'],
                     id: 'browser-new-private',
                 ),
                 MenuItem::separator(),
@@ -623,17 +623,17 @@ final class BrowserApplication
                 new MenuItem(
                     String(localized: 'Back'),
                     $this->action(fn(BrowserState $s) => $s->back()),
-                    'CmdOrCtrl+[',
+                    BrowserShortcuts::FIXED['back'],
                 ),
                 new MenuItem(
                     String(localized: 'Forward'),
                     $this->action(fn(BrowserState $s) => $s->forward()),
-                    'CmdOrCtrl+]',
+                    BrowserShortcuts::FIXED['forward'],
                 ),
                 new MenuItem(
                     String(localized: 'Reload'),
                     $this->action(fn(BrowserState $s) => $s->reload()),
-                    'CmdOrCtrl+R',
+                    BrowserShortcuts::FIXED['reload'],
                 ),
                 new MenuItem(
                     String(localized: 'Reload Ignoring Cache'),
@@ -706,21 +706,21 @@ final class BrowserApplication
                 new MenuItem(
                     String(localized: 'Find in Page…'),
                     $this->action(fn(BrowserState $s) => $s->showFind()),
-                    'CmdOrCtrl+F',
+                    BrowserShortcuts::FIXED['find'],
                     disabled: true,
                     id: 'find-open',
                 ),
                 new MenuItem(
                     String(localized: 'Find Next'),
                     $this->action(fn(BrowserState $s) => $s->searchFind(true)),
-                    'CmdOrCtrl+G',
+                    BrowserShortcuts::FIXED['next_match'],
                     disabled: true,
                     id: 'find-next',
                 ),
                 new MenuItem(
                     String(localized: 'Find Previous'),
                     $this->action(fn(BrowserState $s) => $s->searchFind(true, true)),
-                    'CmdOrCtrl+Shift+G',
+                    BrowserShortcuts::FIXED['previous_match'],
                     disabled: true,
                     id: 'find-previous',
                 ),

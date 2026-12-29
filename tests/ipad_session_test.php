@@ -199,13 +199,30 @@ try {
     $restored->resignWebKitWorkspace();
     check(!$restored->overviewVisible, 'dismiss overview on resign');
     $keys = $wide->rt->commandLetters();
-    foreach (str_split('1234567890[]=-+sdypgjTNG') as $key) {
+    foreach (str_split('1234567890[]=-+sdypgjTNGJ,') as $key) {
         check(str_contains($keys, $key), "pad command registered: $key");
     }
     check(!strpbrk($keys, 'acvxz'), 'system editing retained');
-    $restored->runPadCommand('missing', 's');
+    $bindings = \AgcBrowser\BrowserShortcuts::bindings(true, ['new_tab' => 'CmdOrCtrl+Shift+B']);
+    check(
+        in_array(['b', \MyPHP\UI\Key::COMMAND | \MyPHP\UI\Key::SHIFT, 'new_tab'], $bindings, true),
+        'custom binding follows the profile',
+    );
+    check(!in_array(['t', \MyPHP\UI\Key::COMMAND, 'new_tab'], $bindings, true), 'no stale default after remapping');
+    check(
+        !in_array(
+            'new_tab',
+            array_column(\AgcBrowser\BrowserShortcuts::bindings(true, ['new_tab' => 'CmdOrCtrl+C']), 2),
+            true,
+        ),
+        'editing keys stay with the native responder',
+    );
+    $restored->runWorkspaceCommand('missing', 'settings');
+    check(!$restored->settingsPresented, 'a deferred settings command cannot move to a different tab');
     $restored->overviewVisible = true;
     check(!$restored->canUsePadCommands(), 'overview blocks commands');
+    $restored->runWorkspaceCommand($restored->tabs->selection, 'settings');
+    check(!$restored->settingsPresented, 'a deferred command yields to an overlay');
     unset($overview, $wide, $restored);
     $capacity->setRestoreSession(false);
     $capacity->closeTab($capacity->tabs->selection);

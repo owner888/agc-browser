@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace AgcBrowser;
 
 use MyPHP\App;
-use MyPHP\UI\{Context, Key, Node};
+use MyPHP\UI\{Context, Node};
 use MyPHP\UI\Declarative\{Env, View};
 
 /** One composition and selection for both split and stacked workspaces. */
@@ -26,16 +26,13 @@ final class BrowserWorkspaceView extends View
             ? $env->prefersAuxiliaryWindow()
             : !$touch;
         $node = ($this->compose)($env, $touch)->render($c, $env);
-        // Exact masks only: never claim text editing or unmodified typing.
-        if ($s->profiles->webKitWorkspace && $s->canUsePadCommands()) {
-            foreach (['1234567890[]=-+sdypgjn', 'tng'] as $shift => $keys) {
-                $mods = Key::COMMAND | ($shift ? Key::SHIFT : 0);
-                foreach (str_split($keys) as $key) {
-                    if ($c->shortcut($key, $mods)) {
-                        $id = $s->tabs->selection;
-                        App::later(fn() => $s->runPadCommand($id, $shift ? strtoupper($key) : $key));
-                        return $node;
-                    }
+        if ($s->canUseWorkspaceCommands()) {
+            $regular = $s->profiles->webKitWorkspace && $s->canUsePadCommands();
+            foreach (BrowserShortcuts::bindings($regular, $s->profiles->shortcuts()) as [$key, $mods, $action]) {
+                if ($c->shortcut($key, $mods)) {
+                    $id = $s->tabs->selection;
+                    App::later(fn() => $s->runWorkspaceCommand($id, $action));
+                    break;
                 }
             }
         }

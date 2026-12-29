@@ -10,7 +10,6 @@ use Edge;
 use Font;
 use MyPHP\App;
 use MyPHP\UI\Declarative\View;
-use MyPHP\UI\DrawnMenu;
 use Weight;
 
 /**
@@ -127,11 +126,7 @@ final class BrowserCreateMenu
 
     private static function menu(BrowserState $s): View
     {
-        $shortcut = fn(string $action): string => DrawnMenu::shortcutText(str_replace(
-            'CmdOrCtrl',
-            PHP_OS_FAMILY === 'Darwin' ? 'Super' : 'Ctrl',
-            $s->shortcutFor($action),
-        ));
+        $shortcut = fn(string $action): string => BrowserShortcuts::hint($s, $action);
         $profiles = $s->namedProfiles();
         return VStack(spacing: 0)(
             $profiles === []
@@ -213,7 +208,7 @@ final class BrowserCreateMenu
                     'new-window',
                     'New Temporary Window',
                     'macwindow.badge.plus',
-                    '⌘N',
+                    BrowserShortcuts::hint($s, 'new_window'),
                     fn() => $s->openPadWindow(),
                 )
                 : null,
@@ -228,7 +223,14 @@ final class BrowserCreateMenu
                 )
                 : null,
             $s->profiles->webKitWorkspace && $s->canStartPrivateBrowsing()
-                ? self::row($s, 'settings', 'Settings', 'gearshape', '⌘,', $s->presentSettings(...))
+                ? self::row(
+                    $s,
+                    'settings',
+                    'Settings',
+                    'gearshape',
+                    BrowserShortcuts::hint($s, 'settings'),
+                    $s->presentSettings(...),
+                )
                 : null,
             $s->canRestorePadTabs()
                 ? Toggle('Restore tabs on startup', isOn: $restore)
@@ -261,7 +263,14 @@ final class BrowserCreateMenu
                 ))
                 : null,
             $site !== null && $s->webKitShareURL() !== null
-                ? self::row($s, 'print', 'Print…', 'printer', '', fn() => $s->printWebKitSite($site))
+                ? self::row(
+                    $s,
+                    'print',
+                    'Print…',
+                    'printer',
+                    BrowserShortcuts::hint($s, 'print'),
+                    fn() => $s->printWebKitSite($site),
+                )
                 : null,
             $site !== null && $s->isCurrentPagePdf() && $s->webKitShareURL() !== null
                 ? self::row($s, 'save-pdf', 'Save PDF', 'arrow.down.doc', '', fn() => $s->saveWebKitPDF($site))

@@ -1152,9 +1152,14 @@ check(
 check(
     str_contains(
         $flatSource(__DIR__ . '/../src/BrowserApplication.php'),
-        "fn() => App::later(\$this->newWindow(...)), 'CmdOrCtrl+N'",
+        "fn() => App::later(\$this->newWindow(...)), BrowserShortcuts::FIXED['new_window']",
     ),
     'File › New Window (⌘N) opens another window beside the open ones',
+);
+same(
+    'CmdOrCtrl+N',
+    new BrowserApplication(BrowserProfiles::memory())->menu()->itemById('browser-new-window')?->accelerator,
+    'product menu resolves the shared window binding',
 );
 $mwSiblings = [\WeakReference::create($mwA)];
 same(null, new \AgcBrowser\BrowserPageOwner($mwSiblings, $mwT4)->get(), 'a page in no window reports to none');
