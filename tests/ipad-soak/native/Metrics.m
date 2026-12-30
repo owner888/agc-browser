@@ -8,7 +8,7 @@
 #import <stdint.h>
 
 // A caller-owned buffer keeps the checkpoint free of bridge string allocations.
-int myphp_ext_soak_memory(uint64_t values[4]) {
+int myphp_ext_soak_memory(uint64_t values[6]) {
     task_vm_info_data_t info = {0};
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     if (task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) != KERN_SUCCESS
@@ -19,5 +19,10 @@ int myphp_ext_soak_memory(uint64_t values[4]) {
     values[1] = stats.size_in_use;
     values[2] = stats.size_allocated;
     values[3] = stats.blocks_in_use;
+    // The default zone may delegate to a helper. Its numbers are not an
+    // independent size-class breakdown and must not be added to the totals.
+    malloc_zone_statistics(malloc_default_zone(), &stats);
+    values[4] = stats.size_in_use;
+    values[5] = stats.blocks_in_use;
     return 1;
 }

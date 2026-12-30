@@ -13,10 +13,10 @@ return static function (BrowserState $state): void {
     $folder = sys_get_temp_dir() . '/' . getenv('AGC_SOAK_ID');
     $metrics = FFI::cdef('
         int myphp_ext_soak_trips(void);
-        int myphp_ext_soak_memory(uint64_t values[4]);
+        int myphp_ext_soak_memory(uint64_t values[6]);
         int myphp_ext_soak_input(int step, const char *url);
     ');
-    $memory = FFI::new('uint64_t[4]');
+    $memory = FFI::new('uint64_t[6]');
     $views = new WeakMap();
     $pages = new WeakMap();
     $write = static function (array $data) use ($folder): void {
@@ -103,6 +103,8 @@ return static function (BrowserState $state): void {
                     $engine,
                 ))),
                 'round' => $round,
+                'defaultUsed' => $memory[4],
+                'defaultBlocks' => $memory[5],
                 'physical' => $memory[0],
                 'mallocUsed' => $memory[1],
                 'mallocCapacity' => $memory[2],
