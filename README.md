@@ -166,6 +166,8 @@ For a separate simulator soak run `python3 scripts/soak-ipad.py /path/to/myphp <
 
 Use `--mode input --background --recovery --rounds 50` with the simulator driver for the full series. After a successful exit, run `python3 scripts/report-ipad-soak.py /tmp/new-series.jsonl`. The 26.0 and 27.2 simulator runs (AGC-454) completed separately on concurrent simulators: physical change +34.93 MB and −0.41 MB respectively. The former continued growing after warm-up. Different simulated models and runtimes; neither qualifies hardware or closes the independent XCTest gate.
 
+`--uikit --mode draft` repeats marked input in a plain UITextField over a single WKWebView; `--uikit --mode direct` instead opens and releases real documents. The simulator-only control reuses the staged manifest and icon, not the executable. It links no PHP app or MyPHP engine. Use a new output for each control; never pool native and product traces. No browser security behavior is validated by this fixed-host control.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes

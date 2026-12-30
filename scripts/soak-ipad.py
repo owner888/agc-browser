@@ -48,6 +48,19 @@ def build(project, sdk, output):
     return app
 
 
+def uikit_control(app, minimum):
+    # Keep the staged identity, scene manifest and resources but link a standalone control.
+    binary = app / 'agc-browser'
+    native = FIXTURE / 'native'
+    run('xcrun', '--sdk', 'iphonesimulator', 'clang', '-target', f'arm64-apple-ios{minimum}-simulator',
+        '-Os', '-fobjc-arc', '-framework', 'UIKit', '-framework', 'WebKit', '-framework', 'Foundation',
+        FIXTURE / 'UIKitControl.m', native / 'Metrics.m', native / 'Scene.m', '-o', binary)
+    run('codesign', '--force', '--sign', '-', app)
+    run('php', 'scripts/check-ipad-location.php', app)
+    if 'myphp_app_blob' in run('xcrun', 'nm', '-g', binary):
+        raise ValueError('Unexpected PHP bundle in native control')
+
+
 def dirty_regions(pid):
     # These are dirty VM bytes, not live objects or the allocator's size_in_use.
     text = run('footprint', '--swapped', '-f', 'bytes', '-p', str(pid), timeout=12)
@@ -101,9 +114,10 @@ def collect(args, sim, bundle, folder):
             if expected:
                 if row['trips'] != trips:
                     raise RuntimeError('Missing or unexpected background transition')
-                if row['frames'] <= frames and row['phase'] in ('full', 'return'):
-                    raise RuntimeError('Workspace did not render between checkpoints')
-                frames = row['frames']
+                if not args.uikit:
+                    if row['frames'] <= frames and row['phase'] in ('full', 'return'):
+                        raise RuntimeError('Workspace did not render between checkpoints')
+                    frames = row['frames']
                 if (row['round'], row['phase']) != expected.pop(0):
                     raise ValueError('Missing or reordered sample')
             elif row.get('done') != args.rounds:
@@ -119,7 +133,7 @@ def collect(args, sim, bundle, folder):
                 trips += 1
             if phase and (phase != 'full' or args.background):
                 (folder / f"{row['round']}-{phase}").touch(exist_ok=False)
-            dest.write(json.dumps(dict(row, mode=args.mode)) + '\n')
+            dest.write(json.dumps(dict(row, mode='uikit-' + args.mode if args.uikit else args.mode)) + '\n')
             dest.flush()
             if 'done' in row:
                 print(f'PASS: {args.rounds} measured {args.mode} rounds plus warm-up, pid {pid}')
@@ -138,7 +152,10 @@ def main():
     parser.add_argument('--mode', choices=['direct', 'address', 'input', 'render', 'draft', 'idle'], default='address')
     parser.add_argument('--background', action='store_true', help='Switch to Settings and back at each full checkpoint')
     parser.add_argument('--recovery', action='store_true', help='Check after 60 and 300 seconds idle, then resume')
+    parser.add_argument('--uikit', action='store_true', help='Standalone UIKit + WebKit control; no PHP runtime')
     args = parser.parse_args()
+    if args.uikit and (args.mode not in ('direct', 'draft', 'input') or args.background or args.recovery):
+        parser.error('UIKit controls require direct, draft or input without background or recovery')
     args.sdk = args.sdk.resolve()
     args.output = args.output.resolve()
     if not 1 <= args.rounds <= 100 or args.output.exists():
@@ -163,6 +180,8 @@ def main():
     try:
         with tempfile.TemporaryDirectory() as folder:
             app = build(project, args.sdk, Path(folder))
+            if args.uikit:
+                uikit_control(app, json.loads((project / 'myphp.json').read_text())['ios']['minimumVersion'])
             backup = project / 'original.app'
             run('ditto', original, backup)
             try:

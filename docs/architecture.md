@@ -3287,5 +3287,9 @@ Both 16 and 1024 byte probes pointed at the same default zone. Sample malloc_def
 
 Run the same launch and return protocol with one real committed document. Alternate two sidebar titles 330 times per render round; cancel eleven marked drafts without navigating; compare no operation and background-only, then direct navigation. There is no claim that these timings are additive or pure GPU timings. Both simulators showed full software keyboards during this draft run. The earlier AGC-454 run did not control their presentation. In a separate 27.2 launch-time Allocations recording, of 1534896 non-VM live bytes born from 24 to <59 s, 1440512 had Keyboard in their stack (including UIInput and hosted scene updates), 9392 WebKit and 1856 MTL. Subsets overlap. This is a lead for a UIKit control, not proof the product owns those objects.
 
+### AGC-458 — Use an independent UIKit and WKWebView process as a control
+
+The simulator-only --uikit fixture links a different executable against public UIKit, Foundation and WebKit APIs using the staged identity and resources. No PHP runtime, MyPHP renderer, shared state, browser profile, browsing UI or custom responder. The field exercises the same web-search traits, marked prefix, commit and dismissal cadence with a nonpersistent WKWebView. A separate direct mode verifies URL, title, view release via a weak table and the original surviving document. These are controls, not a product implementation. Tag traces separately and do not admit them to product reports. Native-only growth means the phenomenon does not require MyPHP; it does not rule out additional application allocations.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
