@@ -1,6 +1,6 @@
 #import <TargetConditionals.h>
-#if !TARGET_OS_SIMULATOR
-#error Only build the scene probe in the simulator fixture
+#if !TARGET_OS_SIMULATOR && !defined(AGC_INPUT_MEMORY_FIXTURE)
+#error Only build the scene probe in an isolated fixture
 #endif
 
 #import <UIKit/UIKit.h>

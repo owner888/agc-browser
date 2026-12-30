@@ -1,6 +1,6 @@
 #import <TargetConditionals.h>
-#if !TARGET_OS_SIMULATOR
-#error Only build the input probe in the simulator fixture
+#if !TARGET_OS_SIMULATOR && !defined(AGC_INPUT_MEMORY_FIXTURE)
+#error Only build the input probe in an isolated fixture
 #endif
 
 #import <UIKit/UIKit.h>
@@ -36,6 +36,13 @@ int myphp_ext_soak_input(int step, const char *url) {
     UIView<UITextInput> *field = editor();
     if (step == 0) return !field && !previous.markedTextRange;
     if (!field) return 0;
+#if defined(AGC_INPUT_MEMORY_FIXTURE)
+    if (step == 3) {
+        if (field != previous || field.markedTextRange) return 0;
+        for (int i = 0; i < 3; i++) [field deleteBackward];
+        return 1;
+    }
+#endif
     if (step == 1) {
         if (field.markedTextRange) return 0;
         previous = field;

@@ -168,6 +168,22 @@ Use `--mode input --background --recovery --rounds 50` with the simulator driver
 
 `--uikit --mode draft` repeats marked input in a plain `UITextField` over a single WKWebView. Compare `--uikit --mode held` (eleven edits in one focus session per round) and `--uikit --mode reload` (eleven focus sessions with a deliberate `reloadInputViews` before each dismissal). These controls do not navigate; `--uikit --mode direct` instead opens and releases real documents without focusing the field. The driver records edits, focus sessions, explicit reloads and keyboard notifications separately. The simulator-only control reuses the staged manifest and icon, not the executable. It links no PHP app or MyPHP engine. Use a new output for each control; never pool native and product traces. Run simulator builds sequentially or use distinct `MYPHP_PHONE_BUILD` caches for concurrent builds. No browser security behavior is validated by this fixed-host control.
 
+For the automated **physical iPad** input-memory comparison, use the browser's matched MyPHP source and stage a dedicated diagnostic build:
+
+```sh
+project=$(python3 scripts/ipad-input-memory.py stage)
+MYPHP_NO_XCODE_PROVISION=1 /path/to/myphp/bin/myphp build -platform ios/arm64 "$project"
+php scripts/check-ipad-location.php "$project/dist/agc-browser.app"
+```
+
+Use an existing Apple Development profile for `com.agc.browser` that includes the paired iPad. Verify the signed device bundle and `get-task-allow`; installing replaces the same bundle, so only install on an approved test iPad without uninstalling or clearing data. Run from the Air with the device unlocked, the app in one full-screen scene, and a docked software keyboard available (no external keyboard that hides it):
+
+```sh
+python3 scripts/ipad-input-memory.py record "$DEVICE" "$NEW_EVIDENCE_DIR"
+```
+
+The default is 30 identical synthetic edits per arm in fresh processes, with a 5 s slot per edit. It drives the product address commands and the native text responder, verifies software-keyboard presentation and dismissal, and returns `held.jsonl`, `churn.jsonl`, and `summary.md`. `--trace` optionally records Allocations in each arm; `--rounds 3` is a setup smoke, not the 30-edit gate. The fixture stores test data under separate temporary roots. It never submits the draft, and only opens the fixed `example.com` page. Compare the matched keyboard-closed baseline, final return and 30/60 s idle points; intermediate held/churn observations differ in keyboard visibility. The probe measures the app task only, not WebContent or tactile input. Do not ship this staged diagnostic package; use the normal iPad staging command for ordinary builds.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes
