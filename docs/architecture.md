@@ -3283,5 +3283,9 @@ Instruments Allocations on a disposable 26.0 simulator: attaching after WebKit s
 
 Both 16 and 1024 byte probes pointed at the same default zone. Sample malloc_default_zone directly beside the total; never add the two. A separate 26.0 process inspection saw MallocHelperZone blocks rise 53302→154073 while the reported bytes went 33505072→33915952. The counter does not identify a live object population. In a launch-only diagnostic disabling Nano on 26.0 (absent category verified), the all-zone block delta across four input cycles after warm-up shrank from +139200 to +8766. The accompanying task delta did not improve (+5.10→+10.80 MB); no allocator override in any build or shell profile. Differences in the runtime, device and active keyboard preclude an OS attribution.
 
+### AGC-457 — Separate redraw, draft, navigation and scene churn
+
+Run the same launch and return protocol with one real committed document. Alternate two sidebar titles 330 times per render round; cancel eleven marked drafts without navigating; compare no operation and background-only, then direct navigation. There is no claim that these timings are additive or pure GPU timings. Both simulators showed full software keyboards during this draft run. The earlier AGC-454 run did not control their presentation. In a separate 27.2 launch-time Allocations recording, of 1534896 non-VM live bytes born from 24 to <59 s, 1440512 had Keyboard in their stack (including UIInput and hosted scene updates), 9392 WebKit and 1856 MTL. Subsets overlap. This is a lead for a UIKit control, not proof the product owns those objects.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

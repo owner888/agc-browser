@@ -9,6 +9,8 @@ use MyPHP\{App, RunLoop};
 return static function (BrowserState $state): void {
     $rounds = (int) getenv('AGC_SOAK_ROUNDS');
     $mode = getenv('AGC_SOAK_MODE');
+    $single = in_array($mode, ['render', 'draft', 'idle'], true);
+    $input = in_array($mode, ['input', 'draft'], true);
     $background = getenv('AGC_SOAK_BACKGROUND') === '1';
     $folder = sys_get_temp_dir() . '/' . getenv('AGC_SOAK_ID');
     $metrics = FFI::cdef('
@@ -69,8 +71,9 @@ return static function (BrowserState $state): void {
             $memory,
             $folder,
             $background,
+            $single,
         ): void {
-            $count = $phase === 'full' ? 12 : 1;
+            $count = !$single && $phase === 'full' ? 12 : 1;
             $expect(
                 count($state->tabs->items) === $count && count($state->window->webViewList()) === $count,
                 'Unexpected mount count',
@@ -143,11 +146,23 @@ return static function (BrowserState $state): void {
         for ($round = 0; $round <= $rounds; $round++) {
             for ($i = 1; $i <= 11; $i++) {
                 $url = 'https://' . ($i % 2 ? 'example.org' : 'example.com') . '/#' . $i;
+                if ($mode === 'idle') {
+                    App::sleep(0.6);
+                    continue;
+                }
+                if ($mode === 'render') {
+                    // Repaint the sidebar with a fixed vocabulary; no extra page or keyboard.
+                    for ($tick = 0; $tick < 30; $tick++) {
+                        $state->tabs->titleChanged($first, ($tick % 2) === 0 ? 'Example' : 'Example Domain');
+                        App::sleep(0.02);
+                    }
+                    continue;
+                }
                 if ($mode !== 'direct') {
                     $state->requestNewTab();
                     App::sleep(0.4);
                     $expect($state->draftNewTab && $state->addressPanelVisible(), 'Missing new tab draft');
-                    if ($mode === 'input') {
+                    if ($input) {
                         $expect($metrics->myphp_ext_soak_input(1, null) === 1, 'Cannot start marked text');
                         App::sleep(0.1);
                         $expect($metrics->myphp_ext_soak_input(2, $url) === 1, 'Cannot commit marked text');
@@ -157,6 +172,12 @@ return static function (BrowserState $state): void {
                         $state->address = $url;
                     }
                     App::sleep(0.1);
+                    if ($mode === 'draft') {
+                        $state->dismissAddress();
+                        App::sleep(0.4);
+                        $expect(!$state->draftNewTab && !$state->addressPanelVisible(), 'Draft did not close');
+                        continue;
+                    }
                     $state->navigate();
                     RunLoop::await(static fn() => !$state->draftNewTab, 3);
                 } else {
@@ -165,16 +186,24 @@ return static function (BrowserState $state): void {
                 $load($url);
                 App::sleep(0.1);
             }
+            if ($mode === 'idle') {
+                $state->window->invalidate();
+                App::sleep(0.2);
+            }
             $report($round, 'full');
             if ($background) {
                 App::sleep(0.8);
             }
-            for ($i = 0; $i < 11; $i++) {
-                $state->closeTab($state->tabs->selection);
-                App::sleep(0.1);
+            if ($single) {
+                $state->window->invalidate();
+            } else {
+                for ($i = 0; $i < 11; $i++) {
+                    $state->closeTab($state->tabs->selection);
+                    App::sleep(0.1);
+                }
             }
             App::sleep(0.8);
-            if ($mode === 'input') {
+            if ($input) {
                 $expect($metrics->myphp_ext_soak_input(0, null) === 1, 'Editor still active after submission');
             }
             $report($round, 'return');
