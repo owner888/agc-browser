@@ -3303,5 +3303,20 @@ In a disposable copy of the 7e191641 launcher, log monotonic event order at the 
 
 The desktop PiP and adaptive workspace branches both used AGC-416/417; their development-log entries record separate work. MyPHP `65b40867` integrates `1556278f` and the codecs-8 CEF pin with `7e191641`. Use the upstream split query backed by the existing Context placement, not a second browser breakpoint; keep window input, size classes and utility-window choice. The CEF SDK FFI probe and 706 targeted MyPHP checks passed. Browser checks: 2,167; analysis: 156 product and 116 iPad staging files. The macOS shell's three 2× captures match AGC-459 byte for byte. These checks do not replace a signed real-site PiP test or the iPad hardware gates.
 
+### AGC-461 — Vary native focus sessions without changing the browser responder
+
+Nook `ccee7362`, `NookiOS/Chrome/AddressField.swift`, uses SwiftUI focus and a web-search field with Go and disabled correction; it does not manage repeated UIKit input-view reloads. Keep the browser's public input behavior. The standalone UIKit control keeps one WKWebView and completes eleven marked edits per round: `draft` focuses for each edit, `held` keeps one focus session for all eleven edits, and `reload` deliberately refreshes the input view before each dismissal. Verify the operations, not just notification counts; `direct` must record neither focus nor notifications. Compare each mode within each simulator. A short, single run is not a causal breakdown or a device memory plateau. With the integrated build, each of the eight controls ran four measured rounds after warm-up in one process. These are first-to-last measured return deltas, not warm-up deltas or peak memory:
+
+| UIKit control | Sessions / explicit reloads, including warm-up | Did-show 26.0 / 27.2 | Physical delta B, 26.0 / 27.2 | Malloc used delta B, 26.0 / 27.2 |
+|---|---:|---:|---:|---:|
+| Repeated focus (`draft`) | 55 / 0 | 55 / 55 | +737304 / +3227648 | +139520 / +4524032 |
+| Held focus (`held`) | 5 / 0 | 5 / 5 | +1589248 / +98304 | +50976 / +378672 |
+| Explicit reload (`reload`) | 55 / 55 | 110 / 165 | +3244080 / +2949120 | +434896 / +4668896 |
+| Direct navigation | 0 / 0 | 0 / 0 | +983136 / +81920 | +457920 / +318512 |
+
+On 27.2, repeated focus raised malloc used much more than held focus with the same 55 edits. Explicit reloads produced more shows without materially separating the two repeated-focus malloc samples. On 26.0, held focus did not reduce physical growth relative to draft. This supports investigating session churn rather than treating notification count as a memory metric.
+
+Keep the final document refresh in MyPHP. Disposable launcher tests that deferred keyboard traits, bypassed text/selection notifications or temporarily changed document traits did not reliably eliminate the short-frame shows. Resigning before the final refresh removed those shows but replicated the 26.0 CoreAnimation staircase. In a separate untraced simulator comparison, the baseline and early-resign candidate each completed warm-up and five measured rounds with the same HTTPS and background workload; the 26.0 candidate reached 3,031,040 B CoreAnimation dirty, versus a flat 81,920 B baseline. Malloc used did not improve on either runtime. Do not merge the prototype, force GC or suppress notifications to obtain a lower count.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.

@@ -149,13 +149,17 @@ def main():
     parser.add_argument('udid', help='Booted disposable iPad with a restorable AGC Browser installation')
     parser.add_argument('output', type=Path)
     parser.add_argument('--rounds', type=int, default=50)
-    parser.add_argument('--mode', choices=['direct', 'address', 'input', 'render', 'draft', 'idle'], default='address')
+    parser.add_argument('--mode', default='address',
+                        choices=['direct', 'address', 'input', 'render', 'draft', 'idle', 'held', 'reload'],
+                        help='held and reload are draft controls available only with --uikit')
     parser.add_argument('--background', action='store_true', help='Switch to Settings and back at each full checkpoint')
     parser.add_argument('--recovery', action='store_true', help='Check after 60 and 300 seconds idle, then resume')
     parser.add_argument('--uikit', action='store_true', help='Standalone UIKit + WebKit control; no PHP runtime')
     args = parser.parse_args()
-    if args.uikit and (args.mode not in ('direct', 'draft', 'input') or args.background or args.recovery):
-        parser.error('UIKit controls require direct, draft or input without background or recovery')
+    if args.mode in ('held', 'reload') and not args.uikit:
+        parser.error('Held and reload controls require --uikit')
+    if args.uikit and (args.mode not in ('direct', 'draft', 'input', 'held', 'reload') or args.background or args.recovery):
+        parser.error('Use direct, draft, input, held or reload without background or recovery for UIKit')
     args.sdk = args.sdk.resolve()
     args.output = args.output.resolve()
     if not 1 <= args.rounds <= 100 or args.output.exists():

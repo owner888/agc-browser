@@ -29,7 +29,9 @@ static void later(double seconds, dispatch_block_t work) {
     WKWebsiteDataStore *_store;
     NSString *_directory, *_mode, *_url;
     NSInteger _round, _rounds, _step;
-    BOOL _failed;
+    NSUInteger _edits, _focusSessions, _inputReloads;
+    uint32_t _previousKeyboardShows;
+    BOOL _failed, _draft, _held, _reload;
 }
 
 - (void)log:(NSDictionary *)data {
@@ -52,6 +54,9 @@ static void later(double seconds, dispatch_block_t work) {
     NSDictionary *env = NSProcessInfo.processInfo.environment;
     _directory = [NSTemporaryDirectory() stringByAppendingPathComponent:env[@"AGC_SOAK_ID"]];
     _mode = env[@"AGC_SOAK_MODE"];
+    _held = [_mode isEqual:@"held"];
+    _reload = [_mode isEqual:@"reload"];
+    _draft = _held || _reload || [_mode isEqual:@"draft"];
     _rounds = [env[@"AGC_SOAK_ROUNDS"] integerValue];
     _tabs = [NSMutableArray array];
     _live = NSHashTable.weakObjectsHashTable;
@@ -113,16 +118,31 @@ static void later(double seconds, dispatch_block_t work) {
     NSString *url = [NSString stringWithFormat:@"https://example.%@/#%ld", _step % 2 ? @"org" : @"com", (long)_step];
     if ([_mode isEqual:@"direct"]) return [self open:url];
     _field.text = @"";
-    if (![_field becomeFirstResponder]) return [self fail:@"Cannot focus field"];
+    if (_held && _step > 1) {
+        if (!_field.isFirstResponder) return [self fail:@"Lost continuous focus"];
+    } else {
+        if (_field.isFirstResponder || ![_field becomeFirstResponder]) {
+            return [self fail:@"Cannot start a new field session"];
+        }
+        _focusSessions++;
+    }
     later(0.4, ^{
         [self->_field setMarkedText:@"exa" selectedRange:NSMakeRange(3, 0)];
         if (!self->_field.markedTextRange) return [self fail:@"Missing marked text"];
         later(0.1, ^{
             [self->_field insertText:url];
             if (self->_field.markedTextRange || ![self->_field.text isEqual:url]) return [self fail:@"Incorrect input"];
+            self->_edits++;
             later(0.1, ^{
-                if (![self->_field resignFirstResponder]) return [self fail:@"Cannot dismiss field"];
-                if ([self->_mode isEqual:@"draft"]) later(0.4, ^{ [self next]; });
+                if (!self->_field.isFirstResponder) return [self fail:@"Unexpected dismissal"];
+                if (self->_reload) {
+                    [self->_field reloadInputViews];
+                    self->_inputReloads++;
+                }
+                if ((!self->_held || self->_step == 11) && ![self->_field resignFirstResponder]) {
+                    return [self fail:@"Cannot dismiss field"];
+                }
+                if (self->_draft) later(0.4, ^{ [self next]; });
                 else [self open:url];
             });
         });
@@ -147,15 +167,24 @@ static void later(double seconds, dispatch_block_t work) {
 }
 
 - (void)report:(BOOL)full {
-    NSUInteger count = full && ![_mode isEqual:@"draft"] ? 12 : 1;
+    NSUInteger count = full && !_draft ? 12 : 1;
     uint64_t v[6];
     uint32_t keyboard[3];
     myphp_ext_soak_keyboard(keyboard);
+    BOOL direct = [_mode isEqual:@"direct"];
+    NSUInteger rounds = (NSUInteger)_round + 1;
+    NSUInteger edits = direct ? 0 : rounds * 11;
+    if (_edits != edits || _focusSessions != (_held ? rounds : edits) || _inputReloads != (_reload ? edits : 0)
+        || (direct && keyboard[0] != 0) || (full && !direct && keyboard[0] <= _previousKeyboardShows)) {
+        return [self fail:@"Invalid input workload or missing software keyboard"];
+    }
+    if (full) _previousKeyboardShows = keyboard[0];
     if (_tabs.count != count || _live.allObjects.count != count || _field.isFirstResponder
         || ![_tabs.firstObject.URL.absoluteString isEqual:@"https://example.com/"] || !myphp_ext_soak_memory(v)) {
         return [self fail:@"Invalid native checkpoint"];
     }
     [self log:@{@"phase":full ? @"full" : @"return", @"round":@(_round), @"trips":@(myphp_ext_soak_trips()),
+                @"edits":@(_edits), @"focusSessions":@(_focusSessions), @"inputReloads":@(_inputReloads),
                 @"keyboardShows":@(keyboard[0]), @"minHeight":@(keyboard[1]), @"maxHeight":@(keyboard[2]),
                 @"mounted":@(count), @"time":@(NSDate.date.timeIntervalSince1970), @"physical":@(v[0]),
                 @"mallocUsed":@(v[1]), @"mallocCapacity":@(v[2]), @"mallocBlocks":@(v[3]),
