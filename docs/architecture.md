@@ -3299,5 +3299,9 @@ The earlier AGC-454 captures did not log keyboard presentation. Do not infer tha
 
 In a disposable copy of the 7e191641 launcher, log monotonic event order at the ensure-keyboard become request, document reload, endEditing call site and public UIKit notifications. Do not infer scene ownership from the current FFI host outside an FFI call. In 22 input commits per simulator there were exactly 22 become requests, 22 document reloads on exit, no trait reload and 22 end requests. All 22 shorter 460 pt shows (26.0) and all 42 shorter 367 pt shows (27.2) arrived after end was requested and before the matching hide. The first 403 pt completion also arrived late on 27.2. This is a notification sequence, not repeated app requests to present the keyboard. No launcher tracing in the product.
 
+### Merge the desktop PiP updates without replacing the shared workspace
+
+The desktop PiP and adaptive workspace branches both used AGC-416/417; their development-log entries record separate work. MyPHP `65b40867` integrates `1556278f` and the codecs-8 CEF pin with `7e191641`. Use the upstream split query backed by the existing Context placement, not a second browser breakpoint; keep window input, size classes and utility-window choice. The CEF SDK FFI probe and 706 targeted MyPHP checks passed. Browser checks: 2,167; analysis: 156 product and 116 iPad staging files. The macOS shell's three 2× captures match AGC-459 byte for byte. These checks do not replace a signed real-site PiP test or the iPad hardware gates.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
