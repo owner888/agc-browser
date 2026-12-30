@@ -7,6 +7,7 @@
 
 int myphp_ext_soak_memory(uint64_t values[6]);
 int myphp_ext_soak_trips(void);
+void myphp_ext_soak_keyboard(uint32_t values[3]);
 
 static void later(double seconds, dispatch_block_t work) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), work);
@@ -68,7 +69,10 @@ static void later(double seconds, dispatch_block_t work) {
     _field.spellCheckingType = UITextSpellCheckingTypeNo;
     [root addSubview:_field];
     [self.window makeKeyAndVisible];
-    later(1, ^{ [self open:@"https://example.com/"]; });
+    later(1, ^{
+        if (myphp_ext_soak_trips() != 0) return [self fail:@"Expected one active scene"];
+        [self open:@"https://example.com/"];
+    });
 }
 
 - (void)open:(NSString *)url {
@@ -145,11 +149,14 @@ static void later(double seconds, dispatch_block_t work) {
 - (void)report:(BOOL)full {
     NSUInteger count = full && ![_mode isEqual:@"draft"] ? 12 : 1;
     uint64_t v[6];
+    uint32_t keyboard[3];
+    myphp_ext_soak_keyboard(keyboard);
     if (_tabs.count != count || _live.allObjects.count != count || _field.isFirstResponder
         || ![_tabs.firstObject.URL.absoluteString isEqual:@"https://example.com/"] || !myphp_ext_soak_memory(v)) {
         return [self fail:@"Invalid native checkpoint"];
     }
     [self log:@{@"phase":full ? @"full" : @"return", @"round":@(_round), @"trips":@(myphp_ext_soak_trips()),
+                @"keyboardShows":@(keyboard[0]), @"minHeight":@(keyboard[1]), @"maxHeight":@(keyboard[2]),
                 @"mounted":@(count), @"time":@(NSDate.date.timeIntervalSince1970), @"physical":@(v[0]),
                 @"mallocUsed":@(v[1]), @"mallocCapacity":@(v[2]), @"mallocBlocks":@(v[3]),
                 @"defaultUsed":@(v[4]), @"defaultBlocks":@(v[5])}];

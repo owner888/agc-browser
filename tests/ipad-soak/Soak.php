@@ -15,6 +15,7 @@ return static function (BrowserState $state): void {
     $folder = sys_get_temp_dir() . '/' . getenv('AGC_SOAK_ID');
     $metrics = FFI::cdef('
         int myphp_ext_soak_trips(void);
+        void myphp_ext_soak_keyboard(uint32_t values[3]);
         int myphp_ext_soak_memory(uint64_t values[6]);
         int myphp_ext_soak_input(int step, const char *url);
     ');
@@ -89,6 +90,8 @@ return static function (BrowserState $state): void {
                 );
             }
             $expect($metrics->myphp_ext_soak_memory($memory) === 1, 'Cannot sample physical footprint');
+            $keyboard = FFI::new('uint32_t[3]');
+            $metrics->myphp_ext_soak_keyboard($keyboard);
             $text = App::text();
             $system = $text->textSystem();
             $engine = $system->engine;
@@ -96,6 +99,9 @@ return static function (BrowserState $state): void {
             $ct = new ReflectionProperty($engine, 'ct');
             $write([
                 'trips' => $metrics->myphp_ext_soak_trips(),
+                'keyboardShows' => $keyboard[0],
+                'minHeight' => $keyboard[1],
+                'maxHeight' => $keyboard[2],
                 'glyphs' => $text->glyphCount(),
                 'lines' => $text->lineCount(),
                 'atlasResets' => $text->resets,

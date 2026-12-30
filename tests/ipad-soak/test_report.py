@@ -31,6 +31,40 @@ class TestSoak(unittest.TestCase):
         self.assertIn('| physical | 1 | 50 | +49 | 50 | 9 |', output.getvalue())
         self.assertIn('| 46–50 | 48 |', output.getvalue())
 
+    def test_optional_keyboard_counters(self):
+        rows = fixture()
+        for row in rows[:-1]:
+            row.update(keyboardShows=11 * (row['round'] + 1), minHeight=367, maxHeight=403,
+                       defaultUsed=2048, defaultBlocks=16)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            report['report'](rows)
+        self.assertIn('367–403 pt', output.getvalue())
+        self.assertIn('including warm-up): 561.', output.getvalue())
+        for patch in [dict(minHeight=369), dict(maxHeight=401), dict(keyboardShows=0), dict(defaultBlocks=-1)]:
+            broken = rows.copy()
+            broken[6] = dict(rows[6], **patch)
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                report['validate'](broken)
+        del rows[1]['keyboardShows']
+        with self.assertRaises(ValueError):
+            report['validate'](rows)
+
+    def test_direct_control_requires_separate_mode_and_zero_shows(self):
+        rows = fixture()
+        for row in rows:
+            row['mode'] = 'direct'
+        with self.assertRaises(ValueError):
+            report['validate'](rows, 'direct')
+        for row in rows[:-1]:
+            row.update(keyboardShows=0, minHeight=0, maxHeight=0)
+        report['validate'](rows, 'direct')
+        with self.assertRaises(ValueError):
+            report['validate'](rows)
+        rows[-2].update(keyboardShows=1, minHeight=300, maxHeight=300)
+        with self.assertRaises(ValueError):
+            report['validate'](rows, 'direct')
+
     def test_reject_incomplete_or_mixed(self):
         with self.assertRaises(ValueError):
             report['validate'](fixture()[:-1])

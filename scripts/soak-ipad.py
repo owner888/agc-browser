@@ -54,7 +54,7 @@ def uikit_control(app, minimum):
     native = FIXTURE / 'native'
     run('xcrun', '--sdk', 'iphonesimulator', 'clang', '-target', f'arm64-apple-ios{minimum}-simulator',
         '-Os', '-fobjc-arc', '-framework', 'UIKit', '-framework', 'WebKit', '-framework', 'Foundation',
-        FIXTURE / 'UIKitControl.m', native / 'Metrics.m', native / 'Scene.m', '-o', binary)
+        '-framework', 'CoreGraphics', FIXTURE / 'UIKitControl.m', native / 'Metrics.m', native / 'Scene.m', '-o', binary)
     run('codesign', '--force', '--sign', '-', app)
     run('php', 'scripts/check-ipad-location.php', app)
     if 'myphp_app_blob' in run('xcrun', 'nm', '-g', binary):
