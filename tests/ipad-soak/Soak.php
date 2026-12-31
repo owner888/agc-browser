@@ -160,13 +160,17 @@ return static function (BrowserState $state): void {
                         'Cannot publish scene checkpoint',
                     );
                 }
-                // A file write from the host does not notify the MyPHP run loop.
+                // CoreDevice can still inspect the destination after the app has read it.
+                // Timed acknowledgements are immutable and scoped to this run and checkpoint.
+                $acknowledged = static fn() => is_file($ack) && (!$timed || file_get_contents($ack) === "resume\n");
                 $deadline = hrtime(true) + ($timed ? 60_000_000_000 : 15_000_000_000);
-                while (!is_file($ack) && hrtime(true) < $deadline) {
+                while (!$acknowledged() && hrtime(true) < $deadline) {
                     App::sleep(0.05);
                 }
-                $expect(is_file($ack), 'Missing footprint acknowledgement');
-                unlink($ack);
+                $expect($acknowledged(), 'Missing or incomplete footprint acknowledgement');
+                if (!$timed) {
+                    unlink($ack);
+                }
                 if ($trip) {
                     $expected = $phase === 'full' ? $round + 1 : ($background ? $round + 2 : 1);
                     $deadline = hrtime(true) + 8_000_000_000;

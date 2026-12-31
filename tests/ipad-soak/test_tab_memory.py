@@ -54,6 +54,15 @@ class TabMemoryTest(unittest.TestCase):
                 with self.subTest(change=change), self.assertRaises(ValueError):
                     probe['validate'](path, False)
 
+    def test_idle_start_is_not_a_completed_smoke(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'events.jsonl'
+            rows = sample(True)
+            past_idle_start = next(i for i, row in enumerate(rows) if row.get('phase') == 'idleStart') + 1
+            save(path, rows[:past_idle_start])
+            with self.assertRaisesRegex(ValueError, 'Incomplete tab soak'):
+                probe['validate'](path, True)
+
     def test_coredevice_switch_and_ack_never_relaunch_browser(self):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / 'evidence'

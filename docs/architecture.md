@@ -3334,5 +3334,11 @@ Nook `ccee7362` (`NookiOS/BrowserModel+Seams.swift`) keeps one WebKit view per s
 
 A confirmed gate is one uninterrupted 25-round series plus warm-up, at least 60 seconds per round, then natural 60/300-second idle samples. A separate three-round smoke uses 3/8-second holds and cannot qualify the long-run gate. The final return handshake starts the idle clock after the last host transfer, and CoreDevice is left alone until after the five-minute checkpoint. Poll atomic markers for scene handoffs, then copy one atomic terminal trace; never depend on a console attachment. The staged bundle alone enables probes and uses new temporary data. Simulator `simctl` and physical `devicectl` transport are deliberately explicit; neither is used as a fallback for the other.
 
+### AGC-465 — An acknowledgement can be readable before CoreDevice returns
+
+On 27.3.1 the original app logged `idleStart` after consuming the `3-return` acknowledgement, but `devicectl device copy to` reported the receiving file missing while the sending file still existed. The original receiver unlinked the file as soon as it saw it. The nine records up to `idleStart` confirm 44 closes and four real scene returns, not an idle or workload pass. This was not a Settings launch failure.
+
+Timed acknowledgements are immutable, scoped by the random run ID and unique checkpoint. Require the complete `resume` line, never delete the timed file while a sender may still examine it, and continue to fail on a nonzero transport status. Legacy simulator-only acknowledgements can still be consumed; their sender does not check the destination after writing. No profile cleanup, test threshold or application lifecycle changes. Verify the race by delaying the simulator sender's destination check until `idleStart`: the unmodified fixture removes the file before that check, whereas the fixed fixture must wait for a complete payload and leave it readable after waking. This reproduces the race, not the physical CoreDevice implementation.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
