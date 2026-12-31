@@ -995,6 +995,123 @@ static NSString *const BrowserBundleID = @"com.agc.browser";
     [[app.windows.firstMatch coordinateWithNormalizedOffset:CGVectorMake(.9,.32)] tap];
     XCTAssertTrue([restore waitForNonExistenceWithTimeout:6]);
 }
+#if AGC_TEST_DAILY_BROWSING
+// Run each daily case against a fresh simulator installation of the ordinary Release bundle.
+- (XCUIApplication *)openDailyWorkspace {
+    self.continueAfterFailure = NO;
+    XCUIDevice.sharedDevice.orientation = UIDeviceOrientationPortrait;
+    XCUIApplication *app = [[XCUIApplication alloc] initWithBundleIdentifier:BrowserBundleID];
+    [app launch];
+    [self press:app named:@"Get Started" chinese:@"开始使用"];
+    [self press:app named:@"DuckDuckGo" chinese:@"DuckDuckGo"];
+    [self press:app named:@"Continue" chinese:@"继续"];
+    [self press:app named:@"Start browsing" chinese:@"开始浏览"];
+    XCTAssertTrue([[self startSearch:app] waitForExistenceWithTimeout:15]);
+    XCTAssertEqual(app.webViews.count, 0);
+    return app;
+}
+
+- (void)testDailyKeywordResult {
+    XCUIApplication *app = [self openDailyWorkspace];
+    [self navigate:app to:@"!ddg IANA example domains"];
+    XCUIElement *address = [self button:app named:@"Address" chinese:@"地址"];
+    NSPredicate *searchHost = [NSPredicate predicateWithFormat:@"value == 'html.duckduckgo.com'"];
+    NSPredicate *ianaHost = [NSPredicate predicateWithFormat:@"value IN {'www.iana.org', 'iana.org'}"];
+    XCUIElement *result = [app.webViews.links matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label BEGINSWITH[c] 'Example Domains' OR label BEGINSWITH[c] 'IANA-managed Reserved Domains'"]].firstMatch;
+    [self expectationForPredicate:searchHost evaluatedWithObject:address handler:nil];
+    [self waitForExpectationsWithTimeout:20 handler:nil];
+    XCTAssertTrue([result waitForExistenceWithTimeout:30], @"Expected an actual Example Domains result, not just a provider page");
+    [self capture:@"Keyword results"];
+    NSLog(@"AGC-467 keyword result visible");
+    [result tap];
+    // DuckDuckGo can rank the reserved-domains article above the example-domains index.
+    XCUIElement *iana = [app.webViews.staticTexts matchingPredicate:[NSPredicate predicateWithFormat:
+        @"label IN {'Example Domains', 'IANA-managed Reserved Domains'}"]].firstMatch;
+    XCUIElement *offer = [self button:app named:@"Open Link" chinese:@"打开链接"];
+    if ([offer waitForExistenceWithTimeout:5]) {
+        [offer tap];
+        [self linkAction:app en:@"Open" zh:@"打开"];
+    }
+    [self expectationForPredicate:ianaHost evaluatedWithObject:address handler:nil];
+    [self waitForExpectationsWithTimeout:20 handler:nil];
+    XCTAssertTrue([iana waitForExistenceWithTimeout:18], @"Expected the IANA document reached via the search result");
+    [self capture:@"Result destination"];
+    [self press:app named:@"Back" chinese:@"后退"];
+    [self expectationForPredicate:searchHost evaluatedWithObject:address handler:nil];
+    [self waitForExpectationsWithTimeout:18 handler:nil];
+    XCTAssertTrue([result waitForExistenceWithTimeout:12]);
+    [self press:app named:@"Forward" chinese:@"前进"];
+    [self expectationForPredicate:ianaHost evaluatedWithObject:address handler:nil];
+    [self waitForExpectationsWithTimeout:18 handler:nil];
+    XCTAssertTrue([iana waitForExistenceWithTimeout:12]);
+    NSLog(@"AGC-467 result navigation and round trip verified");
+}
+
+- (void)testDailyNavigationRestore {
+    XCUIApplication *app = [self openDailyWorkspace];
+    [self navigate:app to:@"example.com"];
+    XCUIElement *example = [app.webViews.staticTexts matchingPredicate:
+        [NSPredicate predicateWithFormat:@"label BEGINSWITH 'This domain is for use'"]].firstMatch;
+    XCTAssertTrue([example waitForExistenceWithTimeout:25]);
+    [self navigate:app to:@"www.selenium.dev/selenium/web/javascriptPage.html"];
+    XCUIElement *before = app.webViews.staticTexts[@"What's for dinner?"].firstMatch;
+    XCUIElement *after = app.webViews.staticTexts[@"Fish and chips!"].firstMatch;
+    XCTAssertTrue([before waitForExistenceWithTimeout:25]);
+    [self press:app named:@"Back" chinese:@"后退"];
+    XCTAssertTrue([example waitForExistenceWithTimeout:18]);
+    [self press:app named:@"Forward" chinese:@"前进"];
+    XCTAssertTrue([before waitForExistenceWithTimeout:18]);
+    NSLog(@"AGC-467 history verified");
+
+    [app.webViews.links[@"Update a div"].firstMatch tap];
+    XCTAssertTrue([after waitForExistenceWithTimeout:8]);
+    XCTAssertFalse(before.exists);
+    [self press:app named:@"Reload" chinese:@"重新载入"];
+    XCTAssertTrue([before waitForExistenceWithTimeout:25]);
+    XCTAssertFalse(after.exists, @"Reload must undo the transient document edit");
+    [self capture:@"Reloaded document"];
+    NSLog(@"AGC-467 reload verified by document reset");
+
+    [self toggleRestore:app from:NO];
+    [self press:app named:@"New Tab" chinese:@"新标签页"];
+    [self navigate:app to:@"www.iana.org/help/example-domains"];
+    XCUIElement *iana = app.webViews.links[@"IANA-managed Reserved Domains"].firstMatch;
+    XCTAssertTrue([iana waitForExistenceWithTimeout:25]);
+    XCUIElement *seleniumTab = app.buttons[@"Testing Javascript"].firstMatch;
+    XCTAssertTrue([seleniumTab waitForExistenceWithTimeout:8]);
+    [seleniumTab tap];
+    XCTAssertTrue([before waitForExistenceWithTimeout:18]);
+    [app.webViews.links[@"Update a div"].firstMatch tap];
+    XCTAssertTrue([after waitForExistenceWithTimeout:8]);
+    [XCUIDevice.sharedDevice pressButton:XCUIDeviceButtonHome];
+    XCTAssertTrue([app waitForState:XCUIApplicationStateRunningBackground timeout:10] ||
+                  app.state == XCUIApplicationStateRunningBackgroundSuspended);
+    [app activate];
+    XCTAssertTrue([after waitForExistenceWithTimeout:20], @"Foreground return must keep the live page state");
+    [self capture:@"Live document after Home"];
+    NSLog(@"AGC-467 foreground return verified");
+
+    [self backgroundAndRelaunch:app];
+    XCTAssertTrue([before waitForExistenceWithTimeout:25], @"Cold restore must select the saved page, without carrying over transient DOM state");
+    XCTAssertFalse(after.exists);
+    XCUIElement *ianaTab = app.buttons[@"Example Domains"].firstMatch;
+    XCTAssertTrue([ianaTab waitForExistenceWithTimeout:8]);
+    [ianaTab tap];
+    XCTAssertTrue([iana waitForExistenceWithTimeout:25], @"The second saved tab must also reopen its document");
+    // WebKit can expose AX before its first visible paint. Wait for the toolbar's
+    // settled Reload action, not the transient Stop action in that first frame.
+    XCUIElement *reload = [self button:app named:@"Reload" chinese:@"重新载入"];
+    NSPredicate *settled = [NSPredicate predicateWithBlock:^BOOL(XCUIElement *control, NSDictionary *bindings) {
+        return control.exists && control.enabled && control.hittable && iana.hittable;
+    }];
+    [self expectationForPredicate:settled evaluatedWithObject:reload handler:nil];
+    [self waitForExpectationsWithTimeout:15 handler:nil];
+    [self capture:@"Two restored tabs"];
+    NSLog(@"AGC-467 selected and secondary tabs restored");
+}
+#endif
+
 - (void)testWorkspaceRelaunch {
     XCUIApplication *app = [self openPreview];
     [self navigate:app to:@"example.com"];

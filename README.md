@@ -142,6 +142,15 @@ project=$(sh scripts/stage-ipad.sh)
 php ../myphp/bin/myphp run -d <iPad-simulator-ID> "$project"
 ```
 
+For the daily browsing Release regression (AGC-467), install the ordinary signed, non-diagnostic simulator build on a **disposable iPad simulator with fresh app data**. Run one case per fresh installation:
+
+```sh
+sh scripts/check-ipad-daily.sh "$UDID" search
+sh scripts/check-ipad-daily.sh "$UDID" navigation
+```
+
+The first case submits `!ddg IANA example domains` through the software Go key, opens a real IANA result (approving the existing link review if shown), and verifies Back and Forward on both origins. It requires working public search, not a provider or challenge page. The second uses Example Domain, the Selenium JavaScript fixture and IANA to prove that Reload resets a changed document, Home and activation keep the live edit, and terminating/reopening with opt-in restoration restores the selected and second tab, not the transient edit. The runner preserves logs and `.xcresult`, bounds execution and requires one confirmed pass rather than a successful empty retry suite. Simulator 26.0 passed both cases. On 27.2 all product checkpoints were seen, but XCTest waits for pending crash logs during teardown, including in an independent control that never opens AGC Browser; do not count those runs as passes. This is not physical device coverage.
+
 For the installed workspace test, use a dedicated, already booted iPad
 simulator with fresh preview data, English or Simplified Chinese UI,
 the software keyboard enabled and network access to `example.com`,
