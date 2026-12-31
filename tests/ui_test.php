@@ -7318,11 +7318,14 @@ same(
     json_decode((string) file_get_contents(__DIR__ . '/../myphp.json'), true)['icon'] ?? null,
     "the app's own icon (myphp.json) is the default App Icon",
 );
+same('multicolor', \AgcBrowser\BrowserAppIcons::DEFAULT, 'Multicolor is the default App Icon');
 same(
     \AgcBrowser\BrowserAppIcons::DEFAULT,
     new \AgcBrowser\BrowserPreferences()->appIcon,
     'a new profile has the default App Icon',
 );
+$winA->setAppIcon('gradient');
+same('gradient', BrowserProfiles::open($m63File)->appIcon(), 'a saved Gradient choice survives the new default');
 $winA->setAppIcon('neon-outline');
 same('neon-outline', BrowserProfiles::open($m63File)->appIcon(), 'selected App Icon persists across store reload');
 [, $m63Set] = $settingsUI($winA, 'appearance');

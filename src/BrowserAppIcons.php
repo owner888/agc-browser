@@ -26,7 +26,7 @@ final class BrowserAppIcons
         'dynamic-look' => 'Dynamic Look',
     ];
     /** The app's own icon (myphp.json's icon), and the one chosen when none is. */
-    public const DEFAULT = 'gradient';
+    public const DEFAULT = 'multicolor';
 
     /** @var array<string, Image> */
     private static array $images = [];

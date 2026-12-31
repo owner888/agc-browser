@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use AgcBrowser\{BrowserApplication, BrowserProfiles};
+use AgcBrowser\{BrowserAppIcons, BrowserApplication, BrowserProfiles};
 use MyPHP\{App, CrashReporter, CrashReporterOptions, Logger, Page, PathName, QuitEvent, WebEngine};
 use MyPHP\Plugins\Chromium\{PrivateProfile, Profile, Runtime};
 
@@ -105,8 +105,8 @@ App::onDidBecomeActive(static fn() => Logger::debug('Browser application became 
 App::onDidResignActive(static fn() => Logger::debug('Browser application resigned active', 'browser'));
 App::whenReady(static function () use ($browser, $profiles): void {
     $state = $browser->openRegular();
-    if (($icon = $profiles->appIcon()) !== 'classic') {
-        \AgcBrowser\BrowserAppIcons::apply($icon);
+    if (($icon = $profiles->appIcon()) !== BrowserAppIcons::DEFAULT) {
+        BrowserAppIcons::apply($icon);
     }
     $openedExternal = false;
     foreach (array_slice($_SERVER['argv'] ?? [], 1) as $arg) {

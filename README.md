@@ -21,7 +21,9 @@ macOS Apple Silicon is the first desktop target, followed by Windows and Linux. 
 
 ### iPadOS development preview
 
-**One app identity:** macOS and iPadOS use **AGC Browser** (`com.agc.browser`). The root `myphp.json` supplies both targets. `scripts/stage-ipad.sh` requires host PHP GD and a MyPHP checkout with IOS-ICON-01; it derives the opaque iPad AppIcon from the desktop gradient artwork, without the desktop shadow. Use `testAppIdentity` on a disposable simulator to check Home Screen launch. The former preview installation and its data are separate; this does not move profiles or delete files.
+**One app identity:** macOS and iPadOS use **AGC Browser** (`com.agc.browser`). The root `myphp.json` supplies both targets. `scripts/stage-ipad.sh` requires host PHP GD and a MyPHP checkout with IOS-ICON-01; it derives the opaque iPad AppIcon from the shared Multicolor artwork, without the desktop shadow. New macOS preferences also default to Multicolor; any saved icon choice is preserved. Use `testAppIdentity` on a disposable simulator to check Home Screen launch. The former preview installation and its data are separate; this does not move profiles or delete files.
+
+For iPad simulator builds, use a MyPHP checkout containing `IOS-WK-82` (scene routing) and `IOS-ICON-01` (asset catalog packaging), for example `65b40867`. A desktop checkout without those commits can produce an iPad bundle with neither the launcher icon nor a working scene bootstrap.
 
 **TestFlight checklist:** use the same product identity, not a second preview ID.
 
