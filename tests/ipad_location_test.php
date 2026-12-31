@@ -76,7 +76,12 @@ try {
             same(2, ord($png[25]), 'RGB PNG without alpha channel');
             $icon = imagecreatefrompng($image);
             same(0xffffff, imagecolorat($icon, 0, 0), 'let the system mask the white tile');
-            same(true, imagecolorat($icon, 512, 300) !== 0xffffff, 'gradient mark retained');
+            $accent = imagecolorat($icon, 634, 534);
+            same(
+                true,
+                ($accent >> 16) > 224 && (($accent >> 8) & 255) < 136 && ($accent & 255) > 128 && ($accent & 255) < 224,
+                'iPad icon keeps the pink arc from the shared Multicolor artwork',
+            );
         } finally {
             MyPHP\Tests\removeTree($stage);
         }
