@@ -3113,5 +3113,9 @@ Nook 1.7.0 SidebarMenu/SidebarMenuTab use a fixed rail and adjacent pages. The c
 
 Nook 1.7.0 `SpaceThemeEditor.swift` uses a stable color plane and pucks; the Chromium vertical sidebar has no Space theme counterpart. Keep the calibrated canvas coordinate system and draft, with a single opaque hit surface instead of a synthetic parent button. ViewThatFits picks the full card or a scrolling body with the same Reset/Done footer. The full alternative must occupy its proposal (Spacer); otherwise the measured choice alternates, dropping a click and the cached grid. A texture can use an active native provider but must not autoload Chromium in an isolated host (MyPHP d2852733).
 
+### AGC-418 — Copy an image, not its address
+
+[Nook WebContextMenu.swift at 861b0df](https://github.com/nook-browser/Nook/blob/861b0dfeccdd27bbe922fcd62cd2f18e28337dbb/Nook/Utils/WebKit/WebContextMenu.swift) delegates image copy to WebKit’s existing menu item instead of its URL clipboard path. [Chromium 158 RenderViewContextMenu](https://github.com/chromium/chromium/blob/158.0.8127.108/chrome/browser/renderer_context_menu/render_view_context_menu.cc) places Copy Image after Save Image As and gates it on image contents. Keep the existing native menu and its security rules; MyPHP CEF-56 owns bitmap copy and uses the current browser’s CEF image loader for embedded Alloy, where the stock command is absent. No service, tab-state change, database or PHP bridge. The real 2× macOS menu screenshot and accessibility tree match the supplied Chrome screenshot’s first four labels and order. AppKit still owns font, row spacing and material; Google Lens and Chrome extension rows were not added, and this does not claim pixel parity. The Alloy loader may re-request the source. iPadOS keeps its existing WebKit menu.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
