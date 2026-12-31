@@ -2,6 +2,7 @@
 #error Only build the keyboard observer in the isolated input memory fixture
 #endif
 #import <UIKit/UIKit.h>
+#include <stdlib.h>
 
 static uint32_t shown, hidden, notifications, height;
 static BOOL visible;
@@ -39,6 +40,12 @@ void myphp_ext_input_memory_watch(void) {
         visible = NO;
         height = 0;
     }];
+}
+
+// PHP is embedded in UIKit callbacks; do not unwind the callback with PHP exit.
+void myphp_ext_input_memory_finish(int status) {
+    UIApplication.sharedApplication.idleTimerDisabled = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ exit(status); });
 }
 
 void myphp_ext_input_memory_keyboard(uint32_t values[5]) {

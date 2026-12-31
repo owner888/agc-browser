@@ -9,10 +9,11 @@ return static function (BrowserState $state, string $root): void {
     $mode = getenv('AGC_INPUT_MEMORY_MODE');
     $rounds = (int) getenv('AGC_INPUT_MEMORY_ROUNDS');
     $url = 'https://example.com/';
-    $log = static function (array $row) use ($root, $mode): void {
+    $pending = $root . '/input-memory.part';
+    $log = static function (array $row) use ($pending, $mode): void {
         $header = ['pid' => getmypid(), 'mode' => $mode, 'timeNs' => hrtime(true), 'unixTime' => microtime(true)];
         $line = json_encode($header + $row, JSON_THROW_ON_ERROR);
-        if (file_put_contents($root . '/input-memory.jsonl', $line . "\n", FILE_APPEND) === false) {
+        if (file_put_contents($pending, $line . "\n", FILE_APPEND) === false) {
             throw new RuntimeException('Cannot write diagnostic checkpoint');
         }
     };
@@ -29,9 +30,10 @@ return static function (BrowserState $state, string $root): void {
             int myphp_ext_soak_memory(uint64_t values[6]);
             void myphp_ext_input_memory_watch(void);
             void myphp_ext_input_memory_keyboard(uint32_t values[5]);
+            void myphp_ext_input_memory_finish(int status);
         ');
-        $memory = FFI::new('uint64_t[6]');
-        $keys = FFI::new('uint32_t[5]');
+        $memory = $probe->new('uint64_t[6]');
+        $keys = $probe->new('uint32_t[5]');
         $require($probe->myphp_ext_soak_trips() === 0, 'Expected one active scene');
         $probe->myphp_ext_input_memory_watch();
         $require(!$state->tabs->items && $state->allowsWebNavigation(), 'Expected a fresh online workspace');
@@ -150,9 +152,15 @@ return static function (BrowserState $state, string $root): void {
             $sample('idle' . $seconds, $rounds, $shows, $hides, false);
         }
         $log(['done' => $rounds]);
-        App::exit(0);
+        $status = 0;
     } catch (Throwable $error) {
         $log(['error' => $error->getMessage()]);
-        App::exit(1);
+        $status = 1;
+    }
+    if (!rename($pending, $root . '/input-memory.jsonl')) {
+        throw new RuntimeException('Cannot publish diagnostic evidence');
+    }
+    if (isset($probe)) {
+        $probe->myphp_ext_input_memory_finish($status);
     }
 };

@@ -2,8 +2,10 @@
 import json
 from pathlib import Path
 import runpy
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 probe = runpy.run_path(str(Path(__file__).resolve().parents[2] / 'scripts/ipad-input-memory.py'))
 
@@ -36,6 +38,39 @@ class InputMemoryTest(unittest.TestCase):
             (folder / 'churn.jsonl').write_text('\n'.join(map(json.dumps, rows)))
             with self.assertRaisesRegex(ValueError, 'different processes'):
                 probe['report'](folder, 2)
+
+    def test_host_advances_without_waiting_for_console_eof(self):
+        with tempfile.TemporaryDirectory() as new:
+            folder = Path(new) / 'capture'
+            launches = []
+            transfers = {}
+
+            def run(cmd, **kwargs):
+                if cmd[3:5] == ['process', 'launch']:
+                    self.assertNotIn('--console', cmd)
+                    self.assertIn('--terminate-existing', cmd)
+                    env = json.loads(cmd[cmd.index('--environment-variables') + 1])
+                    launches.append(env)
+                    return subprocess.CompletedProcess(cmd, 0)
+                self.assertEqual(cmd[2:5], ['device', 'copy', 'from'])
+                env = launches[-1]
+                run_id = env['AGC_INPUT_MEMORY_ID']
+                self.assertEqual(cmd[cmd.index('--source') + 1], f'tmp/agc-input-{run_id}/input-memory.jsonl')
+                target = cmd[cmd.index('--destination') + 1]
+                self.assertFalse(target.exists())
+                transfers[run_id] = transfers.get(run_id, 0) + 1
+                if transfers[run_id] == 1:
+                    target.write_text('failed copy')
+                    return subprocess.CompletedProcess(cmd, 1)
+                target.write_text('\n'.join(map(json.dumps, fixture(env['AGC_INPUT_MEMORY_MODE']))))
+                return subprocess.CompletedProcess(cmd, 0)
+
+            with patch.object(probe['subprocess'], 'run', side_effect=run), patch.object(probe['time'], 'sleep') as sleep:
+                probe['record']('test-device', folder, 2, False)
+            self.assertGreater(sleep.call_args_list[0].args[0], 98)
+            self.assertEqual([env['AGC_INPUT_MEMORY_MODE'] for env in launches], ['held', 'churn'])
+            self.assertEqual(list(transfers.values()), [2, 2])
+            self.assertTrue((folder / 'summary.md').is_file())
 
     def test_reject_incomplete_or_mixed_evidence(self):
         with tempfile.TemporaryDirectory() as new:

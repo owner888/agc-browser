@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import shutil
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / 'tests/ipad-soak'
@@ -99,6 +100,27 @@ def report(output, rounds):
     return '\n'.join(lines) + '\n'
 
 
+def collect(device, run_id, target, not_before, deadline, log):
+    # Do not poll CoreDevice while the app is taking memory measurements.
+    time.sleep(max(0, not_before - time.monotonic()))
+    while True:
+        try:
+            result = subprocess.run(['xcrun', 'devicectl', 'device', 'copy', 'from', '--device', device,
+                                     '--domain-type', 'appDataContainer', '--domain-identifier', BUNDLE,
+                                     '--source', f'tmp/agc-input-{run_id}/input-memory.jsonl',
+                                     '--destination', target, '--timeout', '8'],
+                                    stdout=log, stderr=subprocess.STDOUT, timeout=12)
+            if result.returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
+        # Each run publishes the final pathname atomically; a failed transfer may leave a local partial copy.
+        target.unlink(missing_ok=True)
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f'{target.stem}: completed evidence was not available; see the run log')
+        time.sleep(2)
+
+
 def record(device, output, rounds, trace):
     output.mkdir(mode=0o700)
     limit = 125 + 5 * rounds
@@ -113,16 +135,13 @@ def record(device, output, rounds, trace):
             command.extend(['--launch', '--', BUNDLE])
         else:
             command = ['xcrun', 'devicectl', 'device', 'process', 'launch', '--device', device, '--terminate-existing',
-                       '--console', '--environment-variables', json.dumps(env), BUNDLE]
-        with (output / f'{mode}.log').open('x') as log:
-            completed = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=limit + 45)
+                       '--environment-variables', json.dumps(env), BUNDLE]
         target = output / f'{mode}.jsonl'
-        subprocess.run(['xcrun', 'devicectl', 'device', 'copy', 'from', '--device', device,
-                        '--domain-type', 'appDataContainer', '--domain-identifier', BUNDLE,
-                        '--source', f'tmp/agc-input-{run_id}/input-memory.jsonl', '--destination', target],
-                       check=True, timeout=30)
+        with (output / f'{mode}.log').open('x') as log:
+            start = time.monotonic()
+            subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=limit + 45 if trace else 30)
+            collect(device, run_id, target, start + 90 + 5 * rounds, start + limit, log)
         validate(target, mode, rounds)
-        completed.check_returncode()
     (output / 'summary.md').write_text(report(output, rounds))
 
 
