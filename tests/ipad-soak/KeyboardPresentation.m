@@ -7,11 +7,15 @@
 static uint32_t shown, hidden, notifications, height;
 static BOOL visible;
 
+void myphp_ext_soak_keep_awake(void) {
+    UIApplication.sharedApplication.idleTimerDisabled = YES;
+}
+
 // Called on the main thread in the fixture process, never in the product build.
 void myphp_ext_input_memory_watch(void) {
     static id showObserver, hideObserver;
     if (showObserver) return;
-    UIApplication.sharedApplication.idleTimerDisabled = YES;
+    myphp_ext_soak_keep_awake();
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     showObserver = [center addObserverForName:UIKeyboardDidShowNotification object:nil queue:NSOperationQueue.mainQueue
                                    usingBlock:^(NSNotification *note) {

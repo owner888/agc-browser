@@ -184,6 +184,23 @@ python3 scripts/ipad-input-memory.py record "$DEVICE" "$NEW_EVIDENCE_DIR"
 
 The default is 30 identical synthetic edits per arm in fresh processes, with a 5 s slot per edit. The host launches without a console attachment and copies completed evidence only after the matching arm has sampled all checkpoints; it fails on a timeout or missing data. It drives the product address commands and the native text responder, verifies software-keyboard presentation and dismissal, and returns `held.jsonl`, `churn.jsonl`, and `summary.md`. `--trace` optionally records Allocations in each arm; `--rounds 3` is a setup smoke, not the 30-edit gate. The fixture stores test data under separate temporary roots. It never submits the draft, and only opens the fixed `example.com` page. Compare the matched keyboard-closed baseline, final return and 30/60 s idle points; intermediate held/churn observations differ in keyboard visibility. The probe measures the app task only, not WebContent or tactile input. Do not ship this staged diagnostic package; use the normal iPad staging command for ordinary builds.
 
+For the unattended **physical iPad tab-memory regression** (AGC-464), stage independently from the address-input control:
+
+```sh
+project=$(python3 scripts/ipad-tab-memory.py stage)
+MYPHP_NO_XCODE_PROVISION=1 /path/to/myphp/bin/myphp build -platform ios/arm64 "$project"
+php scripts/check-ipad-location.php "$project/dist/agc-browser.app"
+```
+
+Install only the verified development build on the approved test iPad using the existing signing profile and the same app ID; do not uninstall an existing app or clear its data. Keep only one visible AGC Browser scene. After pairing and unlocking, use a new output directory for each command:
+
+```sh
+python3 scripts/ipad-tab-memory.py record "$DEVICE" "$SMOKE_EVIDENCE" --smoke
+python3 scripts/ipad-tab-memory.py record "$DEVICE" "$FULL_EVIDENCE"
+```
+
+The three-round smoke verifies transfer and actual background/return before the 25-round run. Each full round lasts at least 60 seconds, grows from one to twelve fixed HTTPS tabs without the keyboard, opens system Settings without changing settings, reactivates the **same** app process, closes eleven tabs and verifies that the original document and view survived. After the final one-tab checkpoint the host acknowledges and leaves the device alone for idle samples at 1 and 5 minutes. Both `events.jsonl` and `summary.md` are required. If CoreDevice cannot activate Settings or transfer the handshake, fail the smoke rather than silently omitting background trips. The driver does not monitor independent WebContent processes, represent human touch, or decide whether memory is stable. `--simulator` uses the same handshake on an already installed disposable simulator build; it does not count as paired-device evidence.
+
 For a bounded memory test add `GCC_PREPROCESSOR_DEFINITIONS=AGC_TEST_TAB_CYCLES=10`
 and select `testTabCycles`. Each pass grows an example.com tab to
 12 committed HTTPS tabs on alternating example.org and example.com hosts, backgrounds and reactivates, then closes
