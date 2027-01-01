@@ -845,6 +845,7 @@ trait BrowserStateOnboardingHistory
         }
         $hadView = isset($this->views[$id]);
         if ($hadView) {
+            $this->retirePeekFromTab($id);
             ($this->views[$id] ?? null)?->destroy();
             unset(
                 $this->views[$id],

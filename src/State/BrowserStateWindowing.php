@@ -13,6 +13,7 @@ use MyPHP\{
     DownloadStatus,
     FileFilter,
     Logger,
+    MemoryPressure,
     OpenDialogOptions,
     PageOptions,
     PathName,
@@ -251,6 +252,8 @@ trait BrowserStateWindowing
         $this->siteSettingsVisible = false;
         $host = (string) (parse_url($url, PHP_URL_HOST) ?? $url);
         $generation = ++$this->peekGeneration;
+        $source = $this->tabs->selection;
+        $sourceView = $this->views[$source] ?? null;
         $this->peek = [
             'url' => $url,
             'title' => trim($title) !== '' ? trim($title) : $host,
@@ -259,6 +262,11 @@ trait BrowserStateWindowing
             'generation' => $generation,
             'opening' => $this->window !== null && App::running() && !App::reduceMotion() ? 0 : null,
             'origin' => $origin,
+            'source' => $source,
+            'sourceView' => $sourceView === null ? null : WeakReference::create($sourceView),
+            'sourceUrl' => $this->tabs->items[$source]['url'] ?? '',
+            'space' => $this->spaces->selection,
+            'profile' => $this->activeProfile(),
         ];
         if ($this->window === null || $this->window->isDestroyed()) {
             return;
@@ -290,15 +298,17 @@ trait BrowserStateWindowing
                 }
                 $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $generation): void {
                     $e->preventDefault();
-                    $st = $weak->get();
-                    if (($st?->peek['generation'] ?? null) === $generation && $e->title !== '') {
-                        $st->peek = [...$st->peek, 'title' => $e->title];
+                    if ($e->title !== '') {
+                        $weak->get()?->updatePeek($generation, ['title' => $e->title]);
                     }
                 });
-                $view->page()->on('loadingChanged', static function (bool $loading) use ($weak, $generation): void {
-                    $st = $weak->get();
-                    if (($st?->peek['generation'] ?? null) === $generation) {
-                        $st->peek = [...$st->peek, 'loading' => $loading];
+                $view->page()->on('loadingChanged', static fn(bool $loading) => $weak->get()?->updatePeek($generation, [
+                    'loading' => $loading,
+                ]));
+                $view->page()->on('renderProcessGone', static function () use ($weak, $generation): void {
+                    $s = $weak->get();
+                    if (($s?->peek['generation'] ?? $s?->parkedPeek['generation'] ?? null) === $generation) {
+                        $s->dismissPeek();
                     }
                 });
                 $s->peek = [...$s->peek, 'view' => $view];
@@ -328,13 +338,115 @@ trait BrowserStateWindowing
         });
     }
 
-    public function dismissPeek(): void
+    private function updatePeek(int $generation, array $changes): void
     {
-        if ($this->peek === null) {
+        if (($this->peek['generation'] ?? null) === $generation) {
+            $this->peek = [...$this->peek, ...$changes];
+        } elseif (($this->parkedPeek['generation'] ?? null) === $generation) {
+            $this->parkedPeek = [...$this->parkedPeek, ...$changes];
+        }
+    }
+
+    /** The original tab and its live document must still belong to this window and Space. */
+    private function ownsPeekSource(array $peek): bool
+    {
+        $source = $peek['source'];
+        $row = $this->tabs->items[$source] ?? null;
+        $view = $peek['sourceView']?->get();
+        return (
+            $row !== null
+            && $row['url'] === $peek['sourceUrl']
+            && $peek['space'] === $this->spaces->selection
+            && $peek['profile'] === $this->activeProfile()
+            && $this->tabVisibleInSpace($row, $this->spaces->selection)
+            && $view !== null
+            && $this->holdsPage($source)
+            && ($this->views[$source] ?? null) === $view
+            && !$view->isDestroyed()
+        );
+    }
+
+    private function peekSelectionChanged(): void
+    {
+        $next = $this->tabs->selection;
+        if ($this->peek !== null && $next !== $this->peek['source']) {
+            $view = $this->peek['view'];
+            if (
+                $next === ''
+                || $this->isPrivate()
+                || $this->peek['opening'] !== null
+                || $this->peek['loading']
+                || $view === null
+                || $view->isDestroyed()
+                || !$this->ownsPeekSource($this->peek)
+            ) {
+                $this->dismissPeek();
+                return;
+            }
+            $this->parkedPeekWasMuted = $view->page()->isAudioMuted();
+            $view->page()->setAudioMuted(true);
+            $this->parkedPeek = $this->peek;
+            $this->peek = null;
+            $weak = WeakReference::create($this);
+            $this->stopPeekMemoryWatch = App::onMemoryPressure(static function (MemoryPressure $level) use (
+                $weak,
+            ): void {
+                if ($level !== MemoryPressure::Normal) {
+                    $weak->get()?->dismissPeek();
+                }
+            });
             return;
         }
-        ($this->peek['view'] ?? null)?->destroy();
-        $this->peek = null;
+        $parked = $this->parkedPeek;
+        if ($parked === null || $parked['source'] !== $next) {
+            return;
+        }
+        if (!$this->ownsPeekSource($parked) || $parked['view']->isDestroyed()) {
+            $this->dismissPeek();
+            return;
+        }
+        $parked['view']->page()->setAudioMuted($this->parkedPeekWasMuted);
+        $this->parkedPeek = null;
+        $this->stopWatchingParkedPeek();
+        $this->peek = $parked;
+    }
+
+    private function stopWatchingParkedPeek(): void
+    {
+        $this->stopPeekMemoryWatch?->__invoke();
+        $this->stopPeekMemoryWatch = null;
+        $this->parkedPeekWasMuted = false;
+    }
+
+    private function prunePeekSource(): void
+    {
+        $peek = $this->peek ?? $this->parkedPeek;
+        if ($peek !== null && $peek['sourceView'] !== null && !$this->ownsPeekSource($peek)) {
+            $this->dismissPeek();
+        }
+    }
+
+    private function discardPeekFrom(string $id): void
+    {
+        if (($this->peek['source'] ?? $this->parkedPeek['source'] ?? null) === $id) {
+            $this->dismissPeek();
+        }
+    }
+
+    private function retirePeekFromTab(string $id): void
+    {
+        $this->discardPeekFrom($id);
+        foreach ($this->otherWindows() as $state) {
+            $state->discardPeekFrom($id);
+        }
+    }
+
+    public function dismissPeek(): void
+    {
+        $view = $this->peek['view'] ?? $this->parkedPeek['view'] ?? null;
+        $this->peek = $this->parkedPeek = null;
+        $this->stopWatchingParkedPeek();
+        $view?->destroy();
     }
 
     public function expandPeekToTab(): void

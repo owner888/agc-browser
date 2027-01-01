@@ -190,8 +190,12 @@ final class BrowserState
     public bool $splitDividerHovered = false;
     private ?float $splitDragStart = null;
     private string $handledSelection = '';
-    /** @var ?array{url:string,title:string,view:?WebView,loading:bool,generation:int,opening:?int,origin:?Point} */
+    /** @var ?array{url:string,title:string,view:?WebView,loading:bool,generation:int,opening:?int,origin:?Point,source:string,sourceView:?WeakReference,sourceUrl:string,space:string,profile:?string} */
     public ?array $peek = null;
+    /** The same session as Peek, hidden while its source tab is not selected. One slot per window. */
+    private ?array $parkedPeek = null;
+    private bool $parkedPeekWasMuted = false;
+    private ?\Closure $stopPeekMemoryWatch = null;
     private int $peekGeneration = 0;
     public bool $miniMode = false;
     public ?\Closure $onAdoptMini = null;
@@ -836,6 +840,7 @@ final class BrowserState
                 $this->address = '';
             }
         }
+        $this->prunePeekSource();
         $this->window?->invalidate();
     }
 
@@ -2233,6 +2238,7 @@ final class BrowserState
             }
         }
         foreach ($this->otherWindows() as $s) {
+            $s->discardPeekFrom($id);
             if ($s->shows($id)) {
                 $s->window?->invalidate();
             }
@@ -2604,9 +2610,6 @@ final class BrowserState
         if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
             return;
         }
-        if ($this->peek !== null && $this->handledSelection !== $this->tabs->selection) {
-            $this->dismissPeek();
-        }
         if ($this->preview !== null && $this->handledSelection !== $this->tabs->selection) {
             $this->closeReader();
             $this->touchTab($this->handledSelection);
@@ -2688,6 +2691,9 @@ final class BrowserState
             } else {
                 $this->tabs->selection = '';
             } // never show a tab from another space
+        }
+        if ($this->handledSelection !== $this->tabs->selection) {
+            $this->peekSelectionChanged();
         }
         $this->handledSelection = $this->tabs->selection;
         $this->draftNewTab = false;
@@ -3395,6 +3401,7 @@ final class BrowserState
         try {
             $closing = $this->tabs->items[$id];
             $wasSelected = $this->tabs->selection === $id;
+            $this->retirePeekFromTab($id);
             if ($this->passwordPrompt !== null && $this->passwordPrompt['tabId'] === $id) {
                 $this->dismissPasswordPrompt();
             }
@@ -3503,6 +3510,7 @@ final class BrowserState
 
     private function navigated(string $id, string $url): void
     {
+        $this->retirePeekFromTab($id);
         unset($this->tabPreviews[$id]);
         if ($this->preview !== null && $this->tabs->selection === $id) {
             $this->closeReader();

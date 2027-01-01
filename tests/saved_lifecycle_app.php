@@ -316,6 +316,59 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
                 }
                 $retiredPeek = $peekView;
             }
+            $emit->invoke($source, 'newTabRequested', $preview, false, true);
+            $wait(
+                fn() => (
+                    ($state->peek['view'] ?? null)?->page()->url() === $preview
+                    && !$state->peek['loading']
+                    && $state->peek['opening'] === null
+                ),
+                'Peek did not settle before testing tab switching',
+            );
+            $parkedView = $state->peek['view'];
+            $retainedUrl = $url . '?peek-retained-navigation';
+            $parkedView->page()->loadURL($retainedUrl);
+            $wait(
+                fn() => $parkedView->page()->url() === $retainedUrl && !$state->peek['loading'],
+                'Peek did not finish its in-preview navigation',
+            );
+            $unexpectedReloads = 0;
+            $parkedView->page()->on('didNavigate', static function () use (&$unexpectedReloads): void {
+                ++$unexpectedReloads;
+            });
+            $switchTarget = $url . '?peek-switch-target';
+            $state->openTab($switchTarget);
+            $awaitPage($state, $switchTarget);
+            $switchTab = $state->tabs->selection;
+            if ($state->peek !== null || $parkedView->isDestroyed() || !$parkedView->page()->isAudioMuted()) {
+                throw new RuntimeException('Switching tabs did not park and mute the same Peek');
+            }
+            $state->openSaved($favorite);
+            if (
+                ($state->peek['view'] ?? null) !== $parkedView
+                || $state->peek['opening'] !== null
+                || $parkedView->page()->url() !== $retainedUrl
+                || $parkedView->page()->isAudioMuted()
+                || $state->activeView()?->page() !== $source
+            ) {
+                throw new RuntimeException('Selecting the Favorite did not resume its Peek in place');
+            }
+            $state->tabs->selection = $switchTab;
+            $state->selectionChanged();
+            if ($unexpectedReloads !== 0 || $parkedView->isDestroyed()) {
+                throw new RuntimeException('Re-selecting the Favorite reloaded the parked document');
+            }
+            App::memoryPressureChanged(\MyPHP\MemoryPressure::Warning);
+            if (!$parkedView->isDestroyed()) {
+                throw new RuntimeException('Memory pressure did not release the parked page');
+            }
+            App::memoryPressureChanged(\MyPHP\MemoryPressure::Normal);
+            $state->openSaved($favorite);
+            if ($state->peek !== null) {
+                throw new RuntimeException('Released Peek was shown again');
+            }
+            $state->closeTab($switchTab);
+            Logger::info('AGC same Peek document resumed and parked page reclaimed on memory pressure', 'browser');
             $foreground = $url . '?shared-favorite-foreground';
             $emit->invoke($source, 'newTabRequested', $foreground, false, false);
             $wait(
