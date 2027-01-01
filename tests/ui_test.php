@@ -1394,8 +1394,8 @@ $gridState->tabs->update($firstLive, ['url' => 'https://away.example/', 'pending
 $gridUI->hover(...$gridUI->middle($gridUI->byLabel('Tile 1')));
 $gridUI->frame(3);
 check(
-    $gridUI->byLabel('Reset to Pinned URL: Tile 1') !== null,
-    'a virtual favorite exposes the reset action while hovered',
+    $gridUI->byLabel('Reset to Pinned URL: Tile 1') === null,
+    'a virtual favorite stays free of reset buttons while hovered',
 );
 same(null, $gridState->hoveredFavorite, 'overflow hover does not mutate shared state');
 $gridUI->input->push(['scroll', $top[0] + 6, $top[1] + 12, 0, -224, true, false]);
@@ -1773,8 +1773,8 @@ check(
 $rowsUI->hover(...$rowsUI->middle($rowsUI->byLabel('Current Favorite')));
 $rowsUI->frame(3);
 check(
-    $rowsUI->byLabel('Reset to Pinned URL: Current Favorite') !== null,
-    'favorite tile hover exposes real reset action when away from home',
+    $rowsUI->byLabel('Reset to Pinned URL: Current Favorite') === null,
+    'favorite tile hover stays free of reset buttons when away from home',
 );
 
 // Persistent folders, nested folders (max depth 5), alphabetize, and drag reordering.

@@ -236,6 +236,16 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             if ($state->tabs->selection !== $tab || count($state->tabs->items) !== 1) {
                 throw new RuntimeException('Saved favorite duplicated after restart');
             }
+            $favoritePage = $state->activeView()->page();
+            $visit($state, $url . 'favicon-second');
+            if (!$state->savedHasLeftHome($favorite)) {
+                throw new RuntimeException('Navigated Favorite did not expose its home reset');
+            }
+            $state->resetSavedHome($favorite);
+            $awaitPage($state, $url);
+            if ($state->activeView()?->page() !== $favoritePage || count($state->tabs->items) !== 1) {
+                throw new RuntimeException('Favorite reset duplicated the page');
+            }
             $state->tabs->selection = 'saved:' . $pinned;
             $state->selectionChanged();
             $awaitPage($state, $url . 'favicon-second');

@@ -3412,5 +3412,11 @@ In the 2× reference crop, thresholded ink measured about 12.5×15.5 pt (Library
 
 Saturn is opt-in under Space Icon, not a migration of the current Space. Store the extra variant additively while writing a supported native star in `icon`; older builds can still read the record and render the star. Existing native icons and unconfigured dots are unchanged in the database. The focused test verifies schema upgrade, placement and actual menu actions; both signed Spaces phases retained context isolation and clean shutdown.
 
+### AGC-477 — Keep Favorite tiles free of a reset arrow
+
+[Nook `PinnedGrid.swift` at 61503d7](https://github.com/nook-browser/Nook/blob/61503d78fc106fed437c6450de2558469946a2fc/Nook/Components/Sidebar/PinnedButtons/PinnedGrid.swift) gives its tile the `hasLeftHome` and `resetToHome` affordances; AGC previously exposed them as an extra hover button in both tile layouts. Chromium's [bookmark bar](https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/ui/views/bookmarks/bookmark_bar_view.cc) opens bookmarks rather than holding live Favorite pages. Keep the Arc-facing tile clean per the developer’s comparison: move reset into the existing Favorite context submenu **Edit Pinned Page**, only when away. It uses the same page and saved URL, not a replacement of the saved URL. Single-click, local scroll hover, badges, dragging and pinned rows are unchanged. The menu placement is AGC's way to preserve access, not a claim about Arc's exact submenu or double-click behavior.
+
+Move the shared Favorite grid into its own bound rendering module. An initial inline change hit two `zend_objects_store_del` crashes on the signed fixture’s first draw with the tracing JIT; after extraction the fixture painted normally with tracing still enabled. This records the reproductions and retest, not a diagnosed Zend defect. A 2× signed hover capture of a Favorite away from home and small/overflow headless checks verify the arrow is absent.
+
 Use [ROADMAP.md](../ROADMAP.md) to track next work and acceptance results;
 this document records the reasons for architecture choices and solved lessons.
