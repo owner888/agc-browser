@@ -114,7 +114,7 @@ final class BrowserSidebarMenuSpacesTab
             $spaces[] = [
                 'id' => $id,
                 'name' => $space->name,
-                'icon' => $space->icon,
+                'icon' => $space->displayIcon(),
                 'accent' => $theme !== null ? Color::rgb($theme->accent()) : Color::accentColor,
                 'profile' => $s->profiles->name($space->profileId),
                 'current' => $current,
@@ -196,9 +196,7 @@ final class BrowserSidebarMenuSpacesTab
         return HStack(spacing: 6)(
             $space['icon'] === 'circle.fill'
                 ? Circle()->fill($space['accent'])->frame(width: 8, height: 8)
-                : Image(systemName: $space['icon'])
-                    ->font(Font::system(11, Weight::medium))
-                    ->foregroundStyle($space['accent'])
+                : BrowserDockGlyphs::space($space['icon'], 11, $space['accent'], Weight::medium)
                     ->frame(width: 14, height: 14),
             Text(verbatim: $space['name'])->font(Font::system(15, Weight::semibold))->lineLimit(1),
             Spacer(minLength: 0),

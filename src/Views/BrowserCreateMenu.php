@@ -22,7 +22,7 @@ final class BrowserCreateMenu
     /** NookDesign.SidebarChrome.button and .icon; the rows as measured on Arc's: 40 pt high, a 22 pt icon, 15 pt titles. */
     private const BUTTON = 30.0, ICON = 15.0, ROW = 40.0, ROW_ICON = 22.0, WIDTH = 230.0;
 
-    public static function button(BrowserState $s): View
+    public static function button(BrowserState $s, bool $desktopDock): View
     {
         $open = $s->createMenuVisible;
         $button = BrowserSidebarMenu::iconButton(
@@ -33,9 +33,11 @@ final class BrowserCreateMenu
             fn() => $s->createMenuVisible = !$s->createMenuVisible,
             self::BUTTON,
             8.0,
-            Image(systemName: $open ? 'xmark' : 'plus')
-                ->font(Font::system(self::ICON))
-                ->foregroundStyle(Color::primary),
+            $desktopDock && !$open
+                ? BrowserDockGlyphs::plus(Color::primary->opacity($s->libraryHover === 'sidebar-create' ? 0.82 : 0.60))
+                : Image(systemName: $open ? 'xmark' : 'plus')
+                    ->font(Font::system(self::ICON))
+                    ->foregroundStyle(Color::primary),
         )
             ->controlSize(\ControlSize::regular)
             ->popover(isPresented: $s->createMenuVisible, content: fn() => self::menu($s), arrowEdge: Edge::top);

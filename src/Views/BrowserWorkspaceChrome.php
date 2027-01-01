@@ -62,6 +62,7 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
     $dockHeight = max(32.0, $target);
     $buttonSide = max(30.0, $target);
     $gutter = $buttonSide + 2;
+    $desktopDock = $this->preview === null;
     $dock = fn() => VStack(spacing: 6)(
         ($mediaTab = $this->audibleBackgroundTab()) !== null
             ? HStack(spacing: 4)(
@@ -137,35 +138,56 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                             ->accessibilityLabel('Close Private Tabs')
                         : Text('Private')->foregroundStyle(Color::secondary)->frame(maxWidth: INF)
                 )
-                : GeometryReader(function (GeometryProxy $g) use ($spaceTheme, $target, $spaceHeight) {
-                    // Nook dock geometry: 4pt gaps, 8...24pt icons,
-                    // scroll horizontally once the floor no longer fits.
+                : GeometryReader(function (GeometryProxy $g) use (
+                    $spaceTheme,
+                    $target,
+                    $spaceHeight,
+                    $desktopDock,
+                    $dark,
+                ) {
+                    // Keep the shared sizing and scroll path; the desktop
+                    // reference has about 26.5 pt between full-size marks.
                     $count = count($this->spaces->items);
                     $width = max(0.0, $g->size[0]);
-                    $size = max($target, min(24.0, max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count))));
+                    $size = max($target, min(
+                        $desktopDock ? 22.5 : 24.0,
+                        max(8.0, ($width - (4 * max(0, $count - 1))) / max(1, $count)),
+                    ));
                     $gap = $count <= 1 ? 0.0 : min(4.0, max(0.0, ($width - ($size * $count)) / ($count - 1)));
                     $row = HStack(spacing: $gap)(Each(
                         array_values($this->spaces->items),
                         id: 'spaceId',
-                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme, $spaceHeight) {
+                    )(function (BrowserSpaceRecord $space) use ($size, $spaceTheme, $spaceHeight, $desktopDock, $dark) {
                         $selected = $this->spaces->selection === $space->spaceId;
                         $p = $this->spaceDotProgress($space->spaceId);
                         $theme = $selected ? $spaceTheme : $space->theme();
                         $color = $theme !== null
                             ? Color::rgb($theme->accent())
                             : ($selected ? Color::accentColor : Color::secondary);
-                        $dot = $size < 22 || $space->icon === 'circle.fill';
-                        $dotColor = $p > 0.5
-                            ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
-                            : Color::secondary->opacity(0.55 + (0.35 * $p));
+                        $squeezed = $size < 22;
+                        $icon = $space->displayIcon();
+                        $dot = $icon === 'circle.fill' || $squeezed && (!$desktopDock || !$selected);
+                        $faint = $dark ? 0.18 : 0.25;
+                        $desktopInk = Color::primary->opacity($faint + ((0.50 - $faint) * $p));
+                        $dotColor = $desktopDock
+                            ? $desktopInk
+                            : (
+                                $p > 0.5
+                                    ? ($theme !== null ? Color::rgb($theme->accent()) : Color::primary)
+                                    : Color::secondary->opacity(0.55 + (0.35 * $p))
+                            );
+                        $iconColor = $desktopDock ? $desktopInk : ($p > 0.5 ? $color : Color::secondary->opacity(0.65));
+                        $dotSize = $desktopDock ? 7.5 : 8.0;
                         $mark = $dot
-                            ? Circle()->fill($dotColor)->frame(width: 8, height: 8)
-                            : Image(systemName: $space->icon)
-                                ->foregroundStyle($p > 0.5 ? $color : Color::secondary->opacity(0.65))
-                                ->frame(width: 15, height: 15);
+                            ? Circle()->fill($dotColor)->frame(width: $dotSize, height: $dotSize)
+                            : ($desktopDock || $icon === \AgcBrowser\BrowserSpaces::SATURN_ICON
+                                ? \AgcBrowser\BrowserDockGlyphs::space($icon, min(15.0, $size), $iconColor)
+                                : Image(systemName: $icon)->foregroundStyle($iconColor))
+                                ->frame(width: min(15.0, $size), height: 15);
                         // Scale the indicator alone; its button never moves during selection.
+                        $dotScale = $desktopDock ? ($squeezed ? 0.5 + (0.5 * $p) : 1.0) : (6 + (2 * $p)) / 8;
                         $mark
-                            ->scaleEffect($dot ? (6 + (2 * $p)) / 8 : (13 + (2 * $p)) / 15)
+                            ->scaleEffect($dot ? $dotScale : (13 + (2 * $p)) / 15)
                             ->animation(\MyPHP\UI\Animation::easeInOut(0.18), value: $selected)
                             ->id('space-mark-' . $space->spaceId);
                         return Button(
@@ -200,9 +222,9 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                     ->frame(maxWidth: INF)
                     ->padding(Edge::horizontal, $gutter),
             HStack(spacing: 2)(
-                \AgcBrowser\BrowserSidebarLibraryButton::view($this),
+                \AgcBrowser\BrowserSidebarLibraryButton::view($this, $desktopDock),
                 Spacer(minLength: 0),
-                $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this),
+                $this->isPrivate() ? null : \AgcBrowser\BrowserCreateMenu::button($this, $desktopDock),
             ),
         )
             ->frame(height: $dockHeight)
@@ -439,14 +461,17 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                         $neighborTop = $this->spaceTitleTop();
                         $neighborOverlay = VStack(alignment: HorizontalAlignment::leading, spacing: 8)(
                             HStack(spacing: 8)(
-                                $nb->icon === 'circle.fill'
+                                $nb->displayIcon() === 'circle.fill'
                                     ? Circle()
                                         ->fill($nbAccent)
                                         ->frame(width: 6, height: 6)
                                         ->frame(width: 16, height: 16)
-                                    : Image(systemName: $nb->icon)
-                                        ->font(Font::system(13, Weight::medium))
-                                        ->foregroundStyle(Color::secondary)
+                                    : \AgcBrowser\BrowserDockGlyphs::space(
+                                        $nb->displayIcon(),
+                                        13,
+                                        Color::secondary,
+                                        Weight::medium,
+                                    )
                                         ->frame(width: 16, height: 16),
                                 Text(verbatim: $nb->name)
                                     ->font(Font::system(13, Weight::semibold))

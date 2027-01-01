@@ -2053,7 +2053,7 @@ final class BrowserState
 
     public function spaceIcon(): string
     {
-        return $this->isPrivate() ? 'eye.slash' : $this->spaces->active()->icon;
+        return $this->isPrivate() ? 'eye.slash' : $this->spaces->active()->displayIcon();
     }
 
     public function setSpaceIcon(string $id, string $symbol): void

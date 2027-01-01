@@ -14,9 +14,12 @@ final class BrowserSpaces
     public array $items = [];
     public string $selection = '';
 
-    /** Native symbols, not copied product artwork. */
+    public const SATURN_ICON = 'ringed-planet';
+
+    /** Native symbols and one product-drawn Space mark. */
     public const ICONS = [
         'circle.fill' => 'Dot',
+        self::SATURN_ICON => 'Saturn',
         'house' => 'Home',
         'briefcase' => 'Work',
         'hammer' => 'Tools',
@@ -218,7 +221,9 @@ final class BrowserSpaces
         if (!isset(self::ICONS[$symbol])) {
             throw new \InvalidArgumentException('Unknown space icon');
         }
-        $this->get($id)->icon = $symbol;
+        $space = $this->get($id);
+        $space->icon = $symbol === self::SATURN_ICON ? 'star' : $symbol;
+        $space->iconVariant = $symbol === self::SATURN_ICON ? $symbol : '';
         $this->save();
     }
 

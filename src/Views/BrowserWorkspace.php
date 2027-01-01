@@ -537,7 +537,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
                     : null,
                 Menu('Space Icon')(Each(array_keys(BrowserSpaces::ICONS))(fn(string $symbol) => Button(
                     BrowserSpaces::ICONS[$symbol],
-                    systemImage: $symbol,
+                    systemImage: $symbol === BrowserSpaces::SATURN_ICON ? null : $symbol,
                     action: fn() => App::later(fn() => $this->setSpaceIcon($spaceId, $symbol)),
                 ))),
                 Button('Delete Space…', action: fn() => App::later(fn() => App::go(
@@ -557,9 +557,7 @@ return function ($sidebar, $tab, $page, $tabRow, $openTab, $closeTab, $env, bool
             : (
                 $this->spaceIcon() === 'circle.fill'
                     ? Circle()->fill($spaceDotColor)->frame(width: 6, height: 6)->frame(width: 16, height: 16)
-                    : Image(systemName: $this->spaceIcon())
-                        ->font(Font::system(13, Weight::medium))
-                        ->foregroundStyle(Color::secondary)
+                    : \AgcBrowser\BrowserDockGlyphs::space($this->spaceIcon(), 13, Color::secondary, Weight::medium)
                         ->frame(width: 16, height: 16)
             );
         $sidebar->safeAreaInset(Edge::top, content: fn() => VStack(alignment: HorizontalAlignment::leading, spacing: 8)(

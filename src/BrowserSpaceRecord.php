@@ -18,6 +18,8 @@ final class BrowserSpaceRecord
     public int $position;
     public bool $selected = false;
     public string $icon = 'circle.fill';
+    // Keep a native fallback in icon so installed older builds can still read the Space.
+    public string $iconVariant = '';
     public ?float $themeX = null;
     public float $themeY = 0.5, $themeIntensity = 0.6;
     public int $themeColors = 1;
@@ -26,6 +28,13 @@ final class BrowserSpaceRecord
     public float $themeGrain = 0.0;
     public string $themeTexture = 'grain';
     public string $themeAppearance = 'system';
+
+    public function displayIcon(): string
+    {
+        return $this->icon === 'star' && $this->iconVariant === BrowserSpaces::SATURN_ICON
+            ? $this->iconVariant
+            : $this->icon;
+    }
 
     public function theme(): ?BrowserTheme
     {

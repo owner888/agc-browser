@@ -73,6 +73,7 @@ foreach ([
     'Views/BrowserSpaceChrome',
     'Views/BrowserPageLoadingIndicator',
     'Views/BrowserPdfControls',
+    'Views/BrowserDockGlyphs',
     'Views/BrowserSidebarLibraryButton',
     'Views/BrowserCreateMenu',
     'Views/BrowserLibraryOverlay',

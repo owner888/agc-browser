@@ -22,7 +22,7 @@ final class BrowserSidebarLibraryButton
     /** NookDesign.SidebarChrome.button and .icon; Spacing.xs between the button and its hint; Spacing.lg, the ring's offset. */
     private const BUTTON = 30.0, ICON = 15.0, HINT_GAP = 4.0, RING_OFFSET = 12.0;
 
-    public static function view(BrowserState $s): View
+    public static function view(BrowserState $s, bool $desktopDock): View
     {
         $hovered = $s->libraryHover === 'sidebar-library';
         $button = BrowserSidebarMenu::iconButton(
@@ -33,7 +33,9 @@ final class BrowserSidebarLibraryButton
             fn() => $s->toggleLibrary(),
             self::BUTTON,
             8.0,
-            Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary),
+            $desktopDock
+                ? BrowserDockGlyphs::library(Color::primary->opacity($hovered ? 0.82 : 0.56))
+                : Image(systemName: 'archivebox')->font(Font::system(self::ICON))->foregroundStyle(Color::primary),
         )->controlSize(\ControlSize::regular);
         // Arc's hint beside the button: where it leads.
         $button->overlay(
