@@ -269,6 +269,99 @@ App::whenReady(function () use ($browser, $profiles, $phase, $root, $url): void 
             ) {
                 throw new RuntimeException('Deleting folder did not remove subtree and close live CEF tab');
             }
+            $state->openSaved($favorite);
+            $awaitPage($state, $url);
+            $source = $state->activeView()->page();
+            $viewingSpace = $state->spaces->create('Shared Favorites', $state->activeProfile());
+            $state->switchSpace($viewingSpace);
+            $state->openSaved($favorite);
+            $awaitPage($state, $url);
+            if (
+                $state->spaces->selection !== $viewingSpace
+                || $state->tabs->selection !== $tab
+                || $state->activeView()?->page() !== $source
+                || $state->tabs->items[$tab]['spaceId'] !== $ids['personalSpace']
+            ) {
+                throw new RuntimeException('Opening a shared Favorite changed its page identity or the viewing Space');
+            }
+            // Inject the native event at Page's listener boundary; the product
+            // still opens, loads and selects a real Chromium WebView.
+            $emit = new ReflectionMethod($source, 'emit');
+            $preview = $url . '?shared-favorite-peek';
+            $tabCount = count($state->tabs->items);
+            $retiredPeek = null;
+            for ($attempt = 1; $attempt <= 2; ++$attempt) {
+                $emit->invoke($source, 'newTabRequested', $preview, false, true);
+                $wait(
+                    fn() => (
+                        ($state->peek['view'] ?? null)?->page()->url() === $preview
+                        && !$state->peek['loading']
+                        && $state->peek['opening'] === null
+                    ),
+                    "Plain link did not finish opening and loading Peek $attempt",
+                );
+                $peekView = $state->peek['view'];
+                if (
+                    $peekView === $retiredPeek
+                    || count($state->tabs->items) !== $tabCount
+                    || $state->activeView()?->page() !== $source
+                ) {
+                    throw new RuntimeException(
+                        "Peek $attempt reused a closed view, added a tab or replaced the Favorite",
+                    );
+                }
+                $state->dismissPeek();
+                if ($state->peek !== null || !$peekView->isDestroyed() || $state->activeView()?->page() !== $source) {
+                    throw new RuntimeException("Closing Peek $attempt did not restore the same Favorite");
+                }
+                $retiredPeek = $peekView;
+            }
+            $foreground = $url . '?shared-favorite-foreground';
+            $emit->invoke($source, 'newTabRequested', $foreground, false, false);
+            $wait(
+                fn() => array_any($state->tabs->items, fn($row) => $row['url'] === $foreground && !$row['loading']),
+                'Link from shared Favorite did not finish loading',
+            );
+            if (
+                ($state->tabs->active()['spaceId'] ?? null) !== $viewingSpace
+                || $state->activeView()?->page()->url() !== $foreground
+            ) {
+                throw new RuntimeException('Foreground link loaded but was not selected in the viewing Space');
+            }
+            $state->openSaved($favorite);
+            $background = $url . '?shared-favorite-background';
+            $emit->invoke($source, 'newTabRequested', $background, true, false);
+            $wait(
+                fn() => array_any($state->visibleTabs(), fn($row) => $row['url'] === $background && !$row['loading']),
+                'Background link did not finish loading in the viewing Space',
+            );
+            if ($state->tabs->selection !== $tab || $state->activeView()?->page() !== $source) {
+                throw new RuntimeException('Background link changed the selected shared Favorite');
+            }
+            $originalTitle = $state->tabs->items[$tab]['title'];
+            $state->openPeek($preview);
+            $wait(
+                fn() => ($state->peek['view'] ?? null)?->page()->url() === $preview && !$state->peek['loading'],
+                'Peek did not reopen for Expand to Tab',
+            );
+            $promoted = $url . '?peek-navigated';
+            $state->peek['view']->page()->loadURL($promoted);
+            $wait(
+                fn() => $state->peek['view']->page()->url() === $promoted && !$state->peek['loading'],
+                'Peek did not navigate before Expand to Tab',
+            );
+            $state->expandPeekToTab();
+            $awaitPage($state, $promoted);
+            if (
+                $state->peek !== null
+                || $state->tabs->selection === $tab
+                || $state->tabs->items[$tab]['title'] !== $originalTitle
+            ) {
+                throw new RuntimeException(
+                    'Expand to Tab did not select the preview URL without changing the Favorite',
+                );
+            }
+            Logger::info('AGC shared Favorite Peek, foreground and background links verified', 'browser');
             $state->switchSpace($ids['workSpace']);
             if (count($state->saved->inSpace($ids['workSpace'], BrowserSavedItems::FAVORITE)) !== 1) {
                 throw new RuntimeException('Wrong Work favorites');

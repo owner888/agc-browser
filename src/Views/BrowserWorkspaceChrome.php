@@ -262,9 +262,6 @@ return function ($shell, $sidebar, $sidebarVisible, $sidebarWidth, $spaceTheme, 
                 ) {
                     return $preview;
                 }
-                if ($this->peek !== null && !$this->addressPanelVisible()) {
-                    return \AgcBrowser\BrowserLibraryView::peek($this, $w, $h);
-                }
                 if ($this->themeEditorVisible && !$this->addressPanelVisible()) {
                     return ZStack(alignment: Alignment::topLeading)(
                         Rectangle()

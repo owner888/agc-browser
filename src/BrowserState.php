@@ -20,6 +20,7 @@ use MyPHP\{
     MessageOptions,
     OpenDialogOptions,
     PathName,
+    Point,
     SaveDialogOptions,
     Shell,
     WebView,
@@ -189,8 +190,9 @@ final class BrowserState
     public bool $splitDividerHovered = false;
     private ?float $splitDragStart = null;
     private string $handledSelection = '';
-    /** @var ?array{url:string,title:string,view:?WebView,loading:bool} */
+    /** @var ?array{url:string,title:string,view:?WebView,loading:bool,generation:int,opening:?int,origin:?Point} */
     public ?array $peek = null;
+    private int $peekGeneration = 0;
     public bool $miniMode = false;
     public ?\Closure $onAdoptMini = null;
     // M3.9: Air Traffic Control, Site Search & Launcher preferences.
@@ -2564,18 +2566,36 @@ final class BrowserState
         Logger::debug("Browser $id back from picture in picture", 'browser');
     }
 
-    private function newTabRequested(string $source, string $url, bool $background): void
-    {
+    private function newTabRequested(
+        string $source,
+        string $url,
+        bool $background,
+        bool $plainClick = false,
+        ?Point $origin = null,
+    ): void {
         // Renderer requests from a tab closed or hidden in the meantime are
         // not allowed to steal selection or create unexpected tabs.
         if ($source !== $this->tabs->selection || !isset($this->views[$source])) {
+            return;
+        }
+        $savedId = $this->tabs->items[$source]['savedId'] ?? null;
+        $kind = $savedId !== null ? $this->saved->items[$savedId]->kind ?? null : null;
+        if (
+            $plainClick
+            && !$background
+            && ($kind === BrowserSavedItems::FAVORITE || $kind === BrowserSavedItems::PINNED)
+            && !BrowserRouting::isLikelyOAuthPopup($url)
+        ) {
+            $this->openPeek($url, origin: $origin);
             return;
         }
         Logger::debug(
             'Browser user tab request accepted (' . ($background ? 'background' : 'foreground') . ')',
             'browser',
         );
-        $this->addTab($url, $background, $this->tabs->items[$source]['spaceId']);
+        // A shared Favorite can be displayed outside its owning Space.
+        // Its link opens in the Space showing it, not the Favorite's home.
+        $this->addTab($url, $background, $this->spaces->selection);
     }
 
     /** Native Profiles menu: selection never changes an existing tab's context. */
@@ -2583,6 +2603,9 @@ final class BrowserState
     {
         if ($fromBinding && $this->tabs->selection === $this->handledSelection) {
             return;
+        }
+        if ($this->peek !== null && $this->handledSelection !== $this->tabs->selection) {
+            $this->dismissPeek();
         }
         if ($this->preview !== null && $this->handledSelection !== $this->tabs->selection) {
             $this->closeReader();

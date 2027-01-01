@@ -17,7 +17,9 @@ use MyPHP\{
     PasswordPromptRequest,
     PermissionDecision,
     PermissionRequest,
+    Point,
     Power,
+    Screen,
     WebEngine,
     WebView,
     WebViewOptions,
@@ -50,8 +52,24 @@ trait BrowserStateChromium
         $view->page()->on('faviconChanged', static function (string $url, string $png) use ($weak, $id): void {
             $weak->get()?->faviconChanged($id, $url, $png);
         });
-        $view->page()->on('newTabRequested', static function (string $url, bool $background) use ($weak, $id): void {
-            App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background));
+        $view->page()->on('newTabRequested', static function (
+            string $url,
+            bool $background,
+            bool $plainClick = false,
+        ) use ($weak, $id): void {
+            $origin = null;
+            $state = $weak->get();
+            if ($plainClick && !$background && $state?->window !== null && !$state->window->isDestroyed()) {
+                $pointer = Screen::cursorScreenPoint();
+                $bounds = $state->window->contentBounds();
+                $right = $bounds->x + $bounds->width - $pointer->x;
+                $top = $pointer->y - $bounds->y;
+                if ($right >= 0 && $right <= $bounds->width && $top >= 0 && $top <= $bounds->height) {
+                    // The desktop detail is trailing-aligned even when its sidebar is hidden.
+                    $origin = new Point($right, $top);
+                }
+            }
+            App::later(static fn() => $weak->get()?->newTabRequested($id, $url, $background, $plainClick, $origin));
         });
         $view->page()->setWindowOpenHandler(
             static fn(WindowOpenRequest $r): ?WindowOptions => $weak->get()?->windowOpenRequested($id, $r),

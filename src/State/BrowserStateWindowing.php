@@ -16,6 +16,7 @@ use MyPHP\{
     OpenDialogOptions,
     PageOptions,
     PathName,
+    Point,
     SaveDialogOptions,
     Shell,
     TitleEvent,
@@ -214,14 +215,27 @@ trait BrowserStateWindowing
     }
 
     // --- M3.7: Peek Preview Overlay (ref: Nook PeekManager) ---
-    public function openPeek(string $url, string $title = ''): void
+    public function openPeek(string $url, string $title = '', ?Point $origin = null): void
     {
         if ($this->preview !== null || $this->closed) {
             return;
         }
-        $url = trim($url);
-        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        if ($scheme !== 'http' && $scheme !== 'https') {
+        try {
+            $url = NavigationInput::url($url);
+        } catch (\Throwable) {
+            return;
+        }
+        if ($url === 'about:blank') {
+            return;
+        }
+        $url = BrowserContentBlocker::sanitizeUrl($url, $this->stripTrackingParams);
+        if (BrowserContentBlocker::shouldBlockNavigation(
+            $url,
+            $this->adBlockerEnabled(),
+            $this->adBlockerAllowlist(),
+            array_keys($this->sessionBlockedBypass),
+        )) {
+            $this->report(String(localized: 'AGC Browser blocked this page'));
             return;
         }
         // Tapping the same link toggles Peek closed (Nook PeekManager).
@@ -236,23 +250,26 @@ trait BrowserStateWindowing
         }
         $this->siteSettingsVisible = false;
         $host = (string) (parse_url($url, PHP_URL_HOST) ?? $url);
+        $generation = ++$this->peekGeneration;
         $this->peek = [
             'url' => $url,
             'title' => trim($title) !== '' ? trim($title) : $host,
             'view' => null,
             'loading' => true,
+            'generation' => $generation,
+            'opening' => $this->window !== null && App::running() && !App::reduceMotion() ? 0 : null,
+            'origin' => $origin,
         ];
         if ($this->window === null || $this->window->isDestroyed()) {
             return;
         }
         $weak = WeakReference::create($this);
-        App::go(function () use ($weak, $url): void {
+        App::go(function () use ($weak, $url, $generation): void {
             $s = $weak->get();
             if (
                 $s === null
                 || $s->closed
-                || $s->peek === null
-                || $s->peek['url'] !== $url
+                || ($s->peek['generation'] ?? null) !== $generation
                 || $s->window === null
                 || $s->window->isDestroyed()
             ) {
@@ -267,16 +284,20 @@ trait BrowserStateWindowing
                     chromiumPrivate: $s->private,
                 );
                 $view = $s->window->newWebView($opts);
-                $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $url): void {
+                if (($s->peek['generation'] ?? null) !== $generation) {
+                    $view->destroy();
+                    return;
+                }
+                $view->page()->on('pageTitleUpdated', static function (TitleEvent $e) use ($weak, $generation): void {
                     $e->preventDefault();
                     $st = $weak->get();
-                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url && $e->title !== '') {
+                    if (($st?->peek['generation'] ?? null) === $generation && $e->title !== '') {
                         $st->peek = [...$st->peek, 'title' => $e->title];
                     }
                 });
-                $view->page()->on('loadingChanged', static function (bool $loading) use ($weak, $url): void {
+                $view->page()->on('loadingChanged', static function (bool $loading) use ($weak, $generation): void {
                     $st = $weak->get();
-                    if ($st !== null && $st->peek !== null && $st->peek['url'] === $url) {
+                    if (($st?->peek['generation'] ?? null) === $generation) {
                         $st->peek = [...$st->peek, 'loading' => $loading];
                     }
                 });
@@ -284,10 +305,25 @@ trait BrowserStateWindowing
                 $view->page()->loadURL($url);
             } catch (Throwable $e) {
                 $view?->destroy();
-                if (($s->peek['url'] ?? null) === $url) {
+                if (($s->peek['generation'] ?? null) === $generation) {
                     $s->peek = null;
                 }
                 Logger::warn('Browser Peek could not open: ' . $e->getMessage(), 'browser');
+            }
+        });
+    }
+
+    public function beginPeekOpening(int $generation, float $duration): void
+    {
+        if (($this->peek['generation'] ?? null) !== $generation || $this->peek['opening'] !== 0) {
+            return;
+        }
+        $this->peek['opening'] = hrtime(true);
+        $weak = WeakReference::create($this);
+        App::after($duration, static function () use ($weak, $generation): void {
+            $s = $weak->get();
+            if (($s?->peek['generation'] ?? null) === $generation) {
+                $s->peek['opening'] = null;
             }
         });
     }
@@ -306,13 +342,12 @@ trait BrowserStateWindowing
         if ($this->peek === null) {
             return;
         }
-        $url = $this->peek['url'];
-        $title = $this->peek['title'];
-        $this->dismissPeek();
-        $this->openTab($url, true);
-        if (($active = $this->tabs->selection) !== '' && $title !== '') {
-            $this->tabs->titleChanged($active, $title);
+        $url = $this->peek['view']?->page()->url();
+        if ($url === null || $url === '' || $url === 'about:blank') {
+            $url = $this->peek['url'];
         }
+        $this->dismissPeek();
+        $this->openTab($url);
     }
 
     public function expandPeekToSplit(): void

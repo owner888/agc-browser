@@ -69,6 +69,7 @@ foreach ([
     'Views/BrowserOnboardingView',
     'Views/BrowserThemeEditorView',
     'Views/BrowserLibraryView',
+    'Views/BrowserPeekView',
     'Views/BrowserSpaceChrome',
     'Views/BrowserPageLoadingIndicator',
     'Views/BrowserPdfControls',

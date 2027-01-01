@@ -5891,8 +5891,8 @@ check($m37->peek === null, 'Peek rejects unsafe non-http(s) URLs');
 $m37->openPeek('https://peek.example/article', 'Peek Article');
 $m37UI->frame(3);
 check(
-    $m37->peek !== null && $m37UI->byText('Expand to Tab') !== null && $m37UI->byText('Open in Split') !== null,
-    'Peek mounts modal overlay with Expand to Tab and Open in Split',
+    $m37->peek !== null && $m37UI->byLabel('Expand to Tab') !== null && $m37UI->byLabel('Open in Split') !== null,
+    'Peek exposes the icon-only Expand to Tab and Open in Split actions',
 );
 $m37->openPeek('https://peek.example/article');
 check($m37->peek === null, 'opening Peek with the same URL toggles it closed');

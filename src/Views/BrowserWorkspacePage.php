@@ -458,7 +458,7 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
                                                                     ->padding(Edge::trailing, 20)
                                                                     ->id('zoom-bubble')
                                                                 : null,
-                                                            $this->hoverStatusUrl !== ''
+                                                            $this->peek === null && $this->hoverStatusUrl !== ''
                                                                 ? VStack()(Spacer(), HStack()(
                                                                     Text(verbatim: $this->hoverStatusUrl)
                                                                         ->font(Font::caption)
@@ -527,6 +527,9 @@ return function ($tab, $page, $closeTab, $navigation, $sidebarVisible, $dark, $f
             for: ToolbarPlacement::navigationBar,
         )
         ->alert($this->error, isPresented: $this->showError);
+    if ($this->peek !== null && !$this->addressPanelVisible()) {
+        $detail->overlay(\AgcBrowser\BrowserPeekView::view($this, $pageInset));
+    }
     if ($showToolbar) {
         $miniAdopt = $this->miniMode
             ? [Button('Open in Space', systemImage: 'arrow.up.forward.square', action: fn() => App::later(
